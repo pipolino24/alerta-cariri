@@ -22,6 +22,10 @@ Spec do MVP: `docs/superpowers/specs/2026-10-29-alerta-cariri-mvp-design.md`.
 
 Sete categorias locais (Patrimônio, Trânsito, Contra a pessoa, Dignidade sexual, Discriminação e direitos, Ambiental e animais, Outros) com tipos em linguagem do dia a dia (`label`) e referência jurídica opcional (`legal`), definidos em `lib/categories.ts`. Bairros do Crato com centro aproximado em `lib/bairros.ts`. Crimes puramente digitais ficaram de fora por decisão do responsável.
 
+## Cabeçalhos de segurança
+
+Definidos em `next.config.ts` para todas as rotas: política de conteúdo (só a própria origem, `tiles.openfreemap.org` e o Supabase), `frame-ancestors 'none'` e `X-Frame-Options: DENY` contra clickjacking, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (só geolocalização, e apenas para o próprio site) e `Cross-Origin-Opener-Policy`. `/admin` e `/conta` ainda recebem `noindex` e `no-store`.
+
 ## Stack
 
 Next.js 16 (App Router, TypeScript) · Tailwind v4 · MapLibre GL (tiles OpenFreeMap) · PostgreSQL 14+ · zod · postgres.js
@@ -92,4 +96,4 @@ Para tornar alguém admin: `insert into admins (user_id, email) select id, email
 - `POST /api/flags/:id` — denúncia de um relato publicado.
 - `PUT /api/account/profile`, `DELETE /api/account/reports/:id` — conta da pessoa (sessão Supabase).
 - `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `PATCH /api/admin/flags/:id`, `GET /api/admin/users` — painel (admin).
-- `GET /api/geocode?cep=63105010` — endereço (BrasilAPI) e coordenada da rua (Nominatim/OpenStreetMap); cai para o centro do bairro ou da cidade quando a rua não é encontrada. Cache em memória por processo; respeitar 1 req/s do Nominatim em produção (ideal: cache persistente).
+- `GET /api/geocode?cep=63105010` — endereço (BrasilAPI) e coordenada da rua (Nominatim/OpenStreetMap); cai para o centro do bairro ou da cidade quando a rua não é encontrada. Limite de 20 consultas por IP a cada 10 minutos, cache em memória de acertos **e** de CEPs inexistentes, e intervalo mínimo de 1,1 s entre chamadas ao Nominatim (se a fila passar de 1,5 s, pula a consulta e usa o centro do bairro). ponytail: cache por processo; trocar por KV quando houver várias instâncias.

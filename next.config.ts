@@ -1,5 +1,38 @@
 import type { NextConfig } from "next";
 
+const dev = process.env.NODE_ENV === "development";
+const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://azsjyutszaibhpkvhocz.supabase.co";
+const TILES = "https://tiles.openfreemap.org";
+
+// Política de conteúdo: o site só carrega de si mesmo, dos mapas e do Supabase.
+// 'unsafe-inline' em script-src é necessário porque o Next injeta scripts embutidos;
+// ponytail: trocar por nonce quando houver um proxy/middleware para gerá-lo.
+const csp = [
+  `default-src 'self'`,
+  `base-uri 'self'`,
+  `object-src 'none'`,
+  `frame-ancestors 'none'`,
+  `form-action 'self'`,
+  `img-src 'self' data: blob: ${TILES}`,
+  `font-src 'self' data:`,
+  `style-src 'self' 'unsafe-inline'`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `worker-src 'self' blob:`,
+  `connect-src 'self' ${TILES} ${SUPABASE}${dev ? " ws: http://localhost:*" : ""}`,
+  `manifest-src 'self'`,
+  ...(dev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // A localização do aparelho é usada no formulário de relato; o resto fica bloqueado.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), payment=(), usb=(), interest-cohort=(), geolocation=(self)" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   // Chaves PÚBLICAS do Supabase (a publishable key é feita para ir ao navegador). Segredos ficam em .env.local.
@@ -9,6 +42,14 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // O painel e a conta nunca devem ficar em cache de proxy nem em buscador.
+      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/conta/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "private, no-store" }] },
+    ];
+  },
   turbopack: {
     root: import.meta.dirname,
     rules: {

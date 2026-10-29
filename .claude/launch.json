@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--port", "3210"],
       "port": 3210
+    },
+    {
+      "name": "alerta-cariri-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start", "--", "--port", "3211"],
+      "port": 3211
     }
   ]
 }
