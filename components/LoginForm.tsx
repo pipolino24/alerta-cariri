@@ -1,0 +1,42 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabaseBrowser } from '@/lib/supabase/client';
+
+export default function LoginForm() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+    setBusy(false);
+    if (error) return setErr(error.message.includes('confirm') ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.');
+    const next = new URLSearchParams(window.location.search).get('next');
+    router.replace(next && next.startsWith('/') ? next : '/conta');
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card mt-8 space-y-5 p-6">
+      <div>
+        <label htmlFor="email" className="block text-sm font-medium">E-mail</label>
+        <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
+      </div>
+      <div>
+        <label htmlFor="password" className="block text-sm font-medium">Senha</label>
+        <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+      </div>
+      {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}
+      <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{busy ? 'Entrando…' : 'Entrar'}</button>
+      <p className="text-center text-xs text-ink-muted">Ainda não tem conta? <Link href="/cadastro" className="text-amber hover:underline">Cadastre-se</Link></p>
+    </form>
+  );
+}

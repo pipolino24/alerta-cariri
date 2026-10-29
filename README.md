@@ -1,0 +1,82 @@
+# Alerta Cariri
+
+Mapa colaborativo por um Cariri mais seguro — projeto de extensão em Direito Penal. Nesta fase só o **Crato** está ativo; as demais cidades do Cariri aparecem como "em breve" (`lib/cities.ts`).
+Relatos comunitários **não** são ocorrências policiais confirmadas; a plataforma não substitui os canais oficiais.
+
+Plano de produto: `docs/plano-alerta-cariri-2026-10.pdf` (o PDF ainda usa o nome provisório "Crato Radar").
+Spec do MVP: `docs/superpowers/specs/2026-10-29-alerta-cariri-mvp-design.md`.
+
+## Interface e fluxo
+
+- **Mapa primeiro**: a home abre com o mapa em tela cheia (relatos aprovados), controles flutuando em vidro (categorias, período, pontos/calor, contagem). Números e "como funciona" ficam abaixo, ao rolar.
+- **Relatar** em destaque no cabeçalho; a **cidade é escolhida dentro do formulário** (Crato ativa; Juazeiro do Norte e Barbalha "em breve").
+- Estilo: Apple em modo escuro — pílulas, cartões translúcidos de cantos amplos, Montserrat, laranja `#FF5A3D` como acento e âmbar `#E4AF61` de apoio sobre `#0B0E12` / `#1A2229`. Marca pino + ondas em `components/Logo.tsx` e `app/icon.svg`.
+
+## Páginas
+
+- `/` mapa em tela cheia com barra de filtros (categoria, tipo, período, pontos/calor), números e "como funciona".
+- `/relatar` formulário em quatro etapas (Onde, O que aconteceu, Quando, Você) com validação inline em português. Na etapa Onde: **CEP obrigatório e só do Crato** (busca automática ao completar 8 dígitos; preenche bairro e centraliza o mapa), **usar minha localização** (computador, Android e iPhone, via navegador) e toque no mapa com marcador arrastável.
+- `/protocolo` consulta de andamento pelo protocolo.
+
+## Categorias
+
+Sete categorias locais (Patrimônio, Trânsito, Contra a pessoa, Dignidade sexual, Discriminação e direitos, Ambiental e animais, Outros) com tipos em linguagem do dia a dia (`label`) e referência jurídica opcional (`legal`), definidos em `lib/categories.ts`. Bairros do Crato com centro aproximado em `lib/bairros.ts`. Crimes puramente digitais ficaram de fora por decisão do responsável.
+
+## Stack
+
+Next.js 16 (App Router, TypeScript) · Tailwind v4 · MapLibre GL (tiles OpenFreeMap) · PostgreSQL 14+ · zod · postgres.js
+
+## Rodar localmente
+
+```bash
+createdb alertacariri
+psql -d alertacariri -f db/schema.sql
+psql -d alertacariri -f db/seed.sql      # 90 relatos FICTÍCIOS já aprovados
+psql -d alertacariri -f db/check.sql     # verifica as regras de privacidade da view pública
+cp .env.example .env.local
+npm install   # o postinstall copia o worker do MapLibre para public/maplibre (Turbopack não resolve a URL do worker)
+npm run dev
+```
+
+## Banco no Supabase
+
+O schema (`db/schema.sql`) já está aplicado no projeto `azsjyutszaibhpkvhocz`, com a API REST fechada para `anon`/`authenticated` (todo acesso passa pelo servidor Next). Para o app usá-lo, defina em `.env.local`:
+
+```
+DATABASE_URL=postgresql://postgres.azsjyutszaibhpkvhocz:[SENHA]@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+```
+
+A senha vem de Project Settings → Database → Reset database password. Depois:
+
+```bash
+npm run db:check
+```
+
+O comando lê o `.env.local` sozinho, não imprime a senha e mostra host, tabelas e contagens. Reinicie o `npm run dev` em seguida.
+
+## Publicação, denúncias e administração
+
+- **Publicação direta com filtro automático** (`lib/content-filter.ts`): o texto é bloqueado se tiver telefone, e-mail, link, CPF, placa, perfil de rede social, endereço com número, nome de pessoa (dicionário + honoríficos + apelidos) ou palavrão/ofensa; fica **retido** (aguarda um admin) se tiver ameaça/incitação, possível nome, caixa alta, repetição ou texto repetido em 24 h. `npm run check:filter` roda os casos de teste.
+- **Reportar**: cada relato no mapa tem o botão "Reportar" (motivos: identifica alguém, falso, ofensivo, não é ocorrência, repetido, outro). Com 3 denúncias abertas o relato sai do ar até a administração decidir.
+- **Contas (opcionais)** via Supabase Auth: `/cadastro`, `/entrar`, `/conta` (perfil com nome, nascimento e telefone opcionais; histórico dos próprios relatos; tirar do ar um relato seu). Relatos de quem está logado guardam `user_id`.
+- **IP**: todo relato guarda `ip` e `ip_hash` (acesso só pela administração; definir retenção na política de privacidade).
+- **Painel** `/admin` (usuário do Supabase presente na tabela `admins`): denúncias, retidos, busca de todos os relatos (texto, protocolo, bairro, e-mail do autor, IP), editar/censurar (categoria, tipo, bairro, texto público), tirar do ar, restaurar, excluir, e busca de pessoas cadastradas. Toda ação vai para `moderation_log`.
+
+Para tornar alguém admin: `insert into admins (user_id, email) select id, email from auth.users where email = 'pessoa@exemplo.com';` (no Supabase) — localmente, `insert into admins (user_id, email) values ('<uuid>', 'pessoa@exemplo.com');`.
+
+## Regras de publicação (view `public_reports`)
+
+- só `status = 'publicado'`;
+- coordenadas arredondadas a 3 casas (~110 m); casos sensíveis (dignidade sexual, feminicídio, violência doméstica) a 2 casas (~1,1 km), só o mês e sem período;
+- descrição original, protocolo, autor, IP e notas de moderação nunca saem da tabela privada; o texto público é a descrição depois do filtro;
+- mapa de calor só com 5 ou mais relatos no filtro atual.
+
+## API
+
+- `POST /api/reports` — envia relato com `city` e `cep`; o servidor consulta o CEP e recusa qualquer um que não seja da cidade ativa (Crato). Validação zod, honeypot e 5 envios/hora por IP. Retorna `{ protocol }`.
+- `GET /api/reports?from=AAAA-MM-DD&to=AAAA-MM-DD&category=a,b&subtype=Furto&city=crato` — GeoJSON dos relatos públicos.
+- `GET /api/reports/:protocol` — andamento de um relato.
+- `POST /api/flags/:id` — denúncia de um relato publicado.
+- `PUT /api/account/profile`, `DELETE /api/account/reports/:id` — conta da pessoa (sessão Supabase).
+- `GET /api/admin/reports`, `PATCH /api/admin/reports/:id`, `PATCH /api/admin/flags/:id`, `GET /api/admin/users` — painel (admin).
+- `GET /api/geocode?cep=63105010` — endereço (BrasilAPI) e coordenada da rua (Nominatim/OpenStreetMap); cai para o centro do bairro ou da cidade quando a rua não é encontrada. Cache em memória por processo; respeitar 1 req/s do Nominatim em produção (ideal: cache persistente).

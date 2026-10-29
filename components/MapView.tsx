@@ -1,0 +1,256 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import {
+  AttributionControl,
+  Map as MLMap,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type ExpressionSpecification,
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { CATEGORIES, PERIODS, legalOf } from '@/lib/categories';
+import { CITY } from '@/lib/cities';
+import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
+import { FLAG_REASONS } from '@/lib/flags';
+
+// ponytail: o Turbopack não resolve a URL do module worker do MapLibre; servimos a cópia de public/maplibre (postinstall).
+setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
+
+export type ReportFC = {
+  type: 'FeatureCollection';
+  features: {
+    type: 'Feature';
+    geometry: { type: 'Point'; coordinates: [number, number] };
+    properties: Record<string, string | null>;
+  }[];
+};
+export type Mode = 'pontos' | 'calor';
+
+const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
+const POINT_LAYERS = ['clusters', 'cluster-count', 'pontos-glow', 'pontos'];
+const colorByCategory = [
+  'match',
+  ['get', 'category'],
+  ...Object.entries(CATEGORIES).flatMap(([id, c]) => [id, c.color]),
+  '#C9D1D9',
+] as unknown as ExpressionSpecification;
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+function when(p: Record<string, string | null>) {
+  const d = new Date(p.occurred_on + 'T00:00:00');
+  if (!p.period) return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + ' (mês aproximado)';
+  const period = PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? '';
+  return d.toLocaleDateString('pt-BR') + ' · ' + period;
+}
+
+export default function MapView({ data, mode }: { data: ReportFC | null; mode: Mode }) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MLMap | null>(null);
+  const popup = useRef<Popup | null>(null);
+  const latest = useRef({ data, mode });
+  const apply = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const m = new MLMap({
+      container: el.current!,
+      style: MAP_STYLE,
+      center: CITY.center,
+      zoom: reduceMotion ? 13 : 11.6,
+      minZoom: 10,
+      maxBounds: CARIRI_BOUNDS,
+      cooperativeGestures: true,
+      locale: MAP_LOCALE,
+      attributionControl: false,
+    });
+    m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+    m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+
+    m.on('load', () => {
+      m.addSource('relatos', { type: 'geojson', data: EMPTY, cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
+      m.addSource('relatos-calor', { type: 'geojson', data: EMPTY });
+
+      // Intensidade do calor representa VOLUME de relatos, não gravidade.
+      m.addLayer({
+        id: 'calor',
+        type: 'heatmap',
+        source: 'relatos-calor',
+        layout: { visibility: 'none' },
+        paint: {
+          'heatmap-weight': 1,
+          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 1.4],
+          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 14, 15, 36],
+          'heatmap-opacity': 0.85,
+          'heatmap-color': [
+            'interpolate', ['linear'], ['heatmap-density'],
+            0, 'rgba(228,175,97,0)',
+            0.2, 'rgba(228,175,97,0.25)',
+            0.5, 'rgba(228,175,97,0.65)',
+            0.8, 'rgba(255,90,61,0.85)',
+            1, 'rgba(255,217,207,1)',
+          ],
+        },
+      });
+      m.addLayer({
+        id: 'clusters',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': '#1A2229',
+          'circle-stroke-color': '#FF5A3D',
+          'circle-stroke-width': 1.5,
+          'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 24],
+        },
+      });
+      m.addLayer({
+        id: 'cluster-count',
+        type: 'symbol',
+        source: 'relatos',
+        filter: ['has', 'point_count'],
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
+        paint: { 'text-color': '#F2F4F6' },
+      });
+      m.addLayer({
+        id: 'pontos-glow',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-color': colorByCategory,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 9, 15, 16],
+          'circle-opacity': 0.22,
+          'circle-blur': 0.7,
+        },
+      });
+      m.addLayer({
+        id: 'pontos',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-color': colorByCategory,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7],
+          'circle-stroke-color': '#0B0E12',
+          'circle-stroke-width': 1.5,
+        },
+      });
+
+      m.on('click', 'clusters', (e: MapLayerMouseEvent) => {
+        const f = m.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
+        if (!f) return;
+        const center = (f.geometry as unknown as { coordinates: [number, number] }).coordinates;
+        (m.getSource('relatos') as GeoJSONSource)
+          .getClusterExpansionZoom(f.properties.cluster_id)
+          .then((zoom: number) => (reduceMotion ? m.jumpTo({ center, zoom }) : m.easeTo({ center, zoom })));
+      });
+      m.on('click', 'pontos', (e: MapLayerMouseEvent) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const p = f.properties as Record<string, string | null>;
+        const cat = CATEGORIES[p.category as keyof typeof CATEGORIES];
+        const legal = legalOf(p.subtype ?? '');
+        popup.current?.remove();
+        const id = p.id ?? '';
+        const detail =
+          `<p class="popup-kicker" style="color:${cat?.color ?? '#C9D1D9'}">${esc(cat?.label)}</p>` +
+          `<p class="popup-title">${esc(p.subtype)}</p>` +
+          (legal ? `<p class="popup-legal">${esc(legal)}</p>` : '') +
+          `<p class="popup-meta">${esc(p.neighborhood)} · ${esc(when(p))}</p>` +
+          (p.public_summary ? `<p>${esc(p.public_summary)}</p>` : '') +
+          `<p class="popup-note">Relato comunitário, não confirmado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>`;
+        const pop = new Popup({ maxWidth: '300px', offset: 10 })
+          .setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates)
+          .setHTML(detail)
+          .addTo(m);
+        popup.current = pop;
+        // Denúncia: troca o conteúdo do popup por um formulário curto e envia para /api/reports/:id/flag.
+        pop.getElement()?.addEventListener('click', async (ev) => {
+          const t = ev.target as HTMLElement;
+          if (t.classList.contains('popup-flag')) {
+            pop.setHTML(
+              `<p class="popup-kicker" style="color:#FF5A3D">Reportar relato</p>` +
+                `<form class="popup-form">` +
+                `<select name="reason" class="popup-select" required><option value="" disabled selected>Qual o problema?</option>` +
+                Object.entries(FLAG_REASONS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') +
+                `</select>` +
+                `<textarea name="details" class="popup-textarea" maxlength="500" rows="3" placeholder="Detalhes (opcional)"></textarea>` +
+                `<div class="popup-actions"><button type="submit" class="popup-btn popup-btn-primary">Enviar</button><button type="button" class="popup-btn popup-cancel">Cancelar</button></div>` +
+                `</form>`,
+            );
+            pop.getElement()?.querySelector('.popup-form')?.addEventListener('submit', async (se) => {
+              se.preventDefault();
+              const form = se.target as HTMLFormElement;
+              const btn = form.querySelector<HTMLButtonElement>('.popup-btn-primary');
+              if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+              const fd = new FormData(form);
+              const r = await fetch(`/api/flags/${encodeURIComponent(id)}`, {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details') }),
+              }).catch(() => null);
+              pop.setHTML(
+                r?.ok
+                  ? `<p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p>`
+                  : `<p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p>`,
+              );
+            });
+          }
+          if (t.classList.contains('popup-cancel')) pop.setHTML(detail);
+        });
+      });
+      for (const layer of ['clusters', 'pontos']) {
+        m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
+        m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
+      }
+
+      apply.current = () => {
+        const fc = latest.current.data ?? EMPTY;
+        (m.getSource('relatos') as GeoJSONSource).setData(fc);
+        (m.getSource('relatos-calor') as GeoJSONSource).setData(fc);
+        const heat = latest.current.mode === 'calor';
+        m.setLayoutProperty('calor', 'visibility', heat ? 'visible' : 'none');
+        for (const l of POINT_LAYERS) m.setLayoutProperty(l, 'visibility', heat ? 'none' : 'visible');
+      };
+      apply.current();
+
+      if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) });
+    });
+
+    map.current = m;
+    return () => {
+      apply.current = () => {};
+      popup.current = null;
+      map.current = null;
+      m.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    latest.current = { data, mode };
+    apply.current();
+  }, [data, mode]);
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
+      <button
+        type="button"
+        onClick={() => map.current?.flyTo({ center: CITY.center, zoom: 13 })}
+        className="glass absolute bottom-4 right-2.5 grid size-[31px] place-items-center rounded-xl md:bottom-[86px] text-ink-muted transition-colors hover:text-ink"
+        aria-label={`Recentrar em ${CITY.label}`}
+        title={`Recentrar em ${CITY.label}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+      </button>
+    </div>
+  );
+}

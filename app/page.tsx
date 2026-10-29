@@ -1,0 +1,89 @@
+import Link from 'next/link';
+import Explorer from '@/components/Explorer';
+import { CITY } from '@/lib/cities';
+
+const STEPS = [
+  {
+    n: '01',
+    title: 'Você relata',
+    text: 'Categoria, data, período do dia, bairro e um ponto aproximado no mapa. Sem conta: você recebe um protocolo para acompanhar.',
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" />
+      </svg>
+    ),
+  },
+  {
+    n: '02',
+    title: 'Uma pessoa revisa',
+    text: 'A moderação confere abuso e conteúdo sensível, retira nomes, placas e detalhes que identifiquem alguém, e registra a decisão.',
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    n: '03',
+    title: 'O mapa mostra a área',
+    text: 'O relato aprovado entra no mapa com localização generalizada (~100 m). Casos sensíveis aparecem só por mês e por zona (~1 km).',
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+];
+
+export default function Page() {
+  return (
+    <>
+      <Explorer />
+
+      <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="eyebrow">Como funciona</p>
+          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, com revisão humana.</h2>
+          <p className="mt-4 text-ink-muted md:text-lg">Nada é publicado automaticamente. Cada relato passa por uma pessoa antes de aparecer.</p>
+        </div>
+        <ol className="mt-14 grid gap-5 md:grid-cols-3">
+          {STEPS.map((s) => (
+            <li key={s.n} className="card card-hover p-8">
+              <div className="flex items-center justify-between">
+                <span className="grid size-12 place-items-center rounded-2xl bg-accent/15 text-accent">{s.icon}</span>
+                <span className="text-sm font-semibold text-ink-muted">{s.n}</span>
+              </div>
+              <h3 className="mt-7 text-xl font-semibold">{s.title}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-ink-muted">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <div className="card card-hover p-8">
+            <h3 className="text-lg font-semibold">O que este mapa não é</h3>
+            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-muted">
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Não é boletim de ocorrência nem substitui o 190.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Não é ranking de bairros: quem mais relata não é quem mais sofre.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Não soma relatos comunitários a dados oficiais.</li>
+            </ul>
+          </div>
+          <div className="card card-hover p-8">
+            <h3 className="text-lg font-semibold">Para quem é</h3>
+            <p className="mt-4 text-sm leading-relaxed text-ink-muted">
+              Moradores que querem registrar e acompanhar o que acontece no bairro, e um projeto de extensão em Direito Penal
+              que usa os relatos para educação jurídica e leitura territorial responsável.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-24">
+        <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(70%_120%_at_50%_120%,rgba(255,90,61,0.35),rgba(26,34,41,0.6)_60%)] px-6 py-16 text-center md:py-24">
+          <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">Viu ou viveu algo no {CITY.label}?</h2>
+          <p className="mx-auto mt-4 max-w-xl text-ink-muted md:text-lg">Leva dois minutos. Sem conta. Você recebe um protocolo e o relato passa por revisão antes de aparecer.</p>
+          <Link href="/relatar" className="btn-primary mt-9">Relatar agora</Link>
+        </div>
+      </section>
+    </>
+  );
+}

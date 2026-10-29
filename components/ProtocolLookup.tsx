@@ -1,0 +1,71 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null };
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
+
+const STATUS = {
+  publicado: { title: 'Publicado no mapa', text: 'O relato está no mapa com localização generalizada. Dados identificáveis foram mascarados.', tone: 'text-[#7BD389]' },
+  retido: { title: 'Em revisão', text: 'A checagem automática pediu um olhar humano antes de publicar. Isso costuma levar pouco tempo.', tone: 'text-amber' },
+  removido: { title: 'Removido', text: 'A administração tirou este relato do ar. Ele continua registrado de forma privada.', tone: 'text-accent' },
+} as const;
+
+async function lookup(p: string): Promise<State> {
+  const r = await fetch(`/api/reports/${encodeURIComponent(p.trim())}`).catch(() => null);
+  if (!r) return { kind: 'error' };
+  if (r.status === 404) return { kind: 'missing' };
+  if (!r.ok) return { kind: 'error' };
+  return { kind: 'ok', r: await r.json() };
+}
+
+export default function ProtocolLookup() {
+  const initial = useSearchParams().get('p') ?? '';
+  const [q, setQ] = useState(initial);
+  const [st, setSt] = useState<State>({ kind: 'idle' });
+
+  useEffect(() => {
+    if (!initial) return;
+    let alive = true;
+    lookup(initial).then((s) => { if (alive) setSt(s); });
+    return () => { alive = false; };
+  }, [initial]);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!q.trim()) return;
+    setSt({ kind: 'loading' });
+    setSt(await lookup(q));
+  }
+
+  return (
+    <div className="mt-10 text-left">
+      <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value.toUpperCase())}
+          placeholder="AC-XXXXXXXX"
+          aria-label="Número do protocolo"
+          autoComplete="off"
+          spellCheck={false}
+          className="field !mt-0 flex-1 font-semibold tracking-[0.08em]"
+        />
+        <button type="submit" className="btn-primary" disabled={st.kind === 'loading'}>{st.kind === 'loading' ? 'Consultando…' : 'Consultar'}</button>
+      </form>
+      {st.kind === 'ok' && (
+        <div className="card rise mt-6 p-7" role="status">
+          <p className="eyebrow">{st.r.protocol}</p>
+          <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
+          <p className="mt-4 text-xs text-ink-muted">
+            Enviado em {new Date(st.r.created_at).toLocaleDateString('pt-BR')}
+            {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR')}` : ''}
+          </p>
+        </div>
+      )}
+      {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Confira as letras e números.</p>}
+      {st.kind === 'error' && <p role="alert" className="mt-6 text-sm text-accent">Não foi possível consultar agora. Tente de novo em instantes.</p>}
+    </div>
+  );
+}

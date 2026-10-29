@@ -1,0 +1,25 @@
+import type { Metadata } from 'next';
+import ReportForm from '@/components/ReportForm';
+import { CITY } from '@/lib/cities';
+
+export const metadata: Metadata = { title: 'Relatar' };
+
+export default function Page() {
+  return (
+    <div className="relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.16),transparent_70%)]"
+      />
+      <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-16 text-center md:pt-20">
+        <p className="eyebrow">Registro voluntário · {CITY.label}</p>
+        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar um acontecimento.</h1>
+        <p className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-muted">
+          Leva uns dois minutos. O relato passa por revisão humana antes de ir para o mapa, e o ponto exato nunca é
+          publicado. Em emergência, ligue 190.
+        </p>
+        <ReportForm />
+      </div>
+    </div>
+  );
+}

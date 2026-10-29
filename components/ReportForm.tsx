@@ -1,0 +1,430 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
+import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
+import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
+import { norm, type Geocode } from '@/lib/geocode';
+import { useSessionUser } from './useSessionUser';
+import DatePicker from './DatePicker';
+
+const PickMap = dynamic(() => import('./PickMap'), { ssr: false, loading: () => <div className="shimmer h-72 md:h-80" /> });
+
+const STEPS = ['Onde', 'O que aconteceu', 'Quando', 'Você'] as const;
+type Point = { lng: number; lat: number };
+type Errors = Record<string, string>;
+type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; protocol: string; published: boolean };
+type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
+type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
+type View = { center: [number, number]; zoom: number } | null;
+
+const maskCep = (v: string) => v.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2');
+const PRECISION_TEXT = {
+  rua: 'Ponto colocado na rua do CEP. Arraste o marcador se precisar ajustar.',
+  bairro: 'Centralizamos no bairro do CEP. Toque no mapa para marcar o ponto.',
+  cidade: 'Sem coordenadas da rua. Toque no mapa para marcar o ponto.',
+} as const;
+type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+function validityMessage(el: FieldEl) {
+  const v = el.validity;
+  if (v.valid) return '';
+  if (v.valueMissing) return 'Preencha este campo.';
+  if (v.tooShort) return `Escreva pelo menos ${(el as HTMLTextAreaElement).minLength} caracteres.`;
+  if (v.tooLong) return `No máximo ${(el as HTMLTextAreaElement).maxLength} caracteres.`;
+  if (v.customError) return el.validationMessage;
+  if (v.patternMismatch) return 'CEP incompleto. Use os 8 números.';
+  if (v.rangeUnderflow || v.rangeOverflow) return 'Data fora do intervalo aceito.';
+  return 'Valor inválido.';
+}
+
+function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      {children}
+      {error ? (
+        <p id={`${id}-erro`} role="alert" className="mt-1.5 text-xs font-medium text-accent">{error}</p>
+      ) : hint ? (
+        <p id={`${id}-dica`} className="mt-1.5 text-xs leading-relaxed text-ink-muted">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export default function ReportForm() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const steps = useRef<(HTMLDivElement | null)[]>([]);
+  const mapBox = useRef<HTMLDivElement>(null);
+  const [occurredOn, setOccurredOn] = useState('');
+
+  const [step, setStep] = useState(0);
+  const [errors, setErrors] = useState<Errors>({});
+  const [city, setCity] = useState<CityId>(ACTIVE_CITY);
+  const [bairro, setBairro] = useState('');
+  const [otherName, setOtherName] = useState('');
+  const [pt, setPt] = useState<Point | null>(null);
+  const [view, setView] = useState<View>(null);
+  const [geo, setGeo] = useState<GeoState>({ kind: 'idle' });
+  const [cep, setCep] = useState('');
+  const [cepSt, setCepSt] = useState<CepState>({ kind: 'idle' });
+  const sessionUser = useSessionUser();
+  const [cat, setCat] = useState<CategoryId>('patrimonio');
+  const [subtype, setSubtype] = useState('');
+  const [st, setSt] = useState<Status>({ kind: 'idle' });
+  const [copied, setCopied] = useState(false);
+
+
+  const bairroCenter = BAIRROS.find((b) => b.name === bairro)?.center;
+  const mapCenter = view?.center ?? bairroCenter ?? CITIES[city].center;
+  const mapZoom = view?.zoom ?? (bairroCenter ? 15 : 13);
+  const legal = legalOf(subtype);
+
+  const clearErr = (name: string) => setErrors((prev) => { if (!prev[name]) return prev; const n = { ...prev }; delete n[name]; return n; });
+  const placePoint = (p: Point, zoom: number) => { setPt(p); setView({ center: [p.lng, p.lat], zoom }); clearErr('location'); };
+
+  // Localização do aparelho: funciona no computador e no celular (Android/iPhone); o navegador pede permissão.
+  function locate() {
+    if (!('geolocation' in navigator)) return setGeo({ kind: 'error', msg: 'Seu navegador não oferece localização. Marque o local no mapa.' });
+    if (!window.isSecureContext) return setGeo({ kind: 'error', msg: 'A localização só funciona em conexão segura (https). Marque o local no mapa.' });
+    setGeo({ kind: 'loading' });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const p = { lng: pos.coords.longitude, lat: pos.coords.latitude };
+        const b = CITIES[city].bbox;
+        if (p.lat < b.minLat || p.lat > b.maxLat || p.lng < b.minLng || p.lng > b.maxLng) {
+          return setGeo({ kind: 'error', msg: `Você parece estar fora de ${CITIES[city].label}. Marque o local do acontecimento no mapa.` });
+        }
+        placePoint(p, 16);
+        setGeo({ kind: 'ok', accuracy: pos.coords.accuracy });
+      },
+      (e) =>
+        setGeo({
+          kind: 'error',
+          msg: e.code === e.PERMISSION_DENIED
+            ? 'Permissão negada. Libere a localização nas configurações do navegador ou marque o local no mapa.'
+            : 'Não foi possível obter sua localização. Tente de novo ou marque o local no mapa.',
+        }),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+    );
+  }
+
+  // CEP: endereço pela BrasilAPI, coordenada da rua pelo OpenStreetMap (ver app/api/geocode).
+  async function lookupCep(value = cep) {
+    const digits = value.replace(/\D/g, '');
+    if (digits.length !== 8) return setCepSt({ kind: 'error', msg: 'Digite os 8 números do CEP.' });
+    setCepSt({ kind: 'loading' });
+    const r = await fetch(`/api/geocode?cep=${digits}`).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok) return setCepSt({ kind: 'error', msg: j?.error ?? 'Não foi possível consultar o CEP agora.' });
+    const g = j as Geocode;
+    if (!g.cityId) return setCepSt({ kind: 'error', msg: `Este CEP é de ${g.city}/${g.state}, fora da área coberta.` });
+    if (!CITIES[g.cityId].active) return setCepSt({ kind: 'error', msg: `Este CEP é de ${g.city}, que ainda não está ativa. Nesta fase, só ${CITIES[city].label}.` });
+    if (g.cityId !== city) setCity(g.cityId);
+    const b = BAIRROS.find((x) => norm(x.name) === norm(g.neighborhood));
+    if (b) setBairro(b.name);
+    else if (g.neighborhood) { setBairro(BAIRRO_OUTRO); setOtherName(g.neighborhood); }
+    clearErr('bairro');
+    if (g.lng != null && g.lat != null) {
+      if (g.precision === 'rua') placePoint({ lng: g.lng, lat: g.lat }, 16);
+      else setView({ center: [g.lng, g.lat], zoom: g.precision === 'bairro' ? 15 : 13 });
+    }
+    setCepSt({ kind: 'ok', g });
+  }
+
+  function validateStep(i: number): Errors {
+    const e: Errors = {};
+    steps.current[i]?.querySelectorAll<FieldEl>('input, select, textarea').forEach((el) => {
+      if (el.name && el.name !== 'website' && !el.checkValidity()) e[el.name] = validityMessage(el);
+    });
+    if (i === 0 && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
+    if (i === 0 && !pt) e.location = 'Marque o local aproximado no mapa.';
+    return e;
+  }
+
+  function showErrors(e: Errors, i: number) {
+    setErrors(e);
+    setStep(i);
+    const first = Object.keys(e)[0];
+    requestAnimationFrame(() => {
+      const target = first === 'location' ? mapBox.current : steps.current[i]?.querySelector<HTMLElement>(`[name="${first}"]`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (target && first !== 'location') target.focus({ preventScroll: true });
+    });
+  }
+
+  function go(i: number) {
+    setErrors({});
+    setStep(i);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  function next() {
+    const e = validateStep(step);
+    if (Object.keys(e).length) return showErrors(e, step);
+    go(step + 1);
+  }
+
+  async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    for (let i = 0; i < STEPS.length; i++) {
+      const e = validateStep(i);
+      if (Object.keys(e).length) return showErrors(e, i);
+    }
+    const fd = new FormData(ev.currentTarget);
+    const body = {
+      city,
+      cep: cep.replace(/\D/g, ''),
+      neighborhood: bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
+      category: fd.get('category'),
+      subtype: fd.get('subtype'),
+      occurred_on: occurredOn,
+      period: fd.get('period'),
+      description: fd.get('description'),
+      relation: fd.get('relation'),
+      website: fd.get('website') ?? '',
+      ...pt,
+    };
+    setSt({ kind: 'sending' });
+    const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (r?.ok && j?.protocol) {
+      setSt({ kind: 'done', protocol: j.protocol, published: j.status === 'publicado' });
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      return;
+    }
+    setSt({ kind: 'idle' });
+    const issues: { path: string; message: string }[] = j?.issues ?? [];
+    if (issues.length) {
+      const e: Errors = {};
+      let target = step;
+      for (const it of issues) {
+        const name = it.path === 'lat' || it.path === 'lng' ? 'location' : it.path === 'neighborhood' ? (bairro === BAIRRO_OUTRO ? 'neighborhood_other' : 'bairro') : it.path;
+        e[name] = it.message;
+        const idx = name === 'location' ? 0 : steps.current.findIndex((s) => s?.querySelector(`[name="${name}"]`));
+        if (idx >= 0) target = Math.min(target, idx);
+      }
+      return showErrors(e, target);
+    }
+    setErrors({ form: j?.error ?? 'Não foi possível enviar agora. Tente de novo em instantes.' });
+  }
+
+  if (st.kind === 'done') {
+    return (
+      <div className="card rise mt-10 p-8 text-center md:p-12" role="status">
+        <p className="eyebrow">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
+        <p className="mt-4 bg-linear-to-r from-accent to-amber bg-clip-text text-4xl font-bold tracking-[0.06em] text-transparent md:text-5xl">{st.protocol}</p>
+        <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
+          {st.published
+            ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
+            : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
+            {copied ? 'Copiado' : 'Copiar protocolo'}
+          </button>
+          <Link href={`/protocolo?p=${st.protocol}`} className="btn-secondary">Acompanhar</Link>
+          <Link href="/" className="btn-primary">Voltar ao mapa</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const a11y = (name: string, hintId?: string) => ({
+    'aria-invalid': errors[name] ? true : undefined,
+    'aria-describedby': errors[name] ? `${name}-erro` : hintId,
+  });
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      onChangeCapture={(e) => { const name = (e.target as unknown as FieldEl).name; if (name && errors[name]) setErrors((prev) => { const n = { ...prev }; delete n[name]; return n; }); }}
+      noValidate
+      className="card mt-10 scroll-mt-24 p-6 text-left md:p-9"
+    >
+      <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
+        {STEPS.map((s, i) => (
+          <li key={s}>
+            <div className={`h-1 rounded-full transition-colors duration-300 ${i <= step ? 'bg-accent' : 'bg-white/10'}`} />
+            <span className={`mt-2 block truncate text-[10px] font-semibold uppercase tracking-[0.14em] ${i === step ? 'text-ink' : 'text-ink-muted'}`}>{s}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-6 text-xs font-medium text-ink-muted">Passo {step + 1} de {STEPS.length}</p>
+
+      {/* Passo 1 · Onde */}
+      <div ref={(n) => { steps.current[0] = n; }} hidden={step !== 0} className="mt-2 space-y-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">Onde aconteceu?</h2>
+
+        <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              id="cep"
+              name="cep"
+              required
+              pattern="\\d{5}-?\\d{3}"
+              maxLength={9}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              value={cep}
+              onChange={(e) => {
+                const v = maskCep(e.target.value);
+                setCep(v);
+                setCepSt({ kind: 'idle' });
+                if (v.replace(/\D/g, '').length === 8) lookupCep(v);
+              }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); lookupCep(); } }}
+              placeholder="63100-000"
+              className="field !mt-0 w-44"
+              {...a11y('cep', 'cep-dica')}
+            />
+            <button type="button" onClick={() => lookupCep()} disabled={cepSt.kind === 'loading'} className="btn-secondary !py-2.5 text-xs disabled:opacity-60">
+              {cepSt.kind === 'loading' ? 'Buscando…' : 'Buscar'}
+            </button>
+          </div>
+          {cepSt.kind === 'error' && <p role="alert" className="mt-2 text-xs font-medium text-accent">{cepSt.msg}</p>}
+          {cepSt.kind === 'ok' && (
+            <p className="mt-2 text-xs text-ink-muted" role="status">
+              <span className="text-[#7BD389]">✓ CEP do {cepSt.g.city}.</span>{' '}
+              <span className="text-ink">{[cepSt.g.street, cepSt.g.neighborhood].filter(Boolean).join(', ')}</span>
+              {cepSt.g.precision ? ` — ${PRECISION_TEXT[cepSt.g.precision]}` : ' — Endereço sem coordenadas. Toque no mapa para marcar o ponto.'}
+            </p>
+          )}
+        </Field>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="city" label="Cidade" error={errors.city}>
+            <select id="city" name="city" required className="field" value={city} onChange={(e) => { setCity(e.target.value as CityId); setView(null); }} {...a11y('city')}>
+              {CITY_IDS.map((id) => (
+                <option key={id} value={id} disabled={!CITIES[id].active}>{CITIES[id].label}{CITIES[id].active ? '' : ' · em breve'}</option>
+              ))}
+            </select>
+          </Field>
+          <Field id="bairro" label="Bairro ou localidade" error={errors.bairro} hint="Preenchido pelo CEP; ajuste se precisar.">
+            <select id="bairro" name="bairro" required className="field" value={bairro} onChange={(e) => { setBairro(e.target.value); setView(null); }} {...a11y('bairro', 'bairro-dica')}>
+              <option value="" disabled>Selecione</option>
+              {BAIRROS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+              <option value={BAIRRO_OUTRO}>Outro lugar…</option>
+            </select>
+          </Field>
+        </div>
+        {bairro === BAIRRO_OUTRO && (
+          <Field id="neighborhood_other" label="Qual localidade?" error={errors.neighborhood_other}>
+            <input id="neighborhood_other" name="neighborhood_other" required minLength={2} maxLength={80} className="field" value={otherName} onChange={(e) => setOtherName(e.target.value)} placeholder="Ex.: Sítio Lameiro, distrito de Santa Rosa" {...a11y('neighborhood_other')} />
+          </Field>
+        )}
+
+        <div ref={mapBox} className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:p-5">
+          <p className="text-sm font-medium">Ajuste o ponto no mapa</p>
+          <p className="mb-3 mt-1.5 text-xs leading-relaxed text-ink-muted">
+            Toque no local aproximado ou arraste o marcador. O ponto exato fica em base privada; o mapa público mostra só a área (~100 m).
+          </p>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={locate} disabled={geo.kind === 'loading'} className="btn-secondary !py-2.5 text-xs disabled:opacity-60">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+              {geo.kind === 'loading' ? 'Localizando…' : 'Estou no local: usar minha localização'}
+            </button>
+            <span className="text-xs text-ink-muted">Computador, Android ou iPhone: o navegador pede permissão.</span>
+          </div>
+          {geo.kind === 'error' && <p role="alert" className="mb-3 text-xs font-medium text-accent">{geo.msg}</p>}
+          {geo.kind === 'ok' && (
+            <p className="mb-3 text-xs text-[#7BD389]" role="status">
+              Localização obtida (precisão de ~{Math.round(geo.accuracy)} m). Arraste o marcador se precisar ajustar.
+            </p>
+          )}
+          <div className={`overflow-hidden rounded-2xl border transition-colors ${errors.location ? 'border-accent' : 'border-white/10'}`}>
+            <PickMap center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { setPt(p); clearErr('location'); }} />
+          </div>
+          <p className={`mt-2 text-xs ${errors.location ? 'font-medium text-accent' : 'text-ink-muted'}`} aria-live="polite">
+            {errors.location ?? (pt ? `Ponto marcado (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).` : 'Nenhum ponto marcado ainda.')}
+          </p>
+        </div>
+      </div>
+
+      {/* Passo 2 · O que aconteceu */}
+      <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className="mt-2 space-y-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">O que aconteceu?</h2>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="category" label="Categoria" error={errors.category}>
+            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSubtype(''); }} {...a11y('category')}>
+              {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
+            </select>
+          </Field>
+          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A revisão pode reclassificar.` : 'Classificação preliminar; a revisão jurídica pode reclassificar.'}>
+            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => setSubtype(e.target.value)} {...a11y('subtype', 'subtype-dica')}>
+              <option value="" disabled>Selecione</option>
+              {CATEGORIES[cat].subtypes.map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas serão removidos na moderação.">
+          <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." {...a11y('description', 'description-dica')} />
+        </Field>
+      </div>
+
+      {/* Passo 3 · Quando */}
+      <div ref={(n) => { steps.current[2] = n; }} hidden={step !== 2} className="mt-2 space-y-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">Quando foi?</h2>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="occurred_on" label="Data" error={errors.occurred_on} hint="Digite ou escolha no calendário.">
+            <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={setOccurredOn} min="2020-01-01" maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
+          </Field>
+          <Field id="period" label="Período do dia" error={errors.period}>
+            <select id="period" name="period" required className="field" defaultValue="" {...a11y('period')}>
+              <option value="" disabled>Selecione</option>
+              {PERIOD_IDS.map((id) => <option key={id} value={id}>{PERIODS[id]}</option>)}
+            </select>
+          </Field>
+        </div>
+      </div>
+
+      {/* Passo 4 · Você */}
+      <div ref={(n) => { steps.current[3] = n; }} hidden={step !== 3} className="mt-2 space-y-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">Sobre você</h2>
+        <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-ink-muted">
+          {sessionUser
+            ? <>Relatando com a conta <span className="text-ink">{sessionUser.email}</span>. O relato fica no seu histórico; o mapa nunca mostra quem relatou.</>
+            : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" className="text-amber hover:underline">entre</Link> ou <Link href="/cadastro" className="text-amber hover:underline">crie uma conta</Link> (opcional).</>}
+        </p>
+        <fieldset>
+          <legend className="text-sm font-medium">Sua relação com o fato</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {RELATION_IDS.map((id) => (
+              <label key={id} className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-ink-muted transition-[background-color,color,border-color,transform] duration-200 active:scale-95 has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:font-semibold has-[:checked]:text-night has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-night">
+                <input type="radio" name="relation" value={id} required className="sr-only" /> {RELATIONS[id]}
+              </label>
+            ))}
+          </div>
+          {errors.relation && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.relation}</p>}
+        </fieldset>
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+        <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-muted">
+          <input type="checkbox" name="consent" required className="mt-1 size-4 rounded accent-accent" />
+          <span>
+            Entendi que o relato será revisado antes de qualquer publicação, que não substitui o registro oficial e que não
+            devo incluir dados que identifiquem pessoas.
+          </span>
+        </label>
+        {errors.consent && <p role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}
+      </div>
+
+      {errors.form && <p role="alert" className="mt-6 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm">{errors.form}</p>}
+
+      <div className="mt-10 flex items-center justify-between gap-3">
+        <button type="button" onClick={() => go(step - 1)} className={`btn-secondary ${step === 0 ? 'invisible' : ''}`}>Voltar</button>
+        {step < STEPS.length - 1 ? (
+          <button key="next" type="button" onClick={next} className="btn-primary">Continuar</button>
+        ) : (
+          <button key="submit" type="submit" disabled={st.kind === 'sending'} className="btn-primary disabled:opacity-60">
+            {st.kind === 'sending' ? 'Enviando…' : 'Enviar para revisão'}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,116 @@
+// Classificação preliminar do relato, em linguagem do dia a dia (não é tipificação jurídica).
+// `label` é o que a pessoa vê e o que fica no banco; `legal` é a referência jurídica mostrada como ajuda.
+// Crimes puramente digitais ficaram de fora: o mapa é de fatos locais.
+export type Subtype = { readonly label: string; readonly legal?: string };
+
+export const CATEGORIES = {
+  patrimonio: {
+    label: 'Patrimônio',
+    color: '#E4AF61',
+    subtypes: [
+      { label: 'Assalto', legal: 'Roubo a pessoa (art. 157 CP)' },
+      { label: 'Assalto a comércio', legal: 'Roubo a estabelecimento' },
+      { label: 'Furto', legal: 'Furto, sem violência (art. 155 CP)' },
+      { label: 'Furto de celular', legal: 'Furto ou roubo de aparelho celular' },
+      { label: 'Roubo de veículo', legal: 'Roubo ou furto de veículo' },
+      { label: 'Arrombamento', legal: 'Furto qualificado ou invasão de domicílio' },
+      { label: 'Golpe', legal: 'Estelionato (art. 171 CP)' },
+      { label: 'Extorsão', legal: 'Extorsão (art. 158 CP)' },
+      { label: 'Vandalismo', legal: 'Dano (art. 163 CP)' },
+    ],
+  },
+  transito: {
+    label: 'Trânsito',
+    color: '#5DADE2',
+    subtypes: [
+      { label: 'Embriaguez ao volante', legal: 'Art. 306 CTB' },
+      { label: 'Racha', legal: 'Art. 308 CTB' },
+      { label: 'Atropelamento', legal: 'Lesão ou homicídio culposo no trânsito' },
+      { label: 'Fuga após acidente', legal: 'Omissão de socorro (art. 304 CTB)' },
+      { label: 'Direção perigosa', legal: 'Direção sem habilitação com perigo de dano' },
+    ],
+  },
+  pessoa: {
+    label: 'Contra a pessoa',
+    color: '#FF6F9C',
+    subtypes: [
+      { label: 'Homicídio' },
+      { label: 'Tentativa de homicídio' },
+      { label: 'Agressão', legal: 'Lesão corporal (art. 129 CP)' },
+      { label: 'Ameaça', legal: 'Art. 147 CP' },
+      { label: 'Perseguição', legal: 'Stalking (art. 147-A CP)' },
+      { label: 'Cárcere privado' },
+      { label: 'Feminicídio' },
+      { label: 'Violência doméstica', legal: 'Lei Maria da Penha' },
+    ],
+  },
+  sexual: {
+    label: 'Dignidade sexual',
+    color: '#C77DFF',
+    subtypes: [
+      { label: 'Estupro' },
+      { label: 'Estupro de vulnerável' },
+      { label: 'Importunação sexual', legal: 'Art. 215-A CP' },
+      { label: 'Assédio sexual' },
+      { label: 'Exploração sexual' },
+    ],
+  },
+  discriminacao: {
+    label: 'Discriminação e direitos',
+    color: '#2EC4B6',
+    subtypes: [
+      { label: 'Racismo', legal: 'Lei 7.716/1989' },
+      { label: 'Injúria racial' },
+      { label: 'LGBTfobia', legal: 'Equiparada ao racismo (STF, ADO 26)' },
+      { label: 'Discriminação' },
+      { label: 'Violência contra vulneráveis', legal: 'Idosos, crianças, pessoas com deficiência' },
+    ],
+  },
+  ambiental: {
+    label: 'Ambiental e animais',
+    color: '#7BD389',
+    subtypes: [
+      { label: 'Maus-tratos a animais', legal: 'Art. 32 da Lei 9.605/1998' },
+      { label: 'Desmatamento' },
+      { label: 'Queimada criminosa' },
+      { label: 'Descarte irregular', legal: 'Poluição (art. 54 da Lei 9.605/1998)' },
+    ],
+  },
+  outros: {
+    label: 'Outros',
+    color: '#C9D1D9',
+    subtypes: [
+      { label: 'Tráfico de drogas' },
+      { label: 'Tiros', legal: 'Disparo de arma de fogo' },
+      { label: 'Porte ilegal de arma' },
+      { label: 'Perturbação do sossego', legal: 'Contravenção penal' },
+      { label: 'Descumprimento de medida protetiva' },
+      { label: 'Corrupção' },
+      { label: 'Facção criminosa', legal: 'Organização criminosa' },
+    ],
+  },
+} as const satisfies Record<string, { label: string; color: string; subtypes: readonly Subtype[] }>;
+
+export type CategoryId = keyof typeof CATEGORIES;
+export const CATEGORY_IDS = Object.keys(CATEGORIES) as CategoryId[];
+export const ALL_SUBTYPES: readonly string[] = Object.values(CATEGORIES).flatMap((c) => c.subtypes.map((s) => s.label));
+export const categoryOf = (label: string) => CATEGORY_IDS.find((id) => CATEGORIES[id].subtypes.some((s) => s.label === label));
+export const legalOf = (label: string) =>
+  Object.values(CATEGORIES).flatMap((c) => c.subtypes as readonly Subtype[]).find((s) => s.label === label)?.legal;
+
+export const PERIODS = {
+  madrugada: 'Madrugada (0h–6h)',
+  manha: 'Manhã (6h–12h)',
+  tarde: 'Tarde (12h–18h)',
+  noite: 'Noite (18h–24h)',
+} as const;
+export type PeriodId = keyof typeof PERIODS;
+export const PERIOD_IDS = Object.keys(PERIODS) as PeriodId[];
+
+export const RELATIONS = {
+  vitima: 'Fui a vítima',
+  testemunha: 'Presenciei',
+  terceiro: 'Soube por terceiros',
+} as const;
+export type RelationId = keyof typeof RELATIONS;
+export const RELATION_IDS = Object.keys(RELATIONS) as RelationId[];

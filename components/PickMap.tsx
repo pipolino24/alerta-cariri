@@ -1,0 +1,98 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import {
+  AttributionControl,
+  Map as MLMap,
+  Marker,
+  NavigationControl,
+  setWorkerUrl,
+  type MapMouseEvent,
+} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
+
+// ponytail: o Turbopack não resolve a URL do module worker do MapLibre; servimos a cópia de public/maplibre (postinstall).
+setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
+
+type Point = { lng: number; lat: number };
+
+export default function PickMap({
+  center,
+  zoom = 13,
+  point = null,
+  active = true,
+  onPick,
+}: {
+  center: [number, number];
+  zoom?: number;
+  point?: Point | null;
+  active?: boolean;
+  onPick: (p: Point) => void;
+}) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MLMap | null>(null);
+  const marker = useRef<Marker | null>(null);
+  const cb = useRef(onPick);
+
+  useEffect(() => {
+    cb.current = onPick;
+  }, [onPick]);
+
+  useEffect(() => {
+    const m = new MLMap({
+      container: el.current!,
+      style: MAP_STYLE,
+      center,
+      zoom,
+      minZoom: 10,
+      maxBounds: CARIRI_BOUNDS,
+      cooperativeGestures: true,
+      locale: MAP_LOCALE,
+      attributionControl: false,
+    });
+    m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+    m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    m.on('click', (e: MapMouseEvent) => cb.current({ lng: e.lngLat.lng, lat: e.lngLat.lat }));
+    m.getCanvas().style.cursor = 'crosshair';
+    map.current = m;
+    return () => {
+      m.remove();
+      map.current = null;
+      marker.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // O ponto é controlado pelo formulário (clique, localização ou CEP); o marcador só reflete e permite arrastar.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!point) {
+      marker.current?.remove();
+      marker.current = null;
+      return;
+    }
+    if (!marker.current) {
+      marker.current = new Marker({ color: '#FF5A3D', draggable: true }).setLngLat(point).addTo(m);
+      marker.current.on('dragend', () => {
+        const ll = marker.current!.getLngLat();
+        cb.current({ lng: ll.lng, lat: ll.lat });
+      });
+    } else {
+      marker.current.setLngLat(point);
+    }
+  }, [point]);
+
+  // Troca de cidade, bairro, CEP ou localização: recentra.
+  useEffect(() => {
+    map.current?.easeTo({ center, zoom, duration: 600 });
+  }, [center, zoom]);
+
+  // Ao voltar para a etapa do mapa, o contêiner pode ter mudado de tamanho.
+  useEffect(() => {
+    if (active) map.current?.resize();
+  }, [active]);
+
+  return <div ref={el} className="h-72 w-full md:h-80" role="application" aria-label="Mapa para marcar o local aproximado" />;
+}
