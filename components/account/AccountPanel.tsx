@@ -18,7 +18,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   retido: { label: 'Em revisão', tone: 'text-amber' },
   removido: { label: 'Removido', tone: 'text-accent' },
 };
-const fmt = (s: string) => new Date(s.includes('T') ? s : s + 'T00:00:00').toLocaleDateString('pt-BR');
+// aceita "2026-10-29" e também "2026-10-29 14:32:11+00": só o dia interessa aqui
+const fmt = (s: string) => new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR');
 
 export default function AccountPanel({ data }: { data: AccountData }) {
   const router = useRouter();

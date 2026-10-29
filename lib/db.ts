@@ -23,6 +23,9 @@ const supabase = /supabase\.(co|com)/.test(url);
 // Pool pequeno por instância: no modo transação cada consulta pega e devolve a conexão,
 // então não adianta segurar várias. O pooler cuida de atender muita gente ao mesmo tempo.
 // prepare: false é exigência do modo transação.
+// Uma consulta por vez por conexão: o pooler em modo transação embaralha consultas
+// enviadas em paralelo na mesma conexão e a conexão trava. Não use Promise.all com sql.
+// O teto de tempo é o statement_timeout do banco (2min), visível em `npm run db:check`.
 export const sql = postgres(url, {
   max: supabase ? 2 : 5,
   ssl: supabase ? 'require' : undefined,
