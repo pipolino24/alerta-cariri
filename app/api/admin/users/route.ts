@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const like = `%${text}%`;
   const [{ total }] = await sql`select count(*)::int as total from profiles p where ${text} = '' or p.email ilike ${like} or p.name ilike ${like} or p.phone ilike ${like}`;
   const rows = await sql`
-    select p.user_id, p.email, p.name, p.birth_date::text, p.phone, p.created_at::text,
+    select p.user_id, p.email, p.name, p.birth_date::text, p.phone, p.created_at,
            (select count(*)::int from reports r where r.user_id = p.user_id) as reports,
            exists (select 1 from admins a where a.user_id = p.user_id) as is_admin
     from profiles p

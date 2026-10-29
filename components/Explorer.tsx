@@ -8,7 +8,7 @@ import type { Mode, ReportFC } from './MapView';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
-  loading: () => <div className="shimmer h-full w-full" aria-label="Carregando mapa" />,
+  loading: () => <div className="shimmer h-full w-full" role="status" aria-label="Carregando mapa" />,
 });
 
 const MIN_AGGREGATE = 5; // limiar mínimo para exibir agregados (mapa de calor)
@@ -233,7 +233,7 @@ export default function Explorer() {
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
               {shown ? animatedTotal : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
             </p>
-            <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'comunitários, aprovados pela moderação'}</p>
+            <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
           <p className="glass pointer-events-none absolute left-4 top-4 rounded-full px-3.5 py-1.5 text-xs font-semibold tabular-nums md:hidden">
             {shown ? animatedTotal : '—'} <span className="font-medium text-ink-muted">relatos · {days} dias</span>
@@ -253,7 +253,7 @@ export default function Explorer() {
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow">Termômetro · {CITY.label}</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
-          <p className="mt-4 text-ink-muted md:text-lg">Somente relatos aprovados pela moderação, no recorte escolhido no mapa.</p>
+          <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
         </div>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           <Stat delay={0} label="Relatos elegíveis" value={shown ? animatedTotal : '—'} note={`últimos ${days} dias`} />
@@ -273,9 +273,9 @@ export default function Explorer() {
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Como ler este mapa</h3>
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
-              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato comunitário aprovado pela moderação, não uma ocorrência policial.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Agrupamentos mostram quantos relatos há na área; o calor mostra volume, nunca gravidade.</li>
-              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km) e só com o mês.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km) e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Mais relatos em um bairro pode significar mais participação, não mais crime.</li>
             </ul>
           </div>

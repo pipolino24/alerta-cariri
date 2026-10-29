@@ -14,7 +14,7 @@ export default function Image() {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>Mapa colaborativo por um Cariri mais seguro.</div>
-          <div style={{ fontSize: 30, color: '#8A939C' }}>Relatos comunitários, revisados antes de publicar. Fase 1: Crato.</div>
+          <div style={{ fontSize: 30, color: '#8A939C' }}>Relatos comunitários, com checagem automática. Fase 1: Crato.</div>
         </div>
       </div>
     ),

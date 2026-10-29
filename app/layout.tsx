@@ -5,11 +5,14 @@ import Logo from '@/components/Logo';
 import HeaderNav from '@/components/HeaderNav';
 import AvisoFixo from '@/components/AvisoFixo';
 import { CITIES } from '@/lib/cities';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-montserrat' });
 
 export const metadata: Metadata = {
+  // sem isto o Next monta as URLs de compartilhamento a partir do host do pedido
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Alerta Cariri', template: '%s · Alerta Cariri' },
   description: 'Mapa colaborativo por um Cariri mais seguro. Relatos comunitários não são ocorrências policiais confirmadas.',
 };

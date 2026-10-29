@@ -59,6 +59,10 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // No computador a roda do mouse dá zoom direto, sem segurar Ctrl: o mapa ocupa a tela
+    // inteira e quem quiser descer tem o botão "Ver números". No celular o gesto cooperativo
+    // continua: sem ele, um dedo no mapa prenderia a rolagem da página.
+    const mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const m = new MLMap({
       container: el.current!,
       style: MAP_STYLE,
@@ -66,7 +70,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
       zoom: reduceMotion ? 13 : 11.6,
       minZoom: 10,
       maxBounds: CARIRI_BOUNDS,
-      cooperativeGestures: true,
+      cooperativeGestures: !mouse,
       locale: MAP_LOCALE,
       attributionControl: false,
     });
@@ -148,6 +152,15 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           'circle-stroke-width': 1.5,
         },
       });
+      // Alvo de toque: o ponto desenhado tem 4px de raio, pequeno demais para o dedo.
+      // Esta camada é invisível e existe só para receber o toque com folga.
+      m.addLayer({
+        id: 'pontos-toque',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['!', ['has', 'point_count']],
+        paint: { 'circle-color': '#000', 'circle-opacity': 0, 'circle-radius': 18 },
+      });
 
       m.on('click', 'clusters', (e: MapLayerMouseEvent) => {
         const f = m.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
@@ -157,7 +170,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           .getClusterExpansionZoom(f.properties.cluster_id)
           .then((zoom: number) => (reduceMotion ? m.jumpTo({ center, zoom }) : m.easeTo({ center, zoom })));
       });
-      m.on('click', 'pontos', (e: MapLayerMouseEvent) => {
+      m.on('click', 'pontos-toque', (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
         if (!f) return;
         const p = f.properties as Record<string, string | null>;
@@ -201,17 +214,21 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
                 method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details'), device: coletarDoNavegador() }),
               }).catch(() => null);
+              // role="status" para o leitor de tela anunciar o resultado: o botão que
+              // tinha o foco some com o setHTML e, sem isso, nada é dito sobre o envio.
               pop.setHTML(
                 r?.ok
-                  ? `<p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p>`
-                  : `<p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p>`,
+                  ? `<div role="status"><p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
+                  : `<div role="status"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
               );
+              // devolve o foco para dentro do popup, que foi reescrito por baixo da pessoa
+              (pop.getElement()?.querySelector('[role="status"]') as HTMLElement | null)?.focus?.();
             });
           }
           if (t.classList.contains('popup-cancel')) pop.setHTML(detail);
         });
       });
-      for (const layer of ['clusters', 'pontos']) {
+      for (const layer of ['clusters', 'pontos-toque']) {
         m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }

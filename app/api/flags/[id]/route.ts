@@ -4,6 +4,7 @@ import { sql } from '@/lib/db';
 import { FLAG_REASON_IDS } from '@/lib/flags';
 import { clientSignals, montarDispositivo } from '@/lib/device';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
+import { ehUuid } from '@/lib/uuid';
 
 const AUTO_HIDE_AFTER = 3; // denúncias abertas que tiram o relato do ar até um admin olhar
 
@@ -16,7 +17,7 @@ const input = z.object({
 // Denúncia pública de um relato publicado (botão "Reportar" no popup do mapa).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Relato inválido' }, { status: 400 });
+  if (!ehUuid(id)) return NextResponse.json({ error: 'Relato inválido' }, { status: 400 });
   const ip = clientIp(req);
   if (limited(`flag:${ip}`, 10, 60 * 60 * 1000)) return NextResponse.json({ error: 'Muitas denúncias em pouco tempo.' }, { status: 429 });
   const parsed = input.safeParse(await req.json().catch(() => null));

@@ -12,7 +12,7 @@ export default function Page() {
         <p className="eyebrow">Acompanhamento</p>
         <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Consultar protocolo.</h1>
         <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-muted">
-          Digite o protocolo que você recebeu ao enviar o relato para ver se ele está em revisão, aprovado ou não publicado.
+          Digite o protocolo que você recebeu ao enviar o relato para ver se ele está publicado, em revisão ou fora do ar.
         </p>
         <Suspense fallback={<div className="shimmer mt-10 h-12 rounded-2xl" />}>
           <ProtocolLookup />

@@ -4,10 +4,16 @@ const buckets = new Map<string, number[]>();
 export function limited(key: string, max: number, windowMs: number) {
   const now = Date.now();
   const recent = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (buckets.size > 5000) for (const [k, v] of buckets) if (now - v[v.length - 1] > windowMs) buckets.delete(k);
+  // A tentativa recusada NÃO entra na contagem: senão quem apertou "Enviar" de novo
+  // depois do 429 renovava a janela e ficava trancado muito além da hora prometida.
+  if (recent.length >= max) {
+    buckets.set(key, recent);
+    return true;
+  }
   recent.push(now);
   buckets.set(key, recent);
-  if (buckets.size > 5000) for (const [k, v] of buckets) if (now - v[v.length - 1] > windowMs) buckets.delete(k);
-  return recent.length > max;
+  return false;
 }
 
 export const clientIp = (req: Request) => req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'local';

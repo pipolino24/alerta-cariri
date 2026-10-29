@@ -95,7 +95,10 @@ select
   case when sensitive then date_trunc('month', occurred_on)::date else occurred_on end as occurred_on,
   case when sensitive then null else period end as period,
   round(lat::numeric, case when sensitive then 2 else 3 end)::double precision as lat,
-  round(lng::numeric, case when sensitive then 2 else 3 end)::double precision as lng
+  round(lng::numeric, case when sensitive then 2 else 3 end)::double precision as lng,
+  -- no fim da lista de propósito: "create or replace view" só aceita coluna nova no fim.
+  -- A API usa isto para comparar a janela de datas com o mês nos casos sensíveis.
+  sensitive
 from (
   select r.*, (r.category = 'sexual' or r.subtype in ('Feminicídio', 'Violência doméstica')) as sensitive
   from reports r

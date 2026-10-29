@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 
   const [{ total }] = await sql`select count(*)::int as total from report_flags where resolved_at is null`;
   const itens = await sql`
-    select f.id, f.reason, f.details, f.created_at::text, f.device as flag_device, f.ip as flag_ip,
+    select f.id, f.reason, f.details, f.created_at, f.device as flag_device, f.ip as flag_ip,
            r.id as report_id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status,
            r.description, r.public_summary, r.occurred_on::text, r.ip, r.device, p.email as author_email,
            (select count(distinct x.ip_hash)::int from report_flags x where x.report_id = r.id and x.resolved_at is null) as open_flags

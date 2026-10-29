@@ -36,7 +36,6 @@ function validityMessage(el: FieldEl) {
   if (v.tooShort) return `Escreva pelo menos ${(el as HTMLTextAreaElement).minLength} caracteres.`;
   if (v.tooLong) return `No máximo ${(el as HTMLTextAreaElement).maxLength} caracteres.`;
   if (v.customError) return el.validationMessage;
-  if (v.patternMismatch) return 'CEP incompleto. Use os 8 números.';
   if (v.rangeUnderflow || v.rangeOverflow) return 'Data fora do intervalo aceito.';
   return 'Valor inválido.';
 }
@@ -71,6 +70,7 @@ export default function ReportForm() {
   const [geo, setGeo] = useState<GeoState>({ kind: 'idle' });
   const [cep, setCep] = useState('');
   const [cepSt, setCepSt] = useState<CepState>({ kind: 'idle' });
+  const buscaCep = useRef(0); // número de ordem da busca de CEP; só a última vale
   const sessionUser = useSessionUser();
   const [cat, setCat] = useState<CategoryId>('patrimonio');
   const [subtype, setSubtype] = useState('');
@@ -113,12 +113,18 @@ export default function ReportForm() {
   }
 
   // CEP: endereço pela BrasilAPI, coordenada da rua pelo OpenStreetMap (ver app/api/geocode).
+  // A busca dispara a cada CEP completo digitado. Sem o número de ordem abaixo, a resposta
+  // de um CEP corrigido podia chegar ANTES da do CEP errado, e o formulário ficava com o
+  // bairro e o ponto do CEP velho — gravando o relato no lugar errado, sem aviso nenhum.
   async function lookupCep(value = cep) {
     const digits = value.replace(/\D/g, '');
     if (digits.length !== 8) return setCepSt({ kind: 'error', msg: 'Digite os 8 números do CEP.' });
+    const vez = ++buscaCep.current;
+    const atual = () => vez === buscaCep.current;
     setCepSt({ kind: 'loading' });
     const r = await fetch(`/api/geocode?cep=${digits}`).catch(() => null);
     const j = await r?.json().catch(() => null);
+    if (!atual()) return;
     if (!r?.ok) return setCepSt({ kind: 'error', msg: j?.error ?? 'Não foi possível consultar o CEP agora.' });
     const g = j as Geocode;
     if (!g.cityId) return setCepSt({ kind: 'error', msg: `Este CEP é de ${g.city}/${g.state}, fora da área coberta.` });
@@ -128,9 +134,11 @@ export default function ReportForm() {
     if (b) setBairro(b.name);
     else if (g.neighborhood) { setBairro(BAIRRO_OUTRO); setOtherName(g.neighborhood); }
     clearErr('bairro');
+    // Marca o ponto sempre que vier coordenada, não só na precisão de rua: o ponto é
+    // obrigatório para continuar, e antes quem recebia precisão de bairro ficava preso
+    // no passo 1 sem outro jeito de marcar além de clicar no mapa.
     if (g.lng != null && g.lat != null) {
-      if (g.precision === 'rua') placePoint({ lng: g.lng, lat: g.lat }, 16);
-      else setView({ center: [g.lng, g.lat], zoom: g.precision === 'bairro' ? 15 : 13 });
+      placePoint({ lng: g.lng, lat: g.lat }, g.precision === 'rua' ? 16 : g.precision === 'bairro' ? 15 : 13);
     }
     setCepSt({ kind: 'ok', g });
   }
@@ -267,7 +275,6 @@ export default function ReportForm() {
               id="cep"
               name="cep"
               required
-              pattern="\\d{5}-?\\d{3}"
               maxLength={9}
               inputMode="numeric"
               autoComplete="postal-code"
@@ -279,7 +286,7 @@ export default function ReportForm() {
                 if (v.replace(/\D/g, '').length === 8) lookupCep(v);
               }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); lookupCep(); } }}
-              placeholder="63100-000"
+              placeholder="63105-000"
               className="field !mt-0 w-44"
               {...a11y('cep', 'cep-dica')}
             />
@@ -357,14 +364,14 @@ export default function ReportForm() {
               {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
             </select>
           </Field>
-          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A revisão pode reclassificar.` : 'Classificação preliminar; a revisão jurídica pode reclassificar.'}>
+          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : 'Classificação preliminar; a administração pode reclassificar.'}>
             <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => setSubtype(e.target.value)} {...a11y('subtype', 'subtype-dica')}>
               <option value="" disabled>Selecione</option>
               {CATEGORIES[cat].subtypes.map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
             </select>
           </Field>
         </div>
-        <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas serão removidos na moderação.">
+        <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.">
           <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." {...a11y('description', 'description-dica')} />
         </Field>
       </div>
@@ -406,7 +413,11 @@ export default function ReportForm() {
         </fieldset>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-muted">
-          <input type="checkbox" name="consent" required className="mt-1 size-4 rounded accent-accent" />
+          <input
+            type="checkbox" name="consent" required className="mt-1 size-4 rounded accent-accent"
+            aria-invalid={errors.consent ? true : undefined}
+            aria-describedby={errors.consent ? 'consent-erro' : undefined}
+          />
           <span>
             Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode
             ser removido pela administração, que não devo incluir dados que identifiquem pessoas, e que o site registra meu
@@ -415,7 +426,7 @@ export default function ReportForm() {
             <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
           </span>
         </label>
-        {errors.consent && <p role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}
+        {errors.consent && <p id="consent-erro" role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}
       </div>
 
       {errors.form && <p role="alert" className="mt-6 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm">{errors.form}</p>}
@@ -426,7 +437,7 @@ export default function ReportForm() {
           <button key="next" type="button" onClick={next} className="btn-primary">Continuar</button>
         ) : (
           <button key="submit" type="submit" disabled={st.kind === 'sending'} className="btn-primary disabled:opacity-60">
-            {st.kind === 'sending' ? 'Enviando…' : 'Enviar para revisão'}
+            {st.kind === 'sending' ? 'Enviando…' : 'Enviar relato'}
           </button>
         )}
       </div>

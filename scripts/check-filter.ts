@@ -59,6 +59,23 @@ hold('Dois caras agrediram um rapaz. Vou matar quem fez isso quando encontrar.')
 hold('Roubaram minha moto e se eu pegar ele vai se ver comigo na rua.');
 hold('ROUBARAM MINHA MOTO NA FRENTE DE CASA E NINGUÉM FEZ NADA, ABSURDO TOTAL!!!');
 
+// Pontos de referência: é assim que se diz onde o crime foi, não pode reter o relato
+ok('Assalto na frente do Banco do Brasil, levaram a bolsa da vitima.');
+ok('Furto de celular dentro da Casa Loterica no centro da cidade.');
+ok('Arrombaram o Supermercado Pague Menos durante a madrugada toda.');
+ok('Tiros ouvidos perto da Padaria Pao Dourado na madrugada de ontem.');
+ok('Assalto na Agencia dos Correios, dois homens armados levaram tudo.');
+ok('Roubo de moto no estacionamento do Gremio Recreativo da cidade.');
+ok('Furto de fios na Lagoa Seca, perto do poste da esquina da rua.');
+
+// Verbos comuns que já foram confundidos com palavrão
+ok('A bola rola solta e a molecada joga na rua, ja houve dois acidentes.');
+ok('O cachorro do vizinho pica a mangueira e a agua vaza na rua inteira.');
+
+// Mas "casa da Fulana" continua identificando uma pessoa
+block('Me roubaram perto da casa da Maria Fernanda Souza na esquina.', 'nome');
+block('Foi no bar do Joao Pereira que comecou a confusao toda ontem.', 'nome');
+
 // Saneamento do texto público
 const s = filterText('Assalto na avenida, o ladrão fugiu. Protocolo 123456789 na delegacia.');
 assert.ok(s.sanitized.includes('•••••••••'), 'sanitiza sequências longas de dígitos');

@@ -27,8 +27,11 @@ type Lista<T> = { itens: T[]; total: number; carregando: boolean };
 const PAGINA = 20;
 const STATUS: Record<string, string> = { publicado: 'Publicado', retido: 'Retido', removido: 'Removido' };
 const vazio = <T,>(): Lista<T> => ({ itens: [], total: 0, carregando: false });
-// aceita "2026-10-29" e também "2026-10-29 14:32:11+00": só o dia interessa aqui
+// fmt: data pura vinda do banco ("2026-10-29"), lida como dia local, sem fuso no meio.
 const fmt = (s?: string | null) => (s ? new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
+// fmtDia/fmtHora: carimbo de tempo em ISO; converte para o horário de quem está lendo.
+// Usar fmt aqui mostrava o dia seguinte em tudo que foi enviado depois das 21h.
+const fmtDia = (s?: string | null) => (s ? new Date(s).toLocaleDateString('pt-BR') : '—');
 const fmtHora = (s?: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 const ROTULOS: Record<string, string> = {
@@ -116,12 +119,15 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
 }
 
 function Cartao({
-  r, selecionado, onSelecionar, children, editando, setEditando, aoMudar,
+  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar,
 }: {
-  r: Report; selecionado?: boolean; onSelecionar?: (id: string) => void; children?: React.ReactNode;
+  // chave: identidade do CARTÃO. Na aba Denúncias o mesmo relato aparece uma vez por
+  // denúncia, e usar r.id abria o formulário de edição em todos os cartões ao mesmo tempo.
+  r: Report; chave?: string; selecionado?: boolean; onSelecionar?: (id: string) => void; children?: React.ReactNode;
   editando: string | null; setEditando: (v: string | null) => void; aoMudar: () => void;
 }) {
   const cor = CATEGORIES[r.category]?.color ?? '#8A939C';
+  const eu = chave ?? r.id;
   return (
     <li className="card p-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -150,11 +156,11 @@ function Cartao({
       <Dispositivo dados={r.device} titulo="Aparelho de quem relatou" />
       <div className="mt-4 flex flex-wrap gap-2">
         {children}
-        <button type="button" onClick={() => setEditando(editando === r.id ? null : r.id)} className="btn-secondary !px-3 !py-1.5 text-xs">
-          {editando === r.id ? 'Fechar edição' : 'Editar / censurar'}
+        <button type="button" onClick={() => setEditando(editando === eu ? null : eu)} className="btn-secondary !px-3 !py-1.5 text-xs">
+          {editando === eu ? 'Fechar edição' : 'Editar / censurar'}
         </button>
       </div>
-      {editando === r.id && <EditForm r={r} onDone={() => { setEditando(null); aoMudar(); }} />}
+      {editando === eu && <EditForm r={r} onDone={() => { setEditando(null); aoMudar(); }} />}
     </li>
   );
 }
@@ -374,7 +380,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
       <div role="tablist" className="mt-8 flex flex-wrap gap-1 rounded-2xl bg-white/7 p-1 text-xs font-semibold">
         {abas.map((t) => (
-          <button key={t.id} role="tab" aria-selected={aba === t.id} onClick={() => setAba(t.id)}
+          <button key={t.id} role="tab" id={`aba-${t.id}`} aria-controls={`painel-${t.id}`} aria-selected={aba === t.id} onClick={() => setAba(t.id)}
             className={`rounded-xl px-4 py-2 transition-colors ${aba === t.id ? 'bg-white/14 text-ink' : 'text-ink-muted hover:text-ink'}`}>
             {t.label}{t.n ? ` · ${t.n}` : ''}
           </button>
@@ -383,7 +389,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       {msg && <p role="alert" className="mt-4 text-sm text-accent">{msg}</p>}
 
       {aba === 'visao' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" tabIndex={-1} className="mt-6">
           {!visao ? <div className="shimmer h-40 rounded-2xl" /> : (
             <>
               <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -423,13 +429,13 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'denuncias' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-denuncias" aria-labelledby="aba-denuncias" tabIndex={-1} className="mt-6">
           <p className="text-sm text-ink-muted">Alguém viu o relato no mapa e reportou. Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.</p>
           {flags.itens.length === 0 && !flags.carregando ? <p className="mt-4 text-sm text-ink-muted">Nenhuma denúncia pendente.</p> : (
             <>
               <ul className="mt-4 space-y-3">
                 {flags.itens.map((f) => (
-                  <Cartao key={f.id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
+                  <Cartao key={f.id} chave={f.id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
                     <p className="w-full text-xs text-accent">
                       Denúncia: {FLAG_REASONS[f.reason as keyof typeof FLAG_REASONS] ?? f.reason}{f.details ? ` — "${f.details}"` : ''}
                       {f.flag_ip ? ` · IP do denunciante ${f.flag_ip}` : ''}
@@ -447,7 +453,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'retidos' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-retidos" aria-labelledby="aba-retidos" tabIndex={-1} className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">A checagem automática encontrou algo em dúvida. Publique, edite ou tire do ar.</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -480,7 +486,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'relatos' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-relatos" aria-labelledby="aba-relatos" tabIndex={-1} className="mt-6">
           <form onSubmit={(e) => { e.preventDefault(); carregarRelatos(false); }} className="flex flex-wrap gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Texto, protocolo, bairro, e-mail do autor ou IP" className="field !mt-0 min-w-[220px] flex-1" />
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="pill-select">
@@ -516,7 +522,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'pessoas' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-pessoas" aria-labelledby="aba-pessoas" tabIndex={-1} className="mt-6">
           <form onSubmit={(e) => { e.preventDefault(); carregarPessoas(false); }} className="flex flex-wrap gap-2">
             <input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="E-mail, nome ou telefone" className="field !mt-0 min-w-[220px] flex-1" />
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
@@ -531,7 +537,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                         {p.name || '(sem nome)'} <span className="text-ink-muted">· {p.email}</span>
                         {p.is_admin && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">admin</span>}
                       </p>
-                      <p className="text-xs text-ink-muted">Nascimento {fmt(p.birth_date)} · telefone {p.phone || '—'} · cadastro em {fmt(p.created_at)} · {p.reports} relato(s)</p>
+                      <p className="text-xs text-ink-muted">Nascimento {fmt(p.birth_date)} · telefone {p.phone || '—'} · cadastro em {fmtDia(p.created_at)} · {p.reports} relato(s)</p>
                     </div>
                     <button type="button" onClick={() => { setAba('relatos'); setUsuario(p.user_id); setQ(''); setStatus(''); setCategoria(''); carregarRelatos(false, { user: p.user_id }); }}
                       className="btn-secondary !px-3 !py-1.5 text-xs">Ver relatos</button>
@@ -545,7 +551,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'privacidade' && (
-        <section className="mt-6">
+        <section role="tabpanel" id="painel-privacidade" aria-labelledby="aba-privacidade" tabIndex={-1} className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">
               Pedidos feitos no formulário da página de privacidade. Acesso e portabilidade têm prazo de 15 dias pela LGPD.

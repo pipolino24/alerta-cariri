@@ -41,8 +41,17 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
   const box = useRef<HTMLDivElement>(null);
   const labelId = useId();
 
+  // O onChange abaixo também avisa data inválida mandando ''. Sem esta marca, o efeito
+  // tratava isso como "limparam o campo por fora" e APAGAVA o que a pessoa estava
+  // digitando ao corrigir a data — ela via o texto sumir e recebia "Preencha este campo".
+  const mudancaDaqui = useRef(false);
+
   // Mantém o texto em sincronia quando o valor muda por fora (ex.: limpar formulário).
   useEffect(() => {
+    if (mudancaDaqui.current) {
+      mudancaDaqui.current = false;
+      return;
+    }
     const t = isoToText(value);
     const el = input.current;
     if (el && el.value !== t && (value === '' || textToIso(el.value) !== value)) {
@@ -57,6 +66,7 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
   function validate(t: string) {
     const el = input.current;
     if (!el) return;
+    mudancaDaqui.current = true;
     if (!t) { el.setCustomValidity(''); onChange(''); return; }
     const iso = textToIso(t);
     if (!iso) { el.setCustomValidity('Data inválida. Use dd/mm/aaaa.'); onChange(''); return; }

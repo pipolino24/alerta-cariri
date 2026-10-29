@@ -14,7 +14,7 @@ export async function GET(req: Request) {
 
   const [{ total }] = await sql`select count(*)::int as total from privacy_requests ${onde}`;
   const itens = await sql`
-    select id, kind, email, protocol, message, ip, created_at::text, answered_at::text, answer_note
+    select id, kind, email, protocol, message, ip, created_at, answered_at, answer_note
     from privacy_requests ${onde}
     order by created_at desc
     limit ${limit} offset ${offset}`;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSessionUser } from './useSessionUser';
@@ -16,12 +16,24 @@ export default function HeaderNav() {
   const path = usePathname();
   const user = useSessionUser();
   const [open, setOpen] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
   const onReport = path === '/relatar';
+
+  // Esc e toque fora fecham o menu. Sem isso ele fica aberto cobrindo a página
+  // até a pessoa achar o botão de novo.
+  useEffect(() => {
+    if (!open) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('keydown', tecla);
+    document.addEventListener('pointerdown', fora);
+    return () => { document.removeEventListener('keydown', tecla); document.removeEventListener('pointerdown', fora); };
+  }, [open]);
   const cls = (match?: string) =>
     `transition-colors hover:text-ink ${match && path === match ? 'text-ink' : 'text-ink-muted'}`;
 
   return (
-    <>
+    <div ref={caixa} className="contents">
       <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium md:flex">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={cls(l.match)} aria-current={l.match && path === l.match ? 'page' : undefined}>
@@ -65,6 +77,6 @@ export default function HeaderNav() {
           </Link>
         </nav>
       )}
-    </>
+    </div>
   );
 }

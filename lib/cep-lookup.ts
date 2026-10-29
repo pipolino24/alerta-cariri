@@ -6,7 +6,27 @@ import { norm, type Geocode } from './geocode';
 // A BrasilAPI só devolve o centro da cidade, por isso a rua vem do Nominatim.
 // ponytail: cache em memória por processo; trocar por tabela/KV quando houver mais de uma instância.
 // Guarda também os CEPs inexistentes: sem isso, repetir um CEP inválido bate na API externa toda vez.
-const cache = new Map<string, Geocode | CepError>();
+// Guarda por tempo limitado: um resultado SEM coordenada (Nominatim fora do ar na hora)
+// não pode ficar preso para sempre, senão aquele CEP nunca mais marca o ponto na rua.
+const cache = new Map<string, { em: number; valor: Geocode | CepError }>();
+const CACHE_OK = 24 * 60 * 60 * 1000; // endereço com coordenada: um dia
+const CACHE_PARCIAL = 10 * 60 * 1000; // sem coordenada ou com erro: dez minutos
+
+function doCache(cep: string) {
+  const g = cache.get(cep);
+  if (!g) return null;
+  const prazo = !isCepError(g.valor) && g.valor.precision === 'rua' ? CACHE_OK : CACHE_PARCIAL;
+  if (Date.now() - g.em > prazo) {
+    cache.delete(cep);
+    return null;
+  }
+  return g.valor;
+}
+const guardar = <T extends Geocode | CepError>(cep: string, valor: T) => {
+  if (cache.size > 2000) cache.clear();
+  cache.set(cep, { em: Date.now(), valor });
+  return valor;
+};
 const UA = 'AlertaCariri/0.1 (projeto de extensao universitaria; contato no README do repositorio)';
 
 // O Nominatim permite no máximo uma consulta por segundo por aplicação.
@@ -37,15 +57,16 @@ type BrasilApiCep = {
 export async function lookupCep(raw: string): Promise<Geocode | CepError> {
   const cep = raw.replace(/\D/g, '');
   if (!/^\d{8}$/.test(cep)) return { error: 'CEP inválido. Use os 8 números.', status: 400 };
-  const hit = cache.get(cep);
+  const hit = doCache(cep);
   if (hit) return hit;
 
   const r = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, { signal: AbortSignal.timeout(6000) }).catch(() => null);
   if (!r) return { error: 'Serviço de CEP indisponível agora.', status: 502 };
   if (r.status === 404) {
-    const miss: CepError = { error: 'CEP não encontrado.', status: 404 };
-    cache.set(cep, miss);
-    return miss;
+    // O CEP geral da cidade (63100-000) não existe na base: quem digita ele
+    // trava aqui sem entender por quê. A mensagem precisa dizer o que fazer.
+    const miss: CepError = { error: 'CEP não encontrado. Use o CEP da rua onde aconteceu, não o CEP geral da cidade.', status: 404 };
+    return guardar(cep, miss);
   }
   if (!r.ok) return { error: 'Serviço de CEP indisponível agora.', status: 502 };
   const d = (await r.json()) as BrasilApiCep;
@@ -93,6 +114,5 @@ export async function lookupCep(raw: string): Promise<Geocode | CepError> {
   }
 
   const out: Geocode = { cep, street: d.street ?? '', neighborhood: d.neighborhood ?? '', city, state: d.state ?? '', cityId, lng, lat, precision };
-  cache.set(cep, out);
-  return out;
+  return guardar(cep, out);
 }

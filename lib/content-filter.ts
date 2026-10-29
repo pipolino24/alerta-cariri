@@ -32,16 +32,29 @@ valdenor valdete vicente wilson zilda zuleide`.split(/\s+/),
 const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'conceicao', 'fatima', 'graca', 'luz', 'neves']);
 
 // Contexto de lugar: nome após estas palavras é rua/escola/igreja, não pessoa.
-const PLACE_BEFORE = /(?:\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|praca|praça|alameda|rodovia|bairro|sitio|sítio|distrito|escola|colegio|colégio|creche|igreja|capela|hospital|posto|upa|clinica|clínica|loja|mercado|mercadinho|bar|lanchonete|farmacia|farmácia|academia|quadra|estadio|estádio|ginasio|ginásio|parque|conjunto|vila|residencial|condominio|condomínio|edificio|edifício|galeria|shopping|terminal|rodoviaria|rodoviária|sao|são|santa|santo|nossa senhora|padre|frei|dom)\s+(?:d[aeo]s?\s+)?)$/i;
+// Palavra que indica lugar, comércio ou patente: desarma a suspeita de nome de pessoa.
+// Sem a lista cheia, "Banco do Brasil" e "Padaria Pao Dourado" retinham o relato,
+// e citar um ponto de referência é justamente como se diz onde o crime foi.
 const PLACE_WORDS = new Set(
-  'rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador doutor coronel capitao presidente governador prefeito deputado'.split(
-    ' ',
-  ),
+  ('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador doutor coronel capitao presidente governador prefeito deputado '
+    + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
+);
+// "casa da Maria", "bar do Ze", "sitio do Antonio" apontam uma PESSOA, não um lugar:
+// essas palavras valem como nome de estabelecimento ("Casa Loterica"), mas não podem
+// desarmar a checagem quando vêm antes do nome.
+const PLACE_BEFORE_SKIP = new Set(
+  'casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja'.split(' '),
+);
+// Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
+const PLACE_BEFORE = new RegExp(
+  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.|tv\\.|nossa senhora)\\s+(?:d[aeo]s?\\s+)?)$`,
+  'i',
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
 const isPlaceWord = (w: string) => PLACE_WORDS.has(norm(w));
 const isPlaceName = (name: string) => PLACES.has(norm(name));
-const placeContext = (text: string, index: number) => PLACE_BEFORE.test(text.slice(Math.max(0, index - 40), index));
+// normaliza antes de comparar: a lista de lugares é toda sem acento
+const placeContext = (text: string, index: number) => PLACE_BEFORE.test(norm(text.slice(Math.max(0, index - 40), index)));
 
 // Tratamentos ("seu João") e apelidos ("vulgo Galego"), com ou sem maiúscula.
 const HONORIFIC =
@@ -51,7 +64,9 @@ const NICKNAME = /\b(?:vulgo|apelidad[oa]\s+de|conhecid[oa]\s+como|de\s+nome|cha
 const PERSONAL_MARKER = /\b(?:o|a|os|as|do|da|dos|das|no|na|pelo|pela|ao|aos|com|pro|pra|para|de)\s+([A-Za-zÀ-ÿ]{3,})\b/gi;
 
 // Palavrões. Os curtos/ambíguos só valem na forma exata; os longos aceitam ofuscação.
-const EXACT_PROFANITY = ['cu', 'cuzao', 'pica', 'rola', 'bosta', 'merda', 'fdp', 'fdps', 'foda', 'fode'];
+// 'pica' e 'rola' saíram: são verbos comuns ("a bola rola na rua", "rola tráfico ali")
+// e recusavam relatos legítimos com uma mensagem que ninguém entenderia.
+const EXACT_PROFANITY = ['cu', 'cuzao', 'bosta', 'merda', 'fdp', 'fdps', 'foda', 'fode'];
 const FUZZY_PROFANITY = [
   'porra', 'caralho', 'cacete', 'puta', 'puto', 'putaria', 'foder', 'fodido', 'fodida', 'fudido', 'fudida',
   'buceta', 'boceta', 'xoxota', 'piroca', 'vagabunda', 'vagabundo', 'arrombado', 'arrombada',

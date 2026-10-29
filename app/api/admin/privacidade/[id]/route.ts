@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
+import { ehUuid } from '@/lib/uuid';
 
 const input = z.object({ note: z.string().trim().max(1000).optional().default('') });
 
@@ -11,7 +12,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const auth = await requireAdmin();
   if ('response' in auth) return auth.response;
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
+  if (!ehUuid(id)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   const parsed = input.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: 'Anotação muito longa' }, { status: 400 });
 

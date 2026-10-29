@@ -16,7 +16,7 @@ async function Content() {
   await sql`insert into profiles ${sql({ user_id: user.id, email: user.email, name: user.name ?? null, birth_date: user.birthDate ?? null })}
     on conflict (user_id) do update set email = excluded.email`;
   const [profile] = await sql`select name, birth_date::text, phone from profiles where user_id = ${user.id}`;
-  const reports = await sql`select id, protocol, category, subtype, neighborhood, status, occurred_on::text, created_at::text
+  const reports = await sql`select id, protocol, category, subtype, neighborhood, status, occurred_on::text, created_at
     from reports where user_id = ${user.id} order by created_at desc limit 100`;
   const data: AccountData = {
     email: user.email,

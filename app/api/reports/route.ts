@@ -89,10 +89,16 @@ export async function GET(req: Request) {
   const subtype = q.get('subtype') || null;
   if (subtype && !ALL_SUBTYPES.includes(subtype)) return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 });
 
+  // Caso sensível tem a data publicada no dia 1º do mês, para proteger a vítima.
+  // Por isso a janela dele é comparada com o mês inteiro: senão um relato do dia 27
+  // (publicado como dia 1º) sumiria do recorte "últimos 7 dias".
   const rows = await sql`
     select id, category, subtype, neighborhood, public_summary, occurred_on::text, period, lat, lng
     from public_reports
-    where city = ${city} and occurred_on between ${from} and ${to} and category in ${sql(cats)}
+    where city = ${city} and category in ${sql(cats)}
+      and case when sensitive
+               then occurred_on between date_trunc('month', ${from}::date)::date and ${to}
+               else occurred_on between ${from} and ${to} end
       ${subtype ? sql`and subtype = ${subtype}` : sql``}
     order by occurred_on desc
     limit 5000`;

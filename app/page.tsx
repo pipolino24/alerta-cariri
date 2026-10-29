@@ -15,8 +15,8 @@ const STEPS = [
   },
   {
     n: '02',
-    title: 'Uma pessoa revisa',
-    text: 'A moderação confere abuso e conteúdo sensível, retira nomes, placas e detalhes que identifiquem alguém, e registra a decisão.',
+    title: 'A checagem automática roda',
+    text: 'Um filtro procura nome, telefone, CPF e ofensa no texto. O que é claro volta na hora para você corrigir; o que fica em dúvida espera um administrador.',
     icon: (
       <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" />
@@ -26,7 +26,7 @@ const STEPS = [
   {
     n: '03',
     title: 'O mapa mostra a área',
-    text: 'O relato aprovado entra no mapa com localização generalizada (~100 m). Casos sensíveis aparecem só por mês e por zona (~1 km).',
+    text: 'O relato entra no mapa com localização generalizada (~100 m); casos sensíveis, só por mês e por zona (~1 km). Qualquer pessoa pode reportar um relato que não devia estar ali.',
     icon: (
       <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
@@ -43,8 +43,8 @@ export default function Page() {
       <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow">Como funciona</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, com revisão humana.</h2>
-          <p className="mt-4 text-ink-muted md:text-lg">Nada é publicado automaticamente. Cada relato passa por uma pessoa antes de aparecer.</p>
+          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
+          <p className="mt-4 text-ink-muted md:text-lg">Um filtro automático barra dado pessoal e ofensa antes de publicar. O que fica em dúvida espera revisão.</p>
         </div>
         <ol className="mt-14 grid gap-5 md:grid-cols-3">
           {STEPS.map((s) => (
@@ -80,7 +80,7 @@ export default function Page() {
       <section className="mx-auto max-w-6xl px-5 pb-24">
         <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(70%_120%_at_50%_120%,rgba(255,90,61,0.35),rgba(26,34,41,0.6)_60%)] px-6 py-16 text-center md:py-24">
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">Viu ou viveu algo no {CITY.label}?</h2>
-          <p className="mx-auto mt-4 max-w-xl text-ink-muted md:text-lg">Leva dois minutos. Sem conta. Você recebe um protocolo e o relato passa por revisão antes de aparecer.</p>
+          <p className="mx-auto mt-4 max-w-xl text-ink-muted md:text-lg">Leva dois minutos. Sem conta. Você recebe um protocolo para acompanhar o relato.</p>
           <Link href="/relatar" className="btn-primary mt-9">Relatar agora</Link>
         </div>
       </section>

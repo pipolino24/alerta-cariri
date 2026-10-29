@@ -18,8 +18,10 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   retido: { label: 'Em revisão', tone: 'text-amber' },
   removido: { label: 'Removido', tone: 'text-accent' },
 };
-// aceita "2026-10-29" e também "2026-10-29 14:32:11+00": só o dia interessa aqui
+// fmt: data pura do banco ("2026-10-29"), lida como dia local.
 const fmt = (s: string) => new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR');
+// fmtDia: carimbo de tempo em ISO. Com fmt, relato enviado às 22h aparecia no dia seguinte.
+const fmtDia = (s: string) => new Date(s).toLocaleDateString('pt-BR');
 
 export default function AccountPanel({ data }: { data: AccountData }) {
   const router = useRouter();
@@ -70,7 +72,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CATEGORIES[r.category]?.color }} />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{r.subtype} <span className="text-ink-muted">· {r.neighborhood}</span></p>
-                  <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmt(r.created_at)} · {r.protocol}</p>
+                  <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · {r.protocol}</p>
                 </div>
                 <span className={`text-xs font-semibold ${STATUS[r.status]?.tone ?? ''}`}>{STATUS[r.status]?.label ?? r.status}</span>
                 <Link href={`/protocolo?p=${r.protocol}`} className="btn-secondary !px-3 !py-1.5 text-xs">Ver</Link>

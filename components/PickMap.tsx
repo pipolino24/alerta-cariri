@@ -94,5 +94,23 @@ export default function PickMap({
     if (active) map.current?.resize();
   }, [active]);
 
-  return <div ref={el} className="h-72 w-full md:h-80" role="application" aria-label="Mapa para marcar o local aproximado" />;
+  // Teclado: o mapa recebe foco e Enter marca o ponto no centro da visão.
+  // Sem isto, marcar o local só era possível com mouse ou toque — e o ponto é obrigatório.
+  return (
+    <div
+      ref={el}
+      tabIndex={0}
+      role="application"
+      aria-label="Mapa para marcar o local aproximado. Use as setas para mover e Enter para marcar o ponto no centro."
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const m = map.current;
+        if (!m) return;
+        e.preventDefault();
+        const c = m.getCenter();
+        cb.current({ lng: c.lng, lat: c.lat });
+      }}
+      className="h-72 w-full rounded-b-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-80"
+    />
+  );
 }
