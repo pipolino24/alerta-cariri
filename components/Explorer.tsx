@@ -143,6 +143,17 @@ export default function Explorer() {
   const effectiveMode: Mode = canHeat ? mode : 'pontos';
   const latest = shown?.features[0]?.properties.occurred_on;
   const allOn = cats.size === CATEGORY_IDS.length;
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  // o que está restringindo o mapa agora, para o selo no botão do celular
+  const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0);
+
+  // Esc fecha a folha de filtros do celular.
+  useEffect(() => {
+    if (!filtrosAbertos) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setFiltrosAbertos(false); };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [filtrosAbertos]);
 
   const toggle = (id: CategoryId) =>
     setCats((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -188,7 +199,9 @@ export default function Explorer() {
     <>
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
       <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col">
-        <div className="border-b border-white/5 bg-night px-5 py-3">
+        {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
+            em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
+        <div className="hidden border-b border-white/5 bg-night px-5 py-3 md:block">
           <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
             {periodSelect}
             {subtypeSelect}
@@ -221,6 +234,23 @@ export default function Explorer() {
           </div>
         </div>
 
+        {/* Celular: uma linha só. O resto mora na folha que abre de baixo. */}
+        <div className="flex items-center gap-2 border-b border-white/5 bg-night px-4 py-2.5 md:hidden">
+          <button
+            type="button"
+            onClick={() => setFiltrosAbertos(true)}
+            aria-haspopup="dialog"
+            className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-white/7 px-4 py-2 text-xs font-semibold"
+          >
+            <span className="truncate">Filtros · {days} dias</span>
+            {restricoes > 0 && (
+              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-night">{restricoes}</span>
+            )}
+            <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div className="w-[146px] shrink-0">{modeToggle}</div>
+        </div>
+
         <div className="relative min-h-0 flex-1 bg-surface">
           <div className="absolute inset-0">
             <MapView data={shown} mode={effectiveMode} />
@@ -246,6 +276,65 @@ export default function Explorer() {
 
           {err && <p role="alert" className="glass absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-4 py-2 text-sm">{err}</p>}
         </div>
+
+        {/* Folha de filtros do celular: as 7 categorias cabem todas de uma vez,
+            em vez de 2 visíveis num trilho que rolava para o lado sem avisar. */}
+        {filtrosAbertos && (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <button
+              type="button"
+              aria-label="Fechar filtros"
+              onClick={() => setFiltrosAbertos(false)}
+              className="absolute inset-0 bg-night/70 backdrop-blur-sm"
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtros do mapa"
+              className="rise absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-surface px-5 pb-8 pt-3"
+            >
+              <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-white/20" />
+              <div className="mt-5 flex items-center justify-between">
+                <h2 className="text-lg font-semibold tracking-[-0.01em]">Filtros</h2>
+                <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="text-xs font-medium text-amber">
+                  {allOn ? 'limpar categorias' : 'marcar todas'}
+                </button>
+              </div>
+
+              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Período</p>
+              <div className="mt-2">{periodSelect}</div>
+
+              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Tipo</p>
+              <div className="mt-2">{subtypeSelect}</div>
+
+              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Categorias</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {CATEGORY_IDS.map((id) => {
+                  const on = cats.has(id);
+                  const n = perCat.get(id) ?? 0;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggle(id)}
+                      className={`flex min-h-[44px] items-start gap-2 rounded-2xl border px-3 py-3 text-left text-xs font-medium leading-snug transition-colors ${on ? 'border-white/12 bg-white/10 text-ink' : 'border-white/8 text-ink-muted'}`}
+                    >
+                      {/* o rótulo quebra em duas linhas em vez de cortar: "Dignidade sexu…" não ajuda ninguém */}
+                      <span aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full" style={{ background: on ? CATEGORIES[id].color : '#3A444E' }} />
+                      <span className="min-w-0 flex-1">{CATEGORIES[id].label}</span>
+                      {on && !activeSubtype && <span className="shrink-0 tabular-nums text-ink-muted">{n}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button type="button" onClick={() => setFiltrosAbertos(false)} className="btn-primary mt-7 w-full">
+                Ver no mapa
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Números abaixo da dobra */}
