@@ -38,6 +38,18 @@ npm install   # o postinstall copia o worker do MapLibre para public/maplibre (T
 npm run dev
 ```
 
+## Publicação
+
+- Código: `https://github.com/pipolino24/alerta-cariri` (privado).
+- Hospedagem: Vercel, projeto `alerta-cariri`, conectado ao repositório — cada `git push` na `main` publica.
+- Variáveis na Vercel (production, preview e development): `DATABASE_URL`, `IP_SALT`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+Para reenviar as variáveis depois de mudar o `.env.local`:
+
+```bash
+node scripts/vercel-env.mjs
+```
+
 ## Banco no Supabase
 
 O schema (`db/schema.sql`) já está aplicado no projeto `azsjyutszaibhpkvhocz`, com a API REST fechada para `anon`/`authenticated` (todo acesso passa pelo servidor Next). Para o app usá-lo, defina em `.env.local`:
