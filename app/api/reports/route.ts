@@ -15,9 +15,11 @@ const invalid = (path: string, message: string, status = 400) =>
   NextResponse.json({ error: 'Dados inválidos', issues: [{ path, message }] }, { status });
 
 export async function POST(req: Request) {
-  // Dois relatos por hora por IP: segura envio em massa e denúncia falsa em série.
-  if (limited(`report:${clientIp(req)}`, 2, 60 * 60 * 1000)) {
-    return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
+  // Guarda contra martelar o endereço. Não é a cota de relatos: pedidos recusados
+  // (texto bloqueado, CEP de fora) não podem gastar a cota de quem está tentando acertar.
+  const ip = clientIp(req);
+  if (limited(`reportReq:${ip}`, 20, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Muitas tentativas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
 
   const parsed = reportInput.safeParse(await req.json().catch(() => null));
@@ -53,9 +55,14 @@ export async function POST(req: Request) {
   const [dup] = await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1`;
   if (dup) status = 'retido';
 
+  // Cota de verdade: dois relatos aceitos por hora por IP, contada só aqui,
+  // depois de tudo validado, para segurar envio em massa e denúncia falsa em série.
+  if (limited(`report:${ip}`, 2, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
+  }
+
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();
-  const ip = clientIp(req);
   const protocol = newProtocol();
   const [row] = await sql`
     insert into reports ${sql({
