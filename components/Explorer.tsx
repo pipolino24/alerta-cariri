@@ -148,12 +148,12 @@ export default function Explorer() {
     setCats((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const periodSelect = (
-    <select aria-label="Período" value={days} onChange={(e) => setDays(Number(e.target.value))} className="pill-select min-w-0 flex-1 md:flex-none">
+    <select aria-label="Período" value={days} onChange={(e) => setDays(Number(e.target.value))} className="pill-select w-full min-w-0 md:w-auto">
       {DAYS.map((d) => <option key={d} value={d}>Últimos {d} dias</option>)}
     </select>
   );
   const subtypeSelect = (
-    <select aria-label="Tipo de ocorrência" value={activeSubtype} onChange={(e) => setSubtype(e.target.value)} className="pill-select min-w-0 flex-1 md:flex-none md:max-w-[230px]">
+    <select aria-label="Tipo de ocorrência" value={activeSubtype} onChange={(e) => setSubtype(e.target.value)} className="pill-select w-full min-w-0 md:w-auto md:max-w-[230px]">
       <option value="">Todos os tipos</option>
       {CATEGORY_IDS.filter((id) => cats.has(id)).map((id) => (
         <optgroup key={id} label={CATEGORIES[id].label}>
@@ -163,7 +163,7 @@ export default function Explorer() {
     </select>
   );
   const modeToggle = (
-    <div role="group" aria-label="Visualização" className="relative grid grid-cols-2 rounded-full bg-white/7 p-1 text-xs font-semibold">
+    <div role="group" aria-label="Visualização" className="relative col-span-2 grid grid-cols-2 rounded-full bg-white/7 p-1 text-xs font-semibold md:col-span-1">
       <span
         aria-hidden="true"
         className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white/14 shadow-[0_1px_2px_rgba(0,0,0,.4)] transition-transform duration-300 ease-out ${effectiveMode === 'calor' ? 'translate-x-full' : ''}`}
@@ -189,10 +189,10 @@ export default function Explorer() {
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
       <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col">
         <div className="border-b border-white/5 bg-night px-5 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
             {periodSelect}
             {subtypeSelect}
-            <div className="ml-auto">{modeToggle}</div>
+            <div className="col-span-2 md:col-span-1 md:ml-auto">{modeToggle}</div>
           </div>
           <div className="mt-2.5 flex items-center gap-3">
             <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted md:inline">Categorias</span>

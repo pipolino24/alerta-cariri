@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
+import { coletarDoNavegador } from '@/lib/device';
 import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
@@ -185,6 +186,7 @@ export default function ReportForm() {
       description: fd.get('description'),
       relation: fd.get('relation'),
       website: fd.get('website') ?? '',
+      device: coletarDoNavegador(),
       ...pt,
     };
     setSt({ kind: 'sending' });
@@ -406,8 +408,9 @@ export default function ReportForm() {
         <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-muted">
           <input type="checkbox" name="consent" required className="mt-1 size-4 rounded accent-accent" />
           <span>
-            Entendi que o relato será revisado antes de qualquer publicação, que não substitui o registro oficial e que não
-            devo incluir dados que identifiquem pessoas.
+            Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode
+            ser removido pela administração, que não devo incluir dados que identifiquem pessoas, e que o site registra meu
+            endereço de IP e informações do aparelho para apurar relatos falsos e abusos.
           </span>
         </label>
         {errors.consent && <p role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}

@@ -15,8 +15,8 @@ export default function Page() {
         <p className="eyebrow">Registro voluntário · {CITY.label}</p>
         <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar um acontecimento.</h1>
         <p className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-muted">
-          Leva uns dois minutos. O relato passa por revisão humana antes de ir para o mapa, e o ponto exato nunca é
-          publicado. Em emergência, ligue 190.
+          Leva uns dois minutos. O texto passa por checagem automática, o ponto exato nunca é publicado e a administração
+          pode remover o relato a qualquer momento. Em emergência, ligue 190.
         </p>
         <ReportForm />
       </div>

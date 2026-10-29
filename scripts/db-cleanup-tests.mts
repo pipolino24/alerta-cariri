@@ -15,9 +15,9 @@ const sql = postgres(url, { max: 1, ssl: supabase ? 'require' : undefined, prepa
 const like = `%${marker}%`;
 
 try {
-  const rows = await sql`select protocol, status, ip, left(description, 48) as trecho from reports where description ilike ${like} order by created_at`;
+  const rows = await sql`select protocol, status, ip, device, left(description, 40) as trecho from reports where description ilike ${like} order by created_at`;
   console.log(`encontrados: ${rows.length}`);
-  for (const r of rows) console.log(`  ${r.protocol} | ${r.status.padEnd(9)} | ip ${r.ip ?? '—'} | ${r.trecho}`);
+  for (const r of rows) console.log(`  ${r.protocol} | ${r.status.padEnd(9)} | ip ${r.ip ?? '—'} | aparelho: ${r.device ? Object.keys(r.device).join(',') : '—'}`);
   if (apply && rows.length) {
     const del = await sql`delete from reports where description ilike ${like} returning protocol`;
     console.log(`apagados: ${del.length}`);

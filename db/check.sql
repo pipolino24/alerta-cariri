@@ -23,7 +23,7 @@ begin
     'relato sensível publicado com precisão indevida';
   assert not exists (
     select 1 from information_schema.columns
-    where table_name = 'public_reports' and column_name in ('description','moderation_note','protocol','created_at','cep','filter_issues','removed_reason','user_id','ip','ip_hash')),
+    where table_name = 'public_reports' and column_name in ('description','moderation_note','protocol','created_at','cep','filter_issues','removed_reason','user_id','ip','ip_hash','device')),
     'view expõe coluna privada';
   raise notice 'check.sql: ok';
 end $$;

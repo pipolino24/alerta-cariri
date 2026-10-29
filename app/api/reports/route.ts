@@ -6,6 +6,7 @@ import { BAIRROS } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
 import { describeIssues, filterText } from '@/lib/content-filter';
 import { currentUser } from '@/lib/auth';
+import { montarDispositivo } from '@/lib/device';
 import { norm } from '@/lib/geocode';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput } from '@/lib/report-schema';
@@ -14,8 +15,9 @@ const invalid = (path: string, message: string, status = 400) =>
   NextResponse.json({ error: 'Dados inválidos', issues: [{ path, message }] }, { status });
 
 export async function POST(req: Request) {
-  if (limited(`report:${clientIp(req)}`, 5, 60 * 60 * 1000)) {
-    return NextResponse.json({ error: 'Muitos envios em pouco tempo. Tente mais tarde.' }, { status: 429 });
+  // Dois relatos por hora por IP: segura envio em massa e denúncia falsa em série.
+  if (limited(`report:${clientIp(req)}`, 2, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
   }
 
   const parsed = reportInput.safeParse(await req.json().catch(() => null));
@@ -25,7 +27,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const { website: _honeypot, ...d } = parsed.data;
+  const { website: _honeypot, device: sinais, ...d } = parsed.data;
   void _honeypot;
 
   // Nesta fase só aceitamos relatos com CEP da cidade ativa; a checagem vale também para quem chama o API direto.
@@ -57,8 +59,8 @@ export async function POST(req: Request) {
   const protocol = newProtocol();
   const [row] = await sql`
     insert into reports ${sql({
-      ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: JSON.stringify([...f.issues, ...nb.issues]),
-      user_id: user?.id ?? null, ip, ip_hash: await ipHash(ip),
+      ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: sql.json([...f.issues, ...nb.issues]),
+      user_id: user?.id ?? null, ip, ip_hash: await ipHash(ip), device: sql.json(montarDispositivo(req, sinais)),
     })}
     returning id`;
   if (status === 'retido') {

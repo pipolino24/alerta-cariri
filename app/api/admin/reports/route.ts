@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const like = `%${text}%`;
   const rows = await sql`
     select r.id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues,
-           r.occurred_on::text, r.period, r.created_at::text, r.ip, r.user_id, r.removed_reason, r.edited_at::text,
+           r.occurred_on::text, r.period, r.created_at::text, r.ip, r.device, r.user_id, r.removed_reason, r.edited_at::text,
            p.email as author_email, p.name as author_name,
            (select count(*)::int from report_flags f where f.report_id = r.id and f.resolved_at is null) as open_flags
     from reports r left join profiles p on p.user_id = r.user_id

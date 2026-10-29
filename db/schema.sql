@@ -28,6 +28,7 @@ create table if not exists reports (
   user_id         uuid,                      -- autor, se estava logado (auth.users.id)
   ip              text,                      -- IP de envio: dado pessoal, acesso só pela administração
   ip_hash         text,
+  device          jsonb,                     -- sinais do aparelho (privado): navegador, tela, fuso, idioma, origem do IP
   edited_at       timestamptz,
   edited_by       uuid
 );
@@ -41,13 +42,17 @@ create table if not exists report_flags (
   report_id     uuid not null references reports(id) on delete cascade,
   reason        text not null check (reason in ('identifica_pessoa','falso','ofensivo','nao_e_ocorrencia','duplicado','outro')),
   details       text,
+  ip            text,
   ip_hash       text,
+  device        jsonb,
   created_at    timestamptz not null default now(),
   resolved_at   timestamptz,
   resolved_by   uuid,
   resolution    text check (resolution in ('removido','mantido'))
 );
 create index if not exists report_flags_open_idx on report_flags (created_at desc) where resolved_at is null;
+-- Uma denúncia aberta por IP por relato (evita que um só denunciante derrube um relato).
+create unique index if not exists report_flags_um_por_ip on report_flags (report_id, ip_hash) where resolved_at is null;
 
 -- Perfil de quem cria conta (os dados além do e-mail são opcionais, a critério da pessoa).
 create table if not exists profiles (

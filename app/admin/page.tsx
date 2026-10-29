@@ -28,13 +28,13 @@ async function Content() {
       (select count(*)::int from profiles) as pessoas`;
   const flags = await sql`
     select f.id, f.reason, f.details, f.created_at::text, r.id as report_id, r.protocol, r.category, r.subtype, r.neighborhood, r.status,
-           r.description, r.public_summary, r.occurred_on::text, r.ip, p.email as author_email,
+           r.description, r.public_summary, r.occurred_on::text, r.ip, r.device, f.device as flag_device, f.ip as flag_ip, p.email as author_email,
            (select count(*)::int from report_flags x where x.report_id = r.id and x.resolved_at is null) as open_flags
     from report_flags f join reports r on r.id = f.report_id left join profiles p on p.user_id = r.user_id
     where f.resolved_at is null
     order by f.created_at desc limit 50`;
   const held = await sql`
-    select r.id, r.protocol, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues, r.occurred_on::text, r.created_at::text, r.ip, p.email as author_email
+    select r.id, r.protocol, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues, r.occurred_on::text, r.created_at::text, r.ip, r.device, p.email as author_email
     from reports r left join profiles p on p.user_id = r.user_id
     where r.status = 'retido' order by r.created_at desc limit 50`;
 

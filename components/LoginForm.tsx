@@ -19,8 +19,9 @@ export default function LoginForm() {
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setErr(error.message.includes('confirm') ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.');
+    // Só caminho interno: "//site.com" e "/\\site.com" levariam para fora do site.
     const next = new URLSearchParams(window.location.search).get('next');
-    router.replace(next && next.startsWith('/') ? next : '/conta');
+    router.replace(next && /^\/(?![/\\])/.test(next) ? next : '/conta');
     router.refresh();
   }
 

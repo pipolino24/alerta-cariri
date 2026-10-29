@@ -9,10 +9,11 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 export type Report = {
   id: string; protocol: string; cep?: string | null; category: CategoryId; subtype: string; neighborhood: string; status: string;
   description: string; public_summary?: string | null; occurred_on: string; period?: string; created_at?: string;
-  filter_issues?: { label: string; match: string }[]; ip?: string | null; user_id?: string | null; author_email?: string | null; author_name?: string | null;
+  filter_issues?: unknown; ip?: string | null; user_id?: string | null; author_email?: string | null; author_name?: string | null;
   removed_reason?: string | null; edited_at?: string | null; open_flags?: number;
+  device?: unknown;
 };
-export type Flag = Report & { report_id: string; reason: string; details: string | null };
+export type Flag = Report & { report_id: string; reason: string; details: string | null; flag_device?: unknown; flag_ip?: string | null };
 export type Person = { user_id: string; email: string; name: string | null; birth_date: string | null; phone: string | null; created_at: string; reports: number; is_admin: boolean };
 export type DashboardData = {
   admin: { id: string; email: string };
@@ -24,6 +25,43 @@ export type DashboardData = {
 type Tab = 'denuncias' | 'retidos' | 'relatos' | 'pessoas';
 const STATUS: Record<string, string> = { publicado: 'Publicado', retido: 'Retido', removido: 'Removido' };
 const fmt = (s?: string | null) => (s ? new Date(s.includes('T') ? s : s + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
+
+const ROTULOS: Record<string, string> = {
+  navegador: 'Navegador', idiomaPedido: 'Idioma do pedido', origemLocal: 'Origem do IP', latIp: 'Lat. do IP', lngIp: 'Long. do IP',
+  provedor: 'Provedor (ASN)', recebidoEm: 'Recebido em', tela: 'Tela', janela: 'Janela', pixelRatio: 'Densidade', fuso: 'Fuso',
+  idiomas: 'Idiomas', plataforma: 'Plataforma', marcas: 'Navegador declarado', movel: 'Celular', toque: 'Pontos de toque',
+  nucleos: 'Núcleos', memoria: 'Memória (GB)', conexao: 'Conexão', cookies: 'Cookies',
+};
+
+// Linhas antigas podem ter chegado como texto JSON; normaliza antes de usar.
+function comoObjeto(v: unknown): Record<string, unknown> | null {
+  if (!v) return null;
+  if (typeof v === 'string') { try { const o = JSON.parse(v); return o && typeof o === 'object' ? (o as Record<string, unknown>) : null; } catch { return null; } }
+  return typeof v === 'object' ? (v as Record<string, unknown>) : null;
+}
+function comoLista(v: unknown): { label: string; match: string }[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') { try { const o = JSON.parse(v); return Array.isArray(o) ? o : []; } catch { return []; } }
+  return [];
+}
+
+function Dispositivo({ dados: bruto, titulo }: { dados?: unknown; titulo: string }) {
+  const dados = comoObjeto(bruto);
+  if (!dados || Object.keys(dados).length === 0) return null;
+  return (
+    <details className="mt-2 w-full">
+      <summary className="cursor-pointer text-[11px] font-medium text-amber">{titulo}</summary>
+      <dl className="mt-2 grid gap-x-4 gap-y-1 rounded-xl bg-white/[0.03] p-3 text-[11px] sm:grid-cols-2">
+        {Object.entries(dados).map(([k, v]) => (
+          <div key={k} className="flex gap-2">
+            <dt className="shrink-0 text-ink-muted">{ROTULOS[k] ?? k}:</dt>
+            <dd className="min-w-0 break-words">{typeof v === 'boolean' ? (v ? 'sim' : 'não') : String(v)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
 const fmtTime = (s?: string | null) => (s ? new Date(s).toLocaleString('pt-BR') : '—');
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
@@ -145,11 +183,14 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
       </div>
       <p className="mt-3 text-sm leading-relaxed">{r.description}</p>
       {r.public_summary && r.public_summary !== r.description && <p className="mt-1 text-xs text-ink-muted">Público: {r.public_summary}</p>}
-      {r.filter_issues && r.filter_issues.length > 0 && <p className="mt-2 text-xs text-amber">Filtro: {r.filter_issues.map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>}
+      {comoLista(r.filter_issues).length > 0 && (
+        <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>
+      )}
       <p className="mt-2 text-[11px] text-ink-muted">
         Enviado {fmtTime(r.created_at)} · IP {r.ip ?? '—'} · CEP {r.cep ?? '—'} · autor {r.author_email ? <button type="button" className="text-amber hover:underline" onClick={() => { setTab('relatos'); setUserFilter(r.user_id ?? ''); setQ(''); loadReports({ q: '', status: '', user: r.user_id ?? '' }); }}>{r.author_email}</button> : 'anônimo'}
         {r.removed_reason ? ` · removido: ${r.removed_reason}` : ''}{r.edited_at ? ` · editado ${fmtTime(r.edited_at)}` : ''}{r.open_flags ? ` · ${r.open_flags} denúncia(s)` : ''}
       </p>
+      <Dispositivo dados={r.device} titulo="Aparelho de quem relatou" />
       <div className="mt-4 flex flex-wrap gap-2">
         {children}
         <button type="button" onClick={() => setEditing(editing === r.id ? null : r.id)} className={btn(`edit:${r.id}`)}>{editing === r.id ? 'Fechar edição' : 'Editar / censurar'}</button>
@@ -204,7 +245,11 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
             <ul className="mt-4 space-y-3">
               {data.flags.map((f) => (
                 <Card key={f.id} r={{ ...f, id: f.report_id }}>
-                  <p className="w-full text-xs text-accent">Denúncia: {FLAG_REASONS[f.reason as keyof typeof FLAG_REASONS] ?? f.reason}{f.details ? ` — "${f.details}"` : ''}</p>
+                  <p className="w-full text-xs text-accent">
+                    Denúncia: {FLAG_REASONS[f.reason as keyof typeof FLAG_REASONS] ?? f.reason}{f.details ? ` — "${f.details}"` : ''}
+                    {f.flag_ip ? ` · IP do denunciante ${f.flag_ip}` : ''}
+                  </p>
+                  <Dispositivo dados={f.flag_device} titulo="Aparelho de quem denunciou" />
                   <button type="button" onClick={() => flagAction(f.id, 'removido')} className={btn(`flag:${f.id}`)}>Acatar e tirar do ar</button>
                   <button type="button" onClick={() => flagAction(f.id, 'mantido')} className={btn(`flag:${f.id}`)}>Ignorar denúncia</button>
                 </Card>

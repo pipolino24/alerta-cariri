@@ -16,8 +16,29 @@
   /* estimativa inicial do cabeçalho + aviso; o Explorer ajusta com a altura real */
   --chrome: 9rem;
 }
-html { scroll-behavior: smooth; }
-body { @apply bg-night text-ink font-sans antialiased; }
+html {
+  scroll-behavior: smooth;
+  /* impede o iOS de inflar o texto ao girar a tela */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  @apply bg-night text-ink font-sans antialiased;
+  /* evita o arrasto lateral elástico no celular */
+  overscroll-behavior-x: none;
+}
+
+/* O iOS amplia a página ao focar um campo com letra menor que 16px, e a página
+   fica maior que a tela. Abaixo de 768px todos os campos vão a 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  .field,
+  .pill-select {
+    font-size: 16px;
+  }
+}
 ::selection { background: rgba(255, 90, 61, 0.35); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 

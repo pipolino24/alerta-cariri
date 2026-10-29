@@ -14,6 +14,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORIES, PERIODS, legalOf } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
+import { coletarDoNavegador } from '@/lib/device';
 import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
 import { FLAG_REASONS } from '@/lib/flags';
 
@@ -192,7 +193,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
               const fd = new FormData(form);
               const r = await fetch(`/api/flags/${encodeURIComponent(id)}`, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details') }),
+                body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details'), device: coletarDoNavegador() }),
               }).catch(() => null);
               pop.setHTML(
                 r?.ok

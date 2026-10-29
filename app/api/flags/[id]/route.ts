@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sql } from '@/lib/db';
 import { FLAG_REASON_IDS } from '@/lib/flags';
+import { clientSignals, montarDispositivo } from '@/lib/device';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
 
 const AUTO_HIDE_AFTER = 3; // denúncias abertas que tiram o relato do ar até um admin olhar
@@ -9,6 +10,7 @@ const AUTO_HIDE_AFTER = 3; // denúncias abertas que tiram o relato do ar até u
 const input = z.object({
   reason: z.enum(FLAG_REASON_IDS),
   details: z.string().trim().max(500).optional().default(''),
+  device: clientSignals,
 });
 
 // Denúncia pública de um relato publicado (botão "Reportar" no popup do mapa).
@@ -23,15 +25,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const [report] = await sql`select id, status from reports where id = ${id}`;
   if (!report || report.status !== 'publicado') return NextResponse.json({ error: 'Relato não encontrado' }, { status: 404 });
 
+  // Inserção atômica: o índice único garante uma denúncia aberta por IP, mesmo com pedidos simultâneos.
   const hash = await ipHash(ip);
-  const [dup] = await sql`select 1 from report_flags where report_id = ${id} and ip_hash = ${hash} and resolved_at is null`;
-  if (!dup) await sql`insert into report_flags ${sql({ report_id: id, reason: parsed.data.reason, details: parsed.data.details || null, ip_hash: hash })}`;
+  await sql`
+    insert into report_flags ${sql({ report_id: id, reason: parsed.data.reason, details: parsed.data.details || null, ip, ip_hash: hash, device: sql.json(montarDispositivo(req, parsed.data.device)) })}
+    on conflict do nothing`;
 
-  const [{ n }] = await sql`select count(*)::int as n from report_flags where report_id = ${id} and resolved_at is null`;
+  // Conta denunciantes distintos, não linhas.
+  const [{ n }] = await sql`select count(distinct ip_hash)::int as n from report_flags where report_id = ${id} and resolved_at is null`;
   let held = false;
   if (n >= AUTO_HIDE_AFTER) {
     await sql`update reports set status = 'retido' where id = ${id} and status = 'publicado'`;
-    await sql`insert into moderation_log ${sql({ report_id: id, action: 'auto_retido', reason: `${n} denúncias abertas` })}`;
+    await sql`insert into moderation_log ${sql({ report_id: id, action: 'auto_retido', reason: `${n} denunciantes distintos` })}`;
     held = true;
   }
   return NextResponse.json({ ok: true, held });
