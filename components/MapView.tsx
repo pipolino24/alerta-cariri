@@ -73,6 +73,12 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
     m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
     m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
 
+    // O estilo do OpenFreeMap referencia imagens que às vezes não vêm no sprite;
+    // sem isso o console enche de aviso.
+    m.on('styleimagemissing', (e: { id: string }) => {
+      if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
+
     m.on('load', () => {
       m.addSource('relatos', { type: 'geojson', data: EMPTY, cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
       m.addSource('relatos-calor', { type: 'geojson', data: EMPTY });
