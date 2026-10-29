@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { CATEGORIES, CATEGORY_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
-import IntroStrip from './IntroStrip';
 import type { Mode, ReportFC } from './MapView';
 
 const MapView = dynamic(() => import('./MapView'), {
@@ -72,7 +71,22 @@ function Bars({ rows, max }: { rows: { key: string; label: string; color: string
   );
 }
 
+// Mede o cabeçalho (que inclui o aviso permanente) e guarda a altura em --chrome,
+// para o mapa ocupar o resto da tela mesmo quando o aviso quebra em mais linhas.
+function useChromeHeight() {
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header) return;
+    const apply = () => document.documentElement.style.setProperty('--chrome', `${Math.round(header.getBoundingClientRect().height)}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
+}
+
 export default function Explorer() {
+  useChromeHeight();
   const [cats, setCats] = useState<Set<CategoryId>>(() => new Set(CATEGORY_IDS));
   const [subtype, setSubtype] = useState('');
   const [days, setDays] = useState<number>(30);
@@ -173,8 +187,7 @@ export default function Explorer() {
   return (
     <>
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
-      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-4rem)] min-h-[600px] flex-col">
-        <IntroStrip />
+      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col">
         <div className="border-b border-white/5 bg-night px-5 py-3">
           <div className="flex flex-wrap items-center gap-2">
             {periodSelect}

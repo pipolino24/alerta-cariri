@@ -42,6 +42,7 @@ Fica fora (próximos sub-projetos): painel de moderação com autenticação e M
 | Barra de filtros | Duas linhas com papéis fixos: período, tipo e Pontos/Calor em cima; "Categorias" com pílulas embaixo | Versão anterior misturava os grupos e quebrava linha de forma confusa. |
 | Publicação direta (v3) | Sem revisão prévia: filtro automático bloqueia PII/ofensas e retém casos em dúvida; botão Reportar com auto-ocultação em 3 denúncias; painel admin com log de decisões | Decisão do responsável em 29/10/2026 ("não precisa de moderação para criação"). Mitigação do risco de expor pessoas: bloqueio + retenção + remoção rápida. |
 | Contas e IP (v3) | Supabase Auth para pessoas e admins; `profiles` (nome, nascimento, telefone opcionais); `reports.user_id`, `reports.ip`; painel busca por e-mail/IP, edita/censura, exclui | Pedido do responsável. IP é dado pessoal: definir retenção e finalidade na política de privacidade. |
+| Aviso permanente | Faixa não dispensável abaixo do cabeçalho em todas as páginas: fase beta, só Crato, relato público que não substitui boletim de ocorrência, comunicar à PM (190) e à Polícia Civil. O Explorer mede a altura real do cabeçalho e guarda em `--chrome`, para o mapa ocupar o resto da tela | Pedido do responsável em 29/10/2026, depois de uma análise de segurança. |
 | Worker do mapa | `postinstall` copia `maplibre-gl-worker.mjs` para `public/maplibre/` e os componentes chamam `setWorkerUrl` | O Turbopack entrega HTML na URL do module worker do MapLibre 6. |
 
 ## Arquitetura

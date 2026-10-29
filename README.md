@@ -69,7 +69,7 @@ O comando lê o `.env.local` sozinho, não imprime a senha e mostra host, tabela
 
 ## Publicação, denúncias e administração
 
-- **Publicação direta com filtro automático** (`lib/content-filter.ts`): o texto é bloqueado se tiver telefone, e-mail, link, CPF, placa, perfil de rede social, endereço com número, nome de pessoa (dicionário + honoríficos + apelidos) ou palavrão/ofensa; fica **retido** (aguarda um admin) se tiver ameaça/incitação, possível nome, caixa alta, repetição ou texto repetido em 24 h. `npm run check:filter` roda os casos de teste.
+- **Publicação direta com filtro automático** (`lib/content-filter.ts`), aplicado à descrição **e à localidade digitada à mão**: bloqueia telefone (inclusive com espaços e pontos), e-mail, link, CPF, CEP, placa, perfil de rede social, endereço com número, nome de pessoa (dicionário, com ou sem maiúscula, honoríficos e apelidos) e palavrão/ofensa (inclusive ofuscados, como `v*gabundo` ou `v a g a b u n d o`); fica **retido** se tiver ameaça, possível nome, caixa alta, repetição ou texto repetido em 24 h. O texto público sai sem marcação HTML. `npm run check:filter` roda a bateria de regressão.
 - **Reportar**: cada relato no mapa tem o botão "Reportar" (motivos: identifica alguém, falso, ofensivo, não é ocorrência, repetido, outro). Com 3 denúncias abertas o relato sai do ar até a administração decidir.
 - **Contas (opcionais)** via Supabase Auth: `/cadastro`, `/entrar`, `/conta` (perfil com nome, nascimento e telefone opcionais; histórico dos próprios relatos; tirar do ar um relato seu). Relatos de quem está logado guardam `user_id`.
 - **IP**: todo relato guarda `ip` e `ip_hash` (acesso só pela administração; definir retenção na política de privacidade).

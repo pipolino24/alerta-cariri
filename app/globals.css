@@ -11,7 +11,11 @@
   --font-sans: var(--font-montserrat), system-ui, sans-serif;
 }
 
-:root { color-scheme: dark; }
+:root {
+  color-scheme: dark;
+  /* estimativa inicial do cabeçalho + aviso; o Explorer ajusta com a altura real */
+  --chrome: 9rem;
+}
 html { scroll-behavior: smooth; }
 body { @apply bg-night text-ink font-sans antialiased; }
 ::selection { background: rgba(255, 90, 61, 0.35); }

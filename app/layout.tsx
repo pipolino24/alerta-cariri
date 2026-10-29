@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Montserrat } from 'next/font/google';
 import Logo from '@/components/Logo';
 import HeaderNav from '@/components/HeaderNav';
+import AvisoFixo from '@/components/AvisoFixo';
 import { CITIES } from '@/lib/cities';
 import './globals.css';
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <HeaderNav />
           </div>
+          <AvisoFixo />
         </header>
 
         <main id="conteudo" className="flex-1">{children}</main>

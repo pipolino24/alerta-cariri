@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { ALL_SUBTYPES, CATEGORY_IDS, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
+import { BAIRROS } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
 import { describeIssues, filterText } from '@/lib/content-filter';
 import { currentUser } from '@/lib/auth';
+import { norm } from '@/lib/geocode';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput } from '@/lib/report-schema';
 
@@ -37,6 +39,15 @@ export async function POST(req: Request) {
   const f = filterText(d.description);
   if (f.severity === 'block') return invalid('description', describeIssues(f.issues));
   let status: 'publicado' | 'retido' = f.severity === 'hold' ? 'retido' : 'publicado';
+
+  // O bairro escolhido na lista é seguro; localidade digitada à mão passa pelo mesmo filtro.
+  const known = BAIRROS.some((b) => norm(b.name) === norm(d.neighborhood));
+  const nb = known ? { severity: 'ok' as const, issues: [], sanitized: d.neighborhood } : filterText(d.neighborhood);
+  if (nb.severity === 'block') {
+    return invalid('neighborhood', `Use só o nome do lugar. ${describeIssues(nb.issues)}`);
+  }
+  if (nb.severity === 'hold') status = 'retido';
+  d.neighborhood = nb.sanitized;
   const [dup] = await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1`;
   if (dup) status = 'retido';
 
@@ -46,7 +57,7 @@ export async function POST(req: Request) {
   const protocol = newProtocol();
   const [row] = await sql`
     insert into reports ${sql({
-      ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: JSON.stringify(f.issues),
+      ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: JSON.stringify([...f.issues, ...nb.issues]),
       user_id: user?.id ?? null, ip, ip_hash: await ipHash(ip),
     })}
     returning id`;

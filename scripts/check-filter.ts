@@ -16,32 +16,53 @@ const hold = (s: string) => {
   assert.equal(r.severity, 'hold', `deveria reter: ${s} → ${JSON.stringify(r.issues)}`);
 };
 
-block('Me ligue no 88 99999-1234 que eu conto tudo.', 'telefone');
-block('Fale com fulano pelo email teste@gmail.com sobre o roubo.', 'email');
-block('Veja o vídeo em https://youtube.com/abc do assalto.', 'url');
-block('O cara do CPF 123.456.789-00 roubou a moto.', 'cpf');
-block('A moto placa ABC1D23 passou atirando.', 'placa');
-block('Foi o @zezinho_crato que fez isso.', 'perfil');
+// Contato e documentos, inclusive com separadores
+block('Me ligue no 88999991234 que eu conto tudo sobre o assalto.', 'telefone');
+block('Me chama no 88 9 9999 1234 que eu explico tudo direitinho.', 'telefone');
+block('Contato: 88.99999.1234 para mais informações sobre o caso.', 'telefone');
+block('Fale com ele pelo email teste@gmail.com sobre o roubo da moto.', 'email');
+block('Veja o vídeo em https://youtube.com/abc do assalto na praça.', 'url');
+block('O documento dele é 123.456.789-00 e ele roubou a bolsa dela.', 'cpf');
+block('O documento dele é 12345678900 e ele roubou a bolsa dela ontem.', 'cpf');
+block('A moto placa ABC1D23 passou atirando na rua de casa ontem.', 'placa');
+block('Carro de placa ABC 1D23 atropelou um senhor e fugiu do local.', 'placa');
+block('Foi o @zezinho_crato que fez isso, ele mesmo postou o vídeo.', 'perfil');
 block('Arrombaram a casa na Rua Senador Pompeu, 245 de madrugada.', 'endereco');
-block('O seu João do mercadinho foi assaltado e agrediu o ladrão.', 'nome');
-block('Dois homens agrediram Maria Silva na praça.', 'nome');
-block('Vi o Cícero correndo com a bolsa da senhora.', 'nome');
-block('Esse vagabundo desgraçado roubou meu celular.', 'palavrao');
-block('Um viado roubou a loja.', 'ofensa');
 
+// Nomes de pessoa, com e sem maiúscula
+block('O seu João do mercadinho foi assaltado e agrediu o ladrão.', 'nome');
+block('Dois homens agrediram Maria Silva na praça da matriz ontem.', 'nome');
+block('Vi o Cícero correndo com a bolsa da senhora pela calçada.', 'nome');
+block('foi o joão da padaria que roubou a moto do vizinho dele ontem', 'nome');
+block('a maria do bar brigou com um cliente e quebrou uma garrafa.', 'nome');
+block('Um sujeito conhecido como Galego vendia droga perto da escola.', 'nome');
+
+// Palavrões e ofensas, inclusive ofuscados
+block('Esse vagabundo desgraçado roubou meu celular na frente de todos.', 'palavrao');
+block('Esse v*gabundo roubou meu celular na frente de todo mundo ontem.', 'palavrao');
+block('Esse v a g a b u n d o roubou meu celular ontem na praça central.', 'palavrao');
+block('Um viado roubou a loja de roupas no centro da cidade ontem.', 'ofensa');
+block('Foi um moleque preto fedido que fez isso, eu vi tudo daqui de casa.', 'ofensa');
+
+// Texto legítimo não pode ser barrado
 ok('Dois homens em uma moto abordaram um pedestre na Rua Senador Pompeu e levaram o celular.');
 ok('Assalto na Avenida Padre Cícero perto do posto, por volta das 22h.');
 ok('Arrombaram uma casa no bairro Pimenta de madrugada. Levaram uma TV.');
-ok('Tiros ouvidos perto da Escola Santa Luzia por volta das 21h.');
-ok('Moto roubada no Centro em 12/10/2026, dois homens armados.');
-ok('Furto de celular no Seminário, perto da igreja. Vítima não se feriu.');
+ok('Tiros ouvidos perto da Escola Santa Luzia por volta das 21h de ontem.');
+ok('Moto roubada no Centro em 12/10/2026, dois homens armados em outra moto.');
+ok('Furto de celular no Seminário, perto da igreja. A vítima não se feriu.');
+ok('Acidente com fuga na data 25.10.2026 por volta das 18 horas na avenida.');
+ok('Pedi socorro e ninguém apareceu durante o assalto na parada de ônibus.');
 
-hold('Dois caras agrediram um rapaz. Vou matar quem fez isso.');
-block('Um conhecido como Galego vendia drogas na esquina.', 'nome'); // apelido identifica tanto quanto nome
-hold('Dois rapazes agrediram um senhor e Fulano Beltrano ficou olhando.');
+// Casos que pedem olhar humano
+hold('Dois caras agrediram um rapaz. Vou matar quem fez isso quando encontrar.');
+hold('Roubaram minha moto e se eu pegar ele vai se ver comigo na rua.');
 hold('ROUBARAM MINHA MOTO NA FRENTE DE CASA E NINGUÉM FEZ NADA, ABSURDO TOTAL!!!');
 
+// Saneamento do texto público
 const s = filterText('Assalto na avenida, o ladrão fugiu. Protocolo 123456789 na delegacia.');
 assert.ok(s.sanitized.includes('•••••••••'), 'sanitiza sequências longas de dígitos');
+const h = filterText('Assalto no centro <img src=x onerror=alert(1)> dois homens levaram o celular.');
+assert.ok(!h.sanitized.includes('<') && !h.sanitized.includes('>'), 'remove marcação HTML do texto público');
 
 console.log('check-filter: ok');

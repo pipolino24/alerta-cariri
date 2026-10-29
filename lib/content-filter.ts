@@ -8,9 +8,9 @@ export type Issue = { kind: string; label: string; match: string; severity: Seve
 export type FilterResult = { severity: 'ok' | Severity; issues: Issue[]; sanitized: string };
 
 const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-const WORD = '[A-Za-zÀ-ÿ]';
+const norm = (s: string) => strip(s).toLowerCase();
 
-// Nomes próprios comuns no Brasil (e no Cariri). Capitalizados no texto = pessoa provável.
+// Nomes próprios comuns no Brasil (e no Cariri). Usados com ou sem maiúscula.
 export const FIRST_NAMES = new Set(
   `joao jose maria ana antonio francisco francisca carlos paulo pedro lucas luiz luis marcos rafael daniel marcelo bruno eduardo felipe
 raimundo raimunda sebastiao manoel manuel geraldo adriana juliana marcia fernanda patricia aline sandra camila amanda bruna jessica leticia
@@ -22,65 +22,113 @@ debora karina carla claudia denise eliane rosangela marlene neide vanderlei vald
 jair gilberto gilmar gilson edilson edmilson everton erick italo igor iago ian yuri alan alex anderson andre diego douglas fabricio flavio
 gustavo henrique hugo jefferson jonathan leandro leonardo mauricio murilo nathan otavio renan robson rogerio vinicius vitor victor wagner
 willian william chico toinho zezinho mariazinha ze dudu cida nazare auxiliadora aparecida terezinha teresa tereza irene ivone ivonete ivan
-ivanildo ivanilda francineide francinete francisca gerlane gerlania geane geovana giovana giovanna joana joelma jocelia josiane josefina
+ivanildo ivanilda francineide francinete gerlane gerlania geane geovana giovana giovanna joana joelma jocelia josiane josefina
 kelly keila karla katia leila lidiane lindomar luan luana lurdes magno marciel maricelia marinalva mirela mirian natan nilson nilton ozias
-otacilio raquel regiane rogeria rosilene rosimeire samara silvana silvio socorro solange sueli suelen talita tamires tania valeria valdemar
+otacilio raquel regiane rogeria rosilene rosimeire samara silvana silvio solange sueli suelen talita tamires tania valeria valdemar
 valdenor valdete vicente wilson zilda zuleide`.split(/\s+/),
 );
 
+// Nomes que também são palavras comuns: só contam quando vêm com maiúscula.
+const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'conceicao', 'fatima', 'graca', 'luz', 'neves']);
+
 // Contexto de lugar: nome após estas palavras é rua/escola/igreja, não pessoa.
 const PLACE_BEFORE = /(?:\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|praca|praça|alameda|rodovia|bairro|sitio|sítio|distrito|escola|colegio|colégio|creche|igreja|capela|hospital|posto|upa|clinica|clínica|loja|mercado|mercadinho|bar|lanchonete|farmacia|farmácia|academia|quadra|estadio|estádio|ginasio|ginásio|parque|conjunto|vila|residencial|condominio|condomínio|edificio|edifício|galeria|shopping|terminal|rodoviaria|rodoviária|sao|são|santa|santo|nossa senhora|padre|frei|dom)\s+(?:d[aeo]s?\s+)?)$/i;
-const HONORIFIC = /\b(?:sr|sra|srta|dr|dra|seu|dona|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|vulgo|apelidad[oa] de|conhecid[oa] como|de nome|chamad[oa])\.?\s+([A-ZÀ-Ú][a-zà-ÿ]{2,})/g;
-const ARTICLE_NAME = /\b(?:o|a|os|as|do|da|dos|das|pelo|pela)\s+([A-ZÀ-Ú][a-zà-ÿ]{2,})\b/g;
-
-const PROFANITY = `porra caralho carai cacete merda bosta puta puto putaria fdp fdps foda foder fodido fodida fode fudido fudida cu cuzao cuzão
-buceta boceta xoxota pica piroca rola viado viadinho bicha bichona boiola sapatao sapatão traveco vagabunda vagabundo arrombado arrombada
-desgraca desgraça desgracado desgraçado corno corna cornos otario otário babaca idiota imbecil retardado retardada mongol mongoloide
-macaco macaca preto fedido crioulo criolo nego fedido favelado favelada lixo humano escoria escória`.split(/\s+/);
-const SLURS = new Set(['viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'sapatão', 'traveco', 'macaco', 'macaca', 'crioulo', 'criolo', 'mongol', 'mongoloide', 'retardado', 'retardada']);
-const PROFANITY_RE = new RegExp(`(?<![${WORD.slice(1, -1)}])(?:${PROFANITY.map((w) => strip(w)).join('|')})(?![${WORD.slice(1, -1)}])`, 'gi');
-
-const THREATS = /\b(vou|vamos|bora|tem que|temos que|precisa)\s+(matar|linchar|queimar|pegar|acabar com|dar um jeito n[oa]|fazer justi[cç]a)\b|\bjusti[cç]a com as pr[oó]prias m[aã]os\b|\blinchamento\b/i;
-
-const PLACES = new Set(BAIRROS.map((b) => strip(b.name).toLowerCase()));
-// Palavras que iniciam nome de lugar, não de pessoa ("Rua Senador Pompeu", "Escola Santa Luzia").
-const PLACE_WORDS = new Set('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador doutor coronel capitao presidente governador prefeito deputado'.split(' '));
-const isPlaceWord = (w: string) => PLACE_WORDS.has(strip(w).toLowerCase());
-
-const isPlaceName = (name: string) => PLACES.has(strip(name).toLowerCase());
+const PLACE_WORDS = new Set(
+  'rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador doutor coronel capitao presidente governador prefeito deputado'.split(
+    ' ',
+  ),
+);
+const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
+const isPlaceWord = (w: string) => PLACE_WORDS.has(norm(w));
+const isPlaceName = (name: string) => PLACES.has(norm(name));
 const placeContext = (text: string, index: number) => PLACE_BEFORE.test(text.slice(Math.max(0, index - 40), index));
+
+// Tratamentos ("seu João") e apelidos ("vulgo Galego"), com ou sem maiúscula.
+const HONORIFIC =
+  /\b(?:sr|sra|srta|dr|dra|seu|dona|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor)\.?\s+([A-Za-zÀ-ÿ]{3,})/gi;
+const NICKNAME = /\b(?:vulgo|apelidad[oa]\s+de|conhecid[oa]\s+como|de\s+nome|chamad[oa])\s+([A-Za-zÀ-ÿ]{3,})/gi;
+// Marcador pessoal antes do nome: pega "o joão", "do cicero", "com a maria".
+const PERSONAL_MARKER = /\b(?:o|a|os|as|do|da|dos|das|no|na|pelo|pela|ao|aos|com|pro|pra|para|de)\s+([A-Za-zÀ-ÿ]{3,})\b/gi;
+
+// Palavrões. Os curtos/ambíguos só valem na forma exata; os longos aceitam ofuscação.
+const EXACT_PROFANITY = ['cu', 'cuzao', 'pica', 'rola', 'bosta', 'merda', 'fdp', 'fdps', 'foda', 'fode'];
+const FUZZY_PROFANITY = [
+  'porra', 'caralho', 'cacete', 'puta', 'puto', 'putaria', 'foder', 'fodido', 'fodida', 'fudido', 'fudida',
+  'buceta', 'boceta', 'xoxota', 'piroca', 'vagabunda', 'vagabundo', 'arrombado', 'arrombada',
+  'desgraca', 'desgracado', 'corno', 'corna', 'otario', 'babaca', 'idiota', 'imbecil',
+  'viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'traveco', 'macaco', 'macaca',
+  'crioulo', 'criolo', 'favelado', 'favelada', 'retardado', 'retardada', 'mongoloide', 'escoria',
+];
+const SLURS = new Set(['viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'traveco', 'macaco', 'macaca', 'crioulo', 'criolo', 'mongoloide', 'retardado', 'retardada']);
+// Ofensas que só existem na combinação: "preto" e "nego" sozinhos são palavras comuns.
+const COMPOUND_SLURS =
+  /\b(?:(?:preto|preta|nego|nega|neguinh[oa]|macac[oa]|crioul[oa])\s+(?:fedid[oa]|imund[oa]|safad[oa]|nojent[oa]|do\s+cao)|lixo\s+humano|escoria\s+humana|volta\s+pra\s+senzala)\b/gi;
+
+// Cada letra aceita variações (leet) e até dois separadores depois: pega "v*gabundo" e "v a g a b u n d o".
+const LEET: Record<string, string> = { a: '[a4@*]', e: '[e3*]', i: '[i1!*]', o: '[o0*]', u: '[u*]', s: '[s5$]', c: '[c(]' };
+const fuzzyPattern = (w: string) => w.split('').map((ch) => `${LEET[ch] ?? ch}[^a-z0-9]{0,2}`).join('');
+const FUZZY_RE = new RegExp(`(?<![a-z0-9])(?:${FUZZY_PROFANITY.map(fuzzyPattern).join('|')})(?![a-z0-9])`, 'gi');
+const EXACT_RE = new RegExp(`(?<![a-z0-9])(?:${EXACT_PROFANITY.join('|')})(?![a-z0-9])`, 'gi');
+
+const THREATS =
+  /\b(vou|vamos|bora|tem que|temos que|precisa)\s+(matar|linchar|queimar|pegar|acabar com|dar um jeito n[oa]|fazer justi[cç]a)\b|\bjusti[cç]a com as pr[oó]prias m[aã]os\b|\blinchamento\b|\bvai se ver comigo\b|\bvai pagar caro\b/i;
+
+// Sequências de dígitos com separadores (telefone, CEP, CPF). Exclui datas.
+const DIGIT_RUN = /(?<![\d/])(?:\+?55[\s.\-]?)?\(?\d[\d\s.\-()]{5,16}\d(?![\d/])/g;
+const DATE_SHAPE = /^\d{1,2}[\s.\-]\d{1,2}[\s.\-]\d{2,4}$|^\d{4}[\s.\-]\d{1,2}[\s.\-]\d{1,2}$/;
 
 export function filterText(input: string): FilterResult {
   const text = input.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const flat = norm(text);
   const issues: Issue[] = [];
   const push = (kind: string, label: string, match: string, severity: Severity) => {
     if (!issues.some((i) => i.kind === kind && i.match === match)) issues.push({ kind, label, match, severity });
   };
   const scan = (re: RegExp, kind: string, label: string, severity: Severity, group = 0) => {
-    for (const m of text.matchAll(re)) push(kind, label, m[group] ?? m[0], severity);
+    for (const m of text.matchAll(re)) push(kind, label, (m[group] ?? m[0]).trim(), severity);
   };
 
   // Dados que identificam alguém: bloqueio.
-  scan(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}[-\s.]?\d{4}\b/g, 'telefone', 'número de telefone', 'block');
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
   scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
-  scan(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, 'cpf', 'CPF', 'block');
-  scan(/\b[A-Z]{3}-?\d[A-Z0-9]\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
+  scan(/\b[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
   scan(/(?<![\w.])@[\w.]{3,}/g, 'perfil', 'perfil de rede social', 'block');
   scan(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda|rodovia)\s+[^,\d\n]{3,40},?\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi, 'endereco', 'endereço com número', 'block');
 
-  // Nomes de pessoas.
+  // Números longos: separa CPF, CEP e telefone depois de tirar os separadores.
+  for (const m of text.matchAll(DIGIT_RUN)) {
+    const raw = m[0].trim();
+    if (DATE_SHAPE.test(raw)) continue;
+    const digits = raw.replace(/\D/g, '');
+    // Celular com DDD e CPF têm 11 dígitos; o nono dígito 9 depois de um DDD válido indica telefone.
+    const looksPhone = digits.length === 11 && Number(digits.slice(0, 2)) >= 11 && digits[2] === '9';
+    if (digits.length === 11 && !looksPhone) push('cpf', 'CPF', raw, 'block');
+    else if (digits.length === 8 && /^\d{5}-?\d{3}$/.test(raw.replace(/[\s.]/g, ''))) push('cep', 'CEP', raw, 'block');
+    else if (digits.length >= 8 && digits.length <= 13) push('telefone', 'número de telefone', raw, 'block');
+  }
+
+  // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
   for (const m of text.matchAll(HONORIFIC)) {
-    if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1])) push('nome', 'nome de pessoa', m[0], 'block');
+    if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
+  }
+  for (const m of text.matchAll(NICKNAME)) {
+    if (!isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'apelido de pessoa', m[0].trim(), 'block');
+  }
+  for (const m of text.matchAll(PERSONAL_MARKER)) {
+    const word = m[1];
+    const key = norm(word);
+    const at = (m.index ?? 0) + m[0].indexOf(word);
+    if (!FIRST_NAMES.has(key) || AMBIGUOUS.has(key)) continue;
+    if (placeContext(text, at) || isPlaceName(word) || isPlaceWord(word)) continue;
+    push('nome', 'nome de pessoa', word, 'block');
   }
   const capWords = /\b([A-ZÀ-Ú][a-zà-ÿ]{2,})(?:\s+(?:d[aeo]s?\s+)?([A-ZÀ-Ú][a-zà-ÿ]{2,}))?/g;
   for (const m of text.matchAll(capWords)) {
-    const first = strip(m[1]).toLowerCase();
+    const first = norm(m[1]);
     const idx = m.index ?? 0;
     const sentenceStart = idx === 0 || /[.!?]\s*$/.test(text.slice(0, idx));
     if (placeContext(text, idx) || isPlaceName(m[0]) || isPlaceWord(m[1]) || (m[2] && isPlaceWord(m[2]))) continue;
     if (FIRST_NAMES.has(first)) {
-      // Nome do dicionário: com sobrenome capitalizado é pessoa; sozinho no meio da frase também (ex.: "o João").
       if (m[2]) push('nome', 'nome de pessoa', m[0], 'block');
       else if (!sentenceStart) push('nome', 'nome de pessoa', m[0], 'block');
       else push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
@@ -88,15 +136,16 @@ export function filterText(input: string): FilterResult {
       push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
     }
   }
-  for (const m of text.matchAll(ARTICLE_NAME)) {
-    const idx = (m.index ?? 0) + m[0].indexOf(m[1]);
-    if (FIRST_NAMES.has(strip(m[1]).toLowerCase()) && !placeContext(text, idx) && !isPlaceName(m[1])) push('nome', 'nome de pessoa', m[1], 'block');
-  }
 
-  // Palavrões e ofensas: bloqueio (xingamentos identificam e ofendem).
-  for (const m of strip(text).matchAll(PROFANITY_RE)) {
-    const w = m[0].toLowerCase();
-    push(SLURS.has(w) ? 'ofensa' : 'palavrao', SLURS.has(w) ? 'termo ofensivo' : 'palavrão', m[0], 'block');
+  // Palavrões e ofensas, tolerando ofuscação.
+  for (const m of flat.matchAll(COMPOUND_SLURS)) push('ofensa', 'termo ofensivo', m[0], 'block');
+  for (const re of [EXACT_RE, FUZZY_RE]) {
+    for (const m of flat.matchAll(re)) {
+      const hit = m[0];
+      const letters = hit.replace(/[^a-z]/g, '');
+      const slur = SLURS.has(letters) || FUZZY_PROFANITY.some((w) => SLURS.has(w) && letters.startsWith(w.slice(0, 5)));
+      push(slur ? 'ofensa' : 'palavrao', slur ? 'termo ofensivo' : 'palavrão', hit, 'block');
+    }
   }
 
   // Sinais que pedem olhar humano: retenção.
@@ -108,11 +157,14 @@ export function filterText(input: string): FilterResult {
 
   const severity: FilterResult['severity'] = issues.some((i) => i.severity === 'block') ? 'block' : issues.some((i) => i.severity === 'hold') ? 'hold' : 'ok';
 
-  // Texto público: mesmo aprovado, mascara sobras (sequências longas de dígitos, @, links).
+  // Texto público: tira marcação HTML e mascara sobras mesmo quando aprovado.
   const sanitized = text
+    .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '')
     .replace(/\d{5,}/g, (d) => '•'.repeat(d.length))
     .replace(/(?<![\w.])@[\w.]{3,}/g, '@•••')
-    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link removido]');
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link removido]')
+    .trim();
 
   return { severity, issues, sanitized };
 }
