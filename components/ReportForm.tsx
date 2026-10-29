@@ -410,7 +410,9 @@ export default function ReportForm() {
           <span>
             Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode
             ser removido pela administração, que não devo incluir dados que identifiquem pessoas, e que o site registra meu
-            endereço de IP e informações do aparelho para apurar relatos falsos e abusos.
+            endereço de IP e informações do aparelho para apurar relatos falsos e abusos. Li os{' '}
+            <Link href="/termos" className="text-amber hover:underline">termos de uso</Link> e a{' '}
+            <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
           </span>
         </label>
         {errors.consent && <p role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}

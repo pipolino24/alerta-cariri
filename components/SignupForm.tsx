@@ -60,7 +60,12 @@ export default function SignupForm() {
         <input id="password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
         <p className="mt-1.5 text-xs text-ink-muted">Pelo menos 8 caracteres.</p>
       </div>
-      <p className="text-xs leading-relaxed text-ink-muted">Seus dados ficam privados; o mapa nunca mostra quem relatou. Nome e nascimento são opcionais e só servem para a sua conta.</p>
+      <p className="text-xs leading-relaxed text-ink-muted">
+        Seus dados ficam privados; o mapa nunca mostra quem relatou. Nome e nascimento são opcionais e só servem para a sua
+        conta. Ao criar a conta você aceita os{' '}
+        <Link href="/termos" className="text-amber hover:underline">termos de uso</Link> e a{' '}
+        <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
+      </p>
       {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}
       <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{busy ? 'Criando…' : 'Criar conta'}</button>
       <p className="text-center text-xs text-ink-muted">Já tem conta? <Link href="/entrar" className="text-amber hover:underline">Entrar</Link></p>

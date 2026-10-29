@@ -75,7 +75,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </div>
               </div>
             </div>
-            <p className="mt-12 flex flex-wrap justify-between gap-2 border-t border-white/5 pt-6 text-xs text-ink-muted"><span>© 2026 Alerta Cariri · Em emergência, ligue 190.</span><Link href="/admin" className="hover:text-ink">Administração</Link></p>
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/5 pt-6 text-xs text-ink-muted">
+              <span>© 2026 Alerta Cariri · Em emergência, ligue 190.</span>
+              <nav aria-label="Documentos" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/termos" className="transition-colors hover:text-ink">Termos de uso</Link>
+                <Link href="/privacidade" className="transition-colors hover:text-ink">Privacidade</Link>
+                <Link href="/admin" className="transition-colors hover:text-ink">Administração</Link>
+              </nav>
+            </div>
           </div>
         </footer>
       </body>

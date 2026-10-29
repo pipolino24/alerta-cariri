@@ -15,7 +15,8 @@ export async function GET() {
       (select count(*)::int from reports where status = 'publicado') as publicados,
       (select count(*)::int from reports where status = 'removido') as removidos,
       (select count(*)::int from report_flags where resolved_at is null) as denuncias,
-      (select count(*)::int from profiles) as pessoas`;
+      (select count(*)::int from profiles) as pessoas,
+      (select count(*)::int from privacy_requests where answered_at is null) as privacidade`;
 
   const serie = await sql`
     select to_char(d::date, 'YYYY-MM-DD') as dia, coalesce(c.n, 0)::int as n

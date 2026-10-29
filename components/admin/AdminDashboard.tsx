@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
+import { PEDIDOS } from '@/lib/privacidade';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
 export type Report = {
@@ -14,12 +15,13 @@ export type Report = {
 };
 export type Flag = Report & { report_id: string; reason: string; details: string | null; flag_device?: unknown; flag_ip?: string | null };
 export type Person = { user_id: string; email: string; name: string | null; birth_date: string | null; phone: string | null; created_at: string; reports: number; is_admin: boolean };
+export type Pedido = { id: string; kind: string; email: string; protocol: string | null; message: string | null; ip: string | null; created_at: string; answered_at: string | null; answer_note: string | null };
 type Overview = {
-  contagens: { hoje: number; semana: number; retidos: number; publicados: number; removidos: number; denuncias: number; pessoas: number };
+  contagens: { hoje: number; semana: number; retidos: number; publicados: number; removidos: number; denuncias: number; pessoas: number; privacidade: number };
   serie: { dia: string; n: number }[];
   bairros: { bairro: string; n: number }[];
 };
-type Aba = 'visao' | 'denuncias' | 'retidos' | 'relatos' | 'pessoas';
+type Aba = 'visao' | 'denuncias' | 'retidos' | 'relatos' | 'pessoas' | 'privacidade';
 type Lista<T> = { itens: T[]; total: number; carregando: boolean };
 
 const PAGINA = 20;
@@ -191,6 +193,43 @@ function Mais({ lista, carregar }: { lista: Lista<unknown>; carregar: () => void
   );
 }
 
+// Cartão de um pedido de privacidade. Fica no nível do módulo para não remontar
+// a cada render e perder o texto que o admin está digitando na anotação.
+function CartaoPedido({ p, busy, aoResponder }: { p: Pedido; busy: boolean; aoResponder: (id: string, nota: string) => void }) {
+  const [nota, setNota] = useState('');
+  const aberto = !p.answered_at;
+  return (
+    <li className="card p-5">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className={`rounded-full px-2 py-0.5 font-semibold ${aberto ? 'bg-accent/15 text-accent' : 'bg-white/8 text-ink-muted'}`}>
+          {PEDIDOS[p.kind as keyof typeof PEDIDOS]?.label ?? p.kind}
+        </span>
+        <span className="font-medium text-ink">{p.email}</span>
+        {p.protocol && <span className="font-mono text-ink-muted">{p.protocol}</span>}
+        <span className="font-mono text-ink-muted sm:ml-auto">{aberto ? 'Aberto' : 'Respondido'}</span>
+      </div>
+      {p.message && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{p.message}</p>}
+      <p className="mt-2 text-[11px] text-ink-muted">
+        Recebido {fmtHora(p.created_at)} · IP {p.ip ?? '—'}
+        {p.answered_at ? ` · respondido ${fmtHora(p.answered_at)}` : ''}
+      </p>
+      {p.answer_note && <p className="mt-1 text-xs text-ink-muted">Anotação: {p.answer_note}</p>}
+      {aberto && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <input
+            value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000}
+            placeholder="O que foi feito (fica no registro)"
+            className="field !mt-0 min-w-[220px] flex-1 text-sm"
+          />
+          <button type="button" disabled={busy} onClick={() => aoResponder(p.id, nota)} className="btn-secondary !px-3 !py-1.5 text-xs">
+            Marcar como respondido
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
 export default function AdminDashboard({ admin }: { admin: { id: string; email: string } }) {
   const router = useRouter();
   const [aba, setAba] = useState<Aba>('visao');
@@ -199,6 +238,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const [retidos, setRetidos] = useState<Lista<Report>>(vazio<Report>());
   const [relatos, setRelatos] = useState<Lista<Report>>(vazio<Report>());
   const [pessoas, setPessoas] = useState<Lista<Person>>(vazio<Person>());
+  const [pedidos, setPedidos] = useState<Lista<Pedido>>(vazio<Pedido>());
+  const [pedidosAbertos, setPedidosAbertos] = useState(true);
   const [editando, setEditando] = useState<string | null>(null);
   const [selecao, setSelecao] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState('');
@@ -247,6 +288,14 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     setPessoas((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
   }, [pegar, pq, pessoas.itens.length]);
 
+  const carregarPedidos = useCallback(async (mais = false, abertos?: boolean) => {
+    setPedidos((s) => ({ ...s, carregando: true }));
+    const off = mais ? pedidos.itens.length : 0;
+    const so = (abertos ?? pedidosAbertos) ? '1' : '0';
+    const d = await pegar(`/api/admin/privacidade?abertos=${so}&limit=${PAGINA}&offset=${off}`);
+    setPedidos((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
+  }, [pegar, pedidos.itens.length, pedidosAbertos]);
+
   // Carrega a aba escolhida, uma vez, fora do ciclo do efeito.
   useEffect(() => {
     const t = setTimeout(() => {
@@ -255,6 +304,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       if (aba === 'retidos' && retidos.itens.length === 0 && retidos.total === 0) carregarRetidos();
       if (aba === 'relatos' && relatos.itens.length === 0 && relatos.total === 0) carregarRelatos();
       if (aba === 'pessoas' && pessoas.itens.length === 0 && pessoas.total === 0) carregarPessoas();
+      if (aba === 'privacidade' && pedidos.itens.length === 0 && pedidos.total === 0) carregarPedidos();
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,7 +315,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     if (aba === 'denuncias') carregarFlags();
     if (aba === 'retidos') { setSelecao(new Set()); carregarRetidos(); }
     if (aba === 'relatos') carregarRelatos();
-  }, [aba, carregarVisao, carregarFlags, carregarRetidos, carregarRelatos]);
+    if (aba === 'privacidade') carregarPedidos();
+  }, [aba, carregarVisao, carregarFlags, carregarRetidos, carregarRelatos, carregarPedidos]);
 
   async function acao(url: string, body: Record<string, unknown>) {
     setBusy(true);
@@ -282,6 +333,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     return acao(`/api/admin/reports/${id}`, { action, reason });
   };
   const acaoDenuncia = (id: string, resolution: 'mantido' | 'removido') => acao(`/api/admin/flags/${id}`, { resolution });
+  const responderPedido = (id: string, note: string) => acao(`/api/admin/privacidade/${id}`, { note });
   async function acaoLote(action: 'publicar' | 'remover') {
     const ids = [...selecao];
     if (!ids.length) return;
@@ -306,6 +358,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     { id: 'retidos', label: 'Retidos', n: c?.retidos },
     { id: 'relatos', label: 'Todos os relatos' },
     { id: 'pessoas', label: 'Pessoas', n: c?.pessoas },
+    { id: 'privacidade', label: 'Privacidade', n: c?.privacidade },
   ];
 
   return (
@@ -486,6 +539,35 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                 ))}
               </ul>
               <Mais lista={pessoas} carregar={() => carregarPessoas(true)} />
+            </>
+          )}
+        </section>
+      )}
+
+      {aba === 'privacidade' && (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-ink-muted">
+              Pedidos feitos no formulário da página de privacidade. Acesso e portabilidade têm prazo de 15 dias pela LGPD.
+            </p>
+            <button
+              type="button"
+              onClick={() => { const v = !pedidosAbertos; setPedidosAbertos(v); carregarPedidos(false, v); }}
+              className="btn-secondary !px-3 !py-1.5 text-xs"
+            >
+              {pedidosAbertos ? 'Ver todos' : 'Ver só os abertos'}
+            </button>
+          </div>
+          {pedidos.itens.length === 0 && !pedidos.carregando ? (
+            <p className="mt-4 text-sm text-ink-muted">{pedidosAbertos ? 'Nenhum pedido aberto.' : 'Nenhum pedido até agora.'}</p>
+          ) : (
+            <>
+              <ul className="mt-4 space-y-3">
+                {pedidos.itens.map((p) => (
+                  <CartaoPedido key={p.id} p={p} busy={busy} aoResponder={responderPedido} />
+                ))}
+              </ul>
+              <Mais lista={pedidos} carregar={() => carregarPedidos(true)} />
             </>
           )}
         </section>
