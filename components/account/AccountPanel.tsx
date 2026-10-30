@@ -34,12 +34,13 @@ export default function AccountPanel({ data }: { data: AccountData }) {
     setBusy(true);
     const r = await fetch('/api/account/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) }).catch(() => null);
     setBusy(false);
-    setMsg(r?.ok ? 'Perfil salvo.' : 'Não foi possível salvar.');
+    setMsg(r?.ok ? 'Perfil salvo.' : r?.status === 400 ? 'Confira a data de nascimento e o telefone (só números, espaço, parênteses, + e -).' : 'Não foi possível salvar. Tente de novo.');
   }
   async function remove(id: string) {
     if (!window.confirm('Tirar este relato do ar? Ele continua registrado de forma privada.')) return;
     const r = await fetch(`/api/account/reports/${id}`, { method: 'DELETE' }).catch(() => null);
     if (r?.ok) router.refresh();
+    else window.alert('Não foi possível tirar o relato do ar. Tente de novo.');
   }
   async function logout() {
     await supabaseBrowser().auth.signOut();

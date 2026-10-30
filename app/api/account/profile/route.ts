@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/admin-auth';
+import { nascimentoValido } from '@/lib/auth';
 import { sql } from '@/lib/db';
 
 const input = z.object({
   name: z.string().trim().max(80).optional().default(''),
-  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')).default(''),
-  phone: z.string().trim().max(20).optional().default(''),
+  birth_date: z.string().refine(nascimentoValido).optional().or(z.literal('')).default(''),
+  phone: z.string().trim().max(20).regex(/^[\d\s()+-]*$/).optional().default(''),
 });
 
 export async function PUT(req: Request) {

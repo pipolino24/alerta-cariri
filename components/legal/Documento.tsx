@@ -30,11 +30,11 @@ export default function Documento({
           <nav aria-label="Seções desta página" className="mb-10 md:mb-0">
             <div className="md:sticky md:top-32">
               <p className="eyebrow">Nesta página</p>
-              <ol className="mt-4 space-y-2 text-sm">
+              <ol className="mt-3 text-sm">
                 {secoes.map((s, i) => (
                   <li key={s.id} className="flex gap-3">
-                    <span className="w-4 shrink-0 tabular-nums text-right text-xs leading-6 text-ink-muted/60">{i + 1}</span>
-                    <a href={`#${s.id}`} className="text-ink-muted transition-colors hover:text-ink">{s.titulo}</a>
+                    <span className="w-4 shrink-0 tabular-nums text-right text-xs leading-8 text-ink-muted/60">{i + 1}</span>
+                    <a href={`#${s.id}`} className="block py-1.5 text-ink-muted transition-colors hover:text-ink">{s.titulo}</a>
                   </li>
                 ))}
               </ol>

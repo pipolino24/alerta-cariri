@@ -36,7 +36,7 @@ export default function HeaderNav() {
     <div ref={caixa} className="contents">
       <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium md:flex">
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className={cls(l.match)} aria-current={l.match && path === l.match ? 'page' : undefined}>
+          <Link key={l.href} href={l.href} className={`py-2.5 ${cls(l.match)}`} aria-current={l.match && path === l.match ? 'page' : undefined}>
             {l.label}
           </Link>
         ))}

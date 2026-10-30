@@ -79,6 +79,16 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
     // Só em desenvolvimento: deixa os testes de ponta a ponta clicarem num ponto.
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __mapa?: MLMap }).__mapa = m;
     m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+    // Recentrar como controle do próprio mapa: empilha acima do zoom e acompanha o tamanho
+    // dele em qualquer tela. Solto por cima, ficava escondido atrás do zoom no celular.
+    const recentrar = document.createElement('div');
+    recentrar.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    recentrar.innerHTML = `<button type="button" aria-label="Recentrar em ${CITY.label}" title="Recentrar em ${CITY.label}">
+      <svg viewBox="0 0 24 24" class="mx-auto size-4 text-ink-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      </svg></button>`;
+    recentrar.querySelector('button')!.onclick = () => m.flyTo({ center: CITY.center, zoom: 13 });
+    m.addControl({ onAdd: () => recentrar, onRemove: () => recentrar.remove() }, 'bottom-right');
 
     // O estilo do OpenFreeMap referencia imagens que às vezes não vêm no sprite;
     // sem isso o console enche de aviso.
@@ -268,18 +278,6 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
-      <button
-        type="button"
-        onClick={() => map.current?.flyTo({ center: CITY.center, zoom: 13 })}
-        className="glass absolute bottom-4 right-2.5 grid size-[31px] place-items-center rounded-xl md:bottom-[86px] text-ink-muted transition-colors hover:text-ink"
-        aria-label={`Recentrar em ${CITY.label}`}
-        title={`Recentrar em ${CITY.label}`}
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-        </svg>
-      </button>
     </div>
   );
 }

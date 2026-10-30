@@ -110,7 +110,7 @@ export default function PickMap({
         const c = m.getCenter();
         cb.current({ lng: c.lng, lat: c.lat });
       }}
-      className="h-72 w-full rounded-b-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-80"
+      className="h-72 w-full rounded-b-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-80 baixo:h-[60dvh]"
     />
   );
 }

@@ -11,7 +11,7 @@ import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
 
-const PickMap = dynamic(() => import('./PickMap'), { ssr: false, loading: () => <div className="shimmer h-72 md:h-80" /> });
+const PickMap = dynamic(() => import('./PickMap'), { ssr: false, loading: () => <div className="shimmer h-72 md:h-80 baixo:h-[60dvh]" /> });
 
 const STEPS = ['Onde', 'O que aconteceu', 'Quando', 'Você'] as const;
 type Point = { lng: number; lat: number };

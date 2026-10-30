@@ -245,7 +245,7 @@ export default function Explorer() {
           disabled={m === 'calor' && !canHeat}
           title={m === 'calor' && !canHeat ? `Mapa de calor a partir de ${MIN_AGGREGATE} relatos` : undefined}
           onClick={() => setMode(m)}
-          className={`relative z-10 rounded-full px-4 py-1.5 transition-colors duration-200 disabled:opacity-40 ${effectiveMode === m ? 'text-ink' : 'text-ink-muted hover:text-ink'}`}
+          className={`relative z-10 rounded-full px-4 py-1.5 max-lg:py-2 pointer-coarse:py-2 transition-colors duration-200 disabled:opacity-40 ${effectiveMode === m ? 'text-ink' : 'text-ink-muted hover:text-ink'}`}
         >
           {m === 'pontos' ? 'Pontos' : 'Calor'}
         </button>
@@ -278,7 +278,7 @@ export default function Explorer() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(id)}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,transform] duration-200 active:scale-95 ${on ? 'border-white/12 bg-white/10 text-ink' : 'border-white/8 text-ink-muted hover:bg-white/5'}`}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 max-lg:py-2 pointer-coarse:py-2 text-xs font-medium transition-[background-color,border-color,transform] duration-200 active:scale-95 ${on ? 'border-white/12 bg-white/10 text-ink' : 'border-white/8 text-ink-muted hover:bg-white/5'}`}
                   >
                     <span aria-hidden="true" className="size-2 rounded-full transition-colors" style={{ background: on ? CATEGORIES[id].color : '#3A444E' }} />
                     {CATEGORIES[id].label}
@@ -286,7 +286,7 @@ export default function Explorer() {
                   </button>
                 );
               })}
-              <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="shrink-0 px-2 text-xs font-medium text-amber hover:underline">
+              <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="shrink-0 px-2 py-2 text-xs font-medium text-amber hover:underline">
                 {allOn ? 'limpar' : 'todas'}
               </button>
             </div>
@@ -356,7 +356,7 @@ export default function Explorer() {
               <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-white/20" />
               <div className="mt-5 flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-[-0.01em]">Filtros</h2>
-                <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="text-xs font-medium text-amber">
+                <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="-my-2 py-3 text-xs font-medium text-amber">
                   {allOn ? 'limpar categorias' : 'marcar todas'}
                 </button>
               </div>

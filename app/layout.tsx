@@ -54,7 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="grid grid-cols-2 gap-10 text-sm md:grid-cols-3">
                 <div>
                   <h2 className="eyebrow">Emergência</h2>
-                  <ul className="mt-4 space-y-2 text-ink-muted">
+                  <ul className="mt-4 space-y-3 text-ink-muted">
                     <li><span className="font-bold text-ink">190</span> Polícia Militar</li>
                     <li><span className="font-bold text-ink">192</span> SAMU</li>
                     <li><span className="font-bold text-ink">181</span> Disque Denúncia</li>
@@ -63,13 +63,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </div>
                 <div>
                   <h2 className="eyebrow">Navegar</h2>
-                  <ul className="mt-4 space-y-2 text-ink-muted">
-                    <li><Link href="/" className="transition-colors hover:text-ink">Mapa</Link></li>
-                    <li><Link href="/#numeros" className="transition-colors hover:text-ink">Números</Link></li>
-                    <li><Link href="/#como-funciona" className="transition-colors hover:text-ink">Como funciona</Link></li>
-                    <li><Link href="/relatar" className="transition-colors hover:text-ink">Relatar</Link></li>
-                    <li><Link href="/regras" className="transition-colors hover:text-ink">Regras do relato</Link></li>
-                    <li><Link href="/protocolo" className="transition-colors hover:text-ink">Consultar protocolo</Link></li>
+                  <ul className="mt-3 text-ink-muted">
+                    <li><Link href="/" className="inline-block py-1.5 transition-colors hover:text-ink">Mapa</Link></li>
+                    <li><Link href="/#numeros" className="inline-block py-1.5 transition-colors hover:text-ink">Números</Link></li>
+                    <li><Link href="/#como-funciona" className="inline-block py-1.5 transition-colors hover:text-ink">Como funciona</Link></li>
+                    <li><Link href="/relatar" className="inline-block py-1.5 transition-colors hover:text-ink">Relatar</Link></li>
+                    <li><Link href="/regras" className="inline-block py-1.5 transition-colors hover:text-ink">Regras do relato</Link></li>
+                    <li><Link href="/protocolo" className="inline-block py-1.5 transition-colors hover:text-ink">Consultar protocolo</Link></li>
                   </ul>
                 </div>
                 <div className="col-span-2 md:col-span-1">
@@ -79,13 +79,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </div>
               </div>
             </div>
-            <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/5 pt-6 text-xs text-ink-muted">
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-white/5 pt-6 text-xs text-ink-muted">
               <span>© 2026 Alerta Cariri · Em emergência, ligue 190.</span>
-              <nav aria-label="Documentos" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <Link href="/regras" className="transition-colors hover:text-ink">Regras do relato</Link>
-                <Link href="/termos" className="transition-colors hover:text-ink">Termos de uso</Link>
-                <Link href="/privacidade" className="transition-colors hover:text-ink">Privacidade</Link>
-                <Link href="/admin" className="transition-colors hover:text-ink">Administração</Link>
+              <nav aria-label="Documentos" className="flex flex-wrap items-center gap-x-5">
+                <Link href="/regras" className="inline-block py-2.5 transition-colors hover:text-ink">Regras do relato</Link>
+                <Link href="/termos" className="inline-block py-2.5 transition-colors hover:text-ink">Termos de uso</Link>
+                <Link href="/privacidade" className="inline-block py-2.5 transition-colors hover:text-ink">Privacidade</Link>
+                <Link href="/admin" className="inline-block py-2.5 transition-colors hover:text-ink">Administração</Link>
               </nav>
             </div>
           </div>
