@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
 
         <header className="sticky top-0 z-40 border-b border-white/5 bg-night/70 backdrop-blur-xl">
-          <div className="relative flex h-16 items-center justify-between px-5">
+          <div className="relative flex h-16 items-center justify-between px-5 baixo:h-12">
             <Link href="/" aria-label="Alerta Cariri — início">
               <Logo />
             </Link>

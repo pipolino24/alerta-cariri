@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Tela "ampla" é larga E alta o bastante para a barra completa de filtros do mapa.
+   Celular deitado (largo, mas baixo) e tablet em pé (alto, mas estreito) ficam com
+   a barra compacta e a folha de filtros. */
+@custom-variant amplo (@media (min-width: 1024px) and (min-height: 600px));
+/* Tela baixa: celular deitado. O aviso fixo vira uma linha só. */
+@custom-variant baixo (@media (max-height: 500px));
+
 @theme {
   --color-night: #0B0E12;
   --color-surface: #1A2229;

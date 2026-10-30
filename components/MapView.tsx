@@ -76,6 +76,8 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
       attributionControl: false,
     });
     m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+    // Só em desenvolvimento: deixa os testes de ponta a ponta clicarem num ponto.
+    if (process.env.NODE_ENV !== 'production') (window as unknown as { __mapa?: MLMap }).__mapa = m;
     m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
 
     // O estilo do OpenFreeMap referencia imagens que às vezes não vêm no sprite;
@@ -221,8 +223,8 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
               // tinha o foco some com o setHTML e, sem isso, nada é dito sobre o envio.
               pop.setHTML(
                 r?.ok
-                  ? `<div role="status"><p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
-                  : `<div role="status"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
+                  ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
+                  : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
               );
               // devolve o foco para dentro do popup, que foi reescrito por baixo da pessoa
               (pop.getElement()?.querySelector('[role="status"]') as HTMLElement | null)?.focus?.();

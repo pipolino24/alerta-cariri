@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import type { Mode, ReportFC } from './MapView';
+import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
@@ -254,11 +255,12 @@ export default function Explorer() {
 
   return (
     <>
+      <BoasVindas />
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
-      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col">
+      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col baixo:min-h-[240px]">
         {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
             em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
-        <div className="hidden border-b border-white/5 bg-night px-5 py-3 md:block">
+        <div className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
           <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
             {periodSelect}
             {subtypeSelect}
@@ -292,7 +294,7 @@ export default function Explorer() {
         </div>
 
         {/* Celular: uma linha só. O resto mora na folha que abre de baixo. */}
-        <div className="flex items-center gap-2 border-b border-white/5 bg-night px-4 py-2.5 md:hidden">
+        <div className="flex items-center gap-2 border-b border-white/5 bg-night px-4 py-2.5 amplo:hidden">
           <button
             type="button"
             onClick={() => setFiltrosAbertos(true)}
@@ -313,16 +315,17 @@ export default function Explorer() {
             <MapView data={shown} mode={effectiveMode} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
+          <ReabrirBoasVindas className="absolute right-3 top-3 z-10 amplo:right-5 amplo:top-5" />
 
           {/* Contagem: cartão no desktop, pílula no celular */}
-          <div className="glass rise pointer-events-none absolute left-4 top-4 hidden rounded-2xl px-4 py-3 md:left-5 md:top-5 md:block">
+          <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">{CITY.label} · últimos {days} dias</p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
               {shown ? animatedTotal : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
             </p>
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
-          <p className="glass pointer-events-none absolute left-4 top-4 rounded-full px-3.5 py-1.5 text-xs font-semibold tabular-nums md:hidden">
+          <p className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
             {shown ? animatedTotal : '—'} <span className="font-medium text-ink-muted">relatos · {days} dias</span>
           </p>
 
@@ -337,7 +340,7 @@ export default function Explorer() {
         {/* Folha de filtros do celular: as 7 categorias cabem todas de uma vez,
             em vez de 2 visíveis num trilho que rolava para o lado sem avisar. */}
         {filtrosAbertos && (
-          <div className="fixed inset-0 z-50 md:hidden">
+          <div className="fixed inset-0 z-50 amplo:hidden">
             <button
               type="button"
               aria-label="Fechar filtros"

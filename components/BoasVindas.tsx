@@ -1,0 +1,205 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { CITY } from '@/lib/cities';
+
+const CHAVE = 'ac-boas-vindas-v1';
+
+// Quem abre o site pela primeira vez cai direto num mapa cheio de pontos, sem
+// saber o que é aquilo. Esta apresentação explica em três telas curtas, em
+// linguagem de quem nunca usou um site assim: o que é, o que não é, como usar.
+const PASSOS = [
+  {
+    titulo: 'Um mapa feito por quem mora aqui.',
+    texto: (
+      <>
+        Cada ponto é o relato de um morador do {CITY.label} sobre um crime que aconteceu: assalto, furto, golpe,
+        violência. Assim dá para ver onde as coisas acontecem, inclusive o que nunca chegou à polícia.
+      </>
+    ),
+    icone: (
+      <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" />
+      </svg>
+    ),
+  },
+  {
+    titulo: 'Não é a polícia.',
+    texto: (
+      <>
+        O relato aqui é público e ninguém confere se é verdade. Ele <strong>não substitui o boletim de ocorrência</strong>.
+        Em emergência, ligue <strong>190</strong>. Para registrar oficialmente, procure a Polícia Civil.
+      </>
+    ),
+    icone: (
+      <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path d="M12 8v5" /><path d="M12 16h.01" />
+      </svg>
+    ),
+  },
+  {
+    titulo: 'Como usar.',
+    texto: (
+      <>
+        Arraste e aproxime o mapa para ver a sua região. Toque num ponto para ler o relato. Em <strong>Filtros</strong>{' '}
+        você escolhe o período e o tipo de crime. Aconteceu algo? Toque em <strong>Relatar</strong>: leva dois minutos e
+        não precisa de conta. Ninguém é identificado e o ponto no mapa é sempre aproximado.
+      </>
+    ),
+    icone: (
+      <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+      </svg>
+    ),
+  },
+];
+
+// O armazenamento do navegador pode não existir (aba anônima, bloqueio): nunca quebra a página.
+const jaViu = () => {
+  try {
+    return localStorage.getItem(CHAVE) === '1';
+  } catch {
+    return true; // sem como lembrar, melhor não insistir a cada visita
+  }
+};
+const marcarVisto = () => {
+  try {
+    localStorage.setItem(CHAVE, '1');
+  } catch {
+    /* sem armazenamento: só não lembra */
+  }
+};
+
+export default function BoasVindas() {
+  const [aberto, setAberto] = useState(false);
+  const [passo, setPasso] = useState(0);
+  const caixa = useRef<HTMLDivElement>(null);
+  const anterior = useRef<HTMLElement | null>(null);
+
+  // Abre sozinho só na primeira visita; o botão "?" do mapa reabre quando quiser.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!jaViu()) {
+        anterior.current = document.activeElement as HTMLElement | null;
+        setAberto(true);
+      }
+    }, 600);
+    const reabrir = () => {
+      anterior.current = document.activeElement as HTMLElement | null;
+      setPasso(0);
+      setAberto(true);
+    };
+    window.addEventListener('ac:boas-vindas', reabrir);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('ac:boas-vindas', reabrir);
+    };
+  }, []);
+
+  const fechar = useCallback(() => {
+    marcarVisto();
+    setAberto(false);
+    anterior.current?.focus?.();
+  }, []);
+
+  // Teclado: Esc fecha, setas trocam de passo, Tab fica dentro da janela.
+  useEffect(() => {
+    if (!aberto) return;
+    caixa.current?.querySelector<HTMLElement>('[data-foco]')?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return fechar();
+      if (e.key === 'ArrowRight') setPasso((p) => Math.min(PASSOS.length - 1, p + 1));
+      if (e.key === 'ArrowLeft') setPasso((p) => Math.max(0, p - 1));
+      if (e.key === 'Tab' && caixa.current) {
+        const focaveis = [...caixa.current.querySelectorAll<HTMLElement>('a, button')];
+        const primeiro = focaveis[0];
+        const ultimo = focaveis[focaveis.length - 1];
+        if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+      }
+    };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [aberto, passo, fechar]);
+
+  if (!aberto) return null;
+  const p = PASSOS[passo];
+  const ultimo = passo === PASSOS.length - 1;
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
+      <button type="button" aria-label="Fechar apresentação" onClick={fechar} className="absolute inset-0 bg-night/75 backdrop-blur-sm" />
+      <div
+        ref={caixa}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bv-titulo"
+        aria-describedby="bv-texto"
+        className="rise relative w-full max-w-md rounded-t-3xl border border-white/10 bg-surface px-6 pb-7 pt-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] sm:rounded-3xl sm:px-8 sm:pb-8 sm:pt-8 max-h-[92dvh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between">
+          <p className="eyebrow">Bem-vindo ao Alerta Cariri</p>
+          <button type="button" onClick={fechar} className="text-xs font-medium text-ink-muted transition-colors hover:text-ink">
+            Pular
+          </button>
+        </div>
+
+        <div key={passo} className="rise mt-6">
+          <span className="grid size-14 place-items-center rounded-2xl bg-accent/15 text-accent">{p.icone}</span>
+          <h2 id="bv-titulo" className="mt-5 text-2xl font-bold tracking-[-0.02em]">{p.titulo}</h2>
+          <p id="bv-texto" className="mt-3 text-sm leading-relaxed text-ink-muted [&_strong]:font-semibold [&_strong]:text-ink">
+            {p.texto}
+          </p>
+        </div>
+
+        <div className="mt-7 flex items-center justify-between gap-4">
+          <div className="flex gap-1.5" aria-label={`Passo ${passo + 1} de ${PASSOS.length}`} role="img">
+            {PASSOS.map((_, i) => (
+              <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === passo ? 'w-6 bg-accent' : 'w-1.5 bg-white/20'}`} />
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            {passo > 0 && (
+              <button type="button" onClick={() => setPasso(passo - 1)} className="btn-secondary !px-4 !py-2.5 text-xs">
+                Voltar
+              </button>
+            )}
+            {ultimo ? (
+              <button type="button" data-foco onClick={fechar} className="btn-primary !px-5 !py-2.5 text-xs">
+                Ver o mapa
+              </button>
+            ) : (
+              <button type="button" data-foco onClick={() => setPasso(passo + 1)} className="btn-primary !px-5 !py-2.5 text-xs">
+                Continuar
+              </button>
+            )}
+          </div>
+        </div>
+
+        {ultimo && (
+          <p className="mt-5 text-center text-xs text-ink-muted">
+            Prefere ler tudo antes?{' '}
+            <Link href="/regras" onClick={marcarVisto} className="text-amber hover:underline">Regras do relato</Link> ·{' '}
+            <Link href="/privacidade" onClick={marcarVisto} className="text-amber hover:underline">Privacidade</Link>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Botão "?" do mapa: reabre a apresentação a qualquer momento.
+export function ReabrirBoasVindas({ className = '' }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event('ac:boas-vindas'))}
+      aria-label="O que é este mapa?"
+      title="O que é este mapa?"
+      className={`glass grid size-9 place-items-center rounded-full text-sm font-bold text-ink transition-colors hover:bg-white/10 ${className}`}
+    >
+      ?
+    </button>
+  );
+}
