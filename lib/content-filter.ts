@@ -218,6 +218,8 @@ export function filterText(input: string): FilterResult {
   const sanitized = text
     .replace(/<[^>]*>/g, '')
     .replace(/[<>]/g, '')
+    // ⟦ ⟧ marcam trecho censurado; quem relata não pode forjar uma marca
+    .replace(/[⟦⟧]/g, '')
     .replace(/\d{5,}/g, (d) => '•'.repeat(d.length))
     .replace(/(?<![\w.])@[\w.]{3,}/g, '@•••')
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '[link removido]')

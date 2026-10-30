@@ -4,12 +4,20 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { CATEGORIES, CATEGORY_IDS, ehSensivel } from '@/lib/categories';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
+import { censurar, descensurar, proximoN, type Censura } from '@/lib/tarja';
 
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('remover'), reason: z.string().trim().max(300).nullable().optional() }),
   z.object({ action: z.literal('publicar') }),
   z.object({ action: z.literal('restaurar') }),
   z.object({ action: z.literal('excluir') }),
+  // Tarja: o trecho selecionado no painel some do texto público e vira █████.
+  z.object({
+    action: z.literal('censurar'),
+    trecho: z.string().max(500).refine((t) => t.trim().length >= 2, 'Selecione pelo menos 2 caracteres.')
+      .refine((t) => !/[⟦⟧]/.test(t), 'Selecione só texto que ainda não está censurado.'),
+  }),
+  z.object({ action: z.literal('descensurar'), n: z.number().int().min(1) }),
   z.object({
     action: z.literal('editar'),
     category: z.enum(CATEGORY_IDS),
@@ -27,9 +35,46 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!ehUuid(id)) return NextResponse.json({ error: 'Relato inválido' }, { status: 400 });
   const parsed = input.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Ação inválida' }, { status: 400 });
   const admin = auth.admin.id;
   const d = parsed.data;
+
+  if (d.action === 'censurar' || d.action === 'descensurar') {
+    const [r] = await sql`select public_summary, description, redactions from reports where id = ${id}`;
+    if (!r) return NextResponse.json({ error: 'Relato não encontrado' }, { status: 404 });
+    const atual: string = r.public_summary ?? r.description;
+    const censuras: Censura[] = Array.isArray(r.redactions) ? r.redactions : [];
+    let novoTexto: string;
+    let novasCensuras: Censura[];
+    let registro: string;
+
+    if (d.action === 'censurar') {
+      const n = proximoN(censuras);
+      const c = censurar(atual, d.trecho, n);
+      if (!c.ocorrencias) {
+        return NextResponse.json({ error: 'Esse trecho não está no texto público. Selecione só texto que ainda não foi censurado.' }, { status: 409 });
+      }
+      novoTexto = c.texto;
+      novasCensuras = [...censuras, { n, texto: d.trecho, em: new Date().toISOString(), por: admin }];
+      registro = `trecho censurado (${c.ocorrencias}x): "${d.trecho}"`;
+    } else {
+      const c = censuras.find((x) => x.n === d.n);
+      if (!c) return NextResponse.json({ error: 'Essa censura não existe mais.' }, { status: 409 });
+      novoTexto = descensurar(atual, c);
+      novasCensuras = censuras.filter((x) => x.n !== d.n);
+      registro = `censura removida: "${c.texto}"`;
+    }
+
+    // Só grava se ninguém mexeu no texto desde a leitura: dois admins censurando
+    // ao mesmo tempo não podem apagar a censura um do outro.
+    const feito = await sql`
+      update reports set public_summary = ${novoTexto}, redactions = ${sql.json(novasCensuras)}, edited_at = now(), edited_by = ${admin}
+      where id = ${id} and public_summary is not distinct from ${r.public_summary}
+      returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'O texto mudou enquanto você editava. Recarregue e tente de novo.' }, { status: 409 });
+    await sql`insert into moderation_log ${sql({ report_id: id, action: d.action === 'censurar' ? 'censurado' : 'censura_removida', reason: registro, admin_id: admin })}`;
+    return NextResponse.json({ ok: true });
+  }
 
   if (d.action === 'remover') {
     const motivo = d.reason?.trim() || null; // "" vira null: antes gravava vazio e o cartão não mostrava nada

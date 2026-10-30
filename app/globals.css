@@ -146,3 +146,42 @@ body {
 .popup-btn { border-radius: 999px; padding: 7px 12px; font: 600 12px/1 var(--font-sans); border: 0; cursor: pointer; background: rgba(255,255,255,.1); color: var(--color-ink); }
 .popup-btn-primary { background: var(--color-accent); color: var(--color-night); }
 .popup-btn:disabled { opacity: .6; }
+
+/* Tarja de censura.
+   Pública: o texto já chega substituído por █████; aqui só vira uma barra preta.
+   Não existe texto embaixo para o inspetor revelar. */
+.tarja {
+  display: inline-block;
+  padding: 0 .15em;
+  border-radius: 2px;
+  background: #000;
+  color: #000;
+  letter-spacing: -.05em;
+  outline: 1px solid rgba(255, 255, 255, .14);
+  user-select: none;
+}
+/* No painel o admin vê o trecho, mas marcado: fundo preto, texto claro,
+   rótulo "censurado". É a única tela onde o trecho aparece. */
+.tarja-admin {
+  display: inline;
+  margin: 0 .1em;
+  padding: .05em .35em;
+  border-radius: 4px;
+  background: #000;
+  color: #F2F4F6;
+  outline: 1px dashed rgba(255, 90, 61, .7);
+  cursor: pointer;
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 90, 61, .9);
+}
+.tarja-admin:hover { outline-style: solid; }
+.tarja-admin-rotulo {
+  margin-left: .4em;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #FF5A3D;
+  user-select: none;
+}

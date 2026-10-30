@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const rows = await sql`
     select r.id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues,
            r.occurred_on::text, r.period, r.created_at, r.ip, r.device, r.user_id, r.removed_reason, r.edited_at,
-           r.relation, r.lat, r.lng, r.sensitive_lock, r.removed_at, r.city, r.police_report,
+           r.relation, r.lat, r.lng, r.sensitive_lock, r.removed_at, r.city, r.police_report, r.redactions,
            (select json_agg(json_build_object('action', m.action, 'reason', m.reason, 'created_at', m.created_at, 'admin_id', m.admin_id) order by m.created_at desc)
             from (select * from moderation_log where report_id = r.id order by created_at desc limit 10) m) as historico,
            p.email as author_email, p.name as author_name,

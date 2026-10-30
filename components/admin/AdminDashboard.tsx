@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type CategoryId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
+import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
 export type Report = {
@@ -14,6 +15,7 @@ export type Report = {
   removed_reason?: string | null; removed_at?: string | null; edited_at?: string | null; open_flags?: number;
   relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
   police_report?: string | null;
+  redactions?: unknown;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
@@ -36,6 +38,7 @@ const STATUS: Record<string, string> = { publicado: 'Publicado', retido: 'Retido
 const ACOES_LOG: Record<string, string> = {
   auto_retido: 'Retido pela checagem', publicado: 'Publicado', removido: 'Removido',
   restaurado: 'Restaurado', editado: 'Editado', denuncia_ignorada: 'Denúncias mantidas no ar', excluido: 'Excluído',
+  censurado: 'Trecho censurado', censura_removida: 'Censura desfeita',
 };
 const vazio = <T,>(): Lista<T> => ({ itens: [], total: 0, carregando: false });
 // fmt: data pura vinda do banco ("2026-10-29"), lida como dia local, sem fuso no meio.
@@ -124,8 +127,15 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
         <input value={nb} onChange={(e) => setNb(e.target.value)} required className="field" />
       </div>
       <div className="sm:col-span-2">
-        <label className="block text-xs font-medium">Texto público (censure aqui; o original fica privado)</label>
+        <label className="block text-xs font-medium">Texto público (o original fica privado)</label>
         <textarea value={resumo} onChange={(e) => setResumo(e.target.value)} rows={3} maxLength={2000} className="field" />
+        {/[⟦⟧]/.test(resumo) && (
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+            Marcas como ⟦1⟧ são trechos censurados: no mapa viram uma tarja preta. Apagar a marca aqui tira a tarja e o
+            trecho some de vez do texto público. Para censurar um trecho novo, feche a edição, selecione o trecho no texto
+            e use o botão Censurar.
+          </p>
+        )}
       </div>
       {r.sensitive_lock && (
         <div className="rounded-2xl border border-amber/30 bg-amber/[0.07] p-4 sm:col-span-2">
@@ -146,6 +156,105 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
         <button type="button" onClick={onDone} className="btn-secondary !px-4 !py-2 text-xs">Cancelar</button>
       </div>
     </form>
+  );
+}
+
+const comoCensuras = (v: unknown): Censura[] => {
+  const x = typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : v;
+  return Array.isArray(x) ? (x as Censura[]) : [];
+};
+const curto = (t: string) => (t.length > 28 ? `${t.slice(0, 26)}…` : t);
+
+// Texto público com tarja. O admin vê o trecho censurado, marcado como tal; o
+// mapa recebe █████ no lugar, sem o texto embaixo. Selecionar um trecho e clicar
+// em "Censurar" substitui todas as ocorrências dele no texto público.
+function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [selecao, setSelecao] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [erro, setErro] = useState('');
+  const texto = r.public_summary ?? r.description;
+  const censuras = comoCensuras(r.redactions);
+  const original = resolver(texto, censuras);
+
+  // Guarda a última seleção feita DENTRO deste texto. No celular, tocar no botão
+  // apaga a seleção antes do clique; por isso ela é lembrada aqui.
+  useEffect(() => {
+    const ver = () => {
+      const s = window.getSelection();
+      const box = caixa.current;
+      if (!s || !box || s.isCollapsed) return;
+      const dentro = !!s.anchorNode && !!s.focusNode && box.contains(s.anchorNode) && box.contains(s.focusNode);
+      setSelecao(dentro ? s.toString() : '');
+    };
+    document.addEventListener('selectionchange', ver);
+    return () => document.removeEventListener('selectionchange', ver);
+  }, []);
+
+  async function enviar(corpo: Record<string, unknown>) {
+    setBusy(true);
+    setErro('');
+    const res = await fetch(`/api/admin/reports/${r.id}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo),
+    }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) {
+      setSelecao('');
+      window.getSelection()?.removeAllRanges();
+      return aoMudar();
+    }
+    const d = await res?.json().catch(() => null);
+    setErro(d?.error ?? 'Não foi possível aplicar a censura.');
+  }
+
+  function censurarSelecao() {
+    const t = selecao.trim();
+    if (t.length < 2) return setErro('Selecione pelo menos 2 caracteres do texto.');
+    const vezes = texto.split(t).length - 1;
+    if (vezes > 1 && !window.confirm(`"${curto(t)}" aparece ${vezes} vezes no texto. Censurar todas?`)) return;
+    enviar({ action: 'censurar', trecho: t });
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+        Texto no mapa {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
+      </p>
+      <div ref={caixa} className="mt-1.5 text-sm leading-relaxed selection:bg-accent/40">
+        {partes(texto).map((p, i) => {
+          if (p.tipo === 'texto') return <span key={i}>{p.valor}</span>;
+          const c = censuras.find((x) => x.n === p.n);
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={busy}
+              onClick={() => c && window.confirm(`Desfazer a censura de "${curto(c.texto)}"? O trecho volta a aparecer no mapa.`) && enviar({ action: 'descensurar', n: p.n })}
+              title="Censurado: no mapa aparece como tarja preta, sem o texto. Clique para desfazer."
+              className="tarja-admin"
+            >
+              {c?.texto ?? TARJA}
+              <span aria-hidden="true" className="tarja-admin-rotulo">censurado</span>
+            </button>
+          );
+        })}
+      </div>
+      {original !== r.description && (
+        <p className="mt-1.5 text-xs text-ink-muted">Texto original enviado: {r.description}</p>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || !selecao.trim()}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={censurarSelecao}
+          className="btn-secondary !px-3 !py-1.5 text-xs disabled:opacity-40"
+        >
+          {busy ? 'Aplicando…' : selecao.trim() ? `Censurar "${curto(selecao.trim())}"` : 'Selecione um trecho para censurar'}
+        </button>
+      </div>
+      {erro && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{erro}</p>}
+    </div>
   );
 }
 
@@ -179,8 +288,7 @@ function Cartao({
         )}
         <span className="font-mono text-ink-muted sm:ml-auto">{r.protocol} · {STATUS[r.status] ?? r.status}</span>
       </div>
-      <p className="mt-3 text-sm leading-relaxed">{r.description}</p>
-      {r.public_summary && r.public_summary !== r.description && <p className="mt-1 text-xs text-ink-muted">Público: {r.public_summary}</p>}
+      <TextoCensuravel r={r} aoMudar={aoMudar} />
       {comoLista(r.filter_issues).length > 0 && (
         <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>
       )}

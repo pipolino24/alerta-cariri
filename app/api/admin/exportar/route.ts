@@ -1,6 +1,7 @@
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { NextResponse } from 'next/server';
+import { paraPublico } from '@/lib/tarja';
 
 // Exportação em CSV dos relatos, com os mesmos filtros da aba "Todos os relatos".
 //
@@ -52,7 +53,15 @@ export async function GET(req: Request) {
   const campos = comPessoal ? [...CAMPOS_PUBLICOS, ...CAMPOS_PESSOAIS] : CAMPOS_PUBLICOS;
   const corpo = [
     campos.join(','),
-    ...linhas.map((l) => campos.map((c) => celula((l as Record<string, unknown>)[c])).join(',')),
+    ...linhas.map((l) =>
+      campos
+        .map((c) => {
+          const v = (l as Record<string, unknown>)[c];
+          // a exportação segue a tarja: trecho censurado sai como █████, igual ao mapa
+          return celula(c === 'public_summary' && typeof v === 'string' ? paraPublico(v) : v);
+        })
+        .join(','),
+    ),
   ].join('\n');
 
   const nome = `alerta-cariri-${new Date().toISOString().slice(0, 10)}${comPessoal ? '-com-dados-pessoais' : ''}.csv`;

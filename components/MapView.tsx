@@ -15,6 +15,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORIES, PERIODS, legalOf } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import { coletarDoNavegador } from '@/lib/device';
+import { TARJA } from '@/lib/tarja';
 import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
 import { FLAG_REASONS } from '@/lib/flags';
 
@@ -183,7 +184,9 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           `<p class="popup-title">${esc(p.subtype)}</p>` +
           (legal ? `<p class="popup-legal">${esc(legal)}</p>` : '') +
           `<p class="popup-meta">${esc(p.neighborhood)} · ${esc(when(p))}</p>` +
-          (p.public_summary ? `<p>${esc(p.public_summary)}</p>` : '') +
+          // esc() primeiro: a tarja é o único HTML que entra no texto, e o texto
+          // já chega do servidor com █████ no lugar do trecho censurado.
+          (p.public_summary ? `<p>${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
           `<p class="popup-note">Relato comunitário, não confirmado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>`;
         const pop = new Popup({ maxWidth: '300px', offset: 10 })
           .setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates)
