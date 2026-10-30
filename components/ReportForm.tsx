@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
+import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
 import { coletarDoNavegador } from '@/lib/device';
@@ -193,6 +193,7 @@ export default function ReportForm() {
       period: fd.get('period'),
       description: fd.get('description'),
       relation: fd.get('relation'),
+      police_report: fd.get('police_report'),
       website: fd.get('website') ?? '',
       device: coletarDoNavegador(),
       ...pt,
@@ -374,6 +375,20 @@ export default function ReportForm() {
         <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.">
           <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." {...a11y('description', 'description-dica')} />
         </Field>
+
+        {/* A regra tem que estar aqui, onde a pessoa escreve. Numa página que
+            ninguém abre antes de relatar ela não evita um relato recusado. */}
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-xs font-semibold text-ink">Antes de continuar</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+            Não escreva nada que identifique alguém: nome, apelido, endereço, placa ou telefone, nem de quem fez nem de
+            quem sofreu. Você pode estar enganado, e acusar quem não fez nada causa um dano que não se desfaz.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+            <Link href="/regras" className="text-amber hover:underline">Ver as regras do relato</Link>, com exemplo do
+            que funciona e do que não funciona.
+          </p>
+        </div>
       </div>
 
       {/* Passo 3 · Quando */}
@@ -411,6 +426,32 @@ export default function ReportForm() {
           </div>
           {errors.relation && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.relation}</p>}
         </fieldset>
+
+        {/* A resposta não aparece no mapa. Serve para medir quanto crime nunca
+            chega à polícia — número que só um registro fora dela consegue ter. */}
+        <fieldset>
+          <legend className="text-sm font-medium">Houve boletim de ocorrência?</legend>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+            Esta resposta não vai para o mapa. Ela entra só na conta de quantos crimes nunca chegam à polícia.
+            Não registrar não é problema nenhum aqui.
+          </p>
+          <div className="mt-3 space-y-2">
+            {BOLETIM_IDS.map((id) => (
+              <label
+                key={id}
+                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition-colors has-[:checked]:border-accent/60 has-[:checked]:bg-accent/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+              >
+                <input type="radio" name="police_report" value={id} required className="mt-0.5 size-4 shrink-0 accent-accent" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{BOLETIM[id].label}</span>
+                  <span className="block text-xs leading-relaxed text-ink-muted">{BOLETIM[id].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {errors.police_report && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.police_report}</p>}
+        </fieldset>
+
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-muted">
           <input

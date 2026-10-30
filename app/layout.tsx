@@ -68,6 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/#numeros" className="transition-colors hover:text-ink">Números</Link></li>
                     <li><Link href="/#como-funciona" className="transition-colors hover:text-ink">Como funciona</Link></li>
                     <li><Link href="/relatar" className="transition-colors hover:text-ink">Relatar</Link></li>
+                    <li><Link href="/regras" className="transition-colors hover:text-ink">Regras do relato</Link></li>
                     <li><Link href="/protocolo" className="transition-colors hover:text-ink">Consultar protocolo</Link></li>
                   </ul>
                 </div>
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/5 pt-6 text-xs text-ink-muted">
               <span>© 2026 Alerta Cariri · Em emergência, ligue 190.</span>
               <nav aria-label="Documentos" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/regras" className="transition-colors hover:text-ink">Regras do relato</Link>
                 <Link href="/termos" className="transition-colors hover:text-ink">Termos de uso</Link>
                 <Link href="/privacidade" className="transition-colors hover:text-ink">Privacidade</Link>
                 <Link href="/admin" className="transition-colors hover:text-ink">Administração</Link>

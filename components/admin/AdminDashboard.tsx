@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type CategoryId, type PeriodId } from '@/lib/categories';
+import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type CategoryId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -13,6 +13,7 @@ export type Report = {
   filter_issues?: unknown; ip?: string | null; device?: unknown; user_id?: string | null; author_email?: string | null;
   removed_reason?: string | null; removed_at?: string | null; edited_at?: string | null; open_flags?: number;
   relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
+  police_report?: string | null;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
@@ -204,6 +205,7 @@ function Cartao({
       )}
       <p className="mt-2 text-[11px] text-ink-muted">
         {r.relation ? `${RELATIONS[r.relation as keyof typeof RELATIONS] ?? r.relation} · ` : ''}
+        {r.police_report ? `BO: ${BOLETIM[r.police_report as BoletimId]?.label ?? r.police_report} · ` : ''}
         {r.period ? `${PERIODS[r.period as PeriodId] ?? r.period} · ` : ''}
         {r.lat != null && r.lng != null && (
           <>

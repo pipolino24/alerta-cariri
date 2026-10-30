@@ -25,7 +25,12 @@ willian william chico toinho zezinho mariazinha ze dudu cida nazare auxiliadora 
 ivanildo ivanilda francineide francinete gerlane gerlania geane geovana giovana giovanna joana joelma jocelia josiane josefina
 kelly keila karla katia leila lidiane lindomar luan luana lurdes magno marciel maricelia marinalva mirela mirian natan nilson nilton ozias
 otacilio raquel regiane rogeria rosilene rosimeire samara silvana silvio solange sueli suelen talita tamires tania valeria valdemar
-valdenor valdete vicente wilson zilda zuleide`.split(/\s+/),
+valdenor valdete vicente wilson zilda zuleide
+monica veronica patricia cristina cristiane adriano alessandra alessandro beatriz bianca caio carolina cassia cesar cintia
+clara cleber cleide daniela danilo diana edna elisangela elton emerson erika estela fabiana fabiano fernando gisele gleide
+helio hilda inacio iracema isabel ivete janaina jandira joelson juliano kassia leticia lilian lorena luciano madalena marcela
+marcos mauro michel milena nadia neuza nivaldo noemia osmar paula pamela rafaela reginaldo rejane renato roseane rosane rosilda
+sabrina sidney silvana simoes sonia tarcisio telma valdeci valeriano vilma viviane wanderson wendel`.split(/\s+/),
 );
 
 // Nomes que também são palavras comuns: só contam quando vêm com maiúscula.
@@ -52,8 +57,29 @@ const PLACE_BEFORE = new RegExp(
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
 const isPlaceWord = (w: string) => PLACE_WORDS.has(norm(w));
+// Nomes próprios conhecidos como palavra solta, sem depender de maiúscula.
+// Os ambíguos (socorro, rosa, fátima…) ficam de fora: são palavra comum também.
+const NOME_SOLTO = new RegExp(
+  `\\b(${[...FIRST_NAMES].filter((n) => !AMBIGUOUS.has(n) && n.length >= 4).join('|')})\\b`,
+  'g',
+);
 const isPlaceName = (name: string) => PLACES.has(norm(name));
 // normaliza antes de comparar: a lista de lugares é toda sem acento
+// O nome casado com a palavra de antes ou de depois forma um bairro conhecido?
+// "no José Araújo" é endereço; "jose me agrediu" é pessoa.
+function ehParteDeBairro(plano: string, inicio: number, fim: number) {
+  const antes = plano.slice(Math.max(0, inicio - 30), inicio).trim().split(/\s+/).slice(-2);
+  const depois = plano.slice(fim, fim + 30).trim().split(/\s+/).slice(0, 2);
+  const nome = plano.slice(inicio, fim);
+  const janelas = [
+    `${antes.at(-1) ?? ''} ${nome}`,
+    `${antes.slice(-2).join(' ')} ${nome}`,
+    `${nome} ${depois[0] ?? ''}`,
+    `${nome} ${depois.slice(0, 2).join(' ')}`,
+  ];
+  return janelas.some((j) => isPlaceName(j.trim()));
+}
+
 const placeContext = (text: string, index: number) => PLACE_BEFORE.test(norm(text.slice(Math.max(0, index - 40), index)));
 
 // Tratamentos ("seu João") e apelidos ("vulgo Galego"), com ou sem maiúscula.
@@ -135,8 +161,24 @@ export function filterText(input: string): FilterResult {
     const at = (m.index ?? 0) + m[0].indexOf(word);
     if (!FIRST_NAMES.has(key) || AMBIGUOUS.has(key)) continue;
     if (placeContext(text, at) || isPlaceName(word) || isPlaceWord(word)) continue;
+    // "no José Araújo" é bairro, não pessoa: metade dos bairros do Crato começa
+    // com nome de gente, e sem isto o bairro inteiro ficava impossível de citar.
+    if (ehParteDeBairro(flat, at, at + word.length)) continue;
     push('nome', 'nome de pessoa', word, 'block');
   }
+  // Nome conhecido solto, em qualquer caixa. Muita gente escreve tudo em minúscula,
+  // e a varredura abaixo só enxerga palavra com maiúscula: "joao quebrou meu carro"
+  // e "monica me agrediu" publicavam o nome de uma pessoa. Achado num relato real.
+  for (const m of flat.matchAll(NOME_SOLTO)) {
+    const at = m.index ?? 0;
+    if (placeContext(flat, at) || isPlaceName(m[1]) || isPlaceWord(m[1])) continue;
+    // Metade dos bairros do Crato tem nome de gente: José Araújo, Zacarias Gonçalves,
+    // São Miguel. Tirar esses nomes da lista deixaria "jose me agrediu" passar, então
+    // a checagem é pelo contexto: o nome com a palavra vizinha forma um bairro?
+    if (ehParteDeBairro(flat, at, at + m[1].length)) continue;
+    push('nome', 'nome de pessoa', m[1], 'block');
+  }
+
   const capWords = /\b([A-ZÀ-Ú][a-zà-ÿ]{2,})(?:\s+(?:d[aeo]s?\s+)?([A-ZÀ-Ú][a-zà-ÿ]{2,}))?/g;
   for (const m of text.matchAll(capWords)) {
     const first = norm(m[1]);

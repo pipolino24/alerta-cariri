@@ -5,6 +5,7 @@ import { SITE_URL } from '@/lib/site';
 const PAGINAS: { caminho: string; prioridade: number; frequencia: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
   { caminho: '', prioridade: 1, frequencia: 'hourly' },
   { caminho: '/relatar', prioridade: 0.9, frequencia: 'monthly' },
+  { caminho: '/regras', prioridade: 0.8, frequencia: 'monthly' },
   { caminho: '/protocolo', prioridade: 0.6, frequencia: 'monthly' },
   { caminho: '/entrar', prioridade: 0.3, frequencia: 'yearly' },
   { caminho: '/cadastro', prioridade: 0.3, frequencia: 'yearly' },

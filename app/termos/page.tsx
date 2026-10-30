@@ -54,6 +54,7 @@ const SECOES: Secao[] = [
           ]}
         />
         <p>Escreva como você contaria para um vizinho: o que houve, onde e quando. Isso basta.</p>
+        <p>As <Link href="/regras">regras do relato</Link> explicam isso em detalhe, com exemplo do que funciona e do que não funciona.</p>
       </>
     ),
   },

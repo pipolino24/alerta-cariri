@@ -76,6 +76,20 @@ ok('O cachorro do vizinho pica a mangueira e a agua vaza na rua inteira.');
 block('Me roubaram perto da casa da Maria Fernanda Souza na esquina.', 'nome');
 block('Foi no bar do Joao Pereira que comecou a confusao toda ontem.', 'nome');
 
+// Nome de pessoa em minúscula, sem artigo antes: o caminho que publicava nome
+// de gente de verdade, porque a varredura só enxergava palavra com maiúscula
+block('monica me agrediu com um cabo de vassoura na porta de casa.', 'nome');
+block('joao quebrou o vidro do meu carro na rua de casa ontem a noite.', 'nome');
+block('fui agredida por monica na frente da minha casa ontem de tarde.', 'nome');
+block('jose me ameacou na porta do trabalho ontem a tarde toda.', 'nome');
+
+// Mas metade dos bairros do Crato tem nome de gente e precisa continuar citável
+ok('Assalto na frente do mercado no Jose Araujo por volta das dez horas.');
+ok('Furto de celular no bairro Zacarias Goncalves durante a feira da manha.');
+ok('Tiros ouvidos no Sao Miguel durante a madrugada inteira de ontem.');
+ok('Arrombaram uma loja na Vila Lobo no fim de semana passado de noite.');
+ok('Assalto a pedestre no Santa Rosa, dois homens em uma moto levaram tudo.');
+
 // Saneamento do texto público
 const s = filterText('Assalto na avenida, o ladrão fugiu. Protocolo 123456789 na delegacia.');
 assert.ok(s.sanitized.includes('•••••••••'), 'sanitiza sequências longas de dígitos');

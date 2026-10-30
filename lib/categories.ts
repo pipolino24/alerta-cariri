@@ -126,3 +126,16 @@ const SUBTIPOS_SENSIVEIS = new Set(['Feminicídio', 'Violência doméstica']);
 
 export const ehSensivel = (category: string, subtype: string) =>
   category === 'sexual' || SUBTIPOS_SENSIVEIS.has(subtype);
+
+// "Você registrou boletim de ocorrência?" — é a resposta que permite medir
+// subnotificação, o número que nenhuma fonte oficial pode ter: o que não foi
+// registrado na polícia não está no banco da polícia. Nunca sai por relato,
+// só agregado em percentual.
+export const BOLETIM = {
+  sim: { label: 'Sim, registrei', hint: 'Na delegacia ou pela delegacia eletrônica.' },
+  nao: { label: 'Não registrei', hint: 'Por qualquer motivo, inclusive não ter dado tempo ainda.' },
+  nao_sei: { label: 'Não sei dizer', hint: 'Comum em quem presenciou ou soube por terceiros.' },
+} as const;
+
+export type BoletimId = keyof typeof BOLETIM;
+export const BOLETIM_IDS = Object.keys(BOLETIM) as BoletimId[];

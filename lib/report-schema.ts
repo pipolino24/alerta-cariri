@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORIES, CATEGORY_IDS, PERIOD_IDS, RELATION_IDS } from './categories';
+import { BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIOD_IDS, RELATION_IDS } from './categories';
 import { ACTIVE_CITY_IDS, CITIES } from './cities';
 import { clientSignals } from './device';
 
@@ -23,6 +23,7 @@ export const reportInput = z
     lng: z.number(),
     description: z.string().trim().min(20, 'Descreva com pelo menos 20 caracteres').max(2000),
     relation: z.enum(RELATION_IDS),
+    police_report: z.enum(BOLETIM_IDS, { error: 'Diga se houve boletim de ocorrência.' }),
     website: z.string().max(0).optional(), // honeypot anti-bot
     device: clientSignals,
   })

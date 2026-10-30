@@ -94,6 +94,8 @@ export default function Explorer() {
   const [data, setData] = useState<ReportFC | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  // Números agregados da seção pública: subnotificação e quando foi o último relato.
+  const [estat, setEstat] = useState<{ subnotificacao: { percentual: number | null; base: number }; ultimo_relato: string | null } | null>(null);
   const urlLida = useRef(false);
   const marcarLido = () => { urlLida.current = true; };
 
@@ -158,6 +160,19 @@ export default function Explorer() {
     return () => ctrl.abort();
   }, [cats, days, activeSubtype, key]);
 
+  useEffect(() => {
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(from.getDate() - days);
+    const ctrl = new AbortController();
+    fetch(`/api/estatisticas?from=${iso(from)}&to=${iso(to)}`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setEstat)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [days]);
+
+  const sub = estat?.subnotificacao;
   const shown = cats.size === 0 ? EMPTY : data;
   const total = shown?.features.length ?? 0;
   const animatedTotal = useCountUp(total);
@@ -392,6 +407,25 @@ export default function Explorer() {
           <Stat delay={120} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
           <Stat delay={180} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
+
+        {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o
+            que não foi registrado na polícia não está no banco da polícia. */}
+        {sub?.percentual != null && (
+          <div className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
+            <div>
+              <p className="eyebrow">Subnotificação</p>
+              <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
+            </div>
+            <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
+              dos relatos dos últimos {days} dias <span className="text-ink">não viraram boletim de ocorrência</span>.
+              Quem relatou aqui respondeu que não registrou na polícia. É o tipo de crime que não aparece em nenhuma
+              estatística oficial, porque o que não foi registrado não está no banco da polícia.
+              <span className="mt-1 block text-xs">
+                Base: {sub.base} relatos em que a pessoa soube responder. Quem respondeu &quot;não sei&quot; fica de fora da conta.
+              </span>
+            </p>
+          </div>
+        )}
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
