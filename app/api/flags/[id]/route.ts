@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sql } from '@/lib/db';
 import { FLAG_REASON_IDS } from '@/lib/flags';
-import { clientSignals, montarDispositivo } from '@/lib/device';
+import { aparelhoHash, clientSignals, montarDispositivo } from '@/lib/device';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
 import { ehUuid } from '@/lib/uuid';
 
@@ -26,10 +26,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const [report] = await sql`select id, status from reports where id = ${id}`;
   if (!report || report.status !== 'publicado') return NextResponse.json({ error: 'Relato não encontrado' }, { status: 404 });
 
-  // Inserção atômica: o índice único garante uma denúncia aberta por IP, mesmo com pedidos simultâneos.
+  // Limite que vale entre instâncias: denúncias deste IP na última hora, contadas no banco.
+  // Quem derruba relatos verdadeiros em série faz isso denunciando muitos de uma vez.
   const hash = await ipHash(ip);
+  const [{ recentes }] = await sql`select count(*)::int as recentes from report_flags where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
+  if (recentes >= 10) return NextResponse.json({ error: 'Muitas denúncias em pouco tempo. Tente mais tarde.' }, { status: 429 });
+
+  // Quem já denunciou este relato e viu o admin decidir mantê-lo não conta de novo:
+  // senão as mesmas três pessoas derrubavam o relato toda vez que ele voltava.
+  const [jaDecidida] = await sql`select 1 from report_flags where report_id = ${id} and ip_hash = ${hash} and resolution = 'mantido' limit 1`;
+  if (jaDecidida) return NextResponse.json({ ok: true, held: false });
+
+  // Inserção atômica: o índice único garante uma denúncia aberta por IP, mesmo com pedidos simultâneos.
+  const aparelhoDenuncia = montarDispositivo(req, parsed.data.device);
   await sql`
-    insert into report_flags ${sql({ report_id: id, reason: parsed.data.reason, details: parsed.data.details || null, ip, ip_hash: hash, device: sql.json(montarDispositivo(req, parsed.data.device)) })}
+    insert into report_flags ${sql({ report_id: id, reason: parsed.data.reason, details: parsed.data.details || null, ip, ip_hash: hash, device: sql.json(aparelhoDenuncia), device_hash: await aparelhoHash(aparelhoDenuncia) })}
     on conflict do nothing`;
 
   // Conta denunciantes distintos, não linhas.

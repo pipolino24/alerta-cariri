@@ -25,8 +25,12 @@ const celula = (v: unknown) => {
     v instanceof Date ? v.toISOString()
     : typeof v === 'object' ? JSON.stringify(v)
     : String(v);
+  // Fórmula em CSV: o Excel e o LibreOffice avaliam "=..." mesmo entre aspas. Um
+  // relato escrito como =HYPERLINK(...) mandaria IP e e-mail para fora quando o
+  // admin abrisse a planilha. O apóstrofo na frente faz a célula virar texto.
+  const seguro = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
   // aspas dobradas e campo entre aspas: é o que o Excel e o LibreOffice esperam
-  return `"${t.replace(/"/g, '""')}"`;
+  return `"${seguro.replace(/"/g, '""')}"`;
 };
 
 export async function GET(req: Request) {

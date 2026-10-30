@@ -31,6 +31,11 @@ const securityHeaders = [
   // A localização do aparelho é usada no formulário de relato; o resto fica bloqueado.
   { key: "Permissions-Policy", value: "camera=(), microphone=(), payment=(), usb=(), interest-cohort=(), geolocation=(self)" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // Outro site não consegue embutir nossas respostas (imagem, JSON) na página dele.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // Dois anos, valendo também para subdomínios deste endereço. O "preload" exigiria
+  // o domínio raiz dumbledore.com.br, que tem outros sites: fica de fora de propósito.
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
 const nextConfig: NextConfig = {

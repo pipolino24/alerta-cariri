@@ -6,7 +6,7 @@ import { BAIRROS } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
 import { describeIssues, filterText } from '@/lib/content-filter';
 import { currentUser } from '@/lib/auth';
-import { montarDispositivo } from '@/lib/device';
+import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { norm } from '@/lib/geocode';
 import { clientIp, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput } from '@/lib/report-schema';
@@ -55,33 +55,55 @@ export async function POST(req: Request) {
   const [dup] = await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1`;
   if (dup) status = 'retido';
 
-  // Cota de verdade: dois relatos aceitos por hora por IP, contada só aqui,
-  // depois de tudo validado, para segurar envio em massa e denúncia falsa em série.
-  if (limited(`report:${ip}`, 2, 60 * 60 * 1000)) {
-    return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
-  }
+  // Aparelho: sinais do navegador + cabeçalhos, com os alertas de fraude calculados.
+  // Robô ou formulário preenchido rápido demais não vai direto para o mapa.
+  const aparelho = montarDispositivo(req, sinais);
+  const suspeito = !sinais || exigeRevisao(sinais);
+  if (suspeito) status = 'retido';
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();
   const protocol = newProtocol();
-  const [row] = await sql`
-    insert into reports ${sql({
-      ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: sql.json([...f.issues, ...nb.issues]),
-      sensitive_lock: ehSensivel(d.category, d.subtype),
-      user_id: user?.id ?? null, ip, ip_hash: await ipHash(ip), device: sql.json(montarDispositivo(req, sinais)),
-    })}
-    returning id`;
-  if (status === 'retido') {
-    await sql`insert into moderation_log ${sql({ report_id: row.id, action: 'auto_retido', reason: dup ? 'texto repetido nas últimas 24h' : f.issues.map((i) => i.label).join(', ') })}`;
-  }
+  const hash = await ipHash(ip);
+
+  // Cota de verdade: dois relatos aceitos por hora por IP, contada NO BANCO.
+  // Em memória ela valia por instância da Vercel, e um envio em rajada caía em
+  // instâncias diferentes. A trava consultiva serializa os envios do mesmo IP
+  // dentro da transação: sem ela, dez pedidos simultâneos contavam zero e
+  // passavam todos juntos.
+  const row = await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${'cota:' + hash}))`;
+    const [{ n }] = await tx`select count(*)::int as n from reports where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
+    if (n >= 2) return null;
+    const [r] = await tx`
+      insert into reports ${tx({
+        ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: tx.json([...f.issues, ...nb.issues]),
+        sensitive_lock: ehSensivel(d.category, d.subtype),
+        user_id: user?.id ?? null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
+      })}
+      returning id`;
+    if (status === 'retido') {
+      const motivo = suspeito ? `possível fraude: ${aparelho.alertas.join('; ')}` : dup ? 'texto repetido nas últimas 24h' : f.issues.map((i) => i.label).join(', ');
+      await tx`insert into moderation_log ${tx({ report_id: r.id, action: 'auto_retido', reason: motivo })}`;
+    }
+    return r;
+  });
+  if (!row) return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
   return NextResponse.json({ protocol, status }, { status: 201 });
 }
 
 export async function GET(req: Request) {
+  // Sem limite, variar from/to furava o cache e martelava o banco à vontade.
+  if (limited(`mapa:${clientIp(req)}`, 120, 60 * 1000)) {
+    return NextResponse.json({ error: 'Muitas consultas em pouco tempo.' }, { status: 429 });
+  }
   const q = new URL(req.url).searchParams;
   const to = q.get('to') ?? new Date().toISOString().slice(0, 10);
   const from = q.get('from') ?? new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
   if (!isIsoDate(from) || !isIsoDate(to)) return NextResponse.json({ error: 'Datas inválidas' }, { status: 400 });
+  // janela de no máximo pouco mais de um ano, e na ordem certa
+  const dias = (Date.parse(to) - Date.parse(from)) / 86400_000;
+  if (!(dias >= 0 && dias <= 370)) return NextResponse.json({ error: 'Período inválido' }, { status: 400 });
   const city = (q.get('city') ?? ACTIVE_CITY) as CityId;
   if (!CITY_IDS.includes(city)) return NextResponse.json({ error: 'Cidade inválida' }, { status: 400 });
   const catParam = q.get('category');

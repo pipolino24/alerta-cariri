@@ -1,19 +1,58 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
+const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const LIMITE_CORPO = 64 * 1024; // nenhum pedido legítimo do site passa de alguns KB
+
+// Barreira de entrada das rotas /api que gravam alguma coisa.
+//
+// Sem ela, qualquer site na internet podia fazer o navegador de quem o visitava
+// enviar relato e denúncia para cá (pedido "simples" com corpo text/plain não
+// passa pela checagem de CORS do navegador). Cada visitante contava como um IP
+// diferente: três visitas bastavam para tirar do ar qualquer relato do mapa, e um
+// relato falso saía com o IP e o aparelho de um inocente.
+function barrarEscritaDeFora(req: NextRequest) {
+  // Navegadores modernos dizem de onde veio o pedido. Só aceita do próprio site
+  // (ou digitado direto, "none").
+  const site = req.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') {
+    return NextResponse.json({ error: 'Pedido de outro site recusado.' }, { status: 403 });
+  }
+  // Navegadores antigos não mandam Sec-Fetch-Site, mas mandam Origin.
+  const origem = req.headers.get('origin');
+  if (origem) {
+    let host = '';
+    try {
+      host = new URL(origem).host;
+    } catch {
+      host = '';
+    }
+    if (host !== req.nextUrl.host) return NextResponse.json({ error: 'Pedido de outro site recusado.' }, { status: 403 });
+  }
+  // Corpo só em JSON: text/plain e formulário são justamente o que escapa do CORS.
+  const tamanho = Number(req.headers.get('content-length') ?? 0);
+  if (tamanho > LIMITE_CORPO) return NextResponse.json({ error: 'Pedido grande demais.' }, { status: 413 });
+  const tipo = req.headers.get('content-type') ?? '';
+  if (tamanho > 0 && !tipo.toLowerCase().startsWith('application/json')) {
+    return NextResponse.json({ error: 'Formato de pedido não aceito.' }, { status: 415 });
+  }
+  return null;
+}
+
 // Renova a sessão do Supabase nas páginas que leem o login no servidor.
 //
 // Sem isto, quando o token expira é o Server Component que dispara a renovação —
 // e ali não dá para gravar cookie. O refresh token é consumido e o novo se perde,
 // então a pessoa é jogada para a tela de entrar sem ter feito nada. Aqui o cookie
 // é gravado na resposta, que é o único lugar onde isso funciona.
-export async function middleware(req: NextRequest) {
+async function renovarSessao(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return NextResponse.next();
 
   const res = NextResponse.next({ request: req });
   const supabase = createServerClient(url, key, {
+    cookieOptions: { secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' },
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (cookies) => {
@@ -26,6 +65,14 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-// Só as páginas que dependem da sessão no servidor. Deixar o mapa e as rotas de
-// API de fora evita uma ida ao Supabase em cada acesso público.
-export const config = { matcher: ['/conta/:path*', '/admin/:path*'] };
+export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    if (ESCRITA.has(req.method)) return barrarEscritaDeFora(req) ?? NextResponse.next();
+    return NextResponse.next();
+  }
+  return renovarSessao(req);
+}
+
+// Páginas que dependem da sessão no servidor, mais as rotas de API (só para a
+// barreira de escrita: lá não há ida ao Supabase).
+export const config = { matcher: ['/conta/:path*', '/admin/:path*', '/api/:path*'] };

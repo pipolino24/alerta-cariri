@@ -19,9 +19,20 @@ export default function LoginForm() {
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setErr(error.message.includes('confirm') ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.');
-    // Só caminho interno: "//site.com" e "/\\site.com" levariam para fora do site.
+    // Só caminho interno. Uma regex não basta: "/<TAB>/site.com" passava nela e o
+    // navegador descarta o TAB, virando "//site.com". Resolver a URL e comparar a
+    // origem é o que o navegador vai fazer de fato.
     const next = new URLSearchParams(window.location.search).get('next');
-    router.replace(next && /^\/(?![/\\])/.test(next) ? next : '/conta');
+    let destino = '/conta';
+    if (next) {
+      try {
+        const u = new URL(next, window.location.origin);
+        if (u.origin === window.location.origin) destino = u.pathname + u.search + u.hash;
+      } catch {
+        destino = '/conta';
+      }
+    }
+    router.replace(destino);
     router.refresh();
   }
 

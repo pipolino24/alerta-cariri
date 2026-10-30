@@ -90,6 +90,26 @@ ok('Tiros ouvidos no Sao Miguel durante a madrugada inteira de ontem.');
 ok('Arrombaram uma loja na Vila Lobo no fim de semana passado de noite.');
 ok('Assalto a pedestre no Santa Rosa, dois homens em uma moto levaram tudo.');
 
+// Contornos encontrados na auditoria de segurança: todos publicavam
+block('mo​nica me agrediu com um cabo de vassoura ontem.', 'nome'); // largura zero
+block('mоnica me agrediu com um cabo de vassoura ontem.', 'nome'); // o cirílico
+block('m.o.n.i.c.a me agrediu com um cabo de vassoura ontem.', 'nome');
+block('liga oito oito nove nove nove nove um dois tres quatro que explico.', 'telefone');
+block('meu numero 88 9 9O9O-1234 pode ligar que eu conto tudo.', 'telefone');
+block('numero ８８９９９９９１２３４ pode ligar que eu explico.', 'telefone');
+block('o cpf dele e 123_456_789_00 pode conferir na receita federal.', 'cpf');
+block('manda email pra fulano arroba gmail ponto com que eu explico.', 'email');
+block('carro de placa A B C 1 D 2 3 fugiu do local em alta velocidade.', 'placa');
+block('segue no insta zezinho_crato que ele postou o video do roubo.', 'perfil');
+hold('Josenildo Ferreira me agrediu na frente de casa ontem a noite.');
+hold('o josenildo ferreira bateu na minha porta ontem de madrugada.');
+
+// Instituição, marca e data não são nome de gente
+ok('A Guarda Municipal passou depois e anotou o que aconteceu na rua.');
+ok('Chamei a Polícia Militar e eles demoraram mais de uma hora para chegar.');
+ok('Dois homens em uma moto Honda Titan levaram meu celular na avenida.');
+ok('O Corpo de Bombeiros apagou o fogo no terreno ao lado da escola.');
+
 // Saneamento do texto público
 const s = filterText('Assalto na avenida, o ladrão fugiu. Protocolo 123456789 na delegacia.');
 assert.ok(s.sanitized.includes('•••••••••'), 'sanitiza sequências longas de dígitos');

@@ -1,12 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
-import { coletarDoNavegador } from '@/lib/device';
+import { coletarDoNavegadorCompleto } from '@/lib/device';
 import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
@@ -58,6 +58,14 @@ export default function ReportForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const steps = useRef<(HTMLDivElement | null)[]>([]);
   const mapBox = useRef<HTMLDivElement>(null);
+  // Rastreabilidade (vai só para o painel): quando o formulário abriu, de onde veio
+  // o ponto marcado e, se a pessoa tocou em "Estou no local", a leitura do GPS.
+  const abertoEm = useRef<number | null>(null);
+  const pontoPor = useRef<'gps' | 'cep' | 'mapa' | undefined>(undefined);
+  const gpsLido = useRef<{ lat: number; lng: number; precisao: number; dentroDaCidade: boolean } | undefined>(undefined);
+  useEffect(() => {
+    abertoEm.current = Date.now();
+  }, []);
   const [occurredOn, setOccurredOn] = useState('');
 
   const [step, setStep] = useState(0);
@@ -95,9 +103,12 @@ export default function ReportForm() {
       (pos) => {
         const p = { lng: pos.coords.longitude, lat: pos.coords.latitude };
         const b = CITIES[city].bbox;
-        if (p.lat < b.minLat || p.lat > b.maxLat || p.lng < b.minLng || p.lng > b.maxLng) {
+        const dentro = !(p.lat < b.minLat || p.lat > b.maxLat || p.lng < b.minLng || p.lng > b.maxLng);
+        gpsLido.current = { lat: p.lat, lng: p.lng, precisao: Math.round(pos.coords.accuracy), dentroDaCidade: dentro };
+        if (!dentro) {
           return setGeo({ kind: 'error', msg: `Você parece estar fora de ${CITIES[city].label}. Marque o local do acontecimento no mapa.` });
         }
+        pontoPor.current = 'gps';
         placePoint(p, 16);
         setGeo({ kind: 'ok', accuracy: pos.coords.accuracy });
       },
@@ -138,6 +149,7 @@ export default function ReportForm() {
     // obrigatório para continuar, e antes quem recebia precisão de bairro ficava preso
     // no passo 1 sem outro jeito de marcar além de clicar no mapa.
     if (g.lng != null && g.lat != null) {
+      pontoPor.current = 'cep';
       placePoint({ lng: g.lng, lat: g.lat }, g.precision === 'rua' ? 16 : g.precision === 'bairro' ? 15 : 13);
     }
     setCepSt({ kind: 'ok', g });
@@ -195,7 +207,11 @@ export default function ReportForm() {
       relation: fd.get('relation'),
       police_report: fd.get('police_report'),
       website: fd.get('website') ?? '',
-      device: coletarDoNavegador(),
+      device: await coletarDoNavegadorCompleto({
+        tempoNoFormulario: abertoEm.current ? Date.now() - abertoEm.current : undefined,
+        pontoPor: pontoPor.current,
+        gps: gpsLido.current,
+      }),
       ...pt,
     };
     setSt({ kind: 'sending' });
@@ -348,7 +364,7 @@ export default function ReportForm() {
             </p>
           )}
           <div className={`overflow-hidden rounded-2xl border transition-colors ${errors.location ? 'border-accent' : 'border-white/10'}`}>
-            <PickMap center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { setPt(p); clearErr('location'); }} />
+            <PickMap center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
           </div>
           <p className={`mt-2 text-xs ${errors.location ? 'font-medium text-accent' : 'text-ink-muted'}`} aria-live="polite">
             {errors.location ?? (pt ? `Ponto marcado (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).` : 'Nenhum ponto marcado ainda.')}

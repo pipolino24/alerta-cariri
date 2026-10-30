@@ -1,5 +1,13 @@
 import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
 import { sql } from '@/lib/db';
+
+// Comparação em tempo constante: `!==` para no primeiro caractere diferente.
+const igual = (a: string, b: string) => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
 
 const MESES = 12; // prazo prometido na política de privacidade
 
@@ -9,18 +17,18 @@ const MESES = 12; // prazo prometido na política de privacidade
 export async function GET(req: Request) {
   const segredo = process.env.CRON_SECRET;
   // Sem segredo configurado a rota fica fechada: melhor não rodar do que rodar aberta.
-  if (!segredo || req.headers.get('authorization') !== `Bearer ${segredo}`) {
+  if (!segredo || !igual(req.headers.get('authorization') ?? '', `Bearer ${segredo}`)) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
 
   const corte = sql`now() - (${MESES} || ' months')::interval`;
   const relatos = await sql`
-    update reports set ip = null, ip_hash = null, device = '{}'::jsonb
-    where created_at < ${corte} and (ip is not null or ip_hash is not null or device <> '{}'::jsonb)
+    update reports set ip = null, ip_hash = null, device = '{}'::jsonb, device_hash = null
+    where created_at < ${corte} and (ip is not null or ip_hash is not null or device <> '{}'::jsonb or device_hash is not null)
     returning 1`;
   const denuncias = await sql`
-    update report_flags set ip = null, device = '{}'::jsonb
-    where created_at < ${corte} and (ip is not null or device <> '{}'::jsonb)
+    update report_flags set ip = null, device = '{}'::jsonb, device_hash = null
+    where created_at < ${corte} and (ip is not null or device <> '{}'::jsonb or device_hash is not null)
     returning 1`;
 
   return NextResponse.json({ meses: MESES, relatos: relatos.length, denuncias: denuncias.length });

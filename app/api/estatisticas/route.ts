@@ -1,42 +1,56 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { ACTIVE_CITY, CITY_IDS, type CityId } from '@/lib/cities';
-import { isIsoDate } from '@/lib/report-schema';
+import { ACTIVE_CITY } from '@/lib/cities';
+import { clientIp, limited } from '@/lib/rate-limit';
 
-// Números agregados da seção pública. Rota própria, com cache, porque a seção
-// fica abaixo do mapa: assim o agregado não atrasa o carregamento do mapa.
+// Subnotificação: quantos relatos nunca viraram boletim de ocorrência.
 //
-// O principal é a subnotificação: quantos relatos nunca viraram boletim de
-// ocorrência. É o número que nenhuma fonte oficial pode ter, porque o que não
-// foi registrado na polícia não está no banco da polícia.
+// Esta rota já vazou uma vez, e as regras abaixo existem por causa disso. Com
+// datas livres, consultar um dia por vez e subtrair o que o mapa mostra revelava
+// o DIA EXATO de casos sensíveis (que o mapa só mostra pelo mês) e, em dia com um
+// relato só, a resposta individual sobre o boletim. Por isso:
+//
+// - só janelas fixas (30, 90 ou 365 dias), terminando ONTEM: não há como escolher
+//   um dia isolado, e o número de hoje não muda a cada relato novo;
+// - a data usada é a data PÚBLICA: caso sensível conta pelo mês, como no mapa;
+// - abaixo de 30 respostas não sai número nenhum;
+// - percentual arredondado de 5 em 5 e base arredondada para baixo de 10 em 10,
+//   para um relato a mais ou a menos não mudar o que aparece.
+const JANELAS = [30, 90, 365] as const;
+const MINIMO = 30;
+
 export async function GET(req: Request) {
-  const q = new URL(req.url).searchParams;
-  const to = q.get('to') ?? new Date().toISOString().slice(0, 10);
-  const from = q.get('from') ?? new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
-  if (!isIsoDate(from) || !isIsoDate(to)) return NextResponse.json({ error: 'Datas inválidas' }, { status: 400 });
-  const city = (q.get('city') ?? ACTIVE_CITY) as CityId;
-  if (!CITY_IDS.includes(city)) return NextResponse.json({ error: 'Cidade inválida' }, { status: 400 });
+  if (limited(`estat:${clientIp(req)}`, 60, 60 * 1000)) {
+    return NextResponse.json({ error: 'Muitas consultas em pouco tempo.' }, { status: 429 });
+  }
+  const pedido = Number(new URL(req.url).searchParams.get('dias'));
+  const dias = (JANELAS as readonly number[]).includes(pedido) ? pedido : 30;
 
   const [b] = await sql`
+    with janela as (
+      select (now() at time zone 'America/Fortaleza')::date - 1 as ate,
+             (now() at time zone 'America/Fortaleza')::date - ${dias}::int as de
+    )
     select
-      count(*) filter (where police_report = 'sim')::int as com_boletim,
-      count(*) filter (where police_report = 'nao')::int as sem_boletim,
-      count(*) filter (where police_report = 'nao_sei')::int as nao_sei,
-      count(*) filter (where police_report is null)::int as sem_resposta,
-      max(created_at) as ultimo_relato
-    from reports
-    where status = 'publicado' and city = ${city} and occurred_on between ${from} and ${to}`;
+      count(*) filter (where r.police_report = 'sim')::int as sim,
+      count(*) filter (where r.police_report = 'nao')::int as nao
+    from reports r, janela j
+    where r.status = 'publicado' and r.city = ${ACTIVE_CITY}
+      and case
+        when (r.sensitive_lock or r.category = 'sexual' or r.subtype in ('Feminicídio', 'Violência doméstica'))
+          then date_trunc('month', r.occurred_on)::date between date_trunc('month', j.de)::date and j.ate
+        else r.occurred_on between j.de and j.ate
+      end`;
 
-  // A conta só considera quem sabia responder: "não sei" e relatos antigos,
-  // de antes da pergunta existir, ficam de fora para o número não mentir.
-  const base = b.com_boletim + b.sem_boletim;
-  const semBoletim = base > 0 ? Math.round((b.sem_boletim / base) * 100) : null;
-
+  const base = b.sim + b.nao;
+  const visivel = base >= MINIMO;
   return NextResponse.json(
     {
-      subnotificacao: { percentual: semBoletim, base, com_boletim: b.com_boletim, sem_boletim: b.sem_boletim, nao_sei: b.nao_sei, sem_resposta: b.sem_resposta },
-      ultimo_relato: b.ultimo_relato,
+      janela_dias: dias,
+      subnotificacao: visivel
+        ? { percentual: Math.round(((b.nao / base) * 100) / 5) * 5, base: Math.floor(base / 10) * 10 }
+        : { percentual: null, base: null },
     },
-    { headers: { 'Cache-Control': 'public, max-age=600' } },
+    { headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } },
   );
 }

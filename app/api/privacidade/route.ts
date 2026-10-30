@@ -20,6 +20,9 @@ export async function POST(req: Request) {
   }
   const { website: _isca, ...d } = parsed.data;
   void _isca;
+  // limite que vale entre instâncias, contado no banco
+  const [{ n }] = await sql`select count(*)::int as n from privacy_requests where ip = ${ip} and created_at > now() - interval '1 hour'`;
+  if (n >= 5) return NextResponse.json({ error: 'Muitos pedidos em pouco tempo. Aguarde um instante.' }, { status: 429 });
 
   await sql`insert into privacy_requests ${sql({
     kind: d.kind,

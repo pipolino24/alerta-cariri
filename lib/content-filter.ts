@@ -56,6 +56,21 @@ const PLACE_BEFORE = new RegExp(
   'i',
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
+// Nome próprio que não é de gente: instituição, marca e modelo de veículo, dia e
+// mês, festa. Sem esta lista "Chamei a Polícia Militar", "uma moto Honda Titan" e
+// "o Corpo de Bombeiros" eram retidos, e "A Guarda Municipal" era RECUSADO porque
+// "guarda" também é tratamento ("guarda Fulano").
+const NAO_PESSOA = new Set(
+  `policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
+ministerio publico defensoria justica tribunal prefeitura secretaria detran enel cagece correios receita caixa banco central
+brasil nordeste ceara cariri honda yamaha suzuki kawasaki shineray dafra fiat chevrolet volkswagen toyota hyundai renault ford
+jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser gol uno palio celta onix strada hilux saveiro
+corsa fox sandero kwid argo mobi ranger pix whatsapp instagram facebook mercado livre shopee olx nubank iphone samsung
+motorola xiaomi segunda terca quarta quinta sexta sabado domingo feira janeiro fevereiro abril maio junho julho agosto
+setembro outubro novembro dezembro natal carnaval semana santa pascoa`.split(/\s+/),
+);
+const naoEhPessoa = (w: string) => NAO_PESSOA.has(norm(w));
+
 const isPlaceWord = (w: string) => PLACE_WORDS.has(norm(w));
 // Nomes próprios conhecidos como palavra solta, sem depender de maiúscula.
 // Os ambíguos (socorro, rosa, fátima…) ficam de fora: são palavra comum também.
@@ -118,9 +133,65 @@ const THREATS =
 const DIGIT_RUN = /(?<![\d/])(?:\+?55[\s.\-]?)?\(?\d[\d\s.\-()]{5,16}\d(?![\d/])/g;
 const DATE_SHAPE = /^\d{1,2}[\s.\-]\d{1,2}[\s.\-]\d{2,4}$|^\d{4}[\s.\-]\d{1,2}[\s.\-]\d{1,2}$/;
 
+// ---- Limpeza antes de qualquer checagem -------------------------------------
+// Sem isto o filtro era contornável sem esforço: "mo​nica" (caractere
+// invisível), "mоnica" com o cirílico, "８８９９…" em largura total. A limpeza
+// também vale para o texto publicado, que sai sem o caractere invisível.
+const CONFUNDIVEIS: Record<string, string> = {
+  // cirílico
+  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', і: 'i', ј: 'j', ѕ: 's', ԁ: 'd', һ: 'h', ӏ: 'l', ԛ: 'q', ԝ: 'w', к: 'k', м: 'm', т: 't', в: 'b', н: 'h',
+  А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X', У: 'Y', І: 'I', Ј: 'J', Ѕ: 'S',
+  // grego
+  α: 'a', ο: 'o', ρ: 'p', ε: 'e', ι: 'i', κ: 'k', ν: 'v', υ: 'u', τ: 't', χ: 'x', ϲ: 'c',
+  Α: 'A', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Υ: 'Y', Χ: 'X',
+};
+export function limparEntrada(input: string) {
+  return input
+    .normalize('NFKC') // largura total e compatíveis viram a forma comum
+    .replace(/\p{Cf}/gu, '') // invisíveis: largura zero, hífen suave, marcas de direção
+    .replace(/[Ͱ-ϿЀ-ӿԀ-ԯ]/g, (c) => CONFUNDIVEIS[c] ?? c)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// "m.o.n.i.c.a", "m o n i c a", "A B C 1 D 2 3": letras soltas separadas viram uma
+// palavra numa visão extra, só para checagem. O texto publicado não muda.
+const SOLTAS = /(?<![\p{L}\p{N}])(?:[\p{L}\p{N}][ .\-_·•*|/]){3,}[\p{L}\p{N}](?![\p{L}\p{N}])/gu;
+const colapsar = (t: string) => t.replace(SOLTAS, (m) => m.replace(/[^\p{L}\p{N}]/gu, ''));
+
+// Visão de números: letra O e I no meio de dígitos ("9O9O") e separadores
+// estranhos ("88/99999/1234", "123_456_789_00") viram a forma comum.
+function visaoDeNumeros(t: string) {
+  let v = t;
+  for (let i = 0; i < 2; i++) v = v.replace(/(\d)[Oo]/g, '$10').replace(/[Oo](\d)/g, '0$1').replace(/(\d)[Il]/g, '$11').replace(/[Il](\d)/g, '1$1');
+  return v.replace(/(\d)\s*[/_|\;]\s*(?=\d)/g, '$1-');
+}
+
+const PALAVRA_NUMERO = 'zero|um|uma|dois|duas|tres|quatro|cinco|seis|meia|sete|oito|nove';
+// oito palavras-número seguidas é telefone ditado ("oito oito nove nove…")
+const NUMERO_POR_EXTENSO = new RegExp(`(?:\\b(?:${PALAVRA_NUMERO})\\b[\\s,.\\-]*){8,}`, 'g');
+// "fulano arroba gmail ponto com", "fulano(at)gmail(dot)com"
+const EMAIL_OFUSCADO = /\b[a-z0-9._%+-]{2,}\s*(?:arroba|\(at\)|\[at\]|\bat\b)\s*[a-z0-9-]{2,}\s*(?:ponto|\(dot\)|\[dot\]|\.|\bdot\b)\s*(?:com|net|org|br|gov|edu)\b/g;
+// "insta zezinho_crato": rede social seguida de algo com cara de usuário
+const PERFIL_SOCIAL = /\b(?:insta|instagram|ig|tiktok|kwai|twitter|telegram|facebook|fb|face|whats|whatsapp|zap)\b\s*[:\-]?\s*@?([a-z0-9][a-z0-9._]{2,})/g;
+// endereço com o número escrito por extenso
+const ENDERECO_EXTENSO = /\b(?:rua|avenida|travessa|alameda)\b[^,.]{3,40}\b(?:numero|n)\b\s+(?:(?:cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b\s*(?:e\s+)?){1,4}/g;
+
+// Sobrenomes comuns: palavra solta assim, fora de endereço e de bairro, quase
+// sempre aponta uma pessoa. Os que também são palavra comum (dias, campos, leite,
+// rocha, lima, costa, correia) ficam de fora para não reter relato à toa.
+const SOBRENOMES = new Set(
+  `silva santos oliveira souza sousa ferreira pereira rodrigues alves gomes ribeiro carvalho almeida araujo nascimento
+barbosa martins moreira cardoso teixeira mendes freitas cavalcante cavalcanti batista bezerra vieira monteiro castro
+nunes moura pinheiro sampaio brito macedo farias feitosa tavares siqueira holanda lacerda coelho magalhaes peixoto
+queiroz rangel goncalves fernandes lopes marques medeiros andrade melo mello xavier guimaraes figueiredo bastos`.split(/\s+/),
+);
+
 export function filterText(input: string): FilterResult {
-  const text = input.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const text = limparEntrada(input);
   const flat = norm(text);
+  const colapsado = colapsar(text);
+  const flatColapsado = norm(colapsado);
   const issues: Issue[] = [];
   const push = (kind: string, label: string, match: string, severity: Severity) => {
     if (!issues.some((i) => i.kind === kind && i.match === match)) issues.push({ kind, label, match, severity });
@@ -133,11 +204,23 @@ export function filterText(input: string): FilterResult {
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
   scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
   scan(/\b[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
+  if (colapsado !== text) {
+    for (const m of colapsado.matchAll(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
+  }
+  // formas escritas por extenso ou disfarçadas
+  for (const m of flat.matchAll(EMAIL_OFUSCADO)) push('email', 'e-mail', m[0].trim(), 'block');
+  for (const m of flat.matchAll(NUMERO_POR_EXTENSO)) push('telefone', 'número de telefone', m[0].trim(), 'block');
+  for (const m of flat.matchAll(ENDERECO_EXTENSO)) push('endereco', 'endereço com número', m[0].trim(), 'block');
+  for (const m of flat.matchAll(PERFIL_SOCIAL)) {
+    if (/[._\d]/.test(m[1])) push('perfil', 'perfil de rede social', m[0].trim(), 'block');
+  }
   scan(/(?<![\w.])@[\w.]{3,}/g, 'perfil', 'perfil de rede social', 'block');
   scan(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda|rodovia)\s+[^,\d\n]{3,40},?\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi, 'endereco', 'endereço com número', 'block');
 
   // Números longos: separa CPF, CEP e telefone depois de tirar os separadores.
-  for (const m of text.matchAll(DIGIT_RUN)) {
+  // Roda também na visão que desfaz "9O9O", "88/99999/1234" e dígitos espaçados.
+  const visoes = [...new Set([text, visaoDeNumeros(text), visaoDeNumeros(colapsado)])];
+  for (const m of visoes.flatMap((v) => [...v.matchAll(DIGIT_RUN)])) {
     const raw = m[0].trim();
     if (DATE_SHAPE.test(raw)) continue;
     const digits = raw.replace(/\D/g, '');
@@ -150,6 +233,7 @@ export function filterText(input: string): FilterResult {
 
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
   for (const m of text.matchAll(HONORIFIC)) {
+    if (naoEhPessoa(m[1])) continue;
     if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
   }
   for (const m of text.matchAll(NICKNAME)) {
@@ -169,6 +253,11 @@ export function filterText(input: string): FilterResult {
   // Nome conhecido solto, em qualquer caixa. Muita gente escreve tudo em minúscula,
   // e a varredura abaixo só enxerga palavra com maiúscula: "joao quebrou meu carro"
   // e "monica me agrediu" publicavam o nome de uma pessoa. Achado num relato real.
+  if (flatColapsado !== flat) {
+    for (const m of flatColapsado.matchAll(NOME_SOLTO)) {
+      if (!ehParteDeBairro(flatColapsado, m.index ?? 0, (m.index ?? 0) + m[1].length)) push('nome', 'nome de pessoa', m[1], 'block');
+    }
+  }
   for (const m of flat.matchAll(NOME_SOLTO)) {
     const at = m.index ?? 0;
     if (placeContext(flat, at) || isPlaceName(m[1]) || isPlaceWord(m[1])) continue;
@@ -185,13 +274,24 @@ export function filterText(input: string): FilterResult {
     const idx = m.index ?? 0;
     const sentenceStart = idx === 0 || /[.!?]\s*$/.test(text.slice(0, idx));
     if (placeContext(text, idx) || isPlaceName(m[0]) || isPlaceWord(m[1]) || (m[2] && isPlaceWord(m[2]))) continue;
+    if (naoEhPessoa(m[1]) || (m[2] && naoEhPessoa(m[2]))) continue;
     if (FIRST_NAMES.has(first)) {
       if (m[2]) push('nome', 'nome de pessoa', m[0], 'block');
       else if (!sentenceStart) push('nome', 'nome de pessoa', m[0], 'block');
       else push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
-    } else if (m[2] && !sentenceStart && !isPlaceName(m[2])) {
+    } else if (m[2] && !isPlaceName(m[2])) {
+      // Inclusive no começo da frase: "Josenildo Ferreira me agrediu" passava porque
+      // a primeira palavra da frase sempre tem maiúscula. Retém, não recusa.
       push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
     }
+  }
+
+  // Sobrenome comum solto ("o josenildo ferreira bateu"): retém para o admin olhar.
+  for (const m of flat.matchAll(/\b([a-z]+)\b/g)) {
+    if (!SOBRENOMES.has(m[1])) continue;
+    const at = m.index ?? 0;
+    if (placeContext(flat, at) || ehParteDeBairro(flat, at, at + m[1].length)) continue;
+    push('nome_possivel', 'possível nome de pessoa', m[1], 'hold');
   }
 
   // Palavrões e ofensas, tolerando ofuscação.

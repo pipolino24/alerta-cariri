@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'O que o Alerta Cariri guarda sobre você, por quê, por quanto tempo e como pedir para ver ou apagar.',
 };
 
-const EM_VIGOR = '29 de outubro de 2026';
+const EM_VIGOR = '30 de outubro de 2026';
 
 // Contraste entre o que o mapa mostra e o que nunca sai do banco.
 // É a dúvida real de quem vai relatar, então ganha destaque no meio do texto.
@@ -70,8 +70,11 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <>O que você escreve: categoria e tipo do fato, data e período, bairro, CEP, o ponto que você marcou no mapa, a descrição e a sua relação com o fato.</>,
-            <>O que o site registra sozinho: o <strong>endereço IP</strong>, a data e a hora, e os <strong>dados técnicos do aparelho</strong> — tamanho da tela e da janela, fuso horário, idiomas, sistema, navegador e versão, se é celular, pontos de toque, núcleos do processador, memória, tipo de conexão e se o navegador aceita cookies.</>,
-            <>A localização aproximada que a hospedagem deduz do IP: cidade, estado, país e o provedor de internet. É aproximada e não aponta sua casa.</>,
+            <>O que o site registra sozinho: o <strong>endereço IP</strong> (e a cadeia de endereços, quando o pedido passa por proxy ou VPN), a data e a hora, e os <strong>dados técnicos do aparelho</strong> — tamanho da tela e da janela, fuso horário, idiomas, sistema e versão do sistema, modelo do aparelho (quando o navegador informa), navegador e versão, se é celular, pontos de toque, núcleos do processador, memória, tipo de conexão, se o navegador aceita cookies e se ele está sendo controlado por um programa automático.</>,
+            <>Como o relato foi feito: quanto tempo o formulário ficou aberto, de que site você chegou (só o endereço do site, não a página), e se o ponto no mapa veio do CEP, de um toque no mapa ou do GPS.</>,
+            <>A localização aproximada que a hospedagem deduz do IP: cidade, estado, país, CEP e fuso da região, e o provedor de internet. É aproximada e não aponta sua casa.</>,
+            <><strong>GPS do aparelho, só se você tocar em &quot;Estou no local&quot;</strong> e o navegador pedir permissão. Nesse caso guardamos a leitura e a precisão dela. Sem esse toque, o site nunca pede nem lê sua localização.</>,
+            <>Um <strong>identificador do aparelho</strong>, calculado a partir dos dados técnicos acima, que permite saber se dois relatos vieram do mesmo aparelho mesmo por redes diferentes. Não é lido do seu aparelho; é uma conta feita aqui com o que já foi listado.</>,
           ]}
         />
         <p><strong>De quem reporta um relato</strong> pelo botão do mapa: o motivo escolhido, o comentário, o IP e os mesmos dados do aparelho.</p>
@@ -114,7 +117,8 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <><strong>O relato e o mapa</strong> — interesse público em segurança comunitária, a finalidade do projeto (art. 7, IX da LGPD).</>,
-            <><strong>IP e dados do aparelho</strong> — legítimo interesse em conter relato falso, ofensa e envio em massa (art. 7, IX). São esses dados que permitem aplicar o limite de dois relatos por hora e apurar abuso depois.</>,
+            <><strong>IP, dados do aparelho e identificador do aparelho</strong> — legítimo interesse em conter relato falso, ofensa e envio em massa (art. 7, IX). São esses dados que permitem aplicar o limite de dois relatos por hora, segurar para revisão o relato enviado por robô ou preenchido rápido demais, e apurar abuso depois.</>,
+            <><strong>GPS do aparelho</strong> — consentimento (art. 7, I), dado no toque em &quot;Estou no local&quot; e na permissão do navegador.</>,
             <><strong>E-mail e senha da conta</strong> — executar o que você pediu ao se cadastrar (art. 7, V).</>,
             <><strong>Nome, data de nascimento e telefone</strong> — consentimento (art. 7, I). São opcionais e você pode retirar o consentimento quando quiser.</>,
           ]}
@@ -129,7 +133,7 @@ const SECOES: Secao[] = [
       <>
         <Lista
           itens={[
-            <><strong>IP e dados do aparelho: 12 meses.</strong> No primeiro dia de cada mês, uma rotina automática apaga esses campos de tudo que passou do prazo. O relato continua no mapa, sem o rastro técnico.</>,
+            <><strong>IP, dados do aparelho, GPS e identificador do aparelho: 12 meses.</strong> No primeiro dia de cada mês, uma rotina automática apaga esses campos de tudo que passou do prazo. O relato continua no mapa, sem o rastro técnico.</>,
             <><strong>O relato</strong>: enquanto estiver publicado. Se for removido, o texto fica no registro de moderação, para podermos explicar a decisão se você questionar.</>,
             <><strong>A conta</strong>: enquanto você quiser. Ao pedir a exclusão, apagamos a conta e os dados do perfil.</>,
             <><strong>Pedidos de privacidade</strong>: guardamos o pedido e a resposta, como prova de que foi atendido.</>,

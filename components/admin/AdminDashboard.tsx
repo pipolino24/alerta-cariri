@@ -16,6 +16,7 @@ export type Report = {
   relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
   police_report?: string | null;
   redactions?: unknown;
+  device_hash?: string | null; mesmo_aparelho?: number;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
@@ -53,7 +54,24 @@ const ROTULOS: Record<string, string> = {
   provedor: 'Provedor (ASN)', recebidoEm: 'Recebido em', tela: 'Tela', janela: 'Janela', pixelRatio: 'Densidade', fuso: 'Fuso',
   idiomas: 'Idiomas', plataforma: 'Plataforma', marcas: 'Navegador declarado', movel: 'Celular', toque: 'Pontos de toque',
   nucleos: 'Núcleos', memoria: 'Memória (GB)', conexao: 'Conexão', cookies: 'Cookies',
+  modelo: 'Modelo do aparelho', sistemaVersao: 'Versão do sistema', arquitetura: 'Arquitetura', versaoCompleta: 'Versão completa',
+  automatizado: 'Navegador automatizado', tempoNoFormulario: 'Tempo no formulário', origem: 'Chegou de', pontoPor: 'Ponto marcado por',
+  gps: 'GPS do aparelho', paisIp: 'País do IP', cepIp: 'CEP do IP', fusoIp: 'Fuso do IP', cadeiaIp: 'Cadeia de IPs', alertas: 'Alertas',
 };
+
+// Valor legível de um sinal do aparelho: objeto e lista viram texto, tempo vira segundos.
+function valorSinal(k: string, v: unknown) {
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (k === 'tempoNoFormulario' && typeof v === 'number') return `${Math.round(v / 1000)} s`;
+  if (k === 'pontoPor') return ({ gps: 'GPS do aparelho', cep: 'busca do CEP', mapa: 'toque no mapa' } as Record<string, string>)[String(v)] ?? String(v);
+  if (k === 'gps' && v && typeof v === 'object') {
+    const g = v as { lat: number; lng: number; precisao: number; dentroDaCidade: boolean };
+    return `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} · precisão ${g.precisao} m · ${g.dentroDaCidade ? 'dentro' : 'FORA'} da cidade`;
+  }
+  if (Array.isArray(v)) return v.length ? v.join('; ') : 'nenhum';
+  if (v && typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
 
 // Linhas antigas podem ter chegado como texto JSON; normaliza antes de usar.
 function comoObjeto(v: unknown): Record<string, unknown> | null {
@@ -77,7 +95,7 @@ function Dispositivo({ dados: bruto, titulo }: { dados?: unknown; titulo: string
         {Object.entries(dados).map(([k, v]) => (
           <div key={k} className="flex gap-2">
             <dt className="shrink-0 text-ink-muted">{ROTULOS[k] ?? k}:</dt>
-            <dd className="min-w-0 break-words">{typeof v === 'boolean' ? (v ? 'sim' : 'não') : String(v)}</dd>
+            <dd className="min-w-0 break-words">{valorSinal(k, v)}</dd>
           </div>
         ))}
       </dl>
@@ -162,6 +180,10 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
 const comoCensuras = (v: unknown): Censura[] => {
   const x = typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return []; } })() : v;
   return Array.isArray(x) ? (x as Censura[]) : [];
+};
+const alertasDe = (device: unknown): string[] => {
+  const d = comoObjeto(device);
+  return Array.isArray(d?.alertas) ? (d!.alertas as string[]) : [];
 };
 const curto = (t: string) => (t.length > 28 ? `${t.slice(0, 26)}…` : t);
 
@@ -259,8 +281,9 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
 }
 
 function Cartao({
-  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar,
+  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar,
 }: {
+  aoBuscar?: (texto: string) => void;
   // chave: identidade do CARTÃO. Na aba Denúncias o mesmo relato aparece uma vez por
   // denúncia, e usar r.id abria o formulário de edição em todos os cartões ao mesmo tempo.
   r: Report; chave?: string; selecionado?: boolean; onSelecionar?: (id: string) => void; children?: React.ReactNode;
@@ -325,6 +348,17 @@ function Cartao({
         {r.removed_reason ? ` · removido: ${r.removed_reason}` : ''}{r.edited_at ? ` · editado ${fmtHora(r.edited_at)}` : ''}
         {r.open_flags ? ` · ${r.open_flags} denunciante(s)` : ''}
       </p>
+      {alertasDe(r.device).length > 0 && (
+        <p className="mt-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
+          Alerta de fraude: {alertasDe(r.device).join('; ')}
+        </p>
+      )}
+      {(r.mesmo_aparelho ?? 0) > 1 && r.device_hash && (
+        <p className="mt-2 text-xs text-amber">
+          Mesmo aparelho em {r.mesmo_aparelho} relatos ·{' '}
+          <button type="button" onClick={() => aoBuscar?.(r.device_hash!)} className="underline hover:no-underline">ver todos</button>
+        </p>
+      )}
       <Dispositivo dados={r.device} titulo="Aparelho de quem relatou" />
       <div className="mt-4 flex flex-wrap gap-2">
         {children}
@@ -547,6 +581,11 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     return acao(`/api/admin/reports/${id}`, { action, reason });
   };
   const acaoDenuncia = (id: string, resolution: 'mantido' | 'removido') => acao(`/api/admin/flags/${id}`, { resolution });
+  // "ver todos do mesmo aparelho": troca para a busca já filtrada pelo identificador
+  const buscarPor = (termo: string) => {
+    setQ(termo); setStatus(''); setCategoria(''); setUsuario(''); setAba('relatos');
+    carregarRelatos(false, { q: termo });
+  };
   const responderPedido = (id: string, note: string) => acao(`/api/admin/privacidade/${id}`, { note });
   // mesmos filtros da busca, para a exportação sair igual ao que está na tela
   const filtrosAtuais = () =>
@@ -658,7 +697,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <>
               <ul className="mt-4 space-y-3">
                 {flags.itens.map((f) => (
-                  <Cartao key={f.report_id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
+                  <Cartao key={f.report_id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <div className="w-full space-y-1.5">
                       {(f.denuncias ?? []).map((d) => (
                         <div key={d.id} className="text-xs text-accent">
@@ -705,7 +744,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <>
               <ul className="mt-4 space-y-3">
                 {retidos.itens.map((r) => (
-                  <Cartao key={r.id} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
+                  <Cartao key={r.id} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>
                   </Cartao>
@@ -748,7 +787,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <>
               <ul className="mt-4 space-y-3">
                 {relatos.itens.map((r) => (
-                  <Cartao key={r.id} r={r} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
+                  <Cartao key={r.id} r={r} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     {r.status === 'retido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>}
                     {r.status !== 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>}
                     {r.status === 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'restaurar', r)} className="btn-secondary !px-3 !py-1.5 text-xs">Restaurar</button>}
