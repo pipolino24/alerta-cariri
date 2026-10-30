@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '@/lib/categories';
+import { CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type CategoryId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -11,9 +11,13 @@ export type Report = {
   id: string; protocol: string; cep?: string | null; category: CategoryId; subtype: string; neighborhood: string; status: string;
   description: string; public_summary?: string | null; occurred_on: string; period?: string; created_at?: string;
   filter_issues?: unknown; ip?: string | null; device?: unknown; user_id?: string | null; author_email?: string | null;
-  removed_reason?: string | null; edited_at?: string | null; open_flags?: number;
+  removed_reason?: string | null; removed_at?: string | null; edited_at?: string | null; open_flags?: number;
+  relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
+  historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
-export type Flag = Report & { report_id: string; reason: string; details: string | null; flag_device?: unknown; flag_ip?: string | null };
+// Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
+export type Denuncia = { id: string; reason: string; details: string | null; created_at: string; ip: string | null; device?: unknown };
+export type Flag = Report & { report_id: string; denuncias: Denuncia[] };
 export type Person = { user_id: string; email: string; name: string | null; birth_date: string | null; phone: string | null; created_at: string; reports: number; is_admin: boolean };
 export type Pedido = { id: string; kind: string; email: string; protocol: string | null; message: string | null; ip: string | null; created_at: string; answered_at: string | null; answer_note: string | null };
 type Overview = {
@@ -26,6 +30,12 @@ type Lista<T> = { itens: T[]; total: number; carregando: boolean };
 
 const PAGINA = 20;
 const STATUS: Record<string, string> = { publicado: 'Publicado', retido: 'Retido', removido: 'Removido' };
+// O moderation_log guarda a única explicação de por que um relato foi retido por
+// texto repetido ou por denúncias. Até agora nada no painel lia essa tabela.
+const ACOES_LOG: Record<string, string> = {
+  auto_retido: 'Retido pela checagem', publicado: 'Publicado', removido: 'Removido',
+  restaurado: 'Restaurado', editado: 'Editado', denuncia_ignorada: 'Denúncias mantidas no ar', excluido: 'Excluído',
+};
 const vazio = <T,>(): Lista<T> => ({ itens: [], total: 0, carregando: false });
 // fmt: data pura vinda do banco ("2026-10-29"), lida como dia local, sem fuso no meio.
 const fmt = (s?: string | null) => (s ? new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR') : '—');
@@ -76,16 +86,22 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
   const [sub, setSub] = useState(r.subtype);
   const [nb, setNb] = useState(r.neighborhood);
   const [resumo, setResumo] = useState(r.public_summary ?? '');
+  const [desproteger, setDesproteger] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [erro, setErro] = useState('');
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setErro('');
     const res = await fetch(`/api/admin/reports/${r.id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, public_summary: resumo }),
+      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, public_summary: resumo, desproteger }),
     }).catch(() => null);
     setBusy(false);
-    if (res?.ok) onDone();
+    if (res?.ok) return onDone();
+    // antes isto falhava calado: o botão voltava de "Salvando…" para "Salvar" e pronto
+    const d = await res?.json().catch(() => null);
+    setErro(d?.error ?? 'Não foi possível salvar. Tente de novo.');
   }
   return (
     <form onSubmit={salvar} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2">
@@ -110,6 +126,20 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
         <label className="block text-xs font-medium">Texto público (censure aqui; o original fica privado)</label>
         <textarea value={resumo} onChange={(e) => setResumo(e.target.value)} rows={3} maxLength={2000} className="field" />
       </div>
+      {r.sensitive_lock && (
+        <div className="rounded-2xl border border-amber/30 bg-amber/[0.07] p-4 sm:col-span-2">
+          <p className="text-xs font-semibold text-amber">Proteção reforçada ativa</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+            O mapa mostra este caso com cerca de 1,1 km de imprecisão e só o mês do fato. Reclassificar o tipo não tira
+            essa proteção. Se tirar, o ponto passa a aparecer com cerca de 110 metros e o dia exato fica visível.
+          </p>
+          <label className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+            <input type="checkbox" checked={desproteger} onChange={(e) => setDesproteger(e.target.checked)} className="mt-0.5 size-4 shrink-0 rounded accent-accent" />
+            <span>Tirar a proteção reforçada deste relato. Só marque se tiver certeza de que não há vítima exposta.</span>
+          </label>
+        </div>
+      )}
+      {erro && <p role="alert" className="text-xs font-medium text-accent sm:col-span-2">{erro}</p>}
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={busy} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-60">{busy ? 'Salvando…' : 'Salvar'}</button>
         <button type="button" onClick={onDone} className="btn-secondary !px-4 !py-2 text-xs">Cancelar</button>
@@ -141,6 +171,11 @@ function Cartao({
         <span className="font-medium text-ink">{r.subtype}</span>
         {/* sem "·" na frente: quebrando a linha no celular ele ficava sobrando no começo */}
         <span className="text-ink-muted">{r.neighborhood} · fato em {fmt(r.occurred_on)}</span>
+        {r.sensitive_lock && (
+          <span title="O mapa mostra este caso com ~1,1 km de imprecisão e só o mês do fato" className="rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber">
+            Proteção reforçada
+          </span>
+        )}
         <span className="font-mono text-ink-muted sm:ml-auto">{r.protocol} · {STATUS[r.status] ?? r.status}</span>
       </div>
       <p className="mt-3 text-sm leading-relaxed">{r.description}</p>
@@ -148,7 +183,34 @@ function Cartao({
       {comoLista(r.filter_issues).length > 0 && (
         <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>
       )}
+      {r.status === 'retido' && comoLista(r.filter_issues).length === 0 && (
+        <p className="mt-2 text-xs text-amber">
+          Motivo: {r.historico?.find((h) => h.action === 'auto_retido')?.reason ?? 'não registrado'}
+        </p>
+      )}
+      {(r.historico?.length ?? 0) > 0 && (
+        <details className="mt-2 text-xs">
+          <summary className="cursor-pointer text-ink-muted hover:text-ink">Histórico de moderação ({r.historico!.length})</summary>
+          <ol className="mt-2 space-y-1 border-l border-white/10 pl-3">
+            {r.historico!.map((h, i) => (
+              <li key={i} className="text-ink-muted">
+                <span className="text-ink">{ACOES_LOG[h.action] ?? h.action}</span> · {fmtHora(h.created_at)}
+                {h.reason ? ` · ${h.reason}` : ''}
+                {h.admin_id ? '' : ' · automático'}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       <p className="mt-2 text-[11px] text-ink-muted">
+        {r.relation ? `${RELATIONS[r.relation as keyof typeof RELATIONS] ?? r.relation} · ` : ''}
+        {r.period ? `${PERIODS[r.period as PeriodId] ?? r.period} · ` : ''}
+        {r.lat != null && r.lng != null && (
+          <>
+            <a href={`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}`} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
+            {' · '}
+          </>
+        )}
         Enviado {fmtHora(r.created_at)} · IP {r.ip ?? '—'} · CEP {r.cep ?? '—'} · autor {r.author_email ?? 'anônimo'}
         {r.removed_reason ? ` · removido: ${r.removed_reason}` : ''}{r.edited_at ? ` · editado ${fmtHora(r.edited_at)}` : ''}
         {r.open_flags ? ` · ${r.open_flags} denunciante(s)` : ''}
@@ -182,6 +244,17 @@ function Grafico({ serie }: { serie: { dia: string; n: number }[] }) {
         <span>pico {max}/dia</span>
         <span>{fmt(serie.at(-1)?.dia)}</span>
       </div>
+    </div>
+  );
+}
+
+// Fila vazia e falha de carregamento parecem iguais na tela se ninguém disser a diferença.
+function Vazio({ falhou, texto, recarregar }: { falhou: boolean; texto: string; recarregar: () => void }) {
+  if (!falhou) return <p className="mt-4 text-sm text-ink-muted">{texto}</p>;
+  return (
+    <div className="card mt-4 flex flex-wrap items-center gap-3 p-5">
+      <p className="text-sm text-ink-muted">Não deu para carregar esta lista. Ela pode não estar vazia.</p>
+      <button type="button" onClick={recarregar} className="btn-secondary !px-3 !py-1.5 text-xs">Tentar de novo</button>
     </div>
   );
 }
@@ -256,9 +329,19 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const [usuario, setUsuario] = useState('');
   const [pq, setPq] = useState('');
 
+  // Falha de carregamento precisa ficar distinguível de "fila vazia": antes o admin
+  // lia "Nenhuma denúncia pendente" quando o que houve foi a conexão cair.
+  const [falhou, setFalhou] = useState(false);
   const pegar = useCallback(async (url: string) => {
     const r = await fetch(url).catch(() => null);
-    if (!r?.ok) { setMsg('Não foi possível carregar.'); return null; }
+    if (!r?.ok) {
+      const d = await r?.json().catch(() => null);
+      setMsg(d?.error ?? (r?.status === 401 ? 'Sua sessão expirou. Entre de novo.' : 'Não foi possível carregar.'));
+      setFalhou(true);
+      return null;
+    }
+    setFalhou(false);
+    setMsg('');
     return r.json();
   }, []);
 
@@ -329,17 +412,35 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     setMsg('');
     const r = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     setBusy(false);
-    if (!r?.ok) return setMsg('Não foi possível aplicar a ação.');
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) {
+      // a API explica o que houve (sessão caída, outro admin já decidiu, tipo inválido);
+      // jogar isso fora deixava tudo como "não foi possível"
+      return setMsg(d?.error ?? 'Não foi possível aplicar a ação.');
+    }
+    if (typeof d?.afetados === 'number' && typeof d?.pedidos === 'number' && d.afetados < d.pedidos) {
+      setMsg(`${d.afetados} de ${d.pedidos} relatos mudaram; o restante já estava nesse estado ou foi alterado por outra pessoa.`);
+    }
     recarregar();
   }
-  const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir') => {
+  const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir', r?: Report) => {
     let reason: string | null = null;
-    if (action === 'remover') { reason = window.prompt('Motivo da remoção (fica no registro):'); if (reason === null) return; }
-    if (action === 'excluir' && !window.confirm('Excluir definitivamente? Isso não pode ser desfeito.')) return;
+    if (action === 'remover') {
+      reason = window.prompt('Motivo da remoção (fica no registro):');
+      if (reason === null) return;
+      if (!reason.trim() && !window.confirm('Sem motivo o registro fica sem explicação. Remover assim mesmo?')) return;
+    }
+    // Restaurar um relato que a própria pessoa tirou do ar é desfazer a vontade dela.
+    if (action === 'restaurar' && r?.removed_reason === 'retirado pelo autor'
+      && !window.confirm('Este relato foi retirado pela própria pessoa que relatou. Colocar de volta no mapa mesmo assim?')) return;
+    if (action === 'excluir' && !window.confirm(`Excluir ${r?.protocol ?? 'este relato'} definitivamente? Isso apaga também as denúncias sobre ele e não pode ser desfeito.`)) return;
     return acao(`/api/admin/reports/${id}`, { action, reason });
   };
   const acaoDenuncia = (id: string, resolution: 'mantido' | 'removido') => acao(`/api/admin/flags/${id}`, { resolution });
   const responderPedido = (id: string, note: string) => acao(`/api/admin/privacidade/${id}`, { note });
+  // mesmos filtros da busca, para a exportação sair igual ao que está na tela
+  const filtrosAtuais = () =>
+    new URLSearchParams(Object.entries({ q, status, category: categoria, user: usuario }).filter(([, v]) => v) as [string, string][]).toString();
   async function acaoLote(action: 'publicar' | 'remover') {
     const ids = [...selecao];
     if (!ids.length) return;
@@ -392,18 +493,27 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         <section role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" tabIndex={-1} className="mt-6">
           {!visao ? <div className="shimmer h-40 rounded-2xl" /> : (
             <>
+              {/* Os números que exigem ação levam direto para a fila: antes a Visão geral
+                  mostrava "Denúncias abertas 39" e não havia como clicar em lugar nenhum. */}
               <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                {[
+                {([
                   { r: 'Relatos hoje', v: c!.hoje },
                   { r: 'Últimos 7 dias', v: c!.semana },
-                  { r: 'Retidos', v: c!.retidos, tom: c!.retidos ? 'text-amber' : '' },
-                  { r: 'Denúncias abertas', v: c!.denuncias, tom: c!.denuncias ? 'text-accent' : '' },
+                  { r: 'Retidos', v: c!.retidos, tom: c!.retidos ? 'text-amber' : '', ir: 'retidos' as Aba },
+                  { r: 'Denúncias abertas', v: c!.denuncias, tom: c!.denuncias ? 'text-accent' : '', ir: 'denuncias' as Aba },
                   { r: 'Publicados', v: c!.publicados },
                   { r: 'Removidos', v: c!.removidos },
-                  { r: 'Pessoas cadastradas', v: c!.pessoas },
-                ].map((x) => (
-                  <div key={x.r} className="card p-5">
-                    <dt className="text-xs text-ink-muted">{x.r}</dt>
+                  { r: 'Pessoas cadastradas', v: c!.pessoas, ir: 'pessoas' as Aba },
+                  { r: 'Privacidade em aberto', v: c!.privacidade, tom: c!.privacidade ? 'text-accent' : '', ir: 'privacidade' as Aba },
+                ]).map((x) => (
+                  <div key={x.r} className={`card p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => setAba(x.ir!) : undefined}>
+                    <dt className="text-xs text-ink-muted">
+                      {x.ir ? (
+                        <button type="button" onClick={() => setAba(x.ir!)} className="text-left transition-colors hover:text-ink">
+                          {x.r} <span aria-hidden="true">→</span>
+                        </button>
+                      ) : x.r}
+                    </dt>
                     <dd className={`mt-2 text-3xl font-bold tabular-nums ${x.tom ?? ''}`}>{x.v}</dd>
                   </div>
                 ))}
@@ -430,19 +540,31 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
       {aba === 'denuncias' && (
         <section role="tabpanel" id="painel-denuncias" aria-labelledby="aba-denuncias" tabIndex={-1} className="mt-6">
-          <p className="text-sm text-ink-muted">Alguém viu o relato no mapa e reportou. Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.</p>
-          {flags.itens.length === 0 && !flags.carregando ? <p className="mt-4 text-sm text-ink-muted">Nenhuma denúncia pendente.</p> : (
+          <p className="text-sm text-ink-muted">
+            Um item por relato, com todas as denúncias abertas sobre ele. Decidir resolve todas de uma vez.
+            Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.
+          </p>
+          {flags.itens.length === 0 && !flags.carregando ? <Vazio falhou={falhou} recarregar={() => carregarFlags()} texto="Nenhuma denúncia pendente." /> : (
             <>
               <ul className="mt-4 space-y-3">
                 {flags.itens.map((f) => (
-                  <Cartao key={f.id} chave={f.id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
-                    <p className="w-full text-xs text-accent">
-                      Denúncia: {FLAG_REASONS[f.reason as keyof typeof FLAG_REASONS] ?? f.reason}{f.details ? ` — "${f.details}"` : ''}
-                      {f.flag_ip ? ` · IP do denunciante ${f.flag_ip}` : ''}
-                    </p>
-                    <Dispositivo dados={f.flag_device} titulo="Aparelho de quem denunciou" />
-                    <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.id, 'removido')} className="btn-secondary !px-3 !py-1.5 text-xs">Acatar e tirar do ar</button>
-                    <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.id, 'mantido')} className="btn-secondary !px-3 !py-1.5 text-xs">Ignorar denúncia</button>
+                  <Cartao key={f.report_id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
+                    <div className="w-full space-y-1.5">
+                      {(f.denuncias ?? []).map((d) => (
+                        <div key={d.id} className="text-xs text-accent">
+                          {FLAG_REASONS[d.reason as keyof typeof FLAG_REASONS] ?? d.reason}
+                          {d.details ? ` — "${d.details}"` : ''}
+                          <span className="text-ink-muted"> · {fmtHora(d.created_at)}{d.ip ? ` · IP ${d.ip}` : ''}</span>
+                          <Dispositivo dados={d.device} titulo="Aparelho de quem denunciou" />
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.report_id, 'removido')} className="btn-secondary !px-3 !py-1.5 text-xs">
+                      Acatar e tirar do ar
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.report_id, 'mantido')} className="btn-secondary !px-3 !py-1.5 text-xs">
+                      Manter no ar {(f.denuncias?.length ?? 0) > 1 ? `(decide as ${f.denuncias.length})` : ''}
+                    </button>
                   </Cartao>
                 ))}
               </ul>
@@ -469,7 +591,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
               </button>
             </div>
           </div>
-          {retidos.itens.length === 0 && !retidos.carregando ? <p className="mt-4 text-sm text-ink-muted">Nada retido.</p> : (
+          {retidos.itens.length === 0 && !retidos.carregando ? <Vazio falhou={falhou} recarregar={() => carregarRetidos()} texto="Nada retido." /> : (
             <>
               <ul className="mt-4 space-y-3">
                 {retidos.itens.map((r) => (
@@ -502,6 +624,15 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
             {usuario && <button type="button" onClick={() => { setUsuario(''); carregarRelatos(false, { q, status, category: categoria, user: '' }); }} className="btn-secondary !py-2.5 text-xs">Limpar autor</button>}
           </form>
+          {/* Exportar o recorte da busca: sem isto, atender portabilidade da LGPD
+              ou mandar os números do mês para fora só abrindo o banco. */}
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+            <span>Exportar o resultado da busca:</span>
+            <a href={`/api/admin/exportar?${filtrosAtuais()}`} className="btn-secondary !px-3 !py-1.5 text-xs">CSV sem dados pessoais</a>
+            <a href={`/api/admin/exportar?${filtrosAtuais()}&pessoal=1`} className="btn-secondary !px-3 !py-1.5 text-xs text-amber">
+              CSV com IP e autor
+            </a>
+          </div>
           {relatos.carregando && relatos.itens.length === 0 ? <div className="shimmer mt-4 h-24 rounded-2xl" /> :
             relatos.itens.length === 0 ? <p className="mt-4 text-sm text-ink-muted">Nenhum relato encontrado.</p> : (
             <>
@@ -510,8 +641,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                   <Cartao key={r.id} r={r} editando={editando} setEditando={setEditando} aoMudar={recarregar}>
                     {r.status === 'retido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>}
                     {r.status !== 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>}
-                    {r.status === 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'restaurar')} className="btn-secondary !px-3 !py-1.5 text-xs">Restaurar</button>}
-                    <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'excluir')} className="btn-secondary !px-3 !py-1.5 text-xs text-accent">Excluir</button>
+                    {r.status === 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'restaurar', r)} className="btn-secondary !px-3 !py-1.5 text-xs">Restaurar</button>}
+                    <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'excluir', r)} className="btn-secondary !px-3 !py-1.5 text-xs text-accent">Excluir</button>
                   </Cartao>
                 ))}
               </ul>
@@ -527,7 +658,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="E-mail, nome ou telefone" className="field !mt-0 min-w-[220px] flex-1" />
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
           </form>
-          {pessoas.itens.length === 0 && !pessoas.carregando ? <p className="mt-4 text-sm text-ink-muted">Ninguém encontrado.</p> : (
+          {pessoas.itens.length === 0 && !pessoas.carregando ? <Vazio falhou={falhou} recarregar={() => carregarPessoas()} texto="Ninguém encontrado." /> : (
             <>
               <ul className="mt-4 space-y-2">
                 {pessoas.itens.map((p) => (

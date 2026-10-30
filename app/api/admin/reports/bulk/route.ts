@@ -18,12 +18,28 @@ export async function PATCH(req: Request) {
   const { ids, action, reason } = parsed.data;
   const admin = auth.admin.id;
 
+  const motivo = reason?.trim() || null;
+  // `returning` para saber o que de fato mudou: ids que outro admin já tinha mexido
+  // (ou excluído) não entram na conta, e a tela deixa de dizer "20" quando foram 13.
+  let tocados: { id: string }[];
   if (action === 'publicar') {
-    await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now() where id in ${sql(ids)}`;
+    tocados = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now()
+      where id in ${sql(ids)} and status <> 'publicado' returning id`;
+    // publicar é decidir a favor: fecha as denúncias abertas, senão a fila nunca zera
+    if (tocados.length) {
+      await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'mantido'
+        where report_id in ${sql(tocados.map((t) => t.id))} and resolved_at is null`;
+    }
   } else {
-    await sql`update reports set status = 'removido', removed_reason = ${reason ?? null}, removed_at = now(), removed_by = ${admin} where id in ${sql(ids)}`;
-    await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'removido' where report_id in ${sql(ids)} and resolved_at is null`;
+    tocados = await sql`update reports set status = 'removido', removed_reason = ${motivo ?? 'ação em lote'}, removed_at = now(), removed_by = ${admin}
+      where id in ${sql(ids)} and status <> 'removido' returning id`;
+    if (tocados.length) {
+      await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'removido'
+        where report_id in ${sql(tocados.map((t) => t.id))} and resolved_at is null`;
+    }
   }
-  await sql`insert into moderation_log ${sql(ids.map((id) => ({ report_id: id, action: action === 'publicar' ? 'publicado' : 'removido', reason: reason ?? 'ação em lote', admin_id: admin })))}`;
-  return NextResponse.json({ ok: true, afetados: ids.length });
+  if (tocados.length) {
+    await sql`insert into moderation_log ${sql(tocados.map((t) => ({ report_id: t.id, action: action === 'publicar' ? 'publicado' : 'removido', reason: motivo ?? 'ação em lote', admin_id: admin })))}`;
+  }
+  return NextResponse.json({ ok: true, afetados: tocados.length, pedidos: ids.length });
 }

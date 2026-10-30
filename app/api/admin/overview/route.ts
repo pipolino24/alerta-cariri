@@ -17,7 +17,7 @@ export async function GET() {
       (select count(*)::int from reports where status = 'retido') as retidos,
       (select count(*)::int from reports where status = 'publicado') as publicados,
       (select count(*)::int from reports where status = 'removido') as removidos,
-      (select count(*)::int from report_flags where resolved_at is null) as denuncias,
+      (select count(distinct report_id)::int from report_flags where resolved_at is null) as denuncias,
       (select count(*)::int from profiles) as pessoas,
       (select count(*)::int from privacy_requests where answered_at is null) as privacidade`;
 

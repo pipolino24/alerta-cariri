@@ -30,7 +30,11 @@ create table if not exists reports (
   ip_hash         text,
   device          jsonb,                     -- sinais do aparelho (privado): navegador, tela, fuso, idioma, origem do IP
   edited_at       timestamptz,
-  edited_by       uuid
+  edited_by       uuid,
+  -- Proteção reforçada travada na linha. Reclassificar um caso sensível só pode
+  -- ACRESCENTAR proteção: sem esta coluna, trocar "Feminicídio" por "Agressão"
+  -- levava o ponto público de ~1,1 km para ~110 m e revelava o dia exato.
+  sensitive_lock  boolean not null default false
 );
 create index if not exists reports_user_idx on reports (user_id);
 create index if not exists reports_status_occurred_idx on reports (status, occurred_on);
@@ -100,7 +104,10 @@ select
   -- A API usa isto para comparar a janela de datas com o mês nos casos sensíveis.
   sensitive
 from (
-  select r.*, (r.category = 'sexual' or r.subtype in ('Feminicídio', 'Violência doméstica')) as sensitive
+  select r.*,
+         (r.sensitive_lock
+          or r.category = 'sexual'
+          or r.subtype in ('Feminicídio', 'Violência doméstica')) as sensitive
   from reports r
   where r.status = 'publicado'
 ) s;

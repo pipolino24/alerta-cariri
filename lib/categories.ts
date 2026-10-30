@@ -114,3 +114,15 @@ export const RELATIONS = {
 } as const;
 export type RelationId = keyof typeof RELATIONS;
 export const RELATION_IDS = Object.keys(RELATIONS) as RelationId[];
+
+// Casos em que o mapa público mostra menos: ponto com 2 casas (~1,1 km), só o mês
+// do fato e sem período. A mesma regra está na view public_reports; aqui ela serve
+// para o site marcar a coluna sensitive_lock, que trava a proteção na linha.
+//
+// A proteção só pode ser ACRESCENTADA por reclassificação. Tirar exige ação
+// deliberada do admin, porque um clique errado expõe a vítima: num relato real,
+// o ponto saltaria de ~1,1 km para ~110 m e o dia exato apareceria.
+const SUBTIPOS_SENSIVEIS = new Set(['Feminicídio', 'Violência doméstica']);
+
+export const ehSensivel = (category: string, subtype: string) =>
+  category === 'sexual' || SUBTIPOS_SENSIVEIS.has(subtype);

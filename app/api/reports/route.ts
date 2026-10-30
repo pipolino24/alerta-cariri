@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { ALL_SUBTYPES, CATEGORY_IDS, type CategoryId } from '@/lib/categories';
+import { ALL_SUBTYPES, CATEGORY_IDS, ehSensivel, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
   const [row] = await sql`
     insert into reports ${sql({
       ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: sql.json([...f.issues, ...nb.issues]),
+      sensitive_lock: ehSensivel(d.category, d.subtype),
       user_id: user?.id ?? null, ip, ip_hash: await ipHash(ip), device: sql.json(montarDispositivo(req, sinais)),
     })}
     returning id`;

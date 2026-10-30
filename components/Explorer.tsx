@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { CATEGORIES, CATEGORY_IDS, categoryOf, type CategoryId } from '@/lib/categories';
+import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import type { Mode, ReportFC } from './MapView';
 
@@ -94,12 +94,54 @@ export default function Explorer() {
   const [data, setData] = useState<ReportFC | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const urlLida = useRef(false);
+  const marcarLido = () => { urlLida.current = true; };
+
+  // O recorte vive na URL, então dá para mandar o link de um bairro ou de um tipo
+  // para um vizinho, para a imprensa ou para a própria polícia.
+  //
+  // A leitura é feita depois da montagem de propósito: a página é renderizada no
+  // servidor, onde window não existe, e ler a URL direto no estado inicial faria o
+  // HTML do servidor divergir do cliente. A URL aqui é o sistema externo de onde o
+  // componente se sincroniza uma vez, que é o caso que a regra abaixo permite.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const d = Number(q.get('dias'));
+    if (DAYS.includes(d as (typeof DAYS)[number])) setDays(d);
+    const c = q.get('categorias');
+    if (c) {
+      const lista = c.split(',').filter((x): x is CategoryId => (CATEGORY_IDS as readonly string[]).includes(x));
+      if (lista.length) setCats(new Set(lista));
+    }
+    const t = q.get('tipo');
+    if (t && ALL_SUBTYPES.includes(t)) setSubtype(t);
+    if (q.get('mapa') === 'calor') setMode('calor');
+    marcarLido();
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
 
   // Tipo escolhido só vale se a categoria dele estiver ativa.
   const subtypeCat = subtype ? categoryOf(subtype) : undefined;
   const activeSubtype = subtypeCat && cats.has(subtypeCat) ? subtype : '';
   const key = `${days}|${[...cats].join(',')}|${activeSubtype}`;
   const loading = cats.size > 0 && key !== loadedKey;
+
+  // Guarda o recorte na URL sem recarregar a página nem empilhar histórico a cada clique.
+  useEffect(() => {
+    if (!urlLida.current) return;
+    const q = new URLSearchParams();
+    if (days !== 30) q.set('dias', String(days));
+    if (cats.size !== CATEGORY_IDS.length) q.set('categorias', [...cats].join(','));
+    if (activeSubtype) q.set('tipo', activeSubtype);
+    if (mode === 'calor') q.set('mapa', 'calor');
+    const busca = q.toString();
+    const alvo = busca ? `?${busca}` : window.location.pathname;
+    if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
+      window.history.replaceState(null, '', alvo + window.location.hash);
+    }
+  });
 
   useEffect(() => {
     if (cats.size === 0) return;
