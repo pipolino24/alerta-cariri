@@ -31,11 +31,16 @@ export default async function Image() {
     await fonte('https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-500-normal.woff'),
   ];
   const linhas = Array.from({ length: 20 }, (_, i) => i * 64);
+  const fontes = [
+    ...(titulo ? [{ name: 'Montserrat', data: titulo, weight: 800 as const, style: 'normal' as const }] : []),
+    ...(mono ? [{ name: 'JetBrains Mono', data: mono, weight: 500 as const, style: 'normal' as const }] : []),
+  ];
   return new ImageResponse(
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', background: '#0B0E12', color: '#F2F4F6', fontFamily: titulo ? 'Montserrat' : 'sans-serif' }}>
         {/* brilho e grade */}
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', background: 'radial-gradient(55% 75% at 78% 50%, rgba(255,90,61,0.22), rgba(11,14,18,0) 70%)' }} />
+        {/* o Satori não entende "inset": sem top/left/right/bottom o brilho tinha tamanho zero */}
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', background: 'radial-gradient(55% 75% at 78% 50%, rgba(255,90,61,0.22), rgba(11,14,18,0) 70%)' }} />
         <svg width="1200" height="630" viewBox="0 0 1200 630" style={{ position: 'absolute', top: 0, left: 0 }}>
           {linhas.map((x) => <line key={`v${x}`} x1={x} y1="0" x2={x} y2="630" stroke="rgba(255,255,255,0.045)" strokeWidth="1" />)}
           {linhas.slice(0, 11).map((y) => <line key={`h${y}`} x1="0" y1={y} x2="1200" y2={y} stroke="rgba(255,255,255,0.045)" strokeWidth="1" />)}
@@ -82,12 +87,7 @@ export default async function Image() {
         </div>
       </div>
     ),
-    {
-      ...size,
-      fonts: [
-        ...(titulo ? [{ name: 'Montserrat', data: titulo, weight: 800 as const, style: 'normal' as const }] : []),
-        ...(mono ? [{ name: 'JetBrains Mono', data: mono, weight: 500 as const, style: 'normal' as const }] : []),
-      ],
-    },
+    // lista vazia derruba o Satori ("No fonts are loaded"): sem fonte baixada, vai a padrão
+    { ...size, fonts: fontes.length ? fontes : undefined },
   );
 }

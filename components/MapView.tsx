@@ -35,7 +35,8 @@ export type ReportFC = {
 export type Mode = 'pontos' | 'calor';
 
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
-const POINT_LAYERS = ['clusters-halo', 'clusters', 'cluster-count', 'pontos-glow', 'pulso', 'pontos'];
+// pontos-toque também: no calor, os alvos invisíveis ainda abriam fichas e mudavam o cursor
+const POINT_LAYERS = ['clusters-halo', 'clusters', 'cluster-count', 'pontos-glow', 'pulso', 'pontos', 'pontos-toque'];
 // Opacidades finais das camadas que se materializam a cada recorte novo.
 type Opacidade = 'circle-opacity' | 'circle-stroke-opacity' | 'heatmap-opacity';
 const SURGE: [string, Opacidade, number][] = [
@@ -75,6 +76,8 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
   const apply = useRef<() => void>(() => {});
   const hud = useRef<HTMLParagraphElement>(null);
   const focar = useRef<(f: Foco) => void>(() => {});
+  // relato escolhido antes de o mapa terminar de carregar: atendido no fim do "load"
+  const focoPendente = useRef<Foco | null>(null);
   // cobertura do radar até o primeiro desenho; some com fade em vez de cortar seco
   const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
 
@@ -122,10 +125,14 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
       if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
     });
 
-    m.once('idle', () => {
-      setCarga('saindo');
+    // A cobertura sai quando o estilo e os primeiros blocos carregam (não em "idle", que
+    // espera o zoom de entrada e nunca chega se um servidor de blocos falhar). Prazo de 8 s.
+    const tirarCobertura = () => {
+      setCarga((c) => (c === 'carregando' ? 'saindo' : c));
       setTimeout(() => setCarga('pronto'), 500);
-    });
+    };
+    m.once('load', tirarCobertura);
+    const prazoCobertura = setTimeout(tirarCobertura, 8000);
 
     m.on('load', () => {
       m.addSource('relatos', { type: 'geojson', data: EMPTY, cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
@@ -317,8 +324,12 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
         if (f) abrirFicha(f);
       });
       // Voa até o relato escolhido na lista e abre a ficha quando ele estiver desenhado.
+      let focoAtual = 0;
       focar.current = (alvo) => {
+        focoPendente.current = null;
+        const minha = ++focoAtual;
         const abrir = () => {
+          if (minha !== focoAtual) return; // outro relato foi escolhido no meio do voo
           const f = m.queryRenderedFeatures({ layers: ['pontos-toque'] }).find((x) => x.properties.id === alvo.id);
           if (f) abrirFicha(f);
         };
@@ -326,28 +337,34 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
         const destino = { center: [alvo.lng, alvo.lat] as [number, number], zoom: 16 };
         if (reduceMotion) m.jumpTo(destino);
         else m.flyTo({ ...destino, duration: 1800, curve: 1.6 });
-        m.once('moveend', () => m.once('idle', abrir));
+        // "idle" só vem com o mapa parado e desenhado. "moveend" do jumpTo dispara antes de
+        // qualquer ouvinte ser registrado e deixava um ouvinte velho abrindo a ficha errada.
+        m.once('idle', abrir);
       };
+      if (focoPendente.current) focar.current(focoPendente.current);
       for (const layer of ['clusters', 'pontos-toque']) {
         m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
 
       // Materializa: as camadas vão de 0 à opacidade final (pontos em 0,7 s; calor ao trocar de modo).
-      let rafSurge = 0;
-      const animar = (itens: [string, Opacidade, number][], ms = 700) => {
-        cancelAnimationFrame(rafSurge);
+      // Uma alça por grupo: a carga de dados (pontos) não pode cancelar o surgimento do calor.
+      const rafs: Record<'pontos' | 'calor', number> = { pontos: 0, calor: 0 };
+      const animar = (grupo: 'pontos' | 'calor', itens: [string, Opacidade, number][], ms = 700) => {
+        cancelAnimationFrame(rafs[grupo]);
         if (reduceMotion) { for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim); return; }
+        // começa em 0 já: sem isto a camada aparecia um quadro na opacidade cheia antes de sumir
+        for (const [l, prop] of itens) m.setPaintProperty(l, prop, 0);
         const t0 = performance.now();
         const passo = (t: number) => {
           // o carimbo do quadro pode vir um pouco antes de t0: sem o max, a opacidade sai negativa
           const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / ms)), 3);
           for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim * e);
-          if (e < 1) rafSurge = requestAnimationFrame(passo);
+          if (e < 1) rafs[grupo] = requestAnimationFrame(passo);
         };
-        rafSurge = requestAnimationFrame(passo);
+        rafs[grupo] = requestAnimationFrame(passo);
       };
-      const surgir = () => animar(SURGE);
+      const surgir = () => animar('pontos', SURGE);
       let ultimoModo: Mode | null = null;
 
       let ultimoDado: ReportFC | null = null;
@@ -368,7 +385,7 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
         for (const l of POINT_LAYERS) m.setLayoutProperty(l, 'visibility', heat ? 'none' : 'visible');
         // troca de modo: a camada que aparece surge em vez de pular na tela
         if (ultimoModo !== null && ultimoModo !== latest.current.mode) {
-          if (heat) animar([['calor', 'heatmap-opacity', 0.85]], 600);
+          if (heat) animar('calor', [['calor', 'heatmap-opacity', 0.85]], 600);
           else surgir();
         }
         ultimoModo = latest.current.mode;
@@ -402,7 +419,8 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
       io.observe(el.current!);
       document.addEventListener('visibilitychange', pulsar);
       m.once('remove', () => {
-        cancelAnimationFrame(rafSurge);
+        cancelAnimationFrame(rafs.pontos);
+        cancelAnimationFrame(rafs.calor);
         cancelAnimationFrame(rafPulso);
         io.disconnect();
         document.removeEventListener('visibilitychange', pulsar);
@@ -429,6 +447,7 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
 
     map.current = m;
     return () => {
+      clearTimeout(prazoCobertura);
       cancelAnimationFrame(rafHud);
       apply.current = () => {};
       focar.current = () => {};
@@ -444,7 +463,9 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
   }, [data, mode]);
 
   useEffect(() => {
-    if (foco) focar.current(foco);
+    if (!foco) return;
+    focoPendente.current = foco;
+    focar.current(foco);
   }, [foco]);
 
   return (

@@ -17,7 +17,9 @@ try {
       try {
         await sql`update ${sql(tabela)} set ip_hash = ${novo} where id = ${l.id}`;
         trocadas++;
-      } catch {
+      } catch (e) {
+        // só a colisão do índice único é esperada; qualquer outro erro para o script
+        if ((e as { code?: string }).code !== '23505') throw e;
         puladas++;
       }
     }

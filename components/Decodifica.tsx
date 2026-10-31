@@ -28,8 +28,9 @@ export default function Decodifica({ texto, className = '', ms = 700 }: { texto:
   }, [texto, ms]);
   return (
     <span className={className}>
-      {/* leitor de tela lê o texto final; os símbolos girando ficam só para os olhos */}
-      <span className="sr-only">{texto}</span>
+      {/* leitor de tela lê o texto final; os símbolos girando ficam só para os olhos.
+          select-none: copiar com clique triplo trazia o protocolo duas vezes */}
+      <span className="sr-only select-none">{texto}</span>
       <span aria-hidden="true">{mostra}</span>
     </span>
   );

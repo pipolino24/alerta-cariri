@@ -137,7 +137,8 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
   const max = Math.max(1, ...cols);
   const pico = cols.indexOf(Math.max(...cols));
   // primeiro dia (mais antigo) da coluna i: é ele que nomeia a "semana de …"
-  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - (n - 1 - i) * passo - (passo - 1)); return d; };
+  // (a primeira coluna semanal pode ser parcial: o rótulo não passa do início do recorte)
+  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - Math.min(days, (n - 1 - i) * passo + (passo - 1))); return d; };
   const curto = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const total = cols.reduce((a, b) => a + b, 0);
   return (
@@ -468,11 +469,12 @@ export default function Explorer() {
 
           {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
           {effectiveMode === 'calor' && (
-            <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 amplo:left-5">
+            <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 amplo:left-5 baixo:bottom-12 baixo:py-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Volume de relatos</p>
               <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(228,175,97,.3),rgba(228,175,97,.7),rgba(255,90,61,.9),#FFD9CF)]" />
               <div className="mt-1 flex justify-between text-[10px] text-ink-muted"><span>menos</span><span>mais</span></div>
-              <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">Mostra onde há mais relatos, não onde é mais perigoso.</p>
+              {/* celular deitado: o mapa tem ~190 px de altura e a legenda inteira encostava no contador */}
+              <p className="mt-2 text-[10.5px] leading-snug text-ink-muted baixo:hidden">Mostra onde há mais relatos, não onde é mais perigoso.</p>
             </div>
           )}
 

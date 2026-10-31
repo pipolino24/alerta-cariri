@@ -150,7 +150,10 @@ body {
 .progresso-leitura { transform: scaleX(0); }
 
 /* Grade de fundo que deriva devagar: a "mesa de controle" atrás das seções. */
-/* overflow-x: clip segura a grade dentro da seção (ela vaza 64px para animar a deriva) */
+/* overflow-x: clip segura a grade dentro da seção (ela vaza 64px para animar a deriva).
+   Em @layer components: fora de camada, o "position: relative" vencia o "absolute" do
+   Tailwind e a tela de carregamento do mapa nunca ficava por cima dele. */
+@layer components {
 .grade { position: relative; isolation: isolate; overflow-x: clip; }
 .grade::before {
   content: ''; position: absolute; inset: -64px; z-index: -1; pointer-events: none;
@@ -161,6 +164,7 @@ body {
   -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%);
   mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%);
   animation: deriva 24s linear infinite;
+}
 }
 @keyframes deriva { to { transform: translate3d(64px, 64px, 0); } }
 
