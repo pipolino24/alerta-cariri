@@ -6,7 +6,6 @@ import Imprimir from '@/components/Imprimir';
 import { CATEGORIES, PERIODS, PERIOD_IDS, type PeriodId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import { FORMATO_MES, K, MINIMO, boletimDe, mesAnterior, mesSeguinte, nomeDoMes, type Boletim } from '@/lib/boletim';
-import { OFICIAIS, PARES, oficialNoMes } from '@/lib/oficiais';
 
 type Props = { params: Promise<{ mes: string }> };
 
@@ -89,44 +88,6 @@ function nota(b: Boletim) {
     frases.push(`${b.subnotificacao.percentual}% dos relatos em que a pessoa soube responder não viraram boletim de ocorrência: é o que não aparece em nenhuma estatística oficial.`);
   }
   return frases;
-}
-
-// Registro oficial do mesmo mês, ao lado dos relatos e nunca somado a eles.
-function OficialDoMes({ b }: { b: Boletim }) {
-  const linhas = PARES.map((p) => ({ p, of: oficialNoMes(p.id, b.mes), re: b.tipos.find((t) => t.tipo === p.tipo)?.n ?? 0 }));
-  const publicado = linhas.some((l) => l.of !== null);
-  return (
-    <section className="card reveal mt-4 p-7" aria-labelledby="oficial">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="oficial" className="text-lg font-semibold">No mesmo mês, nos registros oficiais</h2>
-        <Link href="/comparar" className="text-xs font-semibold text-amber hover:underline print:hidden">Ver a comparação mês a mês</Link>
-      </div>
-      {publicado ? (
-        <table className="mt-5 w-full text-left text-sm">
-          <thead className="font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
-            <tr><th scope="col" className="pb-2 font-medium">Tipo</th><th scope="col" className="pb-2 text-right font-medium">Oficial ({OFICIAIS.unidade})</th><th scope="col" className="pb-2 text-right font-medium">Relatos</th></tr>
-          </thead>
-          <tbody>
-            {linhas.map((l) => (
-              <tr key={l.p.id} className="border-t border-white/[.07]">
-                <th scope="row" className="py-2.5 font-medium">{l.p.oficial}</th>
-                <td className="py-2.5 text-right tabular-nums">{l.of ?? '—'}</td>
-                <td className="py-2.5 text-right tabular-nums text-ink-muted">{l.re}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="mt-4 text-sm text-ink-muted">
-          O dado oficial deste mês ainda não foi publicado. A base vai até {nomeDoMes(OFICIAIS.ate).toLowerCase()}.
-        </p>
-      )}
-      <p className="mt-4 text-xs leading-relaxed text-ink-muted">
-        Fonte: Sinesp (Ministério da Justiça), com dados da SSPDS-CE. São fontes diferentes: o oficial conta vítimas
-        registradas; o mapa, relatos da comunidade. Não some as colunas.
-      </p>
-    </section>
-  );
 }
 
 async function Conteudo({ params }: Props) {
@@ -243,8 +204,6 @@ async function Conteudo({ params }: Props) {
           {b.fechado ? 'menos de 30 respostas no mês, então o número não sai.' : 'sai quando o mês fechar.'}
         </p>
       )}
-
-      <OficialDoMes b={b} />
 
       <section aria-labelledby="como-ler" className="mt-12 grid gap-8 border-t border-white/10 pt-10 md:grid-cols-[220px_1fr]">
         <h2 id="como-ler" className="eyebrow">Como ler este boletim</h2>

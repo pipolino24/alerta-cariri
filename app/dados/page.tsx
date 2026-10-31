@@ -98,7 +98,7 @@ const SECOES: Secao[] = [
         itens={[
           <>Mais relatos num lugar pode ser mais <strong>participação</strong>, não mais crime. Não é taxa de criminalidade.</>,
           'Números pequenos oscilam muito: um mês com 3 relatos e outro com 6 não é "o dobro de crimes".',
-          <>Não some estes dados com os da SSPDS ou da polícia: um mesmo fato pode estar nas duas bases. Para comparar, use a página <Link href="/comparar">relatos × dados oficiais</Link>.</>,
+          'Não some estes dados com os da SSPDS ou da polícia: um mesmo fato pode estar nas duas bases.',
           `Somar as linhas "<${K}" como zero subestima o total. Para totais, use os números do próprio site.`,
           'Não publique ranking de bairros. O próprio site não faz, pelo motivo do primeiro item.',
         ]}

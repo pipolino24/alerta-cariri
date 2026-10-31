@@ -245,23 +245,6 @@ export const GRUPOS: Grupo[] = [
         busca: 'filtro bairro tipo periodo buscar cep compartilhar link',
       },
       {
-        id: 'dados-oficiais',
-        pergunta: 'Vocês usam dados da polícia?',
-        resposta: [
-          '**Não misturamos.** O mapa é só de relatos da comunidade. Os números oficiais do Crato (do Sinesp, do Ministério da Justiça, com dados enviados pela SSPDS-CE) aparecem numa página à parte, [lado a lado com os relatos](/comparar), para comparar, nunca somados.',
-        ],
-        busca: 'sspds ministerio justica sinesp oficial policia estatistica governo secretaria seguranca',
-      },
-      {
-        id: 'diferente-oficial',
-        pergunta: 'Por que o número do mapa é diferente do oficial?',
-        resposta: [
-          'Porque medem coisas diferentes. O oficial conta vítimas de fatos registrados na polícia; o mapa conta relatos que alguém decidiu fazer aqui. Um mesmo fato pode ter vários relatos, ou nenhum, e muito crime nunca chega à polícia.',
-          'Por enquanto, por cidade, o dado oficial só existe para homicídio, tentativa de homicídio e feminicídio. Veja a [comparação mês a mês](/comparar).',
-        ],
-        busca: 'diferente oficial nao bate numeros comparar sspds sinesp',
-      },
-      {
         id: 'usar-numeros',
         pergunta: 'Posso usar os números num trabalho ou numa reportagem?',
         resposta: [
