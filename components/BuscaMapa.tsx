@@ -1,0 +1,132 @@
+'use client';
+
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { BAIRROS } from '@/lib/bairros';
+import { CITY } from '@/lib/cities';
+
+export type Lugar = { lng: number; lat: number; zoom: number; rotulo: string };
+type Opcao = { tipo: 'bairro'; nome: string; centro: [number, number] } | { tipo: 'cep'; cep: string };
+
+const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const fmtCep = (d: string) => `${d.slice(0, 5)}-${d.slice(5)}`;
+
+// Busca do mapa: bairro (da lista do Crato) ou CEP. Escolher voa até o lugar.
+// Combobox acessível: setas escolhem, Enter vai, Esc limpa e fecha.
+export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar) => void; compacta?: boolean }) {
+  const [texto, setTexto] = useState('');
+  const [aberta, setAberta] = useState(!compacta);
+  const [ativo, setAtivo] = useState(0);
+  const [msg, setMsg] = useState('');
+  const [buscando, setBuscando] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+  const lista = useId();
+
+  const opcoes = useMemo<Opcao[]>(() => {
+    const digitos = texto.replace(/\D/g, '');
+    if (/^\d{5}-?\d{0,3}$/.test(texto.trim()) || digitos.length === 8) {
+      return digitos.length === 8 ? [{ tipo: 'cep', cep: digitos }] : [];
+    }
+    const t = sem(texto);
+    if (t.length < 2) return [];
+    return BAIRROS.filter((b) => sem(b.name).includes(t))
+      .sort((a, b) => Number(!sem(a.name).startsWith(t)) - Number(!sem(b.name).startsWith(t)))
+      .slice(0, 6)
+      .map((b) => ({ tipo: 'bairro' as const, nome: b.name, centro: b.center }));
+  }, [texto]);
+
+  useEffect(() => {
+    if (compacta && aberta) campo.current?.focus();
+  }, [compacta, aberta]);
+
+  async function escolher(o: Opcao) {
+    setMsg('');
+    if (o.tipo === 'bairro') {
+      aoIr({ lng: o.centro[0], lat: o.centro[1], zoom: 15, rotulo: o.nome });
+      setTexto('');
+      if (compacta) setAberta(false);
+      return;
+    }
+    setBuscando(true);
+    const r = await fetch(`/api/geocode?cep=${o.cep}`).catch(() => null);
+    const g = await r?.json().catch(() => null);
+    setBuscando(false);
+    if (!r?.ok || g?.lng == null) return setMsg(g?.error ?? 'Não achei esse CEP agora. Tente o bairro.');
+    if (g.cityId !== 'crato') return setMsg(`Esse CEP é de ${g.city || 'outra cidade'}. Por enquanto o mapa é só do ${CITY.label}.`);
+    aoIr({ lng: g.lng, lat: g.lat, zoom: g.precision === 'rua' ? 16 : 15, rotulo: g.street || g.neighborhood || fmtCep(o.cep) });
+    setTexto('');
+    if (compacta) setAberta(false);
+  }
+
+  function tecla(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAtivo((a) => Math.min(opcoes.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setAtivo((a) => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter' && opcoes[ativo]) { e.preventDefault(); escolher(opcoes[ativo]); }
+    else if (e.key === 'Escape') { setTexto(''); setMsg(''); if (compacta) setAberta(false); }
+  }
+
+  if (compacta && !aberta) {
+    return (
+      <button
+        type="button"
+        data-tour="busca"
+        onClick={() => setAberta(true)}
+        aria-label="Buscar bairro ou CEP no mapa"
+        title="Buscar bairro ou CEP"
+        className="glass grid size-10 place-items-center rounded-full text-ink transition-colors hover:bg-white/10"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      </button>
+    );
+  }
+
+  const mostrar = texto.trim().length > 0 && (opcoes.length > 0 || !!msg || buscando);
+  return (
+    <div data-tour="busca" className={`rise relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
+      <div className="glass flex items-center gap-2 rounded-full pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] focus-within:ring-2 focus-within:ring-accent/70">
+        <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input
+          ref={campo}
+          role="combobox"
+          aria-expanded={mostrar}
+          aria-controls={lista}
+          aria-activedescendant={mostrar && opcoes[ativo] ? `${lista}-${ativo}` : undefined}
+          aria-label="Buscar bairro ou CEP no mapa"
+          value={texto}
+          onChange={(e) => { setTexto(e.target.value); setAtivo(0); setMsg(''); }}
+          onKeyDown={tecla}
+          onBlur={() => { if (compacta && !texto) setTimeout(() => setAberta(false), 150); }}
+          placeholder="Bairro ou CEP"
+          autoComplete="off"
+          enterKeyHint="go"
+          className="campo-busca-mapa min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink placeholder:text-ink-muted sm:text-sm"
+        />
+        {compacta && (
+          <button type="button" onClick={() => { setTexto(''); setMsg(''); setAberta(false); }} aria-label="Fechar busca" className="grid size-8 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-white/10 hover:text-ink">
+            <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        )}
+      </div>
+      {mostrar && (
+        <div className="glass rise absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-2xl py-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,.8)]">
+          <ul id={lista} role="listbox" aria-label="Lugares encontrados">
+            {opcoes.map((o, i) => (
+              <li
+                key={o.tipo === 'bairro' ? o.nome : o.cep}
+                id={`${lista}-${i}`}
+                role="option"
+                aria-selected={i === ativo}
+                onMouseDown={(e) => { e.preventDefault(); escolher(o); }}
+                onMouseEnter={() => setAtivo(i)}
+                className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors ${i === ativo ? 'bg-white/10 text-ink' : 'text-ink-muted'}`}
+              >
+                <span aria-hidden="true" className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber">{o.tipo === 'bairro' ? 'bairro' : 'cep'}</span>
+                {o.tipo === 'bairro' ? o.nome : `Ir para o CEP ${fmtCep(o.cep)}`}
+              </li>
+            ))}
+          </ul>
+          {(msg || buscando) && <p role="status" className="px-4 py-2.5 text-xs text-ink-muted">{buscando ? 'Procurando o CEP…' : msg}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import ProtocolLookup from '@/components/ProtocolLookup';
+import AtalhosDuvidas from '@/components/duvidas/AtalhosDuvidas';
 
 export const metadata: Metadata = { title: 'Consultar protocolo' };
 
@@ -17,6 +18,11 @@ export default function Page() {
         <Suspense fallback={<div className="shimmer mt-10 h-12 rounded-2xl" />}>
           <ProtocolLookup />
         </Suspense>
+        <AtalhosDuvidas
+          className="mt-10"
+          ids={['nao-apareceu', 'apagar', 'bo-depois', 'removido']}
+          rotulos={{ 'nao-apareceu': 'Não apareceu no mapa?', apagar: 'Como apagar?', 'bo-depois': 'Fiz o BO depois', removido: 'Foi tirado do ar?' }}
+        />
       </div>
     </div>
   );

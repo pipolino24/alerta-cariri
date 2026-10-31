@@ -1,39 +1,7 @@
 import Link from 'next/link';
 import Explorer from '@/components/Explorer';
+import CaminhoDoRelato from '@/components/CaminhoDoRelato';
 import { CITY } from '@/lib/cities';
-
-const STEPS = [
-  {
-    n: '01',
-    title: 'Você relata',
-    text: 'Categoria, data, período do dia, bairro e um ponto aproximado no mapa. Sem conta: você recebe um protocolo para acompanhar.',
-    icon: (
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path pathLength="1" d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" /><circle pathLength="1" cx="12" cy="10" r="2.5" />
-      </svg>
-    ),
-  },
-  {
-    n: '02',
-    title: 'A checagem automática roda',
-    text: 'Um filtro procura nome, telefone, CPF e ofensa no texto. O que é claro volta na hora para você corrigir; o que fica em dúvida espera um administrador.',
-    icon: (
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path pathLength="1" d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path pathLength="1" d="m9 12 2 2 4-4" />
-      </svg>
-    ),
-  },
-  {
-    n: '03',
-    title: 'O mapa mostra a área',
-    text: 'O relato entra no mapa com localização generalizada (~100 m); casos sensíveis, só por mês e por zona (~1 km). Qualquer pessoa pode reportar um relato que não devia estar ali.',
-    icon: (
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-        <circle pathLength="1" cx="12" cy="12" r="9" /><circle pathLength="1" cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-      </svg>
-    ),
-  },
-];
 
 export default function Page() {
   return (
@@ -44,20 +12,12 @@ export default function Page() {
         <div className="reveal mx-auto max-w-2xl text-center">
           <p className="eyebrow">Como funciona</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
-          <p className="mt-4 text-ink-muted md:text-lg">Um filtro automático barra dado pessoal e ofensa antes de publicar. O que fica em dúvida espera revisão.</p>
+          <p className="mt-4 text-ink-muted md:text-lg">
+            A gente não investiga: mapeia. Um filtro barra dado pessoal e ofensa antes de publicar, e o que fica em dúvida
+            espera revisão. Tem pergunta? Veja as <Link href="/duvidas" className="text-amber hover:underline">dúvidas frequentes</Link>.
+          </p>
         </div>
-        <ol className="mt-14 grid gap-5 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.n} className="card card-hover reveal p-8" style={{ '--i': i } as React.CSSProperties}>
-              <div className="flex items-center justify-between">
-                <span className="desenha grid size-12 place-items-center rounded-2xl bg-accent/15 text-accent ring-1 ring-accent/20">{s.icon}</span>
-                <span className="font-mono text-xs text-ink-muted">{s.n} / 03</span>
-              </div>
-              <h3 className="mt-7 text-xl font-semibold">{s.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">{s.text}</p>
-            </li>
-          ))}
-        </ol>
+        <CaminhoDoRelato />
         <div className="mt-5 grid gap-5 md:grid-cols-2">
           <div className="card card-hover reveal p-8">
             <h3 className="text-lg font-semibold">O que este mapa não é</h3>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CITY } from '@/lib/cities';
+import { comecarTour } from './TourMapa';
 
 const CHAVE = 'ac-boas-vindas-v1';
 
@@ -86,7 +87,7 @@ export default function BoasVindas() {
   const caixa = useRef<HTMLDivElement>(null);
   const anterior = useRef<HTMLElement | null>(null);
 
-  // Abre sozinho só na primeira visita; o botão "?" do mapa reabre quando quiser.
+  // Abre sozinho só na primeira visita e termina oferecendo o tour; o "?" do mapa leva ao tour.
   useEffect(() => {
     const t = setTimeout(() => {
       if (!jaViu()) {
@@ -94,17 +95,7 @@ export default function BoasVindas() {
         setAberto(true);
       }
     }, 600);
-    const reabrir = () => {
-      anterior.current = document.activeElement as HTMLElement | null;
-      setPasso(0);
-      setDir('entra-dir');
-      setAberto(true);
-    };
-    window.addEventListener('ac:boas-vindas', reabrir);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('ac:boas-vindas', reabrir);
-    };
+    return () => clearTimeout(t);
   }, []);
 
   const fechar = useCallback(() => {
@@ -179,8 +170,8 @@ export default function BoasVindas() {
               </button>
             )}
             {ultimo ? (
-              <button type="button" data-foco onClick={fechar} className="btn-primary !px-5 !py-2.5 text-xs">
-                Ver o mapa
+              <button type="button" data-foco onClick={() => { fechar(); comecarTour(); }} className="btn-primary !px-5 !py-2.5 text-xs">
+                Fazer o tour
               </button>
             ) : (
               <button type="button" data-foco onClick={() => irPara(-2)} className="btn-primary !px-5 !py-2.5 text-xs">
@@ -192,9 +183,10 @@ export default function BoasVindas() {
 
         {ultimo && (
           <p className="mt-5 text-center text-xs text-ink-muted">
-            Prefere ler tudo antes?{' '}
+            <button type="button" onClick={fechar} className="font-semibold text-ink hover:underline">Ir direto ao mapa</button> ·{' '}
+            Prefere ler antes?{' '}
             <Link href="/regras" onClick={marcarVisto} className="text-amber hover:underline">Regras do relato</Link> ·{' '}
-            <Link href="/privacidade" onClick={marcarVisto} className="text-amber hover:underline">Privacidade</Link>
+            <Link href="/duvidas" onClick={marcarVisto} className="text-amber hover:underline">Dúvidas</Link>
           </p>
         )}
       </div>
@@ -202,14 +194,14 @@ export default function BoasVindas() {
   );
 }
 
-// Botão "?" do mapa: reabre a apresentação a qualquer momento.
+// Botão "?" do mapa: o tour guiado, a qualquer momento.
 export function ReabrirBoasVindas({ className = '' }: { className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => window.dispatchEvent(new Event('ac:boas-vindas'))}
-      aria-label="O que é este mapa?"
-      title="O que é este mapa?"
+      onClick={comecarTour}
+      aria-label="Como usar o mapa: tour guiado"
+      title="Como usar o mapa"
       className={`glass grid size-9 place-items-center rounded-full text-sm font-bold text-ink transition-colors hover:bg-white/10 ${className}`}
     >
       ?

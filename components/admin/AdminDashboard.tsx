@@ -17,7 +17,7 @@ export type Report = {
   relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
   police_report?: string | null;
   redactions?: unknown;
-  device_hash?: string | null; mesmo_aparelho?: number; parecidos?: string[] | null;
+  device_hash?: string | null; mesmo_aparelho?: number; parecidos?: string[] | null; confirmacoes?: number;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
@@ -309,6 +309,11 @@ function Cartao({
         <span className="font-medium text-ink">{r.subtype}</span>
         {/* sem "·" na frente: quebrando a linha no celular ele ficava sobrando no começo */}
         <span className="text-ink-muted">{r.neighborhood} · fato em {fmt(r.occurred_on)}</span>
+        {(r.confirmacoes ?? 0) > 0 && (
+          <span title="Pessoas que disseram ter visto ou sabido do mesmo fato (uma por conexão)" className="rounded-full bg-[#7BD389]/15 px-2 py-0.5 font-semibold text-[#7BD389]">
+            {r.confirmacoes} confirma{r.confirmacoes === 1 ? 'ção' : 'ções'}
+          </span>
+        )}
         {r.sensitive_lock && (
           <span title="O mapa mostra este caso com ~1,1 km de imprecisão e só o mês do fato" className="rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber">
             Proteção reforçada

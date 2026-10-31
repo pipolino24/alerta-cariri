@@ -6,6 +6,7 @@ import {
   AttributionControl,
   GeolocateControl,
   Map as MLMap,
+  Marker,
   NavigationControl,
   Popup,
   setWorkerUrl,
@@ -59,6 +60,8 @@ const colorByCategory = [
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+const confirmaTexto = (n: number) =>
+  n === 0 ? 'Ninguém confirmou ainda.' : n === 1 ? '1 pessoa também viu ou soube.' : `${n} pessoas também viram ou souberam.`;
 function when(p: Record<string, string | null>) {
   const d = new Date(p.occurred_on + 'T00:00:00');
   if (!p.period) return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + ' (mês aproximado)';
@@ -68,8 +71,10 @@ function when(p: Record<string, string | null>) {
 
 export type Foco = { id: string; lng: number; lat: number; vez: number };
 export type Caixa = [[number, number], [number, number]];
+// Ir até um lugar buscado (bairro ou CEP): voa e marca o ponto com um alvo que pulsa.
+export type Destino = { lng: number; lat: number; zoom: number; rotulo: string; vez: number };
 
-export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | null; mode: Mode; foco?: Foco | null; caixa?: Caixa | null }) {
+export default function MapView({ data, mode, foco, caixa, destino }: { data: ReportFC | null; mode: Mode; foco?: Foco | null; caixa?: Caixa | null; destino?: Destino | null }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const popup = useRef<Popup | null>(null);
@@ -83,6 +88,8 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
   const enquadrar = useRef<(c: Caixa | null) => void>(() => {});
   const caixaPendente = useRef<Caixa | null | undefined>(undefined);
   const caixaAnterior = useRef<Caixa | null>(null);
+  const irPara = useRef<(d: Destino) => void>(() => {});
+  const destinoPendente = useRef<Destino | null>(null);
   // cobertura do radar até o mapa E os dados estarem prontos; some com fade em vez de cortar seco
   const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
   // cada valor novo dispara uma varredura (a chave remonta o elemento e reinicia a animação)
@@ -293,7 +300,9 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
           // esc() primeiro: a tarja é o único HTML que entra no texto, e o texto
           // já chega do servidor com █████ no lugar do trecho censurado.
           (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
-          `<p class="popup-note">Relato comunitário, não confirmado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>` +
+          // confirmação anônima: só nos casos com dia e período (os sensíveis ficam de fora)
+          (p.period ? `<div class="popup-confirma"><button type="button" class="popup-conf">Eu também vi ou soube disso</button><span class="popup-conf-n" role="status">${confirmaTexto(Number(p.confirmacoes) || 0)}</span></div>` : '') +
+          `<p class="popup-note">Relato da comunidade, não verificado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>` +
           `</div>`;
         const pop = new Popup({ maxWidth: '300px', offset: 10 })
           .setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates)
@@ -335,6 +344,23 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
               (pop.getElement()?.querySelector('[role="status"]') as HTMLElement | null)?.focus?.();
             });
           }
+          if (t.classList.contains('popup-conf')) {
+            const b = t as HTMLButtonElement;
+            b.disabled = true;
+            b.textContent = 'Enviando…';
+            const r = await fetch(`/api/confirmacoes/${encodeURIComponent(id)}`, { method: 'POST' }).catch(() => null);
+            const j = await r?.json().catch(() => null);
+            const n = pop.getElement()?.querySelector('.popup-conf-n');
+            if (r?.ok) {
+              b.textContent = 'Você confirmou';
+              b.classList.add('popup-conf-feito');
+              if (n) n.textContent = confirmaTexto(j?.n ?? 1);
+            } else {
+              b.textContent = 'Eu também vi ou soube disso';
+              b.disabled = r?.status === 409;
+              if (n) n.textContent = j?.error ?? 'Não deu para confirmar agora.';
+            }
+          }
           if (t.classList.contains('popup-cancel')) pop.setHTML(detail);
         });
       };
@@ -359,6 +385,25 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
         // "idle" só vem com o mapa parado e desenhado. "moveend" do jumpTo dispara antes de
         // qualquer ouvinte ser registrado e deixava um ouvinte velho abrindo a ficha errada.
         m.once('idle', abrir);
+      };
+      let alvo: Marker | null = null;
+      let tiraAlvo = 0;
+      irPara.current = (d) => {
+        destinoPendente.current = null;
+        focoAtual++;
+        popup.current?.remove();
+        const destino = { center: [d.lng, d.lat] as [number, number], zoom: d.zoom };
+        if (reduceMotion) m.jumpTo(destino);
+        else m.flyTo({ ...destino, duration: 1600, curve: 1.5 });
+        // alvo que pulsa onde a câmera parou, e some sozinho
+        alvo?.remove();
+        clearTimeout(tiraAlvo);
+        const el = document.createElement('div');
+        el.className = 'alvo-busca';
+        el.innerHTML = `<span></span><span></span><b>${d.rotulo.replace(/[<>&"]/g, '')}</b>`;
+        el.setAttribute('aria-hidden', 'true');
+        alvo = new Marker({ element: el }).setLngLat(destino.center).addTo(m);
+        tiraAlvo = window.setTimeout(() => { alvo?.remove(); alvo = null; }, 6000);
       };
       enquadrar.current = (c) => {
         caixaPendente.current = undefined;
@@ -402,6 +447,7 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
         // pedidos feitos antes (link com ?bairro=, toque na lista) vêm depois e mandam na câmera
         if (caixaPendente.current !== undefined) enquadrar.current(caixaPendente.current);
         if (focoPendente.current) focar.current(focoPendente.current);
+        if (destinoPendente.current) irPara.current(destinoPendente.current);
         pulsar();
       };
 
@@ -494,6 +540,7 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
       apply.current = () => {};
       focar.current = () => {};
       enquadrar.current = () => {};
+      irPara.current = () => {};
       popup.current = null;
       map.current = null;
       m.remove();
@@ -518,6 +565,12 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
     focoPendente.current = foco;
     focar.current(foco);
   }, [foco]);
+
+  useEffect(() => {
+    if (!destino) return;
+    destinoPendente.current = destino;
+    irPara.current(destino);
+  }, [destino]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">

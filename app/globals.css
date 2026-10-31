@@ -56,6 +56,8 @@ body {
 }
 ::selection { background: rgba(255, 90, 61, 0.35); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+/* o anel de foco da busca do mapa fica na pílula inteira, não no campo quadrado dentro dela */
+.campo-busca-mapa:focus-visible { outline: none; }
 
 @layer components {
   .glass {
@@ -258,12 +260,80 @@ body {
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .bar { transform-origin: left; animation: grow .8s var(--ease-out) backwards; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Perguntas da central de dúvidas: a altura anima pelo grid (0fr → 1fr), o "+" vira "×"
+   e o texto desliza para o lugar enquanto abre. */
+.pergunta-corpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ease-out); }
+.pergunta-corpo > div { overflow: hidden; min-height: 0; }
+.pergunta-aberta .pergunta-corpo { grid-template-rows: 1fr; }
+.pergunta-texto { opacity: 0; transform: translateY(-6px); transition: opacity .3s ease, transform .4s var(--ease-out); }
+.pergunta-aberta .pergunta-texto { opacity: 1; transform: none; transition-delay: .08s; }
+.pergunta-icone svg { transition: transform .35s var(--ease-out); }
+.pergunta-aberta .pergunta-icone { background: rgba(255, 90, 61, .18); color: var(--color-accent); }
+.pergunta-aberta .pergunta-icone svg { transform: rotate(135deg); }
+/* Painel de dúvidas: sobe de baixo no celular, entra pela direita no computador */
+@keyframes painel-sobe { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes painel-lado { from { transform: translateX(100%); } to { transform: none; } }
+.painel-lateral { animation: painel-sobe .45s var(--ease-out) backwards; }
+.fundo-painel { animation: fade .3s ease backwards; }
+@media (min-width: 640px) { .painel-lateral { animation-name: painel-lado; } }
+/* Caminho do relato: um pulso percorre o trilho em 7,5 s e cada etapa acende quando ele passa.
+   Etapa n está a (n + 0,5)/5 do trilho, então acende em 1,5n + 0,75 s depois do começo. */
+@layer components {
+  .caminho-trilho { position: absolute; left: 27px; top: 28px; bottom: 28px; width: 2px; border-radius: 2px;
+    background: linear-gradient(to bottom, rgba(255,255,255,.04), rgba(255,255,255,.12), rgba(255,255,255,.04)); overflow: hidden; }
+  .caminho-trilho::after { content: ''; position: absolute; left: 0; right: 0; height: 64px; top: -64px;
+    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent); animation: caminho-desce 7.5s linear infinite; }
+  @media (min-width: 768px) {
+    .caminho-trilho { left: 10%; right: 10%; top: 27px; bottom: auto; width: auto; height: 2px;
+      background: linear-gradient(to right, rgba(255,255,255,.04), rgba(255,255,255,.12), rgba(255,255,255,.04)); }
+    .caminho-trilho::after { top: 0; bottom: 0; height: auto; width: 96px; left: -96px; background: linear-gradient(to right, transparent, var(--color-accent), transparent); animation-name: caminho-anda; }
+  }
+}
+@keyframes caminho-desce { to { top: 100%; } }
+@keyframes caminho-anda { to { left: 100%; } }
+@keyframes caminho-acende {
+  0% { color: var(--color-accent); border-color: rgba(255,90,61,.6); box-shadow: 0 0 0 6px rgba(255,90,61,.12), 0 0 28px rgba(255,90,61,.35); transform: translateY(-2px); }
+  22%, 100% { color: var(--color-ink-muted); border-color: rgba(255,255,255,.1); box-shadow: none; transform: none; }
+}
+.caminho-no { animation: caminho-acende 7.5s var(--ease-out) infinite; animation-delay: calc(var(--n) * 1.5s + .75s); }
+.caminho-etapa:hover .caminho-no { color: var(--color-ink); border-color: rgba(255,255,255,.25); }
+.caminho-risco { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traco .8s .6s var(--ease-out) forwards; }
+/* Alvo do lugar buscado no mapa: dois anéis que se abrem e o nome, some em 6 s */
+.alvo-busca { position: relative; width: 18px; height: 18px; pointer-events: none; }
+.alvo-busca::after { content: ''; position: absolute; inset: 5px; border-radius: 999px; background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-night), 0 0 16px var(--color-accent); }
+.alvo-busca span { position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--color-accent); animation: alvo-abre 1.6s var(--ease-out) infinite; }
+.alvo-busca span + span { animation-delay: .8s; }
+.alvo-busca b { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; white-space: nowrap; padding: 4px 10px; border-radius: 999px;
+  background: rgba(26,34,41,.9); border: 1px solid rgba(255,255,255,.12); font: 600 11px/1.3 var(--font-sans); color: var(--color-ink);
+  animation: rise .5s var(--ease-out) backwards, alvo-sai .6s 5.4s ease forwards; }
+@keyframes alvo-abre { from { transform: scale(.4); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+@keyframes alvo-sai { to { opacity: 0; } }
+/* Tour: o holofote escurece o resto da tela com uma sombra enorme e desliza entre os
+   alvos; o anel em volta pulsa para puxar o olho. */
+.tour-luz { border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(11, 14, 18, .72);
+  outline: 2px solid rgba(255, 90, 61, .9); outline-offset: 0;
+  transition: top .5s var(--ease-io), left .5s var(--ease-io), width .5s var(--ease-io), height .5s var(--ease-io);
+  animation: fade .35s ease backwards; }
+.tour-luz::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--color-accent); animation: tour-anel 1.8s var(--ease-out) infinite; }
+@keyframes tour-anel { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.12); } }
+.tour-cartao { animation: rise .45s var(--ease-out) backwards; transition: top .5s var(--ease-io), left .5s var(--ease-io), bottom .5s var(--ease-io); }
 /* células do quadro "quando acontece": acendem uma a uma */
 .celula { animation: pop .5s var(--ease-out) backwards; }
 
+/* Alto contraste pedido pelo sistema (Acessibilidade > Aumentar contraste): texto
+   secundário mais claro, bordas e campos mais marcados, sem desfoque atrás de vidro. */
+@media (prefers-contrast: more) {
+  :root { --color-ink-muted: #C9D0D6; }
+  .glass { background: rgba(26, 34, 41, .96); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgba(255, 255, 255, .35); }
+  .card, .field, .pill-select { border-color: rgba(255, 255, 255, .32) !important; }
+  .eyebrow { color: #F2C98A; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #FFB199; outline-offset: 2px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
+  /* sem animação, o risco do escudo já aparece desenhado */
+  .caminho-risco { stroke-dashoffset: 0; }
 }
 @media (max-width: 767px) {
   .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
@@ -319,6 +389,13 @@ body {
 .popup-btn { border-radius: 999px; padding: 7px 12px; font: 600 12px/1 var(--font-sans); border: 0; cursor: pointer; background: rgba(255,255,255,.1); color: var(--color-ink); }
 .popup-btn-primary { background: var(--color-accent); color: var(--color-night); }
 .popup-btn:disabled { opacity: .6; }
+.popup-confirma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.popup-conf { border: 1px solid rgba(123, 211, 137, .35); background: rgba(123, 211, 137, .1); color: #7BD389; border-radius: 999px; padding: 6px 11px; font: 600 11.5px/1 var(--font-sans); cursor: pointer; transition: background-color .2s ease, transform .15s ease; }
+.popup-conf:hover:not(:disabled) { background: rgba(123, 211, 137, .2); }
+.popup-conf:active:not(:disabled) { transform: scale(.96); }
+.popup-conf:disabled { cursor: default; opacity: .75; }
+.popup-conf-feito { animation: pop .35s var(--ease-out); }
+.popup-conf-n { font-size: 11px; color: var(--color-ink-muted); }
 
 /* Tarja de censura.
    Pública: o texto já chega substituído por █████; aqui só vira uma barra preta.
@@ -373,4 +450,7 @@ body {
   .grade::before { display: none; }
   .card { background: #fff !important; border: 1px solid #d5d8dc !important; box-shadow: none !important; break-inside: avoid; }
   .card-hover::before { display: none; }
+  .pergunta-corpo { grid-template-rows: 1fr; }
+  .pergunta-texto { opacity: 1; transform: none; }
+  .caminho-risco { stroke-dashoffset: 0; }
 }

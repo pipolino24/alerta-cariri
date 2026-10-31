@@ -13,6 +13,9 @@ export default function SaidaRapida() {
     let ultimo = 0;
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Esc que fecha uma janela (calendário, painel de dúvidas) não conta: senão fechar
+      // e apertar de novo tirava a pessoa da página sem ela querer
+      if (e.defaultPrevented || document.querySelector('[role="dialog"]')) { ultimo = 0; return; }
       if (e.timeStamp - ultimo < 700) sair();
       ultimo = e.timeStamp;
     };

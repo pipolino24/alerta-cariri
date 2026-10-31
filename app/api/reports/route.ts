@@ -116,7 +116,8 @@ export async function GET(req: Request) {
   // Por isso a janela dele é comparada com o mês inteiro: senão um relato do dia 27
   // (publicado como dia 1º) sumiria do recorte "últimos 7 dias".
   const rows = await sql`
-    select id, category, subtype, neighborhood, public_summary, occurred_on::text, period, lat, lng
+    select id, category, subtype, neighborhood, public_summary, occurred_on::text, period, lat, lng,
+           (select count(*)::int from report_confirmations c where c.report_id = public_reports.id) as confirmacoes
     from public_reports
     where city = ${city} and category in ${sql(cats)}
       and case when sensitive

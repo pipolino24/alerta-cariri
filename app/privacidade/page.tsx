@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'O que o Alerta Cariri guarda sobre você, por quê, por quanto tempo e como pedir para ver ou apagar.',
 };
 
-const EM_VIGOR = '30 de outubro de 2026';
+const EM_VIGOR = '31 de outubro de 2026';
 
 // Contraste entre o que o mapa mostra e o que nunca sai do banco.
 // É a dúvida real de quem vai relatar, então ganha destaque no meio do texto.
@@ -78,6 +78,10 @@ const SECOES: Secao[] = [
           ]}
         />
         <p><strong>De quem reporta um relato</strong> pelo botão do mapa: o motivo escolhido, o comentário, o IP e os mesmos dados do aparelho.</p>
+        <p>
+          <strong>De quem confirma um relato</strong> (&quot;Eu também vi ou soube disso&quot;): só um código calculado a
+          partir do IP, sem o IP em si, e a data. Serve para contar uma confirmação por conexão. O mapa mostra só o total.
+        </p>
         <p><strong>De quem cria uma conta</strong>: o e-mail e a senha. Nome, data de nascimento e telefone são opcionais, e você escolhe se preenche. A senha fica guardada cifrada pelo Supabase; o projeto nunca enxerga a sua senha.</p>
         <p>
           <strong>O que não coletamos.</strong> Não usamos canvas, áudio ou bateria para montar impressão digital do seu

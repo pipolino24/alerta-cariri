@@ -8,8 +8,10 @@ import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf
 import { CITY } from '@/lib/cities';
 import { BAIRROS } from '@/lib/bairros';
 import { baixar, paraCsv } from '@/lib/exportar';
-import type { Caixa, Foco, Mode, ReportFC } from './MapView';
+import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
+import BuscaMapa, { type Lugar } from './BuscaMapa';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
+import TourMapa from './TourMapa';
 import Contagem from './Contagem';
 import CarregandoMapa from './CarregandoMapa';
 
@@ -43,6 +45,7 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
       onClick={compartilhar}
       aria-label={copiado ? 'Link copiado' : 'Compartilhar este recorte do mapa'}
       title={copiado ? 'Link copiado' : 'Compartilhar este recorte'}
+      data-tour="compartilhar"
       className={`glass grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-white/10 pointer-coarse:size-10 ${className}`}
     >
       {copiado ? (
@@ -393,6 +396,11 @@ export default function Explorer() {
   const total = shown?.features.length ?? 0;
   const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
   const [foco, setFoco] = useState<Foco | null>(null);
+  const [destino, setDestino] = useState<Destino | null>(null);
+  const irPara = (l: Lugar) => {
+    setMode('pontos');
+    setDestino((ant) => ({ ...l, vez: (ant?.vez ?? 0) + 1 }));
+  };
   // Relatório impresso: quando e de onde (o link reabre o mesmo recorte no site)
   const [impressao, setImpressao] = useState({ quando: '', link: '' });
   useEffect(() => {
@@ -512,7 +520,7 @@ export default function Explorer() {
     </select>
   );
   const modeToggle = (
-    <div role="group" aria-label="Visualização" className="relative col-span-2 grid grid-cols-2 rounded-full bg-white/7 p-1 text-xs font-semibold md:col-span-1">
+    <div role="group" aria-label="Visualização" data-tour="modo" className="relative col-span-2 grid grid-cols-2 rounded-full bg-white/7 p-1 text-xs font-semibold md:col-span-1">
       <span
         aria-hidden="true"
         className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white/14 shadow-[0_1px_2px_rgba(0,0,0,.4)] transition-transform duration-300 ease-out ${effectiveMode === 'calor' ? 'translate-x-full' : ''}`}
@@ -536,11 +544,12 @@ export default function Explorer() {
   return (
     <>
       <BoasVindas />
+      <TourMapa />
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
       <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col baixo:min-h-[240px]">
         {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
             em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
-        <div className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
+        <div data-tour="filtros" className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
           <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
             {periodSelect}
             {subtypeSelect}
@@ -578,6 +587,7 @@ export default function Explorer() {
         <div className="flex items-center gap-2 border-b border-white/5 bg-night px-4 py-2.5 amplo:hidden">
           <button
             ref={gatilhoFiltros}
+            data-tour="filtros"
             type="button"
             onClick={() => setFiltrosAbertos(true)}
             aria-haspopup="dialog"
@@ -592,9 +602,9 @@ export default function Explorer() {
           <div className="w-[146px] shrink-0">{modeToggle}</div>
         </div>
 
-        <div className="relative min-h-0 flex-1 overflow-hidden bg-surface">
+        <div data-tour="mapa" className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
-            <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} />
+            <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* cantos de mira: o mapa como visor de instrumento */}
@@ -602,6 +612,13 @@ export default function Explorer() {
             <span key={c} aria-hidden="true" className={`pointer-events-none absolute z-[1] size-3.5 border-accent/60 ${c}`} />
           ))}
           <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
+          {/* Busca de bairro ou CEP: campo no alto do mapa no computador; lupa que abre no celular */}
+          <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
+            <BuscaMapa aoIr={irPara} />
+          </div>
+          <div className="pointer-events-none absolute inset-x-3 top-[6.5rem] z-20 flex justify-end amplo:hidden [&>*]:pointer-events-auto">
+            <BuscaMapa compacta aoIr={irPara} />
+          </div>
           <Compartilhar
             resumo={`Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
             className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16"
@@ -619,7 +636,7 @@ export default function Explorer() {
           )}
 
           {/* Contagem: cartão no desktop, pílula no celular */}
-          <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
+          <div data-tour="contagem" className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
             <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
               <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
               {bairro || CITY.label} · {days} dias{atualizado && ` · ${atualizado}`}
@@ -629,11 +646,11 @@ export default function Explorer() {
             </p>
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
-          <p className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
+          <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
             {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {bairro ? `${bairro} · ` : ''}{days} dias</span>
           </p>
 
-          <a href="#numeros" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
+          <a href="#numeros" data-tour="numeros" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
             Ver números
             <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </a>

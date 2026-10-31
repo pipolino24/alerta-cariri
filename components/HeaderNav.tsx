@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import PainelDuvidas from './duvidas/PainelDuvidas';
 
 // Só para escolher entre "Entrar" e "Minha conta": basta saber se o cookie de sessão
 // existe. Usar o cliente do Supabase aqui carregava ~55 KB em todas as páginas.
@@ -78,10 +79,11 @@ export function MenuBase({ path }: { path: string }) {
         ) : user === false ? (
           <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Entrar</Link>
         ) : null}
+        <PainelDuvidas />
         {onReport ? (
           <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs">Ver o mapa</Link>
         ) : (
-          <Link href="/relatar" className="btn-primary !px-5 !py-2.5 text-xs">Relatar</Link>
+          <Link href="/relatar" data-tour="relatar" className="btn-primary !px-5 !py-2.5 text-xs">Relatar</Link>
         )}
         <button
           type="button"
