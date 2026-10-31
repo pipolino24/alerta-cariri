@@ -494,8 +494,9 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
   const [atualizado, setAtualizado] = useState('');
   const carregarVisao = useCallback(async () => {
-    setVisao(await pegar('/api/admin/overview'));
-    setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    const v = await pegar('/api/admin/overview');
+    setVisao(v);
+    if (v) setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
   }, [pegar]);
 
   const carregarFlags = useCallback(async (mais = false) => {

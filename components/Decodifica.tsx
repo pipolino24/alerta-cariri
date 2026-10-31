@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 const SINAIS = 'ABCDEF0123456789#/<>';
 
 // Texto que "decodifica": cada caractere gira por símbolos aleatórios e trava no lugar,
-// da esquerda para a direita. Leitor de tela recebe o texto final direto (aria-label).
+// da esquerda para a direita.
 export default function Decodifica({ texto, className = '', ms = 700 }: { texto: string; className?: string; ms?: number }) {
   const [mostra, setMostra] = useState(texto);
   useEffect(() => {
@@ -27,7 +27,9 @@ export default function Decodifica({ texto, className = '', ms = 700 }: { texto:
     return () => cancelAnimationFrame(raf);
   }, [texto, ms]);
   return (
-    <span className={className} aria-label={texto}>
+    <span className={className}>
+      {/* leitor de tela lê o texto final; os símbolos girando ficam só para os olhos */}
+      <span className="sr-only">{texto}</span>
       <span aria-hidden="true">{mostra}</span>
     </span>
   );

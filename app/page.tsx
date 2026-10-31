@@ -80,9 +80,10 @@ export default function Page() {
       <section className="mx-auto max-w-6xl px-5 pb-24">
         <div className="grade reveal relative overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(70%_120%_at_50%_120%,rgba(255,90,61,0.35),rgba(26,34,41,0.6)_60%)] px-6 py-16 text-center md:py-24">
           {/* radar: anéis saindo do centro, um atrás do outro */}
+          {/* atraso em style: a classe utilitária perde para o "animation" do .anel (CSS fora de camada) */}
           <span aria-hidden="true" className="anel" />
-          <span aria-hidden="true" className="anel [animation-delay:2s]" />
-          <span aria-hidden="true" className="anel [animation-delay:4s]" />
+          <span aria-hidden="true" className="anel" style={{ animationDelay: '2s' }} />
+          <span aria-hidden="true" className="anel" style={{ animationDelay: '4s' }} />
           <p className="rotulo relative justify-center">Canal aberto · {CITY.label}</p>
           <h2 className="relative mt-4 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Viu ou viveu algo no {CITY.label}?</h2>
           <p className="relative mx-auto mt-4 max-w-xl text-ink-muted md:text-lg">Leva dois minutos. Sem conta. Você recebe um protocolo para acompanhar o relato.</p>

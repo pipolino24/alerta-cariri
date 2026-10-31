@@ -60,7 +60,9 @@ function useNaVista<T extends Element>() {
   useEffect(() => {
     const alvo = ref.current;
     if (!alvo) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); io.disconnect(); } }, { threshold: 0.2 });
+    // threshold 0 + margem: seção mais alta que a tela nunca chega a 20% visível
+    // (celular deitado), e com threshold 0.2 os números ficavam zerados para sempre.
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); io.disconnect(); } }, { threshold: 0, rootMargin: '0px 0px -20% 0px' });
     io.observe(alvo);
     return () => io.disconnect();
   }, []);
@@ -107,7 +109,8 @@ function Bars({ rows, max, vis }: { rows: { key: string; label: string; color: s
 // virariam um pico falso no começo de cada mês.
 function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features']; days: number; vis: boolean }) {
   const passo = days > 90 ? 7 : 1;
-  const n = Math.ceil(days / passo);
+  // a API devolve de hoje − days até hoje, extremos incluídos: days + 1 dias
+  const n = Math.floor(days / passo) + 1;
   const { hoje, cols, fora } = useMemo(() => {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
@@ -124,7 +127,8 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
   }, [features, n, passo]);
   const max = Math.max(1, ...cols);
   const pico = cols.indexOf(Math.max(...cols));
-  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - (n - 1 - i) * passo); return d; };
+  // primeiro dia (mais antigo) da coluna i: é ele que nomeia a "semana de …"
+  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - (n - 1 - i) * passo - (passo - 1)); return d; };
   const curto = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const total = cols.reduce((a, b) => a + b, 0);
   return (

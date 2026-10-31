@@ -253,8 +253,8 @@ export default function ReportForm() {
   if (st.kind === 'done') {
     return (
       <div className="card rise grade relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
-        <span aria-hidden="true" className="anel !w-[520px] [animation-duration:3s]" />
-        <span aria-hidden="true" className="anel !w-[520px] [animation-delay:1.5s] [animation-duration:3s]" />
+        <span aria-hidden="true" className="anel" style={{ width: 520, animationDuration: '3s' }} />
+        <span aria-hidden="true" className="anel" style={{ width: 520, animationDuration: '3s', animationDelay: '1.5s' }} />
         <span className="relative mx-auto mb-5 grid size-16 place-items-center rounded-full bg-accent/15 text-accent">
           <span aria-hidden="true" className="radar-giro" />
           <svg viewBox="0 0 24 24" className="desenha-ja size-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -325,7 +325,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           ultimoDado = fc;
           (m.getSource('relatos') as GeoJSONSource).setData(fc);
           (m.getSource('relatos-calor') as GeoJSONSource).setData(fc);
-          const desde = diasAtras(7);
+          const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
           recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
           m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);
           surgir();
@@ -359,7 +359,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         };
         rafPulso = requestAnimationFrame(passo);
       };
-      const io = new IntersectionObserver(([e]) => { naTela = e.isIntersecting; pulsar(); });
+      const io = new IntersectionObserver((es) => { naTela = es[es.length - 1].isIntersecting; pulsar(); });
       io.observe(el.current!);
       document.addEventListener('visibilitychange', pulsar);
       m.once('remove', () => {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const SESSAO_INVALIDA = new Set(['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'user_not_found', 'bad_jwt']);
 const LIMITE_CORPO = 64 * 1024; // nenhum pedido legítimo do site passa de alguns KB
 
 // Barreira de entrada das rotas /api que gravam alguma coisa.
@@ -65,8 +66,11 @@ async function renovarSessao(req: NextRequest) {
   // Sessão recusada pelo Supabase (4xx: token vencido, refresh já usado): apaga o cookie
   // velho. Sem isso o cabeçalho, que só olha se o cookie existe, seguia mostrando
   // "Minha conta" para quem já estava deslogado. Falha de rede (sem status) não desloga.
+  // Só erros que dizem "esta sessão não vale mais"; 429 e afins não deslogam ninguém.
   const status = r?.error?.status;
-  if (!r?.data.user && typeof status === 'number' && status >= 400 && status < 500) {
+  const codigo = r?.error?.code ?? '';
+  const invalida = status === 401 || status === 403 || SESSAO_INVALIDA.has(codigo);
+  if (!r?.data.user && invalida) {
     for (const c of req.cookies.getAll()) if (/^sb-.+-auth-token(\.\d+)?$/.test(c.name)) res.cookies.delete(c.name);
   }
   return res;

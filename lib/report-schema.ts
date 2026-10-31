@@ -8,7 +8,11 @@ z.config(z.locales.ptBR());
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 // AAAA-MM-DD que existe no calendário. Só a regex deixava passar 2026-02-30, que
 // o Postgres recusa e a rota devolvia 500.
-const dataReal = (s: string) => isoDate.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+const dataReal = (s: string) => {
+  if (!isoDate.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`); // NaN para mês 13, dia 32…: toISOString lançaria e viraria 500
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(s);
+};
 
 export const reportInput = z
   .object({
