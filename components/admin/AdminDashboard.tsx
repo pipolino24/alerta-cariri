@@ -283,8 +283,9 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
 }
 
 function Cartao({
-  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar,
+  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar, ativo,
 }: {
+  ativo?: boolean; // cartão sob o cursor do teclado (J/K)
   aoBuscar?: (texto: string) => void;
   // chave: identidade do CARTÃO. Na aba Denúncias o mesmo relato aparece uma vez por
   // denúncia, e usar r.id abria o formulário de edição em todos os cartões ao mesmo tempo.
@@ -294,7 +295,7 @@ function Cartao({
   const cor = CATEGORIES[r.category]?.color ?? '#8A939C';
   const eu = chave ?? r.id;
   return (
-    <li className="card p-5">
+    <li data-ativo={ativo || undefined} className={`card p-5 transition-[box-shadow,border-color] duration-200 ${ativo ? '!border-accent/60 shadow-[0_0_0_1px_rgba(255,90,61,.35),0_18px_40px_-20px_rgba(255,90,61,.45)]' : ''}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {onSelecionar && (
           <input
@@ -467,6 +468,9 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const [pedidos, setPedidos] = useState<Lista<Pedido>>(vazio<Pedido>());
   const [pedidosAbertos, setPedidosAbertos] = useState(true);
   const [editando, setEditando] = useState<string | null>(null);
+  // cursor do teclado nas filas de moderação (Retidos e Denúncias)
+  const [cursor, setCursor] = useState(0);
+  const trocarAba = (a: Aba) => { setCursor(0); setAba(a); };
   const [selecao, setSelecao] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -589,6 +593,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     return acao(`/api/admin/reports/${id}`, { action, reason });
   };
   const acaoDenuncia = (id: string, resolution: 'mantido' | 'removido') => acao(`/api/admin/flags/${id}`, { resolution });
+
   // "ver todos do mesmo aparelho": troca para a busca já filtrada pelo identificador
   const buscarPor = (termo: string) => {
     setQ(termo); setStatus(''); setCategoria(''); setUsuario(''); setAba('relatos');
@@ -608,6 +613,43 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     setSelecao(new Set());
   }
   const alternar = (id: string) => setSelecao((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  // Atalhos de moderação: J/K (ou setas) andam pela fila; nos Retidos P publica, R tira do ar,
+  // E edita, X seleciona; nas Denúncias M mantém e A acata. Nunca enquanto se digita.
+  useEffect(() => {
+    if (aba !== 'retidos' && aba !== 'denuncias') return;
+    const ids = aba === 'retidos' ? retidos.itens.map((r) => r.id) : flags.itens.map((f) => f.report_id);
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as Element | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || alvo?.closest?.('input, textarea, select, [contenteditable]') || !ids.length) return;
+      const k = e.key.toLowerCase();
+      const i = Math.min(cursor, ids.length - 1);
+      const mover = (n: number) => {
+        e.preventDefault();
+        const novo = Math.max(0, Math.min(ids.length - 1, i + n));
+        setCursor(novo);
+        requestAnimationFrame(() => document.querySelector('[data-ativo]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      };
+      if (k === 'j' || k === 'arrowdown') return mover(1);
+      if (k === 'k' || k === 'arrowup') return mover(-1);
+      if (busy) return;
+      const id = ids[i];
+      if (aba === 'retidos') {
+        if (k === 'p') acaoRelato(id, 'publicar');
+        else if (k === 'r') acaoRelato(id, 'remover');
+        else if (k === 'e') setEditando(editando === id ? null : id);
+        else if (k === 'x') alternar(id);
+        else return;
+      } else {
+        if (k === 'm') acaoDenuncia(id, 'mantido');
+        else if (k === 'a') acaoDenuncia(id, 'removido');
+        else return;
+      }
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  });
 
   async function sair() {
     await supabaseBrowser().auth.signOut();
@@ -642,7 +684,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
       <div role="tablist" className="mt-8 flex flex-wrap gap-1 rounded-2xl bg-white/7 p-1 text-xs font-semibold">
         {abas.map((t) => (
-          <button key={t.id} role="tab" id={`aba-${t.id}`} aria-controls={`painel-${t.id}`} aria-selected={aba === t.id} onClick={() => setAba(t.id)}
+          <button key={t.id} role="tab" id={`aba-${t.id}`} aria-controls={`painel-${t.id}`} aria-selected={aba === t.id} onClick={() => trocarAba(t.id)}
             className={`rounded-xl px-4 py-2 transition-colors ${aba === t.id ? 'bg-white/14 text-ink' : 'text-ink-muted hover:text-ink'}`}>
             {t.label}{t.n ? ` · ${t.n}` : ''}
           </button>
@@ -667,10 +709,10 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                   { r: 'Pessoas cadastradas', v: c!.pessoas, ir: 'pessoas' as Aba },
                   { r: 'Privacidade em aberto', v: c!.privacidade, tom: c!.privacidade ? 'text-accent' : '', ir: 'privacidade' as Aba },
                 ]).map((x, i) => (
-                  <div key={x.r} style={{ animationDelay: `${i * 45}ms` }} className={`card rise p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => setAba(x.ir!) : undefined}>
+                  <div key={x.r} style={{ animationDelay: `${i * 45}ms` }} className={`card rise p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => trocarAba(x.ir!) : undefined}>
                     <dt className="text-xs text-ink-muted">
                       {x.ir ? (
-                        <button type="button" onClick={() => setAba(x.ir!)} className="text-left transition-colors hover:text-ink">
+                        <button type="button" onClick={() => trocarAba(x.ir!)} className="text-left transition-colors hover:text-ink">
                           {x.r} <span aria-hidden="true">→</span>
                         </button>
                       ) : x.r}
@@ -705,11 +747,12 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             Um item por relato, com todas as denúncias abertas sobre ele. Decidir resolve todas de uma vez.
             Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.
           </p>
+          <p className="rotulo mt-3 hidden md:flex">teclado · J/K anda · M mantém no ar · A acata e tira do ar</p>
           {flags.itens.length === 0 && !flags.carregando ? <Vazio falhou={falhou} recarregar={() => carregarFlags()} texto="Nenhuma denúncia pendente." /> : (
             <>
               <ul className="mt-4 space-y-3">
-                {flags.itens.map((f) => (
-                  <Cartao key={f.report_id} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
+                {flags.itens.map((f, i) => (
+                  <Cartao key={f.report_id} ativo={i === Math.min(cursor, flags.itens.length - 1)} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <div className="w-full space-y-1.5">
                       {(f.denuncias ?? []).map((d) => (
                         <div key={d.id} className="text-xs text-accent">
@@ -752,11 +795,12 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
               </button>
             </div>
           </div>
+          <p className="rotulo mt-3 hidden md:flex">teclado · J/K anda · P publica · R tira do ar · E edita · X seleciona</p>
           {retidos.itens.length === 0 && !retidos.carregando ? <Vazio falhou={falhou} recarregar={() => carregarRetidos()} texto="Nada retido." /> : (
             <>
               <ul className="mt-4 space-y-3">
-                {retidos.itens.map((r) => (
-                  <Cartao key={r.id} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
+                {retidos.itens.map((r, i) => (
+                  <Cartao key={r.id} ativo={i === Math.min(cursor, retidos.itens.length - 1)} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>
                   </Cartao>
