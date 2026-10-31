@@ -364,7 +364,8 @@ body {
   :root { --color-night: #fff; --color-surface: #fff; --color-ink: #111; --color-ink-muted: #4a4f55; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html, body { background: #fff !important; color: #111 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  body > header, body > footer, body > a, main section:not(#numeros), [role="dialog"] { display: none !important; }
+  /* só na home (que tem #numeros): nas outras páginas as seções SÃO o conteúdo (termos, conta) */
+  body > header, body > footer, body > a, main:has(#numeros) section:not(#numeros), [role="dialog"] { display: none !important; }
   #numeros { padding: 0 !important; max-width: none !important; }
   .grade::before { display: none; }
   .card { background: #fff !important; border: 1px solid #d5d8dc !important; box-shadow: none !important; break-inside: avoid; }

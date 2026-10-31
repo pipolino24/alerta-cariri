@@ -131,7 +131,8 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
     <form onSubmit={salvar} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2">
       <div>
         <label htmlFor={`${uid}-cat`} className="block text-xs font-medium">Categoria</label>
-        <select id={`${uid}-cat`} value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSub(''); }} className="field">
+        {/* foco aqui ao abrir: sem ele, digitar depois do atalho E disparava os outros atalhos */}
+        <select id={`${uid}-cat`} autoFocus value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSub(''); }} className="field">
           {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
         </select>
       </div>
@@ -283,9 +284,10 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
 }
 
 function Cartao({
-  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar, ativo,
+  r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar, ativo, aoFocar,
 }: {
   ativo?: boolean; // cartão sob o cursor do teclado (J/K)
+  aoFocar?: () => void; // clique ou foco no cartão leva o cursor do teclado para ele
   aoBuscar?: (texto: string) => void;
   // chave: identidade do CARTÃO. Na aba Denúncias o mesmo relato aparece uma vez por
   // denúncia, e usar r.id abria o formulário de edição em todos os cartões ao mesmo tempo.
@@ -295,7 +297,7 @@ function Cartao({
   const cor = CATEGORIES[r.category]?.color ?? '#8A939C';
   const eu = chave ?? r.id;
   return (
-    <li data-ativo={ativo || undefined} className={`card p-5 transition-[box-shadow,border-color] duration-200 ${ativo ? '!border-accent/60 shadow-[0_0_0_1px_rgba(255,90,61,.35),0_18px_40px_-20px_rgba(255,90,61,.45)]' : ''}`}>
+    <li data-ativo={ativo || undefined} onPointerDownCapture={aoFocar} onFocusCapture={aoFocar} className={`card p-5 transition-[box-shadow,border-color] duration-200 ${ativo ? '!border-accent/60 shadow-[0_0_0_1px_rgba(255,90,61,.35),0_18px_40px_-20px_rgba(255,90,61,.45)]' : ''}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {onSelecionar && (
           <input
@@ -555,29 +557,35 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
 
+  // devolve a promessa: a ação só libera o painel quando a fila já veio atualizada
   const recarregar = useCallback(() => {
-    carregarVisao();
-    if (aba === 'denuncias') carregarFlags();
-    if (aba === 'retidos') { setSelecao(new Set()); carregarRetidos(); }
-    if (aba === 'relatos') carregarRelatos();
-    if (aba === 'privacidade') carregarPedidos();
+    const cargas: Promise<unknown>[] = [carregarVisao()];
+    if (aba === 'denuncias') cargas.push(carregarFlags());
+    if (aba === 'retidos') { setSelecao(new Set()); cargas.push(carregarRetidos()); }
+    if (aba === 'relatos') cargas.push(carregarRelatos());
+    if (aba === 'privacidade') cargas.push(carregarPedidos());
+    return Promise.all(cargas);
   }, [aba, carregarVisao, carregarFlags, carregarRetidos, carregarRelatos, carregarPedidos]);
 
   async function acao(url: string, body: Record<string, unknown>) {
     setBusy(true);
     setMsg('');
     const r = await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-    setBusy(false);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) {
       // a API explica o que houve (sessão caída, outro admin já decidiu, tipo inválido);
       // jogar isso fora deixava tudo como "não foi possível"
-      return setMsg(d?.error ?? 'Não foi possível aplicar a ação.');
+      setMsg(d?.error ?? 'Não foi possível aplicar a ação.');
+      // 409: a fila na tela estava velha; atualiza antes de liberar
+      if (r?.status === 409) await recarregar().catch(() => null);
+      return setBusy(false);
     }
     if (typeof d?.afetados === 'number' && typeof d?.pedidos === 'number' && d.afetados < d.pedidos) {
       setMsg(`${d.afetados} de ${d.pedidos} relatos mudaram; o restante já estava nesse estado ou foi alterado por outra pessoa.`);
     }
-    recarregar();
+    // ocupado até a fila nova chegar: um atalho apertado nesse meio agia sobre o item já decidido
+    await recarregar().catch(() => null);
+    setBusy(false);
   }
   const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir', r?: Report) => {
     let reason: string | null = null;
@@ -621,7 +629,9 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     const ids = aba === 'retidos' ? retidos.itens.map((r) => r.id) : flags.itens.map((f) => f.report_id);
     const tecla = (e: KeyboardEvent) => {
       const alvo = e.target as Element | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || alvo?.closest?.('input, textarea, select, [contenteditable]') || !ids.length) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || !ids.length) return;
+      // campo de digitação bloqueia; a caixa de seleção do cartão não (clicada, ela fica com o foco)
+      if (alvo?.closest?.('input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]')) return;
       const k = e.key.toLowerCase();
       const i = Math.min(cursor, ids.length - 1);
       const mover = (n: number) => {
@@ -632,7 +642,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       };
       if (k === 'j' || k === 'arrowdown') return mover(1);
       if (k === 'k' || k === 'arrowup') return mover(-1);
-      if (busy) return;
+      // tecla segurada repete o evento: sem isto, publicava este e o próximo sem ninguém ler
+      if (busy || e.repeat) return;
       const id = ids[i];
       if (aba === 'retidos') {
         if (k === 'p') acaoRelato(id, 'publicar');
@@ -752,7 +763,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <>
               <ul className="mt-4 space-y-3">
                 {flags.itens.map((f, i) => (
-                  <Cartao key={f.report_id} ativo={i === Math.min(cursor, flags.itens.length - 1)} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
+                  <Cartao key={f.report_id} ativo={i === Math.min(cursor, flags.itens.length - 1)} aoFocar={() => setCursor(i)} r={{ ...f, id: f.report_id }} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <div className="w-full space-y-1.5">
                       {(f.denuncias ?? []).map((d) => (
                         <div key={d.id} className="text-xs text-accent">
@@ -800,7 +811,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
             <>
               <ul className="mt-4 space-y-3">
                 {retidos.itens.map((r, i) => (
-                  <Cartao key={r.id} ativo={i === Math.min(cursor, retidos.itens.length - 1)} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
+                  <Cartao key={r.id} ativo={i === Math.min(cursor, retidos.itens.length - 1)} aoFocar={() => setCursor(i)} r={r} selecionado={selecao.has(r.id)} onSelecionar={alternar} editando={editando} setEditando={setEditando} aoMudar={recarregar} aoBuscar={buscarPor}>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>
                   </Cartao>

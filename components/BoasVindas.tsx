@@ -138,7 +138,7 @@ export default function BoasVindas() {
   const ultimo = passo === PASSOS.length - 1;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6 print:hidden">
       <button type="button" aria-label="Fechar apresentação" onClick={fechar} className="absolute inset-0 bg-night/75 backdrop-blur-sm" />
       <div
         ref={caixa}

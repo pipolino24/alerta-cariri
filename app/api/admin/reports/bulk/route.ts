@@ -24,7 +24,7 @@ export async function PATCH(req: Request) {
   let tocados: { id: string }[];
   if (action === 'publicar') {
     tocados = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now()
-      where id in ${sql(ids)} and status <> 'publicado' returning id`;
+      where id in ${sql(ids)} and status = 'retido' returning id`; // só retidos: removido não volta por lote
     // publicar é decidir a favor: fecha as denúncias abertas, senão a fila nunca zera
     if (tocados.length) {
       await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'mantido'

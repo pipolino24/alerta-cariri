@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
+import { BAIRROS } from '@/lib/bairros';
 import type { Caixa, Foco, Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import Contagem from './Contagem';
@@ -53,6 +54,8 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
     </button>
   );
 }
+
+const normaliza = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // "hoje", "ontem", "há 5 dias" a partir da data do fato (AAAA-MM-DD, dia local).
 function haQuanto(dia: string) {
@@ -197,10 +200,19 @@ export default function Explorer() {
   const [cats, setCats] = useState<Set<CategoryId>>(() => new Set(CATEGORY_IDS));
   const [subtype, setSubtype] = useState('');
   // Meu bairro: recorta mapa, números e listas no navegador (a API continua por cidade)
-  const [bairro, setBairro] = useState('');
+  const [bairroPedido, setBairro] = useState('');
   const [days, setDays] = useState<number>(30);
   const [mode, setMode] = useState<Mode>('pontos');
   const [data, setData] = useState<ReportFC | null>(null);
+  // O bairro que vale é o nome conhecido (lista do Crato ou dados carregados), com a grafia
+  // certa: "?bairro=centro" vira "Centro", e texto inventado num link não vai parar no
+  // cartão nem no relatório impresso.
+  const bairro = useMemo(() => {
+    if (!bairroPedido) return '';
+    const alvo = normaliza(bairroPedido);
+    const conhecidos = [...BAIRROS.map((b) => b.name), ...(data?.features ?? []).map((f) => f.properties.neighborhood ?? '')];
+    return conhecidos.find((n) => n && normaliza(n) === alvo) ?? '';
+  }, [bairroPedido, data]);
   const [loadedKey, setLoadedKey] = useState('');
   const [atualizado, setAtualizado] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -297,11 +309,13 @@ export default function Explorer() {
     if (bairro) nomes.add(bairro); // o escolhido continua na lista mesmo se ficar sem relatos
     return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [data, bairro]);
-  const shown = useMemo(() => {
-    if (cats.size === 0) return EMPTY;
+  // só data e bairro: com cats no memo, marcar uma categoria refiltrava os dados velhos e o
+  // mapa reenquadrava duas vezes (agora e quando chegam os novos)
+  const filtrado = useMemo(() => {
     if (!data || !bairro) return data;
     return { ...data, features: data.features.filter((f) => f.properties.neighborhood === bairro) };
-  }, [cats.size, data, bairro]);
+  }, [data, bairro]);
+  const shown = cats.size === 0 ? EMPTY : filtrado;
   const total = shown?.features.length ?? 0;
   const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
   const [foco, setFoco] = useState<Foco | null>(null);
@@ -309,8 +323,14 @@ export default function Explorer() {
   const [impressao, setImpressao] = useState({ quando: '', link: '' });
   useEffect(() => {
     const carimbar = () => flushSync(() => setImpressao({ quando: new Date().toLocaleString('pt-BR'), link: window.location.href }));
+    // depois de imprimir, a tela volta a ter a contagem animada
+    const voltar = () => setImpressao((i) => ({ ...i, quando: '' }));
     window.addEventListener('beforeprint', carimbar);
-    return () => window.removeEventListener('beforeprint', carimbar);
+    window.addEventListener('afterprint', voltar);
+    return () => {
+      window.removeEventListener('beforeprint', carimbar);
+      window.removeEventListener('afterprint', voltar);
+    };
   }, []);
   // Últimos relatos com data exata (os sensíveis só têm o mês e ficam fora da lista).
   const ultimos = useMemo(() => (shown?.features ?? []).filter((f) => f.properties.period).slice(0, 6), [shown]);

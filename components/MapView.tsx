@@ -348,6 +348,7 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
       };
       enquadrar.current = (c) => {
         caixaPendente.current = undefined;
+        focoAtual++; // um voo pendente da lista não abre ficha depois de reenquadrar
         popup.current?.remove();
         const duration = reduceMotion ? 0 : 1400;
         if (c) m.fitBounds(c, { padding: 80, maxZoom: 15, duration });

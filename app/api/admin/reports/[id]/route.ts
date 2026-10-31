@@ -83,8 +83,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'removido' where report_id = ${id} and resolved_at is null`;
     await sql`insert into moderation_log ${sql({ report_id: id, action: 'removido', reason: motivo, admin_id: admin })}`;
   } else if (d.action === 'publicar' || d.action === 'restaurar') {
-    const feito = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now() where id = ${id} returning id`;
-    if (!feito.length) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
+    // publicar vale só para retido e restaurar só para removido: um clique (ou atalho) atrasado
+    // sobre a lista velha republicava um relato que acabou de ser tirado do ar
+    const de = d.action === 'publicar' ? 'retido' : 'removido';
+    const feito = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now()
+      where id = ${id} and status = ${de} returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'Este relato já foi decidido (por você ou por outra pessoa). A fila foi atualizada.' }, { status: 409 });
     // Publicar é decidir a favor do relato: as denúncias abertas sobre ele ficam
     // resolvidas. Sem isto elas seguiam na fila e a denúncia seguinte derrubava
     // o relato na hora, porque a contagem nunca era zerada.
