@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 // Número que sobe até o valor novo (desligado quando a pessoa prefere menos movimento).
 // Fica num componente próprio: o estado de cada quadro re-renderiza só o número,
@@ -25,7 +26,13 @@ function useCountUp(target: number, ms: number, de = target) {
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // impressão (Ctrl+P no meio da contagem): o papel recebe o número final, não o do quadro
+    const imprimir = () => { cancelAnimationFrame(raf); flushSync(() => setValue(target)); };
+    window.addEventListener('beforeprint', imprimir);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('beforeprint', imprimir);
+    };
   }, [target, ms]);
   return value;
 }

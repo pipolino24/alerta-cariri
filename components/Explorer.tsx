@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
@@ -73,7 +74,13 @@ function useNaVista<T extends Element>() {
     // (celular deitado), e com threshold 0.2 os números ficavam zerados para sempre.
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); io.disconnect(); } }, { threshold: 0, rootMargin: '0px 0px -20% 0px' });
     io.observe(alvo);
-    return () => io.disconnect();
+    // imprimir sem ter rolado até a seção: ela entra "vista", senão o papel sai com zeros
+    const imprimir = () => flushSync(() => setVis(true));
+    window.addEventListener('beforeprint', imprimir);
+    return () => {
+      io.disconnect();
+      window.removeEventListener('beforeprint', imprimir);
+    };
   }, []);
   return [ref, vis] as const;
 }
@@ -298,6 +305,13 @@ export default function Explorer() {
   const total = shown?.features.length ?? 0;
   const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
   const [foco, setFoco] = useState<Foco | null>(null);
+  // Relatório impresso: quando e de onde (o link reabre o mesmo recorte no site)
+  const [impressao, setImpressao] = useState({ quando: '', link: '' });
+  useEffect(() => {
+    const carimbar = () => flushSync(() => setImpressao({ quando: new Date().toLocaleString('pt-BR'), link: window.location.href }));
+    window.addEventListener('beforeprint', carimbar);
+    return () => window.removeEventListener('beforeprint', carimbar);
+  }, []);
   // Últimos relatos com data exata (os sensíveis só têm o mês e ficam fora da lista).
   const ultimos = useMemo(() => (shown?.features ?? []).filter((f) => f.properties.period).slice(0, 6), [shown]);
   function verNoMapa(f: ReportFC['features'][number]) {
@@ -600,14 +614,38 @@ export default function Explorer() {
           <p className="eyebrow">Termômetro · {bairro || CITY.label}</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
+          <button type="button" onClick={() => window.print()} className="btn-secondary mt-6 text-xs print:hidden">
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
+            </svg>
+            Relatório para imprimir ou salvar em PDF
+          </button>
+        </div>
+
+        {/* Só no papel: o que é o recorte, quando foi gerado e como reabrir no site. */}
+        <div className="hidden print:block">
+          <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em]">Alerta Cariri · Relatório do recorte</p>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="font-semibold">Local</dt><dd>{bairro ? `${bairro}, ${CITY.label}` : CITY.label}</dd>
+            <dt className="font-semibold">Período</dt><dd>últimos {days} dias, pela data do fato</dd>
+            <dt className="font-semibold">Categorias</dt><dd>{allOn ? 'todas' : [...cats].map((id) => CATEGORIES[id].label).join(', ') || 'nenhuma'}</dd>
+            <dt className="font-semibold">Tipo</dt><dd>{activeSubtype || 'todos'}</dd>
+            <dt className="font-semibold">Gerado em</dt><dd>{impressao.quando}</dd>
+            <dt className="font-semibold">Ver no site</dt><dd className="break-all">{impressao.link}</dd>
+          </dl>
+          <p className="mt-3 text-xs">
+            Relatos comunitários, não ocorrências policiais confirmadas. Localização generalizada; casos sensíveis só por
+            mês e zona. Mais relatos em um lugar pode significar mais participação, não mais crime.
+          </p>
         </div>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
-          <Stat idx={0} label="Relatos elegíveis" value={shown ? <Contagem valor={numerosVis ? total : 0} ms={1100} /> : '—'} note={`últimos ${days} dias`} />
+          {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
+          <Stat idx={0} label="Relatos elegíveis" value={shown ? (impressao.quando ? total : <Contagem valor={numerosVis ? total : 0} ms={1100} />) : '—'} note={`últimos ${days} dias`} />
           {bairro ? (
             <Stat idx={1} compact label="Recorte" value={bairro} note="bairro escolhido" />
           ) : (
-            <Stat idx={1} label="Bairros com relato" value={shown ? <Contagem valor={numerosVis ? bairros : 0} ms={1100} /> : '—'} />
+            <Stat idx={1} label="Bairros com relato" value={shown ? (impressao.quando ? bairros : <Contagem valor={numerosVis ? bairros : 0} ms={1100} />) : '—'} />
           )}
           <Stat idx={2} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
           <Stat idx={3} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
