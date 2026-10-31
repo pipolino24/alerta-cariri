@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { JetBrains_Mono, Montserrat } from 'next/font/google';
 import Logo from '@/components/Logo';
-import HeaderNav from '@/components/HeaderNav';
+import { Suspense } from 'react';
+import HeaderNav, { MenuBase } from '@/components/HeaderNav';
 import AvisoFixo from '@/components/AvisoFixo';
 import Movimento from '@/components/Movimento';
 import { CITIES } from '@/lib/cities';
@@ -41,7 +42,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" aria-label="Alerta Cariri — início">
               <Logo />
             </Link>
-            <HeaderNav />
+            <Suspense fallback={<MenuBase path="" />}>
+              <HeaderNav />
+            </Suspense>
           </div>
           <AvisoFixo />
           <div aria-hidden="true" className="progresso-leitura absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-accent/0 via-accent to-amber" />
@@ -82,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/regras" className="inline-block py-1.5 transition-colors hover:text-ink">Regras do relato</Link></li>
                     <li><Link href="/protocolo" className="inline-block py-1.5 transition-colors hover:text-ink">Consultar protocolo</Link></li>
                     <li><Link href="/ajuda" className="inline-block py-1.5 transition-colors hover:text-ink">Onde buscar ajuda</Link></li>
+                    <li><Link href="/boletim" className="inline-block py-1.5 transition-colors hover:text-ink">Boletim mensal</Link></li>
                     <li><Link href="/dados" className="inline-block py-1.5 transition-colors hover:text-ink">Dados abertos</Link></li>
                   </ul>
                 </div>

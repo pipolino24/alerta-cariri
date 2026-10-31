@@ -1,0 +1,115 @@
+import { cacheLife } from 'next/cache';
+import { sql } from './db';
+import { ACTIVE_CITY } from './cities';
+import type { CategoryId, PeriodId } from './categories';
+
+// Boletim mensal: resumo do que foi relatado em um mês, pela data do fato.
+// Tudo sai da view public_reports (a mesma do mapa): caso sensível já vem com o
+// ponto generalizado e a data no dia 1º, então entra no mês certo e fica fora
+// de dia da semana e período.
+export const FORMATO_MES = /^(20\d{2})-(0[1-9]|1[0-2])$/;
+export const K = 3; // tipo ou categoria com menos que isso aparece como "menos de 3"
+export const MINIMO = 5; // abaixo disso o boletim só dá o total: detalhe de 3 relatos vira leitura errada
+const MINIMO_BOLETIM = 30; // subnotificação: mesma regra da rota /api/estatisticas
+
+export type Boletim = {
+  mes: string;
+  fechado: boolean;
+  ate: string; // último dia contado (hoje, no mês em andamento)
+  total: number;
+  anterior: number;
+  bairros: number;
+  sensiveis: number;
+  categorias: { id: CategoryId; n: number }[];
+  tipos: { tipo: string; categoria: CategoryId; n: number }[];
+  periodos: Partial<Record<PeriodId, number>>;
+  semana: number[];
+  subnotificacao: { percentual: number; base: number } | null;
+};
+
+const proximo = (mes: string, d: number) => {
+  const [a, m] = mes.split('-').map(Number);
+  const x = new Date(Date.UTC(a, m - 1 + d, 1));
+  return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+export const mesAnterior = (mes: string) => proximo(mes, -1);
+export const nomeDoMes = (mes: string) => {
+  const [a, m] = mes.split('-').map(Number);
+  const s = new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return s[0].toUpperCase() + s.slice(1);
+};
+export const mesSeguinte = (mes: string) => proximo(mes, 1);
+
+export async function boletimDe(mes: string): Promise<Boletim> {
+  'use cache';
+  // relato tirado do ar some do boletim em até uma hora
+  cacheLife('hours');
+  const ini = `${mes}-01`;
+  const fim = `${mesSeguinte(mes)}-01`;
+  const antes = `${mesAnterior(mes)}-01`;
+  // uma consulta por vez: o pooler em modo transação não aceita paralelo na mesma conexão (lib/db.ts)
+  const [a] = await sql`
+    with r as (
+      select category, subtype, neighborhood, period, occurred_on from public_reports
+      where city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}
+    )
+    select
+      (select count(*)::int from r) as total,
+      (select count(distinct neighborhood)::int from r) as bairros,
+      (select count(*)::int from r where period is null) as sensiveis,
+      (select coalesce(json_agg(json_build_object('id', category, 'n', n) order by n desc, category), '[]')
+         from (select category, count(*)::int as n from r group by 1) c) as categorias,
+      (select coalesce(json_agg(json_build_object('tipo', subtype, 'categoria', category, 'n', n) order by n desc, subtype), '[]')
+         from (select subtype, category, count(*)::int as n from r group by 1, 2) t) as tipos,
+      (select coalesce(json_object_agg(period, n), '{}')
+         from (select period, count(*)::int as n from r where period is not null group by 1) p) as periodos,
+      (select coalesce(json_object_agg(d, n), '{}')
+         from (select extract(dow from occurred_on)::int as d, count(*)::int as n from r where period is not null group by 1) s) as semana,
+      (select count(*)::int from public_reports
+         where city = ${ACTIVE_CITY} and occurred_on >= ${antes} and occurred_on < ${ini}) as anterior,
+      date_trunc('month', now() at time zone 'America/Fortaleza')::date > ${ini}::date as fechado,
+      least((now() at time zone 'America/Fortaleza')::date, ${fim}::date - 1)::text as ate`;
+
+  // Subnotificação só de mês fechado: no mês em andamento a janela mudaria a cada
+  // relato novo, e subtrair uma consulta da outra voltaria a ser possível.
+  let subnotificacao: Boletim['subnotificacao'] = null;
+  if (a.fechado) {
+    const [b] = await sql`
+      select count(*) filter (where police_report = 'sim')::int as sim,
+             count(*) filter (where police_report = 'nao')::int as nao
+      from reports
+      where status = 'publicado' and city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}`;
+    const base = b.sim + b.nao;
+    if (base >= MINIMO_BOLETIM) {
+      subnotificacao = { percentual: Math.round(((b.nao / base) * 100) / 5) * 5, base: Math.floor(base / 10) * 10 };
+    }
+  }
+
+  const semana = new Array<number>(7).fill(0);
+  for (const [d, n] of Object.entries(a.semana as Record<string, number>)) semana[Number(d)] = n;
+  return {
+    mes,
+    fechado: a.fechado,
+    ate: a.ate,
+    total: a.total,
+    anterior: a.anterior,
+    bairros: a.bairros,
+    sensiveis: a.sensiveis,
+    categorias: a.categorias,
+    tipos: a.tipos,
+    periodos: a.periodos,
+    semana,
+    subnotificacao,
+  };
+}
+
+// Meses com relato, do mais recente para o mais antigo.
+export async function mesesComRelato(): Promise<{ mes: string; n: number }[]> {
+  'use cache';
+  cacheLife('hours');
+  const rows = await sql`
+    select to_char(occurred_on, 'YYYY-MM') as mes, count(*)::int as n
+    from public_reports where city = ${ACTIVE_CITY}
+    group by 1 order by 1 desc`;
+  return rows.map((r) => ({ mes: r.mes, n: r.n }));
+}

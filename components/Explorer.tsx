@@ -726,7 +726,8 @@ export default function Explorer() {
             </button>
           </div>
           <p className="mt-3 text-xs text-ink-muted print:hidden">
-            <Link href="/dados" className="text-amber hover:underline">Dados abertos</Link>: o que vai no arquivo e como citar.
+            <Link href="/boletim" className="text-amber hover:underline">Boletim mensal</Link>, com nota de interpretação ·{' '}
+            <Link href="/dados" className="text-amber hover:underline">Dados abertos</Link>
           </p>
         </div>
 

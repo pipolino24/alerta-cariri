@@ -18,12 +18,20 @@ const LINKS = [
   { href: '/', label: 'Mapa', match: '/' },
   { href: '/#numeros', label: 'Números' },
   { href: '/#como-funciona', label: 'Como funciona' },
+  { href: '/boletim', label: 'Boletim', match: '/boletim' },
   { href: '/protocolo', label: 'Protocolo', match: '/protocolo' },
   { href: '/ajuda', label: 'Ajuda', match: '/ajuda' },
 ];
 
+// O caminho é dado de URL: numa rota com parâmetro (/boletim/2026-10) ele só existe na hora
+// do pedido, e ler usePathname fora de <Suspense> no layout travava a pré-renderização.
+// O layout envolve HeaderNav em <Suspense> com MenuBase sem caminho como substituto: o mesmo
+// menu, só sem o item aceso, então nada pula na tela enquanto o caminho chega.
 export default function HeaderNav() {
-  const path = usePathname();
+  return <MenuBase path={usePathname()} />;
+}
+
+export function MenuBase({ path }: { path: string }) {
   // undefined no servidor: nada aparece até o navegador saber se há sessão
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
@@ -51,14 +59,15 @@ export default function HeaderNav() {
     document.addEventListener('pointerdown', fora);
     return () => { document.removeEventListener('keydown', tecla); document.removeEventListener('pointerdown', fora); };
   }, [open]);
-  const cls = (match?: string) =>
-    `transition-colors hover:text-ink ${match && path === match ? 'text-ink' : 'text-ink-muted'}`;
+  // /boletim/2026-10 também acende "Boletim"
+  const ativo = (match?: string) => !!match && (path === match || (match !== '/' && path.startsWith(match + '/')));
+  const cls = (match?: string) => `transition-colors hover:text-ink ${ativo(match) ? 'text-ink' : 'text-ink-muted'}`;
 
   return (
     <div ref={caixa} className="contents">
       <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium lg:flex">
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className={`nav-link py-2.5 ${cls(l.match)}`} aria-current={l.match && path === l.match ? 'page' : undefined}>
+          <Link key={l.href} href={l.href} className={`nav-link py-2.5 ${cls(l.match)}`} aria-current={ativo(l.match) ? 'page' : undefined}>
             {l.label}
           </Link>
         ))}
