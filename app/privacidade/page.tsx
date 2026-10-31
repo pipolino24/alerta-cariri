@@ -135,7 +135,7 @@ const SECOES: Secao[] = [
           itens={[
             <><strong>IP, dados do aparelho, GPS e identificador do aparelho: 12 meses.</strong> No primeiro dia de cada mês, uma rotina automática apaga esses campos de tudo que passou do prazo. O relato continua no mapa, sem o rastro técnico.</>,
             <><strong>O relato</strong>: enquanto estiver publicado. Se for removido, o texto fica no registro de moderação, para podermos explicar a decisão se você questionar.</>,
-            <><strong>A conta</strong>: enquanto você quiser. Ao pedir a exclusão, apagamos a conta e os dados do perfil.</>,
+            <><strong>A conta</strong>: enquanto você quiser. Em Minha conta, &quot;Excluir conta&quot; apaga na hora o login e os dados do perfil; você escolhe se os relatos ficam no mapa ou saem do ar.</>,
             <><strong>Pedidos de privacidade</strong>: guardamos o pedido e a resposta, como prova de que foi atendido.</>,
           ]}
         />
@@ -151,15 +151,16 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <><strong>Vercel</strong> (hospedagem, Estados Unidos): recebe cada acesso ao site, com IP e navegador, e mantém registro técnico.</>,
-            <><strong>Supabase</strong> (banco de dados e contas, Estados Unidos): guarda os relatos e as contas, e envia os e-mails de confirmação de cadastro e de senha.</>,
+            <><strong>Supabase</strong> (banco de dados e contas, Estados Unidos): guarda os relatos e as contas.</>,
+            <><strong>Resend</strong> (envio de e-mails, Estados Unidos, com envio a partir de São Paulo): recebe o seu e-mail para entregar a confirmação de cadastro e o link de senha nova.</>,
             <><strong>BrasilAPI</strong> (consulta de CEP, Brasil): recebe apenas o CEP digitado.</>,
             <><strong>Nominatim / OpenStreetMap</strong> (Alemanha): recebe o nome da rua e da cidade para devolver a coordenada, quando o CEP sozinho não basta.</>,
             <><strong>OpenFreeMap</strong> (imagens do mapa): o seu navegador busca os blocos do mapa direto nesse serviço, então ele enxerga o seu IP enquanto você navega.</>,
           ]}
         />
         <p>
-          Vercel e Supabase operam fora do Brasil, o que caracteriza transferência internacional de dados (art. 33 da LGPD).
-          Ambos oferecem cláusulas contratuais de proteção para esse tratamento.
+          Vercel, Supabase e Resend são empresas de fora do Brasil, o que caracteriza transferência internacional de dados (art.
+          33 da LGPD). Todos oferecem cláusulas contratuais de proteção para esse tratamento.
         </p>
         <p>
           <strong>Autoridade pública.</strong> Podemos entregar dados mediante ordem judicial ou requisição legal. Quando

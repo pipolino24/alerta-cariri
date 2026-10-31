@@ -11,6 +11,7 @@ export type AccountData = {
   email: string;
   profile: { name: string; birth_date: string; phone: string };
   reports: { id: string; protocol: string; category: CategoryId; subtype: string; neighborhood: string; status: string; occurred_on: string; created_at: string }[];
+  admin: boolean;
 };
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -28,6 +29,12 @@ export default function AccountPanel({ data }: { data: AccountData }) {
   const [p, setP] = useState(data.profile);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [abrirExclusao, setAbrirExclusao] = useState(false);
+  const [confirma, setConfirma] = useState('');
+  const [tirarRelatos, setTirarRelatos] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState('');
+  const [excluida, setExcluida] = useState(false);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -42,10 +49,38 @@ export default function AccountPanel({ data }: { data: AccountData }) {
     if (r?.ok) router.refresh();
     else window.alert('Não foi possível tirar o relato do ar. Tente de novo.');
   }
+  async function excluir(e: React.FormEvent) {
+    e.preventDefault();
+    setExcluindo(true);
+    setErroExclusao('');
+    const r = await fetch('/api/account', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ confirmacao: confirma.trim().toUpperCase(), tirarRelatos }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      setExcluindo(false);
+      const j = await r?.json().catch(() => null);
+      return setErroExclusao(j?.error ?? 'Não foi possível excluir a conta. Tente de novo.');
+    }
+    // O login já não existe no servidor; aqui só limpa a sessão deste navegador.
+    await supabaseBrowser().auth.signOut({ scope: 'local' }).catch(() => null);
+    setExcluida(true);
+  }
   async function logout() {
     await supabaseBrowser().auth.signOut();
     router.replace('/');
     router.refresh();
+  }
+
+  if (excluida) {
+    return (
+      <div className="card mx-auto max-w-sm p-6 text-center" role="status">
+        <p className="text-lg font-semibold">Conta excluída.</p>
+        <p className="mt-2 text-sm text-ink-muted">O login e os dados do perfil foram apagados. Relatar continua possível sem conta.</p>
+        <Link href="/" className="btn-primary mt-5 w-full">Voltar ao mapa</Link>
+      </div>
+    );
   }
 
   return (
@@ -71,7 +106,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
             {data.reports.map((r) => (
               <li key={r.id} className="card flex flex-wrap items-center gap-3 p-5">
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CATEGORIES[r.category]?.color }} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="font-medium">{r.subtype} <span className="text-ink-muted">· {r.neighborhood}</span></p>
                   <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · {r.protocol}</p>
                 </div>
@@ -105,6 +140,52 @@ export default function AccountPanel({ data }: { data: AccountData }) {
             {msg && <span className="text-xs text-ink-muted" role="status">{msg}</span>}
           </div>
         </form>
+        <p className="mt-4 text-sm text-ink-muted">
+          Senha: <Link href="/nova-senha" className="text-amber hover:underline">trocar a senha</Link>
+        </p>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="text-xl font-semibold">Excluir conta</h2>
+        {data.admin ? (
+          <p className="mt-1 text-sm text-ink-muted">Contas da administração não podem ser excluídas por aqui.</p>
+        ) : !abrirExclusao ? (
+          <>
+            <p className="mt-1 text-sm text-ink-muted">Apaga o login e os dados do perfil. Não dá para desfazer.</p>
+            <button type="button" onClick={() => setAbrirExclusao(true)} className="btn-secondary mt-4 !text-accent">Excluir minha conta…</button>
+          </>
+        ) : (
+          <form onSubmit={excluir} className="card mt-4 space-y-5 border border-accent/30 p-6">
+            <div className="space-y-2 text-sm leading-relaxed text-ink-muted">
+              <p>
+                <strong className="text-ink">Some:</strong> o seu login, o e-mail, o nome, o nascimento e o telefone. Para relatar de
+                novo com conta, será preciso criar outra.
+              </p>
+              <p>
+                <strong className="text-ink">Fica:</strong> os relatos, que já não mostram quem relatou. O IP e os dados do aparelho
+                deles são guardados até completar 12 meses, para apurar fraude, como diz a{' '}
+                <Link href="/privacidade#quanto-tempo" className="text-amber hover:underline">política de privacidade</Link>.
+              </p>
+            </div>
+            {data.reports.some((r) => r.status !== 'removido') && (
+              <label className="flex cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" checked={tirarRelatos} onChange={(e) => setTirarRelatos(e.target.checked)} className="mt-0.5 size-4 shrink-0 rounded accent-accent" />
+                <span>Tirar do ar também os meus relatos</span>
+              </label>
+            )}
+            <div>
+              <label htmlFor="confirma" className="block text-sm font-medium">Para confirmar, digite EXCLUIR</label>
+              <input id="confirma" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={confirma} onChange={(e) => setConfirma(e.target.value)} className="field" />
+            </div>
+            {erroExclusao && <p role="alert" className="text-xs font-medium text-accent">{erroExclusao}</p>}
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" disabled={excluindo || confirma.trim().toUpperCase() !== 'EXCLUIR'} className="btn-primary disabled:opacity-40">
+                {excluindo ? 'Excluindo…' : 'Excluir conta'}
+              </button>
+              <button type="button" onClick={() => { setAbrirExclusao(false); setConfirma(''); setErroExclusao(''); }} className="btn-secondary">Cancelar</button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );

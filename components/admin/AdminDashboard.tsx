@@ -344,7 +344,7 @@ function Cartao({
             {' · '}
           </>
         )}
-        Enviado {fmtHora(r.created_at)} · IP {r.ip ?? '—'} · CEP {r.cep ?? '—'} · autor {r.author_email ?? 'anônimo'}
+        Enviado {fmtHora(r.created_at)} · IP {r.ip ?? '—'} · CEP {r.cep ?? '—'} · autor {r.author_email ?? (r.user_id ? 'conta excluída' : 'anônimo')}
         {r.removed_reason ? ` · removido: ${r.removed_reason}` : ''}{r.edited_at ? ` · editado ${fmtHora(r.edited_at)}` : ''}
         {r.open_flags ? ` · ${r.open_flags} denunciante(s)` : ''}
       </p>

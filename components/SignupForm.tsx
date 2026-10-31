@@ -23,7 +23,8 @@ export default function SignupForm() {
     const { data, error } = await supabaseBrowser().auth.signUp({
       email,
       password,
-      options: { data: { name: name.trim() || null, birth_date: birth || null } },
+      // O link de confirmação já entra na conta (ver /auth/confirmar).
+      options: { data: { name: name.trim() || null, birth_date: birth || null }, emailRedirectTo: `${window.location.origin}/auth/confirmar?next=/conta` },
     });
     setBusy(false);
     if (error) return setErr(error.message.includes('already') ? 'Este e-mail já tem conta. Entre com ele.' : 'Não foi possível criar a conta. Confira os dados.');

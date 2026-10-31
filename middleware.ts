@@ -75,4 +75,4 @@ export async function middleware(req: NextRequest) {
 
 // Páginas que dependem da sessão no servidor, mais as rotas de API (só para a
 // barreira de escrita: lá não há ida ao Supabase).
-export const config = { matcher: ['/conta/:path*', '/admin/:path*', '/api/:path*'] };
+export const config = { matcher: ['/conta/:path*', '/admin/:path*', '/nova-senha', '/api/:path*'] };

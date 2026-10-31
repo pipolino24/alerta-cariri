@@ -43,7 +43,10 @@ export default function LoginForm() {
         <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
       </div>
       <div>
-        <label htmlFor="password" className="block text-sm font-medium">Senha</label>
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="password" className="block text-sm font-medium">Senha</label>
+          <Link href="/entrar/recuperar" className="-my-2 py-2 text-xs text-amber hover:underline">Esqueci a senha</Link>
+        </div>
         <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
       </div>
       {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}

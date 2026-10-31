@@ -18,10 +18,12 @@ async function Content() {
   const [profile] = await sql`select name, birth_date::text, phone from profiles where user_id = ${user.id}`;
   const reports = await sql`select id, protocol, category, subtype, neighborhood, status, occurred_on::text, created_at
     from reports where user_id = ${user.id} order by created_at desc limit 100`;
+  const [admin] = await sql`select 1 from admins where user_id = ${user.id}`;
   const data: AccountData = {
     email: user.email,
     profile: { name: profile?.name ?? '', birth_date: profile?.birth_date ?? '', phone: profile?.phone ?? '' },
     reports: reports as unknown as AccountData['reports'],
+    admin: !!admin,
   };
   return <AccountPanel data={data} />;
 }
