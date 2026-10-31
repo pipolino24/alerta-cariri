@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type CategoryId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
+import Contagem from '@/components/Contagem';
 import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
@@ -378,15 +379,16 @@ function Grafico({ serie }: { serie: { dia: string; n: number }[] }) {
     <div className="card p-6">
       <h3 className="text-sm font-semibold">Relatos por dia <span className="text-ink-muted">· 14 dias</span></h3>
       <div className="mt-5 flex h-28 items-end gap-1.5">
-        {serie.map((d) => (
-          <div key={d.dia} className="group relative flex-1" title={`${fmt(d.dia)}: ${d.n}`}>
-            <div className="w-full rounded-t bg-accent/70 transition-colors group-hover:bg-accent" style={{ height: `${Math.max(3, (d.n / max) * 100)}%` }} />
+        {serie.map((d, i) => (
+          // h-full no item: sem altura definida aqui, a porcentagem da barra virava zero
+          <div key={d.dia} className="group relative flex h-full flex-1 items-end" title={`${fmt(d.dia)}: ${d.n}`}>
+            <div className="coluna w-full rounded-t bg-accent/70 transition-colors group-hover:bg-accent" style={{ height: `${Math.max(3, (d.n / max) * 100)}%`, animationDelay: `${i * 30}ms` }} />
           </div>
         ))}
       </div>
-      <div className="mt-2 flex justify-between text-[10px] text-ink-muted">
+      <div className="mt-2 flex justify-between font-mono text-[10px] uppercase tracking-wider text-ink-muted">
         <span>{fmt(serie[0]?.dia)}</span>
-        <span>pico {max}/dia</span>
+        <span className="text-accent">pico {max}/dia</span>
         <span>{fmt(serie.at(-1)?.dia)}</span>
       </div>
     </div>
@@ -490,7 +492,11 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     return r.json();
   }, []);
 
-  const carregarVisao = useCallback(async () => setVisao(await pegar('/api/admin/overview')), [pegar]);
+  const [atualizado, setAtualizado] = useState('');
+  const carregarVisao = useCallback(async () => {
+    setVisao(await pegar('/api/admin/overview'));
+    setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+  }, [pegar]);
 
   const carregarFlags = useCallback(async (mais = false) => {
     setFlags((s) => ({ ...s, carregando: true }));
@@ -624,7 +630,11 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         <div>
           <p className="eyebrow">Administração</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">Painel</h1>
-          <p className="mt-1 text-sm text-ink-muted">{admin.email}</p>
+          <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">
+            <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
+            <span className="normal-case tracking-normal">{admin.email}</span>
+            {atualizado && <span>· atualizado {atualizado}</span>}
+          </p>
         </div>
         <button type="button" onClick={sair} className="btn-secondary !py-2.5 text-xs">Sair</button>
       </div>
@@ -640,7 +650,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       {msg && <p role="alert" className="mt-4 text-sm text-accent">{msg}</p>}
 
       {aba === 'visao' && (
-        <section role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-visao" aria-labelledby="aba-visao" tabIndex={-1} className="entra-dir mt-6">
           {!visao ? <div className="shimmer h-40 rounded-2xl" /> : (
             <>
               {/* Os números que exigem ação levam direto para a fila: antes a Visão geral
@@ -655,8 +665,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                   { r: 'Removidos', v: c!.removidos },
                   { r: 'Pessoas cadastradas', v: c!.pessoas, ir: 'pessoas' as Aba },
                   { r: 'Privacidade em aberto', v: c!.privacidade, tom: c!.privacidade ? 'text-accent' : '', ir: 'privacidade' as Aba },
-                ]).map((x) => (
-                  <div key={x.r} className={`card p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => setAba(x.ir!) : undefined}>
+                ]).map((x, i) => (
+                  <div key={x.r} style={{ animationDelay: `${i * 45}ms` }} className={`card rise p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => setAba(x.ir!) : undefined}>
                     <dt className="text-xs text-ink-muted">
                       {x.ir ? (
                         <button type="button" onClick={() => setAba(x.ir!)} className="text-left transition-colors hover:text-ink">
@@ -664,7 +674,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                         </button>
                       ) : x.r}
                     </dt>
-                    <dd className={`mt-2 text-3xl font-bold tabular-nums ${x.tom ?? ''}`}>{x.v}</dd>
+                    <dd className={`mt-2 text-3xl font-bold tabular-nums ${x.tom ?? ''}`}><Contagem valor={x.v} de={0} ms={900} /></dd>
                   </div>
                 ))}
               </dl>
@@ -689,7 +699,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'denuncias' && (
-        <section role="tabpanel" id="painel-denuncias" aria-labelledby="aba-denuncias" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-denuncias" aria-labelledby="aba-denuncias" tabIndex={-1} className="entra-dir mt-6">
           <p className="text-sm text-ink-muted">
             Um item por relato, com todas as denúncias abertas sobre ele. Decidir resolve todas de uma vez.
             Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.
@@ -725,7 +735,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'retidos' && (
-        <section role="tabpanel" id="painel-retidos" aria-labelledby="aba-retidos" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-retidos" aria-labelledby="aba-retidos" tabIndex={-1} className="entra-dir mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">A checagem automática encontrou algo em dúvida. Publique, edite ou tire do ar.</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -758,7 +768,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'relatos' && (
-        <section role="tabpanel" id="painel-relatos" aria-labelledby="aba-relatos" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-relatos" aria-labelledby="aba-relatos" tabIndex={-1} className="entra-dir mt-6">
           <form onSubmit={(e) => { e.preventDefault(); carregarRelatos(false); }} className="flex flex-wrap gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Texto, protocolo, bairro, e-mail do autor ou IP" className="field !mt-0 min-w-[220px] flex-1" />
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="pill-select">
@@ -803,7 +813,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'pessoas' && (
-        <section role="tabpanel" id="painel-pessoas" aria-labelledby="aba-pessoas" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-pessoas" aria-labelledby="aba-pessoas" tabIndex={-1} className="entra-dir mt-6">
           <form onSubmit={(e) => { e.preventDefault(); carregarPessoas(false); }} className="flex flex-wrap gap-2">
             <input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="E-mail, nome ou telefone" className="field !mt-0 min-w-[220px] flex-1" />
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
@@ -832,7 +842,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       )}
 
       {aba === 'privacidade' && (
-        <section role="tabpanel" id="painel-privacidade" aria-labelledby="aba-privacidade" tabIndex={-1} className="mt-6">
+        <section role="tabpanel" id="painel-privacidade" aria-labelledby="aba-privacidade" tabIndex={-1} className="entra-dir mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">
               Pedidos feitos no formulário da página de privacidade. Acesso e portabilidade têm prazo de 15 dias pela LGPD.

@@ -6,6 +6,7 @@ import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf
 import { CITY } from '@/lib/cities';
 import type { Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
+import Contagem from './Contagem';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
@@ -18,33 +19,6 @@ const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
 // data local (AAAA-MM-DD): toISOString daria o dia em UTC, um dia à frente depois das 21h
 const iso = (d: Date) => d.toLocaleDateString('sv-SE');
 const fmt = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-
-// Número que sobe até o valor novo (desligado quando a pessoa prefere menos movimento).
-// Fica num componente próprio: o estado de cada quadro re-renderiza só o número,
-// e não o Explorer inteiro (listas, selects e gráficos) durante a animação.
-function Contagem({ valor, ms = 700 }: { valor: number; ms?: number }) {
-  return <>{useCountUp(valor, ms)}</>;
-}
-function useCountUp(target: number, ms = 700) {
-  const [value, setValue] = useState(target);
-  const prev = useRef(target);
-  useEffect(() => {
-    const from = prev.current;
-    prev.current = target;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const p = reduce || from === target ? 1 : Math.min(1, (t - t0) / ms);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(Math.round(from + (target - from) * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
-  return value;
-}
 
 // Compartilha o recorte do mapa: o link já carrega período, categorias, tipo e modo.
 // No celular abre o menu de compartilhar do sistema; no computador copia o link.

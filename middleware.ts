@@ -60,8 +60,15 @@ async function renovarSessao(req: NextRequest) {
       },
     },
   });
-  // A chamada em si é o que renova; o resultado não interessa aqui.
-  await supabase.auth.getUser().catch(() => null);
+  // A chamada em si é o que renova.
+  const r = await supabase.auth.getUser().catch(() => null);
+  // Sessão recusada pelo Supabase (4xx: token vencido, refresh já usado): apaga o cookie
+  // velho. Sem isso o cabeçalho, que só olha se o cookie existe, seguia mostrando
+  // "Minha conta" para quem já estava deslogado. Falha de rede (sem status) não desloga.
+  const status = r?.error?.status;
+  if (!r?.data.user && typeof status === 'number' && status >= 400 && status < 500) {
+    for (const c of req.cookies.getAll()) if (/^sb-.+-auth-token(\.\d+)?$/.test(c.name)) res.cookies.delete(c.name);
+  }
   return res;
 }
 

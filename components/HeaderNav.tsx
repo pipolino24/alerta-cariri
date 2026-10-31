@@ -10,6 +10,10 @@ import { usePathname } from 'next/navigation';
 const temSessao = () => /(?:^|; )sb-[^=]+-auth-token(?:\.0)?=/.test(document.cookie);
 const nenhum = () => () => {};
 
+// Pedido de instalação do navegador (Android/Chrome). Guardado para virar o item
+// "Instalar app" do menu em vez da faixa automática do navegador.
+type PedidoInstalar = Event & { prompt: () => Promise<void> };
+
 const LINKS = [
   { href: '/', label: 'Mapa', match: '/' },
   { href: '/#numeros', label: 'Números' },
@@ -22,6 +26,17 @@ export default function HeaderNav() {
   // undefined no servidor: nada aparece até o navegador saber se há sessão
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
+  const [instalar, setInstalar] = useState<PedidoInstalar | null>(null);
+  useEffect(() => {
+    const guardar = (e: Event) => { e.preventDefault(); setInstalar(e as PedidoInstalar); };
+    const instalado = () => setInstalar(null);
+    window.addEventListener('beforeinstallprompt', guardar);
+    window.addEventListener('appinstalled', instalado);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', guardar);
+      window.removeEventListener('appinstalled', instalado);
+    };
+  }, []);
   const caixa = useRef<HTMLDivElement>(null);
   const onReport = path === '/relatar';
 
@@ -81,6 +96,16 @@ export default function HeaderNav() {
           <Link href={user ? '/conta' : '/entrar'} onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/8">
             {user ? 'Minha conta' : 'Entrar'}
           </Link>
+          {instalar && (
+            <button
+              type="button"
+              onClick={() => { setOpen(false); instalar.prompt().finally(() => setInstalar(null)); }}
+              className="mt-1 flex w-full items-center gap-2 rounded-xl border-t border-white/8 px-4 py-3 text-left text-sm font-semibold text-amber transition-colors hover:bg-white/8"
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
+              Instalar app no celular
+            </button>
+          )}
         </nav>
       )}
     </div>

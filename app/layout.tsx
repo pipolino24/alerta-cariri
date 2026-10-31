@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: 'Alerta Cariri', template: '%s · Alerta Cariri' },
   description: 'Mapa colaborativo por um Cariri mais seguro. Relatos comunitários não são ocorrências policiais confirmadas.',
+  // iPhone: aberto da tela inicial, vira app de tela cheia com a barra de status escura
+  appleWebApp: { capable: true, title: 'Alerta Cariri', statusBarStyle: 'black' },
 };
 export const viewport: Viewport = { themeColor: '#0B0E12' };
 

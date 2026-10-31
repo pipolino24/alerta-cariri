@@ -104,12 +104,12 @@ export default function AccountPanel({ data }: { data: AccountData }) {
           <p className="mt-3 text-sm text-ink-muted">Você ainda não fez relatos com esta conta.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {data.reports.map((r) => (
-              <li key={r.id} className="card flex flex-wrap items-center gap-3 p-5">
+            {data.reports.map((r, i) => (
+              <li key={r.id} style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }} className="card card-hover rise flex flex-wrap items-center gap-3 p-5">
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CATEGORIES[r.category]?.color }} />
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="font-medium">{r.subtype} <span className="text-ink-muted">· {r.neighborhood}</span></p>
-                  <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · {r.protocol}</p>
+                  <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · <span className="font-mono">{r.protocol}</span></p>
                 </div>
                 <span className={`text-xs font-semibold ${STATUS[r.status]?.tone ?? ''}`}>{STATUS[r.status]?.label ?? r.status}</span>
                 <Link href={`/protocolo?p=${r.protocol}`} className="btn-secondary !px-3 !py-1.5 text-xs">Ver</Link>
