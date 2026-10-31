@@ -46,6 +46,38 @@ function useCountUp(target: number, ms = 700) {
   return value;
 }
 
+// Compartilha o recorte do mapa: o link já carrega período, categorias, tipo e modo.
+// No celular abre o menu de compartilhar do sistema; no computador copia o link.
+function Compartilhar({ resumo, className = '' }: { resumo: string; className?: string }) {
+  const [copiado, setCopiado] = useState(false);
+  async function compartilhar() {
+    const url = window.location.href;
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title: 'Alerta Cariri', text: resumo, url }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard?.writeText(url).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2200); }).catch(() => {});
+  }
+  return (
+    <button
+      type="button"
+      onClick={compartilhar}
+      aria-label={copiado ? 'Link copiado' : 'Compartilhar este recorte do mapa'}
+      title={copiado ? 'Link copiado' : 'Compartilhar este recorte'}
+      className={`glass grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-white/10 pointer-coarse:size-10 ${className}`}
+    >
+      {copiado ? (
+        <svg viewBox="0 0 24 24" className="desenha-ja size-4 text-[#7BD389]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
+        </svg>
+      )}
+      <span role="status" className="sr-only">{copiado ? 'Link copiado' : ''}</span>
+    </button>
+  );
+}
+
 // Avisa uma vez quando o elemento entra na tela: os números contam e as barras
 // crescem na frente de quem está olhando, não lá embaixo sem ninguém ver.
 function useNaVista<T extends Element>() {
@@ -430,7 +462,11 @@ export default function Explorer() {
           {['left-1.5 top-1.5 border-l border-t', 'right-1.5 top-1.5 border-r border-t', 'left-1.5 bottom-1.5 border-b border-l', 'right-1.5 bottom-1.5 border-b border-r'].map((c) => (
             <span key={c} aria-hidden="true" className={`pointer-events-none absolute z-[1] size-3.5 border-accent/60 ${c}`} />
           ))}
-          <ReabrirBoasVindas className="absolute right-3 top-3 z-10 amplo:right-5 amplo:top-5" />
+          <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
+          <Compartilhar
+            resumo={`Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
+            className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16"
+          />
 
           {/* Contagem: cartão no desktop, pílula no celular */}
           <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">

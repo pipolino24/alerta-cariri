@@ -20,7 +20,7 @@ const PASSOS = [
     ),
     icone: (
       <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" />
+        <path pathLength="1" d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z" /><circle pathLength="1" cx="12" cy="10" r="2.5" />
       </svg>
     ),
   },
@@ -34,7 +34,7 @@ const PASSOS = [
     ),
     icone: (
       <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path d="M12 8v5" /><path d="M12 16h.01" />
+        <path pathLength="1" d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path pathLength="1" d="M12 8v5" /><path d="M12 16h.01" />
       </svg>
     ),
   },
@@ -49,7 +49,7 @@ const PASSOS = [
     ),
     icone: (
       <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+        <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
       </svg>
     ),
   },
@@ -74,6 +74,15 @@ const marcarVisto = () => {
 export default function BoasVindas() {
   const [aberto, setAberto] = useState(false);
   const [passo, setPasso] = useState(0);
+  const [dir, setDir] = useState<'entra-dir' | 'entra-esq'>('entra-dir');
+  // troca de passo lembrando o sentido, para o conteúdo deslizar do lado certo
+  const irPara = useCallback((n: number) => {
+    setPasso((p) => {
+      const alvo = Math.max(0, Math.min(PASSOS.length - 1, n === -1 ? p - 1 : n === -2 ? p + 1 : n));
+      setDir(alvo >= p ? 'entra-dir' : 'entra-esq');
+      return alvo;
+    });
+  }, []);
   const caixa = useRef<HTMLDivElement>(null);
   const anterior = useRef<HTMLElement | null>(null);
 
@@ -88,6 +97,7 @@ export default function BoasVindas() {
     const reabrir = () => {
       anterior.current = document.activeElement as HTMLElement | null;
       setPasso(0);
+      setDir('entra-dir');
       setAberto(true);
     };
     window.addEventListener('ac:boas-vindas', reabrir);
@@ -109,8 +119,8 @@ export default function BoasVindas() {
     caixa.current?.querySelector<HTMLElement>('[data-foco]')?.focus();
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return fechar();
-      if (e.key === 'ArrowRight') setPasso((p) => Math.min(PASSOS.length - 1, p + 1));
-      if (e.key === 'ArrowLeft') setPasso((p) => Math.max(0, p - 1));
+      if (e.key === 'ArrowRight') irPara(-2);
+      if (e.key === 'ArrowLeft') irPara(-1);
       if (e.key === 'Tab' && caixa.current) {
         const focaveis = [...caixa.current.querySelectorAll<HTMLElement>('a, button')];
         const primeiro = focaveis[0];
@@ -121,7 +131,7 @@ export default function BoasVindas() {
     };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
-  }, [aberto, passo, fechar]);
+  }, [aberto, passo, fechar, irPara]);
 
   if (!aberto) return null;
   const p = PASSOS[passo];
@@ -145,8 +155,11 @@ export default function BoasVindas() {
           </button>
         </div>
 
-        <div key={passo} className="rise mt-6">
-          <span className="grid size-14 place-items-center rounded-2xl bg-accent/15 text-accent">{p.icone}</span>
+        <div key={passo} className={`${dir} mt-6`}>
+          <span className="desenha-ja relative grid size-14 place-items-center rounded-2xl bg-accent/15 text-accent">
+            <span aria-hidden="true" className="radar-giro" />
+            {p.icone}
+          </span>
           <h2 id="bv-titulo" className="mt-5 text-2xl font-bold tracking-[-0.02em]">{p.titulo}</h2>
           <p id="bv-texto" className="mt-3 text-sm leading-relaxed text-ink-muted [&_strong]:font-semibold [&_strong]:text-ink">
             {p.texto}
@@ -161,7 +174,7 @@ export default function BoasVindas() {
           </div>
           <div className="flex items-center gap-2">
             {passo > 0 && (
-              <button type="button" onClick={() => setPasso(passo - 1)} className="btn-secondary !px-4 !py-2.5 text-xs">
+              <button type="button" onClick={() => irPara(-1)} className="btn-secondary !px-4 !py-2.5 text-xs">
                 Voltar
               </button>
             )}
@@ -170,7 +183,7 @@ export default function BoasVindas() {
                 Ver o mapa
               </button>
             ) : (
-              <button type="button" data-foco onClick={() => setPasso(passo + 1)} className="btn-primary !px-5 !py-2.5 text-xs">
+              <button type="button" data-foco onClick={() => irPara(-2)} className="btn-primary !px-5 !py-2.5 text-xs">
                 Continuar
               </button>
             )}

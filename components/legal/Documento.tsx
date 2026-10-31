@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import IndiceVivo from './IndiceVivo';
 
 export type Secao = { id: string; titulo: string; corpo: ReactNode };
 
@@ -15,11 +16,11 @@ export default function Documento({
   rodape?: ReactNode;
 }) {
   return (
-    <div className="relative overflow-hidden">
+    <div className="grade relative">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.12),transparent_70%)]" />
 
       <div className="relative mx-auto max-w-5xl px-5 pb-24 pt-16 md:pt-20">
-        <header className="max-w-2xl">
+        <header className="rise max-w-2xl">
           <p className="eyebrow">{sobretitulo}</p>
           <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">{titulo}</h1>
           <div className="mt-5 text-base leading-relaxed text-ink-muted">{resumo}</div>
@@ -30,22 +31,15 @@ export default function Documento({
           <nav aria-label="Seções desta página" className="mb-10 md:mb-0">
             <div className="md:sticky md:top-32">
               <p className="eyebrow">Nesta página</p>
-              <ol className="mt-3 text-sm">
-                {secoes.map((s, i) => (
-                  <li key={s.id} className="flex gap-3">
-                    <span className="w-4 shrink-0 tabular-nums text-right text-xs leading-8 text-ink-muted/60">{i + 1}</span>
-                    <a href={`#${s.id}`} className="block py-1.5 text-ink-muted transition-colors hover:text-ink">{s.titulo}</a>
-                  </li>
-                ))}
-              </ol>
+              <IndiceVivo secoes={secoes.map(({ id, titulo }) => ({ id, titulo }))} />
             </div>
           </nav>
 
           <div className="min-w-0 space-y-12">
             {secoes.map((s, i) => (
-              <section key={s.id} id={s.id} className="scroll-mt-32">
+              <section key={s.id} id={s.id} className="reveal scroll-mt-32">
                 <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.01em]">
-                  <span className="w-4 shrink-0 text-right text-xs leading-7 text-amber tabular-nums">{i + 1}</span>
+                  <span className="w-4 shrink-0 text-right font-mono text-[11px] leading-7 text-amber tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                   {s.titulo}
                 </h2>
                 <div className="mt-4 space-y-4 pl-7 text-sm leading-relaxed text-ink-muted [&_a]:text-amber [&_a:hover]:underline [&_strong]:font-semibold [&_strong]:text-ink">

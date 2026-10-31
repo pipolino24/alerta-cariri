@@ -85,6 +85,8 @@ export default function ReportForm() {
   const [cat, setCat] = useState<CategoryId>('patrimonio');
   const [subtype, setSubtype] = useState('');
   const [st, setSt] = useState<Status>({ kind: 'idle' });
+  // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
+  const [entrada, setEntrada] = useState('');
   const [copied, setCopied] = useState(false);
 
 
@@ -180,6 +182,7 @@ export default function ReportForm() {
 
   function go(i: number) {
     setErrors({});
+    setEntrada(i > step ? 'entra-dir' : 'entra-esq');
     setStep(i);
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
@@ -249,15 +252,23 @@ export default function ReportForm() {
 
   if (st.kind === 'done') {
     return (
-      <div className="card rise mt-10 p-8 text-center md:p-12" role="status">
-        <p className="eyebrow">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
-        <p className="mt-4 bg-linear-to-r from-accent to-amber bg-clip-text font-mono text-4xl font-medium tracking-[0.04em] text-transparent md:text-5xl"><Decodifica texto={st.protocol} ms={900} /></p>
-        <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
+      <div className="card rise grade relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
+        <span aria-hidden="true" className="anel !w-[520px] [animation-duration:3s]" />
+        <span aria-hidden="true" className="anel !w-[520px] [animation-delay:1.5s] [animation-duration:3s]" />
+        <span className="relative mx-auto mb-5 grid size-16 place-items-center rounded-full bg-accent/15 text-accent">
+          <span aria-hidden="true" className="radar-giro" />
+          <svg viewBox="0 0 24 24" className="desenha-ja size-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m8 12.5 2.7 2.7L16 9.8" />
+          </svg>
+        </span>
+        <p className="eyebrow relative">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
+        <p className="relative mt-4 bg-linear-to-r from-accent to-amber bg-clip-text font-mono text-4xl font-medium tracking-[0.04em] text-transparent md:text-5xl"><Decodifica texto={st.protocol} ms={900} /></p>
+        <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
             : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="relative mt-8 flex flex-wrap justify-center gap-3">
           <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
             {copied ? 'Copiado' : 'Copiar protocolo'}
           </button>
@@ -283,16 +294,21 @@ export default function ReportForm() {
     >
       <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
         {STEPS.map((s, i) => (
-          <li key={s}>
-            <div className={`h-1 rounded-full transition-colors duration-300 ${i <= step ? 'bg-accent' : 'bg-white/10'}`} />
-            <span className={`mt-2 block truncate text-[10px] font-semibold uppercase tracking-[0.14em] ${i === step ? 'text-ink' : 'text-ink-muted'}`}>{s}</span>
+          <li key={s} aria-current={i === step ? 'step' : undefined}>
+            {/* trilho com o preenchimento correndo da esquerda: a barra enche ao avançar */}
+            <div className="h-1 overflow-hidden rounded-full bg-white/10">
+              <div className={`h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-out ${i <= step ? 'scale-x-100' : 'scale-x-0'}`} />
+            </div>
+            <span className={`mt-2 block truncate font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${i === step ? 'text-ink' : i < step ? 'text-accent' : 'text-ink-muted'}`}>
+              <span className="opacity-60">0{i + 1}</span> {s}
+            </span>
           </li>
         ))}
       </ol>
-      <p className="mt-6 text-xs font-medium text-ink-muted">Passo {step + 1} de {STEPS.length}</p>
+      <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">Passo {step + 1} de {STEPS.length} · {Math.round(((step + 1) / STEPS.length) * 100)}%</p>
 
       {/* Passo 1 · Onde */}
-      <div ref={(n) => { steps.current[0] = n; }} hidden={step !== 0} className="mt-2 space-y-6">
+      <div ref={(n) => { steps.current[0] = n; }} hidden={step !== 0} className={`mt-2 space-y-6 ${step === 0 ? entrada : ''}`}>
         <h2 className="text-2xl font-bold tracking-[-0.02em]">Onde aconteceu?</h2>
 
         <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
@@ -382,7 +398,7 @@ export default function ReportForm() {
       </div>
 
       {/* Passo 2 · O que aconteceu */}
-      <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className="mt-2 space-y-6">
+      <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className={`mt-2 space-y-6 ${step === 1 ? entrada : ''}`}>
         <h2 className="text-2xl font-bold tracking-[-0.02em]">O que aconteceu?</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="category" label="Categoria" error={errors.category}>
@@ -417,7 +433,7 @@ export default function ReportForm() {
       </div>
 
       {/* Passo 3 · Quando */}
-      <div ref={(n) => { steps.current[2] = n; }} hidden={step !== 2} className="mt-2 space-y-6">
+      <div ref={(n) => { steps.current[2] = n; }} hidden={step !== 2} className={`mt-2 space-y-6 ${step === 2 ? entrada : ''}`}>
         <h2 className="text-2xl font-bold tracking-[-0.02em]">Quando foi?</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="occurred_on" label="Data" error={errors.occurred_on} hint="Digite ou escolha no calendário.">
@@ -433,7 +449,7 @@ export default function ReportForm() {
       </div>
 
       {/* Passo 4 · Você */}
-      <div ref={(n) => { steps.current[3] = n; }} hidden={step !== 3} className="mt-2 space-y-6">
+      <div ref={(n) => { steps.current[3] = n; }} hidden={step !== 3} className={`mt-2 space-y-6 ${step === 3 ? entrada : ''}`}>
         <h2 className="text-2xl font-bold tracking-[-0.02em]">Sobre você</h2>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-ink-muted">
           {sessionUser

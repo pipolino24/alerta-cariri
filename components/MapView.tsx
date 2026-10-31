@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import {
   AttributionControl,
+  GeolocateControl,
   Map as MLMap,
   NavigationControl,
   Popup,
@@ -101,6 +102,12 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
       </svg></button>`;
     recentrar.querySelector('button')!.onclick = () => m.flyTo({ center: CITY.center, zoom: 13 });
     m.addControl({ onAdd: () => recentrar, onRemove: () => recentrar.remove() }, 'bottom-right');
+    // "Perto de mim": centraliza onde a pessoa está. A posição fica só no navegador,
+    // nada é enviado ao servidor.
+    m.addControl(
+      new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 15 }, trackUserLocation: false }),
+      'bottom-right',
+    );
 
     // O estilo do OpenFreeMap referencia imagens que às vezes não vêm no sprite;
     // sem isso o console enche de aviso.

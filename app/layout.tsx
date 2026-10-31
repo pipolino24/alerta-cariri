@@ -25,8 +25,9 @@ const active = Object.values(CITIES).filter((c) => c.active).map((c) => c.label)
 const soon = Object.values(CITIES).filter((c) => !c.active).map((c) => c.label);
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // suppressHydrationWarning: extensões (corretor, tradutor) gravam atributos no <html> antes do React
   return (
-    <html lang="pt-BR" className={`${montserrat.variable} ${mono.variable}`}>
+    <html lang="pt-BR" className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh flex flex-col">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 btn-primary">
           Ir para o conteúdo

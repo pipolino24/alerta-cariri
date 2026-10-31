@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Relatar' };
 
 export default function Page() {
   return (
-    <div className="relative overflow-hidden">
+    <div className="grade relative overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.16),transparent_70%)]"

@@ -42,7 +42,7 @@ export default function HeaderNav() {
     <div ref={caixa} className="contents">
       <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium md:flex">
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className={`py-2.5 ${cls(l.match)}`} aria-current={l.match && path === l.match ? 'page' : undefined}>
+          <Link key={l.href} href={l.href} className={`nav-link py-2.5 ${cls(l.match)}`} aria-current={l.match && path === l.match ? 'page' : undefined}>
             {l.label}
           </Link>
         ))}
@@ -73,8 +73,8 @@ export default function HeaderNav() {
       </div>
       {open && (
         <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[4.5rem] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] md:hidden">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
+          {LINKS.map((l, i) => (
+            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} style={{ animationDelay: `${60 + i * 45}ms` }} className={`rise block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}
             </Link>
           ))}

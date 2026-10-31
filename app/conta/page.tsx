@@ -30,7 +30,7 @@ async function Content() {
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-3xl px-5 pb-24 pt-12">
+    <div className="grade rise mx-auto max-w-3xl px-5 pb-24 pt-12">
       <Suspense fallback={<div className="shimmer h-40 rounded-2xl" />}>
         <Content />
       </Suspense>
