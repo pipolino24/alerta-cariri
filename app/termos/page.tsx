@@ -112,8 +112,10 @@ const SECOES: Secao[] = [
     corpo: (
       <>
         <p>
-          Todo relato publicado traz um botão para reportar. Quando <strong>três pessoas diferentes</strong> reportam o
-          mesmo relato, ele sai do ar automaticamente até um administrador decidir.
+          Todo relato publicado traz um botão para reportar, e todo reporte vai para a fila da moderação. Quando{' '}
+          <strong>três pessoas diferentes</strong> reportam o mesmo relato, ele pode sair do ar automaticamente até um
+          administrador decidir, dentro de limites que impedem a retirada em série. Casos de violência sexual, violência
+          doméstica e feminicídio só são publicados depois de revisão humana.
         </p>
         <p>A administração pode publicar um relato retido, censurar um trecho, corrigir a categoria, tirar do ar ou excluir. Toda ação fica registrada com data e autor.</p>
       </>

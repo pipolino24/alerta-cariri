@@ -616,17 +616,18 @@ export default function Explorer() {
           <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
             <BuscaMapa aoIr={irPara} />
           </div>
-          <div className="pointer-events-none absolute inset-x-3 top-[6.5rem] z-20 flex justify-end amplo:hidden [&>*]:pointer-events-auto">
+          {/* celular deitado: a lupa sobe para a fileira de cima, longe dos botões de zoom e de localização */}
+          <div className="pointer-events-none absolute inset-x-3 top-[6.5rem] z-20 flex justify-end amplo:hidden baixo:right-[6.75rem] baixo:top-3 [&>*]:pointer-events-auto">
             <BuscaMapa compacta aoIr={irPara} />
           </div>
           <Compartilhar
             resumo={`Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
-            className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16"
+            className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16 baixo:right-[3.75rem] baixo:top-3 baixo:pointer-coarse:top-3"
           />
 
           {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
           {effectiveMode === 'calor' && (
-            <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 amplo:left-5 baixo:bottom-12 baixo:py-2">
+            <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 max-sm:bottom-[5.25rem] amplo:left-5 baixo:bottom-12 baixo:py-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Volume de relatos</p>
               <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(228,175,97,.3),rgba(228,175,97,.7),rgba(255,90,61,.9),#FFD9CF)]" />
               <div className="mt-1 flex justify-between text-[10px] text-ink-muted"><span>menos</span><span>mais</span></div>
@@ -646,11 +647,12 @@ export default function Explorer() {
             </p>
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
-          <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
+          <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-11rem)]">
             {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {bairro ? `${bairro} · ` : ''}{days} dias</span>
           </p>
 
-          <a href="#numeros" data-tour="numeros" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
+          {/* tela estreita: sobe acima da linha de créditos do mapa, que ocupa a largura toda */}
+          <a href="#numeros" data-tour="numeros" className="glass absolute bottom-4 left-1/2 max-sm:bottom-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
             Ver números
             <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </a>
@@ -826,7 +828,7 @@ export default function Explorer() {
               Quem relatou aqui respondeu que não registrou na polícia. É o tipo de crime que não aparece em nenhuma
               estatística oficial, porque o que não foi registrado não está no banco da polícia.
               <span className="mt-1 block text-xs">
-                Base: mais de {sub.base} relatos em que a pessoa soube responder, até ontem. Quem respondeu &quot;não sei&quot; fica de
+                Base: pelo menos {sub.base} relatos em que a pessoa soube responder, enviados até ontem. Quem respondeu &quot;não sei&quot; fica de
                 fora da conta. O número é arredondado e só aparece com pelo menos 30 respostas, para nenhum relato poder ser
                 identificado por ele.
               </span>

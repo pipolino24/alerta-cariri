@@ -41,7 +41,9 @@ export const nomeDoMes = (mes: string) => {
 };
 export const mesSeguinte = (mes: string) => proximo(mes, 1);
 
-export async function boletimDe(mes: string): Promise<Boletim> {
+// `hoje` (AAAA-MM-DD no Crato) vem de fora: dentro do cache, o now() do banco ficava
+// congelado até uma hora, e o mês que acabou de virar seguia "parcial" depois da meia-noite.
+export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
   'use cache';
   // relato tirado do ar some do boletim em até uma hora
   cacheLife('hours');
@@ -68,9 +70,9 @@ export async function boletimDe(mes: string): Promise<Boletim> {
          from (select extract(dow from occurred_on)::int as d, count(*)::int as n from r where period is not null group by 1) s) as semana,
       (select count(*)::int from public_reports
          where city = ${ACTIVE_CITY} and occurred_on >= ${antes} and occurred_on < ${ini}) as anterior,
-      date_trunc('month', now() at time zone 'America/Fortaleza')::date > ${ini}::date as fechado,
-      date_trunc('month', now() at time zone 'America/Fortaleza')::date >= (${fim}::date + interval '1 month')::date as congelado,
-      least((now() at time zone 'America/Fortaleza')::date, ${fim}::date - 1)::text as ate`;
+      date_trunc('month', ${hoje}::date)::date > ${ini}::date as fechado,
+      date_trunc('month', ${hoje}::date)::date >= (${fim}::date + interval '1 month')::date as congelado,
+      least(${hoje}::date, ${fim}::date - 1)::text as ate`;
 
   // Subnotificação só um mês depois de o mês fechar, contando relatos enviados até
   // então: daí em diante o número não muda, e comparar antes e depois de um relato

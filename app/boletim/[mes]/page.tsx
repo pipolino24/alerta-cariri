@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { hojeNoCrato } from '@/lib/report-schema';
 import Imprimir from '@/components/Imprimir';
 import { CATEGORIES, PERIODS, PERIOD_IDS, type PeriodId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
@@ -40,7 +42,8 @@ function Barras({ linhas }: { linhas: { chave: string; rotulo: string; cor: stri
             <span className="shrink-0 tabular-nums text-ink-muted">{l.texto ?? l.n}</span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/7">
-            <div className="bar h-full rounded-full" style={{ width: `${(l.n / max) * 100}%`, background: l.cor, animationDelay: `${i * 50 + 120}ms` }} />
+            {/* "menos de 3" tem todos a mesma barra: 1 e 2 não podem parecer diferentes */}
+            <div className="bar h-full rounded-full" style={{ width: `${((l.texto ? Math.max(l.n, K) : l.n) / max) * 100}%`, background: l.cor, animationDelay: `${i * 50 + 120}ms` }} />
           </div>
         </li>
       ))}
@@ -92,10 +95,11 @@ function nota(b: Boletim) {
 
 async function Conteudo({ params }: Props) {
   const { mes } = await params;
-  if (!FORMATO_MES.test(mes) || mes < '2020-01') notFound();
-  const b = await boletimDe(mes);
-  // mês que ainda não começou: não há o que resumir
-  if (b.ate < `${mes}-01`) notFound();
+  await connection(); // "hoje" é do pedido, não da pré-renderização
+  const hoje = hojeNoCrato();
+  // o middleware já devolve 404 para mês inválido ou futuro; isto é só a rede de segurança
+  if (!FORMATO_MES.test(mes) || mes < '2020-01' || mes > hoje.slice(0, 7)) notFound();
+  const b = await boletimDe(mes, hoje);
   const detalhe = b.total >= MINIMO;
   const comDia = b.total - b.sensiveis;
   const tipos = b.tipos.filter((t) => t.n >= K).slice(0, 8);
@@ -194,7 +198,7 @@ async function Conteudo({ params }: Props) {
             <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{b.subnotificacao.percentual}%</p>
           </div>
           <p className="min-w-[240px] flex-1 text-sm leading-relaxed text-ink-muted">
-            dos relatos do mês <span className="text-ink">não viraram boletim de ocorrência</span>, entre mais de{' '}
+            dos relatos do mês <span className="text-ink">não viraram boletim de ocorrência</span>, entre pelo menos{' '}
             {b.subnotificacao.base} em que a pessoa soube responder. Número arredondado de 5 em 5.
           </p>
         </section>

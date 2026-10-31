@@ -185,7 +185,7 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'Encontrei um relato falso. O que faço?',
         resposta: [
           'Toque no ponto do mapa e, na ficha, em **Reportar**. Escolha o motivo (parece falso, identifica alguém, ofensivo, não é ocorrência, repetido) e envie.',
-          'Quando **três pessoas diferentes** reportam o mesmo relato, ele sai do ar sozinho até a administração decidir. Qualquer reporte já chega à fila de moderação.',
+          'Todo reporte chega à fila de moderação. Quando **três pessoas diferentes** reportam o mesmo relato, ele pode sair do ar sozinho até a administração decidir; para ninguém derrubar relatos em série trocando de internet, essa retirada automática tem limites.',
         ],
         busca: 'falso falsa mentira mentiroso inventado errado denuncia denunciar relato reportar remover',
       },

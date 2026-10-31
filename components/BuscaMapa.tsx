@@ -24,6 +24,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   const [buscando, setBuscando] = useState(false);
   const [ruas, setRuas] = useState<Rua[] | null>(null);
   const campo = useRef<HTMLInputElement>(null);
+  const pedidoCep = useRef(0); // resposta de CEP atrasada não apaga o que foi digitado depois
   const lista = useId();
 
   const opcoes = useMemo<Opcao[]>(() => {
@@ -43,6 +44,8 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
 
   // a lista de ruas só desce quando alguém começa a digitar
   function digitar(v: string) {
+    pedidoCep.current++;
+    setBuscando(false);
     setTexto(v);
     setAtivo(0);
     setMsg('');
@@ -52,6 +55,10 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   useEffect(() => {
     if (compacta && aberta) campo.current?.focus();
   }, [compacta, aberta]);
+  // a opção escolhida pelas setas fica sempre à vista dentro da lista que rola
+  useEffect(() => {
+    document.getElementById(`${lista}-${ativo}`)?.scrollIntoView({ block: 'nearest' });
+  }, [ativo, lista]);
 
   async function escolher(o: Opcao) {
     setMsg('');
@@ -64,8 +71,10 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
       return;
     }
     setBuscando(true);
+    const vez = ++pedidoCep.current;
     const r = await fetch(`/api/geocode?cep=${o.cep}`).catch(() => null);
     const g = await r?.json().catch(() => null);
+    if (vez !== pedidoCep.current) return;
     setBuscando(false);
     if (!r?.ok || g?.lng == null) return setMsg(g?.error ?? 'Não achei esse CEP agora. Tente o bairro.');
     if (g.cityId !== 'crato') return setMsg(`Esse CEP é de ${g.city || 'outra cidade'}. Por enquanto o mapa é só do ${CITY.label}.`);
@@ -98,8 +107,10 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
 
   const nada = texto.trim().length >= 3 && !opcoes.length && !msg && !buscando && (!!ruas || /^\d/.test(texto.trim()));
   const mostrar = texto.trim().length > 0 && (opcoes.length > 0 || !!msg || buscando || nada);
+  const aviso = buscando ? 'Procurando o CEP…' : msg || (nada ? `Nada com esse nome no ${CITY.label}. Tente só um pedaço do nome ou o CEP com 8 números.` : '');
   return (
     <div data-tour="busca" className={`rise relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
+      <p role="status" className="sr-only">{mostrar ? aviso || `${opcoes.length} lugar${opcoes.length === 1 ? '' : 'es'} encontrado${opcoes.length === 1 ? '' : 's'}` : ''}</p>
       <div className="glass flex items-center gap-2 rounded-full pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] focus-within:ring-2 focus-within:ring-accent/70">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
@@ -125,7 +136,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
         )}
       </div>
       {mostrar && (
-        <div className="glass rise absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-2xl py-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,.8)]">
+        <div className="glass rise absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-[min(40dvh,22rem)] overflow-y-auto overscroll-contain rounded-2xl py-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,.8)]">
           <ul id={lista} role="listbox" aria-label="Lugares encontrados">
             {opcoes.map((o, i) => (
               <li
@@ -146,9 +157,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
             ))}
           </ul>
           {(msg || buscando || nada) && (
-            <p role="status" className="px-4 py-2.5 text-xs text-ink-muted">
-              {buscando ? 'Procurando o CEP…' : msg || `Nada com esse nome no ${CITY.label}. Tente só um pedaço do nome ou o CEP com 8 números.`}
-            </p>
+            <p aria-hidden="true" className="px-4 py-2.5 text-xs text-ink-muted">{aviso}</p>
           )}
         </div>
       )}

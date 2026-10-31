@@ -129,7 +129,8 @@ export default function PainelDuvidas() {
                 <p className="mt-3 text-sm text-ink-muted">Tente outras palavras, como &quot;falso&quot;, &quot;anônimo&quot; ou &quot;boletim&quot;.</p>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-white/[.07] px-6 py-4">
+            {/* à direita sobra lugar para o "Sair rápido", que fica por cima do painel */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/[.07] py-4 pl-6 pr-6 [body:has(.saida-rapida)_&]:pr-40">
               <Link href="/duvidas" onClick={() => setAberto(false)} className="btn-primary !px-4 !py-2.5 text-xs">Todas as dúvidas</Link>
               <Link href="/ajuda" onClick={() => setAberto(false)} className="btn-secondary !px-4 !py-2.5 text-xs">Rede de apoio</Link>
               <a href="tel:190" className="ml-auto text-xs text-ink-muted hover:text-ink">Emergência <strong className="text-ink">190</strong></a>

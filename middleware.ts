@@ -76,7 +76,19 @@ async function renovarSessao(req: NextRequest) {
   return res;
 }
 
+// Boletim de mês que não existe (formato errado, antes de 2020, ainda no futuro): 404 de
+// verdade. A página checa dentro do <Suspense>, onde o status já saiu como 200.
+function boletimInexistente(req: NextRequest) {
+  const m = req.nextUrl.pathname.match(/^\/boletim\/([^/]+)\/?$/);
+  if (!m) return null;
+  const mes = m[1];
+  const agora = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7); // Crato: UTC−3, sem horário de verão
+  if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(mes) && mes >= '2020-01' && mes <= agora) return NextResponse.next();
+  return NextResponse.rewrite(new URL('/_mes-inexistente', req.url), { status: 404 });
+}
+
 export async function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith('/boletim/')) return boletimInexistente(req) ?? NextResponse.next();
   if (req.nextUrl.pathname.startsWith('/api/')) {
     if (ESCRITA.has(req.method)) return barrarEscritaDeFora(req) ?? NextResponse.next();
     return NextResponse.next();
@@ -86,4 +98,5 @@ export async function middleware(req: NextRequest) {
 
 // Páginas que dependem da sessão no servidor, mais as rotas de API (só para a
 // barreira de escrita: lá não há ida ao Supabase).
-export const config = { matcher: ['/conta/:path*', '/admin/:path*', '/nova-senha', '/api/:path*'] };
+// /boletim/:mes só para o 404 do mês inexistente (sem ida ao Supabase).
+export const config = { matcher: ['/conta/:path*', '/admin/:path*', '/nova-senha', '/api/:path*', '/boletim/:mes'] };

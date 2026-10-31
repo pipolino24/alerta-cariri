@@ -35,9 +35,10 @@ const CHAVE = 'ac-protocolo';
 export function guardarProtocolo(p: string) {
   try { sessionStorage.setItem(CHAVE, p); } catch { /* sem armazenamento: a pessoa digita */ }
 }
-function pegarProtocolo() {
-  try { const p = sessionStorage.getItem(CHAVE) ?? ''; sessionStorage.removeItem(CHAVE); return p; } catch { return ''; }
-}
+const lerProtocolo = () => { try { return sessionStorage.getItem(CHAVE) ?? ''; } catch { return ''; } };
+// apaga só depois da consulta: no modo de desenvolvimento o efeito roda duas vezes, e
+// apagar na leitura deixava a segunda rodada (a que vale) sem protocolo
+const esquecerProtocolo = () => { try { sessionStorage.removeItem(CHAVE); } catch { /* nada */ } };
 
 export default function ProtocolLookup() {
   // ?p= continua valendo para link antigo, mas o site não gera mais esse link
@@ -46,10 +47,10 @@ export default function ProtocolLookup() {
   const [st, setSt] = useState<State>({ kind: 'idle' });
 
   useEffect(() => {
-    const p = doEndereco || pegarProtocolo();
+    const p = doEndereco || lerProtocolo();
     if (!p) return;
     let alive = true;
-    lookup(p).then((s) => { if (alive) { setQ(p.toUpperCase()); setSt(s); } });
+    lookup(p).then((s) => { if (alive) { esquecerProtocolo(); setQ(p.toUpperCase()); setSt(s); } });
     return () => { alive = false; };
   }, [doEndereco]);
 

@@ -19,9 +19,9 @@ export const tokens = (s: string) =>
 
 let lista: Promise<Rua[]> | null = null;
 export function carregarRuas() {
-  lista ??= import('./ruas-crato.json').then((m) =>
-    (m.default as [string, number, number, string, number][]).map(([nome, lng, lat, perto, peso]) => ({ nome, lng, lat, perto, peso, tokens: tokens(nome) })),
-  );
+  lista ??= import('./ruas-crato.json')
+    .then((m) => (m.default as [string, number, number, string, number][]).map(([nome, lng, lat, perto, peso]) => ({ nome, lng, lat, perto, peso, tokens: tokens(nome) })))
+    .catch((e) => { lista = null; throw e; }); // falhou (rede): a próxima tecla tenta de novo
   return lista;
 }
 

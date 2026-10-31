@@ -36,12 +36,15 @@ export default function TourMapa() {
   const [vw, setVw] = useState(0);
   const anterior = useRef<HTMLElement | null>(null);
   const proximo = useRef<HTMLButtonElement>(null);
+  const cartaoRef = useRef<HTMLDivElement>(null);
   const ativo = passos.length > 0;
 
   const fechar = useCallback(() => {
     setPassos([]);
     setLuz(null);
-    anterior.current?.focus?.();
+    // quem abriu o tour pode ter sumido (boas-vindas, link das dúvidas): o foco volta ao "?" do mapa
+    const volta = anterior.current?.isConnected ? anterior.current : document.querySelector<HTMLElement>('[aria-label^="Como usar o mapa"]');
+    volta?.focus?.();
   }, []);
 
   const comecar = useCallback(() => {
@@ -102,6 +105,15 @@ export default function TourMapa() {
       if (e.key === 'Escape') fechar();
       else if (e.key === 'ArrowRight') ir(i + 1);
       else if (e.key === 'ArrowLeft') ir(i - 1);
+      else if (e.key === 'Tab' && cartaoRef.current) {
+        // o foco fica no cartão: a página atrás está escurecida e bloqueada
+        const f = [...cartaoRef.current.querySelectorAll<HTMLElement>('button')];
+        const dentro = f.includes(document.activeElement as HTMLElement);
+        if (!dentro || (e.shiftKey && document.activeElement === f[0]) || (!e.shiftKey && document.activeElement === f[f.length - 1])) {
+          e.preventDefault();
+          (e.shiftKey ? f[f.length - 1] : f[0])?.focus();
+        }
+      }
     };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
@@ -131,6 +143,7 @@ export default function TourMapa() {
       <div className="fixed inset-0 z-[80]" aria-hidden="true" />
       {luz && <div aria-hidden="true" className="tour-luz fixed z-[81]" style={luz} />}
       <div
+        ref={cartaoRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="tour-titulo"
@@ -147,7 +160,8 @@ export default function TourMapa() {
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/8" aria-hidden="true">
           <div className="h-full rounded-full bg-linear-to-r from-accent to-amber transition-[width] duration-500 ease-out" style={{ width: `${((i + 1) / passos.length) * 100}%` }} />
         </div>
-        <div key={i} className={`${dir} mt-4`}>
+        {/* aria-live: a cada passo o leitor de tela lê o título e o texto novos */}
+        <div key={i} className={`${dir} mt-4`} aria-live="polite">
           <h2 id="tour-titulo" className="text-lg font-semibold tracking-[-0.01em]">{p.titulo}</h2>
           <p id="tour-texto" className="mt-1.5 text-sm leading-relaxed text-ink-muted">{p.texto}</p>
         </div>

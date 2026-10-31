@@ -90,6 +90,8 @@ export default function BoasVindas() {
   // Abre sozinho só na primeira visita e termina oferecendo o tour; o "?" do mapa leva ao tour.
   useEffect(() => {
     const t = setTimeout(() => {
+      // chegou por /#tour: o tour já explica tudo, a apresentação não abre por cima
+      if (location.hash === '#tour') return marcarVisto();
       if (!jaViu()) {
         anterior.current = document.activeElement as HTMLElement | null;
         setAberto(true);

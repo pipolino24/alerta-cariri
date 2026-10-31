@@ -21,7 +21,7 @@ const ETAPAS = [
   },
   {
     titulo: 'A comunidade vê',
-    texto: 'Qualquer um pode reportar. Com 3 reportes, sai do ar até a revisão.',
+    texto: 'Qualquer um pode reportar. Com reportes de pessoas diferentes, pode sair do ar até a revisão.',
     icone: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
   },
   {
