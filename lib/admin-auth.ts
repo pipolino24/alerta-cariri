@@ -13,8 +13,11 @@ export async function currentAdmin(): Promise<Admin | null> {
 }
 
 export async function requireAdmin() {
-  const admin = await currentAdmin();
-  return admin ? { admin } : { response: NextResponse.json({ error: 'Acesso restrito à administração.' }, { status: 401 }) };
+  const user = await currentUser();
+  if (!user) return { response: NextResponse.json({ error: 'Entre na sua conta para continuar.' }, { status: 401 }) };
+  const rows = await sql`select 1 from admins where user_id = ${user.id}`;
+  // logado, mas sem permissão: 403, e não 401 ("sessão expirou" confundia quem perdeu o acesso)
+  return rows.length ? { admin: { id: user.id, email: user.email } } : { response: NextResponse.json({ error: 'Acesso restrito à administração.' }, { status: 403 }) };
 }
 
 export async function requireUser() {

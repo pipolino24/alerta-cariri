@@ -78,11 +78,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   if (d.action === 'remover') {
     const motivo = d.reason?.trim() || null; // "" vira null: antes gravava vazio e o cartão não mostrava nada
-    await sql`update reports set status = 'removido', removed_reason = ${motivo}, removed_at = now(), removed_by = ${admin} where id = ${id}`;
+    const feito = await sql`update reports set status = 'removido', removed_reason = ${motivo}, removed_at = now(), removed_by = ${admin} where id = ${id} returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
     await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'removido' where report_id = ${id} and resolved_at is null`;
     await sql`insert into moderation_log ${sql({ report_id: id, action: 'removido', reason: motivo, admin_id: admin })}`;
   } else if (d.action === 'publicar' || d.action === 'restaurar') {
-    await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now() where id = ${id}`;
+    const feito = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now() where id = ${id} returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
     // Publicar é decidir a favor do relato: as denúncias abertas sobre ele ficam
     // resolvidas. Sem isto elas seguiam na fila e a denúncia seguinte derrubava
     // o relato na hora, porque a contagem nunca era zerada.
@@ -97,7 +99,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     // Reclassificar pode ACRESCENTAR a proteção reforçada, nunca tirar sem querer:
     // sem isto, trocar "Feminicídio" por "Agressão" revelaria o ponto a ~110 m e o dia exato.
     const trava = d.desproteger ? sql`sensitive_lock = false,` : ehSensivel(d.category, d.subtype) ? sql`sensitive_lock = true,` : sql``;
-    await sql`update reports set ${trava} category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${d.neighborhood}, public_summary = ${d.public_summary || null}, edited_at = now(), edited_by = ${admin} where id = ${id}`;
+    const feito = await sql`update reports set ${trava} category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${d.neighborhood}, public_summary = ${d.public_summary || null}, edited_at = now(), edited_by = ${admin} where id = ${id} returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
     await sql`insert into moderation_log ${sql({ report_id: id, action: 'editado', reason: `${d.category}/${d.subtype}${d.desproteger ? ' · proteção reforçada retirada' : ''}`, admin_id: admin })}`;
   }
   return NextResponse.json({ ok: true });

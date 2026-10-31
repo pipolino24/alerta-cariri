@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Decodifica from './Decodifica';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
@@ -61,6 +62,7 @@ export default function ReportForm() {
   // Rastreabilidade (vai só para o painel): quando o formulário abriu, de onde veio
   // o ponto marcado e, se a pessoa tocou em "Estou no local", a leitura do GPS.
   const abertoEm = useRef<number | null>(null);
+  const enviando = useRef(false);
   const pontoPor = useRef<'gps' | 'cep' | 'mapa' | undefined>(undefined);
   const gpsLido = useRef<{ lat: number; lng: number; precisao: number; dentroDaCidade: boolean } | undefined>(undefined);
   useEffect(() => {
@@ -190,10 +192,14 @@ export default function ReportForm() {
 
   async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
+    // Clique duplo ou Enter duplo mandava dois POSTs e publicava o mesmo relato duas vezes.
+    if (enviando.current) return;
     for (let i = 0; i < STEPS.length; i++) {
       const e = validateStep(i);
       if (Object.keys(e).length) return showErrors(e, i);
     }
+    enviando.current = true;
+    setSt({ kind: 'sending' });
     const fd = new FormData(ev.currentTarget);
     const body = {
       city,
@@ -214,7 +220,6 @@ export default function ReportForm() {
       }),
       ...pt,
     };
-    setSt({ kind: 'sending' });
     const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.protocol) {
@@ -222,17 +227,21 @@ export default function ReportForm() {
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
       return;
     }
+    enviando.current = false;
     setSt({ kind: 'idle' });
     const issues: { path: string; message: string }[] = j?.issues ?? [];
     if (issues.length) {
       const e: Errors = {};
       let target = step;
+      let achou = false;
       for (const it of issues) {
         const name = it.path === 'lat' || it.path === 'lng' ? 'location' : it.path === 'neighborhood' ? (bairro === BAIRRO_OUTRO ? 'neighborhood_other' : 'bairro') : it.path;
         e[name] = it.message;
         const idx = name === 'location' ? 0 : steps.current.findIndex((s) => s?.querySelector(`[name="${name}"]`));
-        if (idx >= 0) target = Math.min(target, idx);
+        if (idx >= 0) { target = Math.min(target, idx); achou = true; }
       }
+      // erro sem campo na tela (ex.: dados do aparelho): sem isso o botão voltava e nada aparecia
+      if (!achou) e.form = issues[0].message || 'Não foi possível enviar agora. Recarregue a página e tente de novo.';
       return showErrors(e, target);
     }
     setErrors({ form: j?.error ?? 'Não foi possível enviar agora. Tente de novo em instantes.' });
@@ -242,7 +251,7 @@ export default function ReportForm() {
     return (
       <div className="card rise mt-10 p-8 text-center md:p-12" role="status">
         <p className="eyebrow">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
-        <p className="mt-4 bg-linear-to-r from-accent to-amber bg-clip-text text-4xl font-bold tracking-[0.06em] text-transparent md:text-5xl">{st.protocol}</p>
+        <p className="mt-4 bg-linear-to-r from-accent to-amber bg-clip-text font-mono text-4xl font-medium tracking-[0.04em] text-transparent md:text-5xl"><Decodifica texto={st.protocol} ms={900} /></p>
         <p className="mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'

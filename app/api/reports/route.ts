@@ -8,8 +8,8 @@ import { describeIssues, filterText } from '@/lib/content-filter';
 import { currentUser } from '@/lib/auth';
 import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { norm } from '@/lib/geocode';
-import { clientIp, ipHash, limited } from '@/lib/rate-limit';
-import { isIsoDate, newProtocol, reportInput } from '@/lib/report-schema';
+import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
+import { isIsoDate, newProtocol, reportInput, hojeNoCrato } from '@/lib/report-schema';
 
 const invalid = (path: string, message: string, status = 400) =>
   NextResponse.json({ error: 'Dados inválidos', issues: [{ path, message }] }, { status });
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   // Guarda contra martelar o endereço. Não é a cota de relatos: pedidos recusados
   // (texto bloqueado, CEP de fora) não podem gastar a cota de quem está tentando acertar.
   const ip = clientIp(req);
-  if (limited(`reportReq:${ip}`, 20, 60 * 60 * 1000)) {
+  if (limited(`reportReq:${chaveIp(ip)}`, 20, 60 * 60 * 1000)) {
     return NextResponse.json({ error: 'Muitas tentativas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
 
@@ -94,12 +94,12 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   // Sem limite, variar from/to furava o cache e martelava o banco à vontade.
-  if (limited(`mapa:${clientIp(req)}`, 120, 60 * 1000)) {
+  if (limited(`mapa:${clientKey(req)}`, 120, 60 * 1000)) {
     return NextResponse.json({ error: 'Muitas consultas em pouco tempo.' }, { status: 429 });
   }
   const q = new URL(req.url).searchParams;
-  const to = q.get('to') ?? new Date().toISOString().slice(0, 10);
-  const from = q.get('from') ?? new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+  const to = q.get('to') ?? hojeNoCrato();
+  const from = q.get('from') ?? hojeNoCrato(-30);
   if (!isIsoDate(from) || !isIsoDate(to)) return NextResponse.json({ error: 'Datas inválidas' }, { status: 400 });
   // janela de no máximo pouco mais de um ano, e na ordem certa
   const dias = (Date.parse(to) - Date.parse(from)) / 86400_000;
@@ -135,6 +135,8 @@ export async function GET(req: Request) {
         properties: p,
       })),
     },
-    { headers: { 'Cache-Control': 'public, max-age=60' } },
+    // s-maxage: a CDN da Vercel guarda a resposta e o mapa deixa de bater no banco a cada
+    // visita. Curto de propósito: relato tirado do ar some do mapa em no máximo ~90 s.
+    { headers: { 'Cache-Control': 'public, max-age=30, s-maxage=30, stale-while-revalidate=60' } },
   );
 }

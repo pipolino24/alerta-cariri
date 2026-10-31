@@ -16,10 +16,26 @@ export function limited(key: string, max: number, windowMs: number) {
   return false;
 }
 
+// IP completo do pedido: é o que fica guardado no relato para apurar fraude.
 export const clientIp = (req: Request) => req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'local';
 
-// Hash curto do IP: permite detectar repetição sem guardar o IP em si.
+// Chave para CONTAR (limite, cota, denúncia). No IPv6 o provedor entrega um /64 inteiro
+// a cada cliente e trocar de endereço dentro dele é de graça: três "pessoas" diferentes
+// tiravam qualquer relato do ar. Aqui o /64 todo conta como um endereço só.
+export function chaveIp(ip: string) {
+  const semZona = ip.split('%')[0];
+  if (!semZona.includes(':')) return semZona;
+  if (semZona.includes('.')) return semZona.slice(semZona.lastIndexOf(':') + 1); // ::ffff:1.2.3.4
+  const [cabeca, cauda] = semZona.split('::');
+  const a = cabeca ? cabeca.split(':') : [];
+  const b = cauda ? cauda.split(':') : [];
+  const grupos = cauda === undefined ? a : [...a, ...new Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return grupos.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+export const clientKey = (req: Request) => chaveIp(clientIp(req));
+
+// Hash curto do IP (do /64, no IPv6): detecta repetição sem guardar o IP em si.
 export async function ipHash(ip: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + (process.env.IP_SALT ?? 'alerta-cariri')));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chaveIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

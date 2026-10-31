@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useSessionUser } from './useSessionUser';
+
+// Só para escolher entre "Entrar" e "Minha conta": basta saber se o cookie de sessão
+// existe. Usar o cliente do Supabase aqui carregava ~55 KB em todas as páginas.
+// Relido a cada navegação (o componente re-renderiza quando o caminho muda).
+const temSessao = () => /(?:^|; )sb-[^=]+-auth-token(?:\.0)?=/.test(document.cookie);
+const nenhum = () => () => {};
 
 const LINKS = [
   { href: '/', label: 'Mapa', match: '/' },
@@ -14,7 +19,8 @@ const LINKS = [
 
 export default function HeaderNav() {
   const path = usePathname();
-  const user = useSessionUser();
+  // undefined no servidor: nada aparece até o navegador saber se há sessão
+  const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const onReport = path === '/relatar';
@@ -44,7 +50,7 @@ export default function HeaderNav() {
       <div className="flex items-center gap-2">
         {user ? (
           <Link href="/conta" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Minha conta</Link>
-        ) : user === null ? (
+        ) : user === false ? (
           <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Entrar</Link>
         ) : null}
         {onReport ? (

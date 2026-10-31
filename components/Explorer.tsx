@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, categoryOf, type CategoryId } from '@/lib/categories';
+import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import type { Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
@@ -15,10 +15,16 @@ const MapView = dynamic(() => import('./MapView'), {
 const MIN_AGGREGATE = 5; // limiar mínimo para exibir agregados (mapa de calor)
 const DAYS = [7, 30, 90, 365] as const;
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// data local (AAAA-MM-DD): toISOString daria o dia em UTC, um dia à frente depois das 21h
+const iso = (d: Date) => d.toLocaleDateString('sv-SE');
 const fmt = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
 // Número que sobe até o valor novo (desligado quando a pessoa prefere menos movimento).
+// Fica num componente próprio: o estado de cada quadro re-renderiza só o número,
+// e não o Explorer inteiro (listas, selects e gráficos) durante a animação.
+function Contagem({ valor, ms = 700 }: { valor: number; ms?: number }) {
+  return <>{useCountUp(valor, ms)}</>;
+}
 function useCountUp(target: number, ms = 700) {
   const [value, setValue] = useState(target);
   const prev = useRef(target);
@@ -40,22 +46,40 @@ function useCountUp(target: number, ms = 700) {
   return value;
 }
 
-function Stat({ label, value, note, compact, delay }: { label: string; value: string | number; note?: string; compact?: boolean; delay: number }) {
+// Avisa uma vez quando o elemento entra na tela: os números contam e as barras
+// crescem na frente de quem está olhando, não lá embaixo sem ninguém ver.
+function useNaVista<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [vis, setVis] = useState(false);
+  useEffect(() => {
+    const alvo = ref.current;
+    if (!alvo) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVis(true); io.disconnect(); } }, { threshold: 0.2 });
+    io.observe(alvo);
+    return () => io.disconnect();
+  }, []);
+  return [ref, vis] as const;
+}
+
+function Stat({ idx, label, value, note, compact }: { idx: number; label: string; value: React.ReactNode; note?: string; compact?: boolean }) {
   return (
-    <div className="card card-hover rise p-6" style={{ animationDelay: `${delay}ms` }}>
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
-      <dd className={`mt-3 font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl break-words' : 'text-4xl truncate'}`}>{value}</dd>
-      {note && <dd className="mt-2 text-xs text-ink-muted">{note}</dd>}
+    <div className="card card-hover reveal p-6" style={{ '--i': idx } as React.CSSProperties}>
+      <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
+        {label}
+        <span className="font-mono text-[10px] text-ink-muted/60">0{idx + 1}</span>
+      </dt>
+      <dd className={`mt-3 font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl break-words' : 'text-3xl truncate sm:text-4xl'}`}>{value}</dd>
+      {note && <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">{note}</dd>}
     </div>
   );
 }
 
-function Bars({ rows, max }: { rows: { key: string; label: string; color: string; n: number }[]; max: number }) {
+function Bars({ rows, max, vis }: { rows: { key: string; label: string; color: string; n: number }[]; max: number; vis: boolean }) {
   if (rows.length === 0) return <p className="mt-6 text-sm text-ink-muted">Nenhum relato no recorte atual.</p>;
   return (
     <ul className="mt-6 space-y-4">
       {rows.map((r, i) => (
-        <li key={r.key} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
+        <li key={r.key} className={vis ? 'rise' : 'opacity-0'} style={{ animationDelay: `${i * 50}ms` }}>
           <div className="flex justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: r.color }} />
@@ -64,11 +88,66 @@ function Bars({ rows, max }: { rows: { key: string; label: string; color: string
             <span className="tabular-nums text-ink-muted">{r.n}</span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/7">
-            <div className="bar h-full rounded-full" style={{ width: `${(r.n / max) * 100}%`, background: r.color }} />
+            <div className={`h-full rounded-full ${vis ? 'bar' : 'scale-x-0'}`} style={{ width: `${(r.n / max) * 100}%`, background: r.color, animationDelay: `${i * 50 + 120}ms` }} />
           </div>
         </li>
       ))}
     </ul>
+  );
+}
+
+// Relatos por dia (ou por semana, no recorte de um ano), do mais antigo até hoje.
+// Casos sensíveis ficam de fora: a data deles é arredondada para o dia 1º do mês e
+// virariam um pico falso no começo de cada mês.
+function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features']; days: number; vis: boolean }) {
+  const passo = days > 90 ? 7 : 1;
+  const n = Math.ceil(days / passo);
+  const { hoje, cols, fora } = useMemo(() => {
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const cols = new Array<number>(n).fill(0);
+    let fora = 0;
+    for (const f of features) {
+      if (!f.properties.period) { fora++; continue; }
+      const d = new Date(f.properties.occurred_on + 'T00:00:00');
+      const dias = Math.round((hoje.getTime() - d.getTime()) / 86400000);
+      const i = n - 1 - Math.floor(dias / passo);
+      if (i >= 0 && i < n) cols[i]++;
+    }
+    return { hoje, cols, fora };
+  }, [features, n, passo]);
+  const max = Math.max(1, ...cols);
+  const pico = cols.indexOf(Math.max(...cols));
+  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - (n - 1 - i) * passo); return d; };
+  const curto = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const total = cols.reduce((a, b) => a + b, 0);
+  return (
+    <div>
+      <div
+        role="img"
+        aria-label={total ? `Linha do tempo: ${total} relatos de ${curto(diaDe(0))} até hoje, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}.` : 'Nenhum relato no recorte.'}
+        className="relative mt-6 flex h-36 items-end gap-[2px] border-b border-white/10"
+      >
+        {/* linhas de referência a cada quarto do máximo */}
+        {[0.25, 0.5, 0.75].map((y) => (
+          <span key={y} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-dashed border-white/[.06]" style={{ bottom: `${y * 100}%` }} />
+        ))}
+        {cols.map((c, i) => (
+          <div key={i} className="group relative flex h-full min-w-0 flex-1 items-end" title={`${passo === 7 ? 'Semana de ' : ''}${curto(diaDe(i))}: ${c} relato${c === 1 ? '' : 's'}`}>
+            <div
+              className={`w-full rounded-t-[2px] transition-colors ${i === pico && c > 0 ? 'bg-accent' : 'bg-accent/45 group-hover:bg-accent/80'} ${vis ? 'coluna' : 'scale-y-0'}`}
+              style={{ height: c ? `${Math.max(4, (c / max) * 100)}%` : '1px', animationDelay: `${Math.min(i * 12, 600)}ms` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
+        <span>{curto(diaDe(0))}</span>
+        {cols[pico] > 0 && <span className="text-accent">pico · {curto(diaDe(pico))} · {cols[pico]}</span>}
+        <span>hoje</span>
+      </div>
+      {fora > 0 && <p className="mt-3 text-xs text-ink-muted">{fora} caso{fora === 1 ? '' : 's'} sensíve{fora === 1 ? 'l fica' : 'is ficam'} fora: só têm o mês.</p>}
+    </div>
   );
 }
 
@@ -94,6 +173,7 @@ export default function Explorer() {
   const [mode, setMode] = useState<Mode>('pontos');
   const [data, setData] = useState<ReportFC | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
+  const [atualizado, setAtualizado] = useState('');
   const [err, setErr] = useState<string | null>(null);
   // Números agregados da seção pública: subnotificação e quando foi o último relato.
   const [estat, setEstat] = useState<{ janela_dias: number; subnotificacao: { percentual: number | null; base: number | null } } | null>(null);
@@ -144,7 +224,7 @@ export default function Explorer() {
     if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
       window.history.replaceState(null, '', alvo + window.location.hash);
     }
-  });
+  }, [days, cats, activeSubtype, mode]);
 
   useEffect(() => {
     if (cats.size === 0) return;
@@ -156,7 +236,12 @@ export default function Explorer() {
     if (activeSubtype) params.set('subtype', activeSubtype);
     fetch(`/api/reports?${params}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: ReportFC) => { setData(d); setErr(null); setLoadedKey(key); })
+      .then((d: ReportFC) => {
+        setData(d);
+        setErr(null);
+        setLoadedKey(key);
+        setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+      })
       .catch((e: Error) => { if (e.name !== 'AbortError') { setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
     return () => ctrl.abort();
   }, [cats, days, activeSubtype, key]);
@@ -176,7 +261,7 @@ export default function Explorer() {
   const sub = estat?.subnotificacao;
   const shown = cats.size === 0 ? EMPTY : data;
   const total = shown?.features.length ?? 0;
-  const animatedTotal = useCountUp(total);
+  const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
   const perCat = useMemo(() => {
     const m = new Map<CategoryId, number>();
     for (const f of shown?.features ?? []) {
@@ -195,6 +280,12 @@ export default function Explorer() {
   }, [shown]);
   const ranked = useMemo(() => [...perCat.entries()].sort((a, b) => b[1] - a[1]), [perCat]);
   const bairros = useMemo(() => new Set(shown?.features.map((f) => f.properties.neighborhood)).size, [shown]);
+  const porPeriodo = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const f of shown?.features ?? []) if (f.properties.period) m.set(f.properties.period, (m.get(f.properties.period) ?? 0) + 1);
+    return PERIOD_IDS.map((id) => ({ key: id, label: PERIODS[id], color: '#FF5A3D', n: m.get(id) ?? 0 }));
+  }, [shown]);
+  const maxPeriodo = Math.max(1, ...porPeriodo.map((p) => p.n));
   const maxCat = Math.max(1, ...perCat.values());
   const maxSub = Math.max(1, ...perSub.map(([, n]) => n));
   const canHeat = total >= MIN_AGGREGATE;
@@ -205,12 +296,29 @@ export default function Explorer() {
   // o que está restringindo o mapa agora, para o selo no botão do celular
   const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0);
 
-  // Esc fecha a folha de filtros do celular.
+  // Folha de filtros do celular: o foco entra nela ao abrir, fica preso enquanto
+  // aberta (Tab circula), Esc fecha, e ao fechar volta para o botão "Filtros".
+  const gatilhoFiltros = useRef<HTMLButtonElement>(null);
+  const folhaFiltros = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!filtrosAbertos) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setFiltrosAbertos(false); };
+    const gatilho = gatilhoFiltros.current;
+    const focaveis = () => [...(folhaFiltros.current?.querySelectorAll<HTMLElement>('button, select') ?? [])];
+    focaveis()[0]?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return setFiltrosAbertos(false);
+      if (e.key !== 'Tab') return;
+      const lista = focaveis();
+      const primeiro = lista[0];
+      const ultimo = lista[lista.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo?.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro?.focus(); }
+    };
     document.addEventListener('keydown', tecla);
-    return () => document.removeEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('keydown', tecla);
+      gatilho?.focus();
+    };
   }, [filtrosAbertos]);
 
   const toggle = (id: CategoryId) =>
@@ -296,6 +404,7 @@ export default function Explorer() {
         {/* Celular: uma linha só. O resto mora na folha que abre de baixo. */}
         <div className="flex items-center gap-2 border-b border-white/5 bg-night px-4 py-2.5 amplo:hidden">
           <button
+            ref={gatilhoFiltros}
             type="button"
             onClick={() => setFiltrosAbertos(true)}
             aria-haspopup="dialog"
@@ -310,23 +419,32 @@ export default function Explorer() {
           <div className="w-[146px] shrink-0">{modeToggle}</div>
         </div>
 
-        <div className="relative min-h-0 flex-1 bg-surface">
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
             <MapView data={shown} mode={effectiveMode} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
+          {/* varredura a cada recorte que chega; a chave reinicia a animação */}
+          {data && <div key={loadedKey} aria-hidden="true" className="varredura z-[1]" />}
+          {/* cantos de mira: o mapa como visor de instrumento */}
+          {['left-1.5 top-1.5 border-l border-t', 'right-1.5 top-1.5 border-r border-t', 'left-1.5 bottom-1.5 border-b border-l', 'right-1.5 bottom-1.5 border-b border-r'].map((c) => (
+            <span key={c} aria-hidden="true" className={`pointer-events-none absolute z-[1] size-3.5 border-accent/60 ${c}`} />
+          ))}
           <ReabrirBoasVindas className="absolute right-3 top-3 z-10 amplo:right-5 amplo:top-5" />
 
           {/* Contagem: cartão no desktop, pílula no celular */}
           <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">{CITY.label} · últimos {days} dias</p>
+            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+              <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
+              {CITY.label} · {days} dias{atualizado && ` · ${atualizado}`}
+            </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
-              {shown ? animatedTotal : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
+              {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
             </p>
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
           <p className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
-            {shown ? animatedTotal : '—'} <span className="font-medium text-ink-muted">relatos · {days} dias</span>
+            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {days} dias</span>
           </p>
 
           <a href="#numeros" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
@@ -348,6 +466,7 @@ export default function Explorer() {
               className="absolute inset-0 bg-night/70 backdrop-blur-sm"
             />
             <div
+              ref={folhaFiltros}
               role="dialog"
               aria-modal="true"
               aria-label="Filtros do mapa"
@@ -398,23 +517,47 @@ export default function Explorer() {
       </section>
 
       {/* Números abaixo da dobra */}
-      <section id="numeros" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
-        <div className="mx-auto max-w-2xl text-center">
+      <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+        <div className="reveal mx-auto max-w-2xl text-center">
           <p className="eyebrow">Termômetro · {CITY.label}</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
         </div>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Stat delay={0} label="Relatos elegíveis" value={shown ? animatedTotal : '—'} note={`últimos ${days} dias`} />
-          <Stat delay={60} label="Bairros com relato" value={shown ? bairros : '—'} />
-          <Stat delay={120} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
-          <Stat delay={180} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
+          {/* contam a partir de zero quando a seção aparece na tela */}
+          <Stat idx={0} label="Relatos elegíveis" value={shown ? <Contagem valor={numerosVis ? total : 0} ms={1100} /> : '—'} note={`últimos ${days} dias`} />
+          <Stat idx={1} label="Bairros com relato" value={shown ? <Contagem valor={numerosVis ? bairros : 0} ms={1100} /> : '—'} />
+          <Stat idx={2} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
+          <Stat idx={3} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
+
+        {/* Linha do tempo e período do dia: quando as coisas acontecem. */}
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="card card-hover reveal p-7 md:col-span-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-lg font-semibold">Linha do tempo</h3>
+              <span className="rotulo">{days > 90 ? 'por semana' : 'por dia'} · data do fato</span>
+            </div>
+            {/* só no navegador, com os dados: a data de hoje não pode ficar congelada na pré-renderização */}
+            {shown ? (
+              <LinhaDoTempo key={`${loadedKey}|${numerosVis}`} features={shown.features} days={days} vis={numerosVis} />
+            ) : (
+              <div className="shimmer mt-6 h-36 rounded-lg" />
+            )}
+          </div>
+          <div className="card card-hover reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-lg font-semibold">Hora do dia</h3>
+              <span className="rotulo">período</span>
+            </div>
+            <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} />
+          </div>
+        </div>
 
         {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o
             que não foi registrado na polícia não está no banco da polícia. */}
         {sub?.percentual != null && (
-          <div className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
+          <div className="card reveal mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
             <div>
               <p className="eyebrow">Subnotificação</p>
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
@@ -432,15 +575,15 @@ export default function Explorer() {
           </div>
         )}
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div className="card card-hover p-7">
+          <div className="card card-hover reveal p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
-            <Bars max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} />
+            <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} />
           </div>
-          <div className="card card-hover p-7">
+          <div className="card card-hover reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
             <h3 className="text-lg font-semibold">Por categoria</h3>
-            <Bars max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} />
+            <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} />
           </div>
-          <div className="card card-hover p-7">
+          <div className="card card-hover reveal p-7" style={{ '--i': 2 } as React.CSSProperties}>
             <h3 className="text-lg font-semibold">Como ler este mapa</h3>
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>

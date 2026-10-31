@@ -157,6 +157,7 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
                 onClick={() => pick(iso)}
                 disabled={!within(iso)}
                 aria-pressed={iso === value}
+                aria-label={new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}
                 className={`mx-auto grid size-9 place-items-center rounded-full text-sm transition-colors disabled:opacity-25 ${iso === value ? 'bg-accent font-semibold text-night' : 'hover:bg-white/10'} ${iso === today && iso !== value ? 'ring-1 ring-accent/60' : ''}`}
               >
                 {Number(iso.slice(8, 10))}

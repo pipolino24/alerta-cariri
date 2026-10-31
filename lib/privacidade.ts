@@ -1,7 +1,3 @@
-import { z } from 'zod';
-
-z.config(z.locales.ptBR());
-
 // Direitos do titular (LGPD, art. 18). O rótulo é o que a pessoa lê no formulário.
 export const PEDIDOS = {
   acesso: {
@@ -32,12 +28,3 @@ export const PEDIDOS = {
 
 export type PedidoId = keyof typeof PEDIDOS;
 export const PEDIDO_IDS = Object.keys(PEDIDOS) as [PedidoId, ...PedidoId[]];
-
-export const pedidoInput = z.object({
-  kind: z.enum(PEDIDO_IDS),
-  email: z.email('Informe um e-mail válido para podermos responder.').max(160),
-  // Protocolo do relato, quando o pedido é sobre um relato específico.
-  protocol: z.string().trim().max(20).optional().default(''),
-  message: z.string().trim().max(2000).optional().default(''),
-  website: z.string().max(0).optional(), // isca anti-robô
-});

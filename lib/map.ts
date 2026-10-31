@@ -18,4 +18,7 @@ export const MAP_LOCALE: Record<string, string> = {
   'AttributionControl.ToggleAttribution': 'Créditos do mapa',
   'GeolocateControl.FindMyLocation': 'Usar minha localização',
   'GeolocateControl.LocationNotAvailable': 'Localização indisponível',
+  'Map.Title': 'Mapa',
+  'Popup.Close': 'Fechar',
+  'Marker.Title': 'Marcador no mapa',
 };

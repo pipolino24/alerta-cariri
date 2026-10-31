@@ -22,7 +22,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 // fmt: data pura do banco ("2026-10-29"), lida como dia local.
 const fmt = (s: string) => new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateString('pt-BR');
 // fmtDia: carimbo de tempo em ISO. Com fmt, relato enviado às 22h aparecia no dia seguinte.
-const fmtDia = (s: string) => new Date(s).toLocaleDateString('pt-BR');
+// O fuso fixo evita a data do servidor (UTC) divergir da do navegador na hidratação.
+const fmtDia = (s: string) => new Date(s).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
 
 export default function AccountPanel({ data }: { data: AccountData }) {
   const router = useRouter();

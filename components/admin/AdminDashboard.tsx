@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type CategoryId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
@@ -104,6 +104,7 @@ function Dispositivo({ dados: bruto, titulo }: { dados?: unknown; titulo: string
 }
 
 function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
+  const uid = useId();
   const [cat, setCat] = useState<CategoryId>(r.category);
   const [sub, setSub] = useState(r.subtype);
   const [nb, setNb] = useState(r.neighborhood);
@@ -128,25 +129,25 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
   return (
     <form onSubmit={salvar} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2">
       <div>
-        <label className="block text-xs font-medium">Categoria</label>
-        <select value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSub(''); }} className="field">
+        <label htmlFor={`${uid}-cat`} className="block text-xs font-medium">Categoria</label>
+        <select id={`${uid}-cat`} value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSub(''); }} className="field">
           {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
         </select>
       </div>
       <div>
-        <label className="block text-xs font-medium">Tipo</label>
-        <select value={sub} onChange={(e) => setSub(e.target.value)} required className="field">
+        <label htmlFor={`${uid}-sub`} className="block text-xs font-medium">Tipo</label>
+        <select id={`${uid}-sub`} value={sub} onChange={(e) => setSub(e.target.value)} required className="field">
           <option value="" disabled>Selecione</option>
           {CATEGORIES[cat].subtypes.map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
         </select>
       </div>
       <div>
-        <label className="block text-xs font-medium">Bairro</label>
-        <input value={nb} onChange={(e) => setNb(e.target.value)} required className="field" />
+        <label htmlFor={`${uid}-nb`} className="block text-xs font-medium">Bairro</label>
+        <input id={`${uid}-nb`} value={nb} onChange={(e) => setNb(e.target.value)} required className="field" />
       </div>
       <div className="sm:col-span-2">
-        <label className="block text-xs font-medium">Texto público (o original fica privado)</label>
-        <textarea value={resumo} onChange={(e) => setResumo(e.target.value)} rows={3} maxLength={2000} className="field" />
+        <label htmlFor={`${uid}-txt`} className="block text-xs font-medium">Texto público (o original fica privado)</label>
+        <textarea id={`${uid}-txt`} value={resumo} onChange={(e) => setResumo(e.target.value)} rows={3} maxLength={2000} className="field" />
         {/[⟦⟧]/.test(resumo) && (
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
             Marcas como ⟦1⟧ são trechos censurados: no mapa viram uma tarja preta. Apagar a marca aqui tira a tarja e o

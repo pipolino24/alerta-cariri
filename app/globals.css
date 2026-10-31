@@ -16,10 +16,15 @@
   --color-accent: #FF5A3D;
   --color-amber: #E4AF61;
   --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  /* números, coordenadas e rótulos de instrumento */
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: dark;
+  /* Uma curva para quase tudo: arranca rápido e assenta devagar, sem quique. */
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-io: cubic-bezier(.65, 0, .25, 1);
   /* estimativa inicial do cabeçalho + aviso; o Explorer ajusta com a altura real */
   --chrome: 9rem;
 }
@@ -33,6 +38,9 @@ body {
   @apply bg-night text-ink font-sans antialiased;
   /* evita o arrasto lateral elástico no celular */
   overscroll-behavior-x: none;
+  /* a decoração que vaza das seções (grade, anéis) nunca cria rolagem lateral;
+     clip, e não hidden, para o cabeçalho sticky continuar funcionando */
+  overflow-x: clip;
 }
 
 /* O iOS amplia a página ao focar um campo com letra menor que 16px, e a página
@@ -61,19 +69,38 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 1.5rem;
   }
-  .card-hover { transition: transform .3s cubic-bezier(.2, .7, .2, 1), border-color .3s ease, box-shadow .3s ease; }
+  .card-hover { position: relative; isolation: isolate; transition: transform .3s var(--ease-out), border-color .3s ease, box-shadow .3s ease; }
   .card-hover:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .7); }
+  /* Luz que segue o ponteiro (posição em --mx/--my, escrita por components/Movimento.tsx). */
+  .card-hover::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -20%), rgba(255, 90, 61, .11), transparent 45%);
+    opacity: 0; transition: opacity .4s ease;
+  }
+  .card-hover:hover::before { opacity: 1; }
   .btn-primary, .btn-secondary {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     border-radius: 9999px; padding: .8rem 1.5rem; font-size: .9rem; font-weight: 600; line-height: 1;
     transition: transform .2s ease, background-color .2s ease, box-shadow .2s ease;
   }
   .btn-primary:active, .btn-secondary:active { transform: scale(.98); }
-  .btn-primary { background: var(--color-accent); color: var(--color-night); box-shadow: 0 12px 32px -12px rgba(255, 90, 61, .7); }
+  .btn-primary { position: relative; overflow: hidden; background: var(--color-accent); color: var(--color-night); box-shadow: 0 12px 32px -12px rgba(255, 90, 61, .7); }
+  .btn-primary::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .38) 50%, transparent 65%);
+    transform: translateX(-120%); transition: transform .8s var(--ease-out);
+  }
+  .btn-primary:hover::after { transform: translateX(120%); }
   .btn-primary:hover { background: #FF6F55; box-shadow: 0 16px 40px -12px rgba(255, 90, 61, .85); }
   .btn-secondary { background: rgba(255, 255, 255, 0.08); color: var(--color-ink); }
   .btn-secondary:hover { background: rgba(255, 255, 255, 0.13); }
   .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--color-amber); }
+  /* Rótulo de instrumento: mono, pequeno, com um tracinho na frente. */
+  .rotulo {
+    display: inline-flex; align-items: center; gap: .6em;
+    font: 500 10.5px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--color-ink-muted);
+  }
+  .rotulo::before { content: ''; width: 14px; height: 1px; background: currentColor; opacity: .6; }
   .field {
     margin-top: .5rem; width: 100%; border-radius: 1rem; padding: .8rem 1rem; font-size: .9rem; color: var(--color-ink);
     background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
@@ -93,11 +120,73 @@ body {
   .pill-select option, .pill-select optgroup { background: var(--color-surface); color: var(--color-ink); }
 }
 
-/* Movimento: poucas animações, com propósito */
+/* ---------- Movimento ----------
+   Cara de instrumento: entra preciso, assenta, e o que é dado se mexe com o dado.
+   Tudo some com "reduzir movimento" (regra no fim desta seção). */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+.rise { animation: rise .7s var(--ease-out) both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-.page-enter { animation: fade .35s ease-out both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.page-enter { animation: page-in .5s var(--ease-out) both; }
+
+/* Entrada ao rolar, sem JavaScript: a animação segue a chegada do elemento na tela.
+   Sem suporte (Firefox hoje), o conteúdo só aparece pronto. --i atrasa os irmãos. */
+@keyframes reveal { from { opacity: 0; transform: translateY(32px); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  .reveal, .reveal-filhos > * {
+    animation: reveal linear both;
+    animation-timeline: view();
+    /* termina quando um terço do elemento entrou: parado no meio da tela, nunca fica pela metade */
+    animation-range: entry calc(var(--i, 0) * 5%) entry calc(35% + var(--i, 0) * 5%);
+  }
+  /* Barra de leitura no pé do cabeçalho: acompanha a rolagem da página. */
+  .progresso-leitura { transform-origin: left; animation: grow linear both; animation-timeline: scroll(root); }
+}
+
+/* Sem suporte a animação por rolagem, a barra de leitura fica escondida. */
+.progresso-leitura { transform: scaleX(0); }
+
+/* Grade de fundo que deriva devagar: a "mesa de controle" atrás das seções. */
+/* overflow-x: clip segura a grade dentro da seção (ela vaza 64px para animar a deriva) */
+.grade { position: relative; isolation: isolate; overflow-x: clip; }
+.grade::before {
+  content: ''; position: absolute; inset: -64px; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%);
+  animation: deriva 24s linear infinite;
+}
+@keyframes deriva { to { transform: translate3d(64px, 64px, 0); } }
+
+/* Ondas do logo emitindo sinal, uma depois da outra. */
+@keyframes sinal { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.onda-1 { animation: sinal 2.8s ease-in-out infinite; }
+.onda-2 { animation: sinal 2.8s ease-in-out .35s infinite; }
+
+/* Anéis de radar (chamada para relatar). */
+@keyframes anel { from { transform: translate(-50%, -50%) scale(.2); opacity: .55; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.anel { position: absolute; left: 50%; top: 50%; width: 900px; aspect-ratio: 1; border-radius: 9999px; border: 1px solid rgba(255, 90, 61, .5); opacity: 0; transform: translate(-50%, -50%); animation: anel 6s var(--ease-out) infinite; pointer-events: none; }
+
+/* Varredura que atravessa o mapa quando chega um recorte novo. */
+@keyframes varre { from { transform: translateY(-100%); opacity: 0; } 12% { opacity: 1; } to { transform: translateY(100vh); opacity: 0; } }
+.varredura {
+  position: absolute; inset-inline: 0; top: 0; height: 120px; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 90, 61, .07) 70%, rgba(255, 90, 61, .55) 99%, transparent);
+  animation: varre 1.4s var(--ease-io) both;
+}
+
+/* Traço que se desenha (ícones com pathLength="1"). */
+@keyframes traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@supports (animation-timeline: view()) {
+  .desenha path, .desenha circle { stroke-dasharray: 1; animation: traco linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+}
+
+/* Barras verticais da linha do tempo crescendo de baixo. */
+@keyframes sobe { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.coluna { transform-origin: bottom; animation: sobe .9s var(--ease-out) both; }
 @keyframes ping-soft { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3); opacity: 0; } }
 .radar-dot { position: relative; }
 .radar-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: var(--color-accent); animation: ping-soft 2.4s cubic-bezier(0, 0, .2, 1) infinite; }

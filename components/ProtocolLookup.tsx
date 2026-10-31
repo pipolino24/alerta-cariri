@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Decodifica from './Decodifica';
 
 type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
@@ -12,12 +13,19 @@ const STATUS = {
   removido: { title: 'Removido', text: 'A administração tirou este relato do ar. Ele continua registrado de forma privada.', tone: 'text-accent' },
 } as const;
 
+// Só consulta o que tem cara de protocolo. "?p=%20" ou "?p=." viravam /api/reports/,
+// que é a lista do mapa, e a página quebrava ao ler um status que não existe.
+const FORMATO = /^AC-[0-9A-F]{8}$/;
+
 async function lookup(p: string): Promise<State> {
-  const r = await fetch(`/api/reports/${encodeURIComponent(p.trim())}`).catch(() => null);
+  const protocolo = p.trim().toUpperCase();
+  if (!FORMATO.test(protocolo)) return { kind: 'missing' };
+  const r = await fetch(`/api/reports/${protocolo}`).catch(() => null);
   if (!r) return { kind: 'error' };
   if (r.status === 404) return { kind: 'missing' };
   if (!r.ok) return { kind: 'error' };
-  return { kind: 'ok', r: await r.json() };
+  const j = await r.json().catch(() => null);
+  return j && j.status in STATUS ? { kind: 'ok', r: j } : { kind: 'error' };
 }
 
 export default function ProtocolLookup() {
@@ -55,7 +63,7 @@ export default function ProtocolLookup() {
       </form>
       {st.kind === 'ok' && (
         <div className="card rise mt-6 p-7" role="status">
-          <p className="eyebrow">{st.r.protocol}</p>
+          <p className="rotulo"><Decodifica texto={st.r.protocol} /></p>
           <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
           <p className="mt-4 text-xs text-ink-muted">
@@ -64,7 +72,7 @@ export default function ProtocolLookup() {
           </p>
         </div>
       )}
-      {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Confira as letras e números.</p>}
+      {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}
       {st.kind === 'error' && <p role="alert" className="mt-6 text-sm text-accent">Não foi possível consultar agora. Tente de novo em instantes.</p>}
     </div>
   );

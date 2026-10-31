@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { ACTIVE_CITY } from '@/lib/cities';
-import { clientIp, limited } from '@/lib/rate-limit';
+import { clientKey, limited } from '@/lib/rate-limit';
 
 // Subnotificação: quantos relatos nunca viraram boletim de ocorrência.
 //
@@ -20,7 +20,7 @@ const JANELAS = [30, 90, 365] as const;
 const MINIMO = 30;
 
 export async function GET(req: Request) {
-  if (limited(`estat:${clientIp(req)}`, 60, 60 * 1000)) {
+  if (limited(`estat:${clientKey(req)}`, 60, 60 * 1000)) {
     return NextResponse.json({ error: 'Muitas consultas em pouco tempo.' }, { status: 429 });
   }
   const pedido = Number(new URL(req.url).searchParams.get('dias'));

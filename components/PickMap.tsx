@@ -52,6 +52,10 @@ export default function PickMap({
       attributionControl: false,
     });
     m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+    // O rótulo vai no canvas, que é quem recebe o foco e as setas do MapLibre. No contêiner
+    // havia uma parada de Tab a mais onde as setas não faziam nada.
+    m.getCanvas().setAttribute('role', 'application');
+    m.getCanvas().setAttribute('aria-label', 'Mapa para marcar o local aproximado. Use as setas para mover e Enter para marcar o ponto no centro.');
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     m.on('click', (e: MapMouseEvent) => cb.current({ lng: e.lngLat.lng, lat: e.lngLat.lat }));
     m.getCanvas().style.cursor = 'crosshair';
@@ -99,9 +103,6 @@ export default function PickMap({
   return (
     <div
       ref={el}
-      tabIndex={0}
-      role="application"
-      aria-label="Mapa para marcar o local aproximado. Use as setas para mover e Enter para marcar o ponto no centro."
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         const m = map.current;
@@ -110,7 +111,7 @@ export default function PickMap({
         const c = m.getCenter();
         cb.current({ lng: c.lng, lat: c.lat });
       }}
-      className="h-72 w-full rounded-b-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-80 baixo:h-[60dvh]"
+      className="h-72 w-full rounded-b-2xl has-[canvas:focus-visible]:outline has-[canvas:focus-visible]:outline-2 has-[canvas:focus-visible]:outline-offset-2 has-[canvas:focus-visible]:outline-accent md:h-80 baixo:h-[60dvh]"
     />
   );
 }

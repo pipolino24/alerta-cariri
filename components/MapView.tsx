@@ -33,7 +33,18 @@ export type ReportFC = {
 export type Mode = 'pontos' | 'calor';
 
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
-const POINT_LAYERS = ['clusters', 'cluster-count', 'pontos-glow', 'pontos'];
+const POINT_LAYERS = ['clusters-halo', 'clusters', 'cluster-count', 'pontos-glow', 'pulso', 'pontos'];
+// Opacidades finais das camadas que se materializam a cada recorte novo.
+const SURGE: [string, 'circle-opacity' | 'circle-stroke-opacity', number][] = [
+  ['pontos', 'circle-opacity', 1],
+  ['pontos', 'circle-stroke-opacity', 1],
+  ['pontos-glow', 'circle-opacity', 0.22],
+  ['clusters', 'circle-opacity', 1],
+  ['clusters', 'circle-stroke-opacity', 1],
+  ['clusters-halo', 'circle-opacity', 0.12],
+];
+const SEM_TRANSICAO = { duration: 0, delay: 0 };
+const diasAtras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); };
 const colorByCategory = [
   'match',
   ['get', 'category'],
@@ -57,6 +68,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
   const popup = useRef<Popup | null>(null);
   const latest = useRef({ data, mode });
   const apply = useRef<() => void>(() => {});
+  const hud = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -122,14 +134,28 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         },
       });
       m.addLayer({
+        id: 'clusters-halo',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': '#FF5A3D',
+          'circle-opacity': 0.12,
+          'circle-opacity-transition': SEM_TRANSICAO,
+          'circle-radius': ['step', ['get', 'point_count'], 21, 10, 26, 50, 33],
+        },
+      });
+      m.addLayer({
         id: 'clusters',
         type: 'circle',
         source: 'relatos',
         filter: ['has', 'point_count'],
         paint: {
           'circle-color': '#1A2229',
+          'circle-opacity-transition': SEM_TRANSICAO,
           'circle-stroke-color': '#FF5A3D',
           'circle-stroke-width': 1.5,
+          'circle-stroke-opacity-transition': SEM_TRANSICAO,
           'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 24],
         },
       });
@@ -150,7 +176,26 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           'circle-color': colorByCategory,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 9, 15, 16],
           'circle-opacity': 0.22,
+          'circle-opacity-transition': SEM_TRANSICAO,
           'circle-blur': 0.7,
+        },
+      });
+      // Anel de radar nos relatos dos últimos 7 dias: o raio e a opacidade mudam a cada
+      // quadro no laço "pulsar" abaixo. Casos sensíveis (sem período) não pulsam: a data
+      // deles é só o mês.
+      m.addLayer({
+        id: 'pulso',
+        type: 'circle',
+        source: 'relatos',
+        filter: ['boolean', false],
+        paint: {
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-radius': 6,
+          'circle-radius-transition': SEM_TRANSICAO,
+          'circle-stroke-color': colorByCategory,
+          'circle-stroke-width': 1.5,
+          'circle-stroke-opacity': 0,
+          'circle-stroke-opacity-transition': SEM_TRANSICAO,
         },
       });
       m.addLayer({
@@ -161,8 +206,10 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         paint: {
           'circle-color': colorByCategory,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7],
+          'circle-opacity-transition': SEM_TRANSICAO,
           'circle-stroke-color': '#0B0E12',
           'circle-stroke-width': 1.5,
+          'circle-stroke-opacity-transition': SEM_TRANSICAO,
         },
       });
       // Alvo de toque: o ponto desenhado tem 4px de raio, pequeno demais para o dedo.
@@ -248,21 +295,95 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
 
+      // Materializa: as camadas de ponto vão de 0 à opacidade final em 0,7 s.
+      let rafSurge = 0;
+      const surgir = () => {
+        cancelAnimationFrame(rafSurge);
+        if (reduceMotion) return;
+        const t0 = performance.now();
+        const passo = (t: number) => {
+          // o carimbo do quadro pode vir um pouco antes de t0: sem o max, a opacidade sai negativa
+          const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / 700)), 3);
+          for (const [l, prop, fim] of SURGE) m.setPaintProperty(l, prop, fim * e);
+          if (e < 1) rafSurge = requestAnimationFrame(passo);
+        };
+        rafSurge = requestAnimationFrame(passo);
+      };
+
+      let ultimoDado: ReportFC | null = null;
+      let recentes = 0;
       apply.current = () => {
         const fc = latest.current.data ?? EMPTY;
-        (m.getSource('relatos') as GeoJSONSource).setData(fc);
-        (m.getSource('relatos-calor') as GeoJSONSource).setData(fc);
+        if (fc !== ultimoDado) {
+          ultimoDado = fc;
+          (m.getSource('relatos') as GeoJSONSource).setData(fc);
+          (m.getSource('relatos-calor') as GeoJSONSource).setData(fc);
+          const desde = diasAtras(7);
+          recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
+          m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);
+          surgir();
+        }
         const heat = latest.current.mode === 'calor';
         m.setLayoutProperty('calor', 'visibility', heat ? 'visible' : 'none');
         for (const l of POINT_LAYERS) m.setLayoutProperty(l, 'visibility', heat ? 'none' : 'visible');
+        pulsar();
       };
+
+      // Pulso de radar: só roda com o mapa na tela, aba visível, modo pontos e algum
+      // relato recente. Fora disso o laço para e o mapa não redesenha à toa.
+      let rafPulso = 0;
+      let naTela = true;
+      const pulsar = () => {
+        cancelAnimationFrame(rafPulso);
+        if (reduceMotion || !naTela || document.hidden || latest.current.mode === 'calor' || recentes === 0) {
+          m.setPaintProperty('pulso', 'circle-stroke-opacity', 0);
+          return;
+        }
+        // 30 quadros por segundo bastam para um anel suave e gastam metade da bateria
+        let ultimo = 0;
+        const passo = (t: number) => {
+          if (t - ultimo >= 33) {
+            ultimo = t;
+            const fase = (t % 2200) / 2200;
+            m.setPaintProperty('pulso', 'circle-radius', 6 + fase * 20);
+            m.setPaintProperty('pulso', 'circle-stroke-opacity', 0.7 * (1 - fase));
+          }
+          rafPulso = requestAnimationFrame(passo);
+        };
+        rafPulso = requestAnimationFrame(passo);
+      };
+      const io = new IntersectionObserver(([e]) => { naTela = e.isIntersecting; pulsar(); });
+      io.observe(el.current!);
+      document.addEventListener('visibilitychange', pulsar);
+      m.once('remove', () => {
+        cancelAnimationFrame(rafSurge);
+        cancelAnimationFrame(rafPulso);
+        io.disconnect();
+        document.removeEventListener('visibilitychange', pulsar);
+      });
+
       apply.current();
 
       if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) });
     });
 
+    // Telemetria do canto: centro e zoom, escritos direto no DOM (sem re-renderizar o React).
+    let rafHud = 0;
+    const lerCentro = () => {
+      cancelAnimationFrame(rafHud);
+      rafHud = requestAnimationFrame(() => {
+        if (!hud.current) return;
+        const c = m.getCenter();
+        hud.current.textContent =
+          `${Math.abs(c.lat).toFixed(4)}°${c.lat < 0 ? 'S' : 'N'}  ${Math.abs(c.lng).toFixed(4)}°${c.lng < 0 ? 'O' : 'L'}  ·  Z ${m.getZoom().toFixed(1)}`;
+      });
+    };
+    m.on('move', lerCentro);
+    lerCentro();
+
     map.current = m;
     return () => {
+      cancelAnimationFrame(rafHud);
       apply.current = () => {};
       popup.current = null;
       map.current = null;
@@ -278,6 +399,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
+      <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted/80 amplo:block" />
     </div>
   );
 }

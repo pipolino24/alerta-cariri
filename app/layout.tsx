@@ -1,14 +1,17 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Montserrat } from 'next/font/google';
+import { JetBrains_Mono, Montserrat } from 'next/font/google';
 import Logo from '@/components/Logo';
 import HeaderNav from '@/components/HeaderNav';
 import AvisoFixo from '@/components/AvisoFixo';
+import Movimento from '@/components/Movimento';
 import { CITIES } from '@/lib/cities';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-montserrat' });
+// só rótulos pequenos: sem pré-carga, para não pesar em toda página (troca quando chegar)
+const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-jetbrains', preload: false });
 
 export const metadata: Metadata = {
   // sem isto o Next monta as URLs de compartilhamento a partir do host do pedido
@@ -23,7 +26,7 @@ const soon = Object.values(CITIES).filter((c) => !c.active).map((c) => c.label);
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={montserrat.variable}>
+    <html lang="pt-BR" className={`${montserrat.variable} ${mono.variable}`}>
       <body className="min-h-dvh flex flex-col">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 btn-primary">
           Ir para o conteúdo
@@ -37,7 +40,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <HeaderNav />
           </div>
           <AvisoFixo />
+          <div aria-hidden="true" className="progresso-leitura absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-accent/0 via-accent to-amber" />
         </header>
+        <Movimento />
 
         <main id="conteudo" className="flex-1">{children}</main>
 
