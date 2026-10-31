@@ -24,6 +24,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#0B0E12' };
 
 const active = Object.values(CITIES).filter((c) => c.active).map((c) => c.label);
+const VERSAO = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local';
 const soon = Object.values(CITIES).filter((c) => !c.active).map((c) => c.label);
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -88,7 +89,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
             </div>
             <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-white/5 pt-6 text-xs text-ink-muted">
-              <span>© 2026 Alerta Cariri · Em emergência, ligue 190.</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                © 2026 Alerta Cariri · Em emergência, ligue 190.
+                {/* versão no ar (commit publicado): ajuda a saber o que está rodando quando alguém reporta um problema */}
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted/70">
+                  <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-[#7BD389]" />
+                  no ar · {VERSAO}
+                </span>
+              </span>
               <nav aria-label="Documentos" className="flex flex-wrap items-center gap-x-5">
                 <Link href="/regras" className="inline-block py-2.5 transition-colors hover:text-ink">Regras do relato</Link>
                 <Link href="/termos" className="inline-block py-2.5 transition-colors hover:text-ink">Termos de uso</Link>

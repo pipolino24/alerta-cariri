@@ -36,7 +36,8 @@ export type Mode = 'pontos' | 'calor';
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
 const POINT_LAYERS = ['clusters-halo', 'clusters', 'cluster-count', 'pontos-glow', 'pulso', 'pontos'];
 // Opacidades finais das camadas que se materializam a cada recorte novo.
-const SURGE: [string, 'circle-opacity' | 'circle-stroke-opacity', number][] = [
+type Opacidade = 'circle-opacity' | 'circle-stroke-opacity' | 'heatmap-opacity';
+const SURGE: [string, Opacidade, number][] = [
   ['pontos', 'circle-opacity', 1],
   ['pontos', 'circle-stroke-opacity', 1],
   ['pontos-glow', 'circle-opacity', 0.22],
@@ -130,6 +131,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 1.4],
           'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 14, 15, 36],
           'heatmap-opacity': 0.85,
+          'heatmap-opacity-transition': SEM_TRANSICAO,
           'heatmap-color': [
             'interpolate', ['linear'], ['heatmap-density'],
             0, 'rgba(228,175,97,0)',
@@ -245,15 +247,18 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         const legal = legalOf(p.subtype ?? '');
         popup.current?.remove();
         const id = p.id ?? '';
+        // Ficha do relato: barra e rótulo na cor da categoria, dados em quadro.
         const detail =
-          `<p class="popup-kicker" style="color:${cat?.color ?? '#C9D1D9'}">${esc(cat?.label)}</p>` +
+          `<div class="popup-ficha" style="--cat:${cat?.color ?? '#C9D1D9'}">` +
+          `<p class="popup-kicker">${esc(cat?.label)}</p>` +
           `<p class="popup-title">${esc(p.subtype)}</p>` +
           (legal ? `<p class="popup-legal">${esc(legal)}</p>` : '') +
-          `<p class="popup-meta">${esc(p.neighborhood)} · ${esc(when(p))}</p>` +
+          `<dl class="popup-dados"><dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(when(p))}</dd></dl>` +
           // esc() primeiro: a tarja é o único HTML que entra no texto, e o texto
           // já chega do servidor com █████ no lugar do trecho censurado.
-          (p.public_summary ? `<p>${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
-          `<p class="popup-note">Relato comunitário, não confirmado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>`;
+          (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
+          `<p class="popup-note">Relato comunitário, não confirmado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>` +
+          `</div>`;
         const pop = new Popup({ maxWidth: '300px', offset: 10 })
           .setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates)
           .setHTML(detail)
@@ -302,20 +307,22 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
 
-      // Materializa: as camadas de ponto vão de 0 à opacidade final em 0,7 s.
+      // Materializa: as camadas vão de 0 à opacidade final (pontos em 0,7 s; calor ao trocar de modo).
       let rafSurge = 0;
-      const surgir = () => {
+      const animar = (itens: [string, Opacidade, number][], ms = 700) => {
         cancelAnimationFrame(rafSurge);
-        if (reduceMotion) return;
+        if (reduceMotion) { for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim); return; }
         const t0 = performance.now();
         const passo = (t: number) => {
           // o carimbo do quadro pode vir um pouco antes de t0: sem o max, a opacidade sai negativa
-          const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / 700)), 3);
-          for (const [l, prop, fim] of SURGE) m.setPaintProperty(l, prop, fim * e);
+          const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / ms)), 3);
+          for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim * e);
           if (e < 1) rafSurge = requestAnimationFrame(passo);
         };
         rafSurge = requestAnimationFrame(passo);
       };
+      const surgir = () => animar(SURGE);
+      let ultimoModo: Mode | null = null;
 
       let ultimoDado: ReportFC | null = null;
       let recentes = 0;
@@ -333,6 +340,12 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
         const heat = latest.current.mode === 'calor';
         m.setLayoutProperty('calor', 'visibility', heat ? 'visible' : 'none');
         for (const l of POINT_LAYERS) m.setLayoutProperty(l, 'visibility', heat ? 'none' : 'visible');
+        // troca de modo: a camada que aparece surge em vez de pular na tela
+        if (ultimoModo !== null && ultimoModo !== latest.current.mode) {
+          if (heat) animar([['calor', 'heatmap-opacity', 0.85]], 600);
+          else surgir();
+        }
+        ultimoModo = latest.current.mode;
         pulsar();
       };
 
