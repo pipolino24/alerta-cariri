@@ -68,7 +68,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><span className="font-bold text-ink">192</span> SAMU</li>
                     <li><span className="font-bold text-ink">181</span> Disque Denúncia</li>
                     <li><span className="font-bold text-ink">180</span> Central da Mulher</li>
+                    <li><span className="font-bold text-ink">100</span> Direitos Humanos</li>
                   </ul>
+                  <Link href="/ajuda" className="mt-3 inline-block py-1.5 font-semibold text-amber hover:underline">Toda a rede de apoio</Link>
                 </div>
                 <div>
                   <h2 className="eyebrow">Navegar</h2>
@@ -79,6 +81,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/relatar" className="inline-block py-1.5 transition-colors hover:text-ink">Relatar</Link></li>
                     <li><Link href="/regras" className="inline-block py-1.5 transition-colors hover:text-ink">Regras do relato</Link></li>
                     <li><Link href="/protocolo" className="inline-block py-1.5 transition-colors hover:text-ink">Consultar protocolo</Link></li>
+                    <li><Link href="/ajuda" className="inline-block py-1.5 transition-colors hover:text-ink">Onde buscar ajuda</Link></li>
+                    <li><Link href="/dados" className="inline-block py-1.5 transition-colors hover:text-ink">Dados abertos</Link></li>
                   </ul>
                 </div>
                 <div className="col-span-2 md:col-span-1">

@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import Decodifica from './Decodifica';
 
-type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null };
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; boletim_registrado: boolean };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
 
 const STATUS = {
@@ -70,10 +71,50 @@ export default function ProtocolLookup() {
             Enviado em {new Date(st.r.created_at).toLocaleDateString('pt-BR')}
             {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR')}` : ''}
           </p>
+          {/* key: trocar de protocolo começa a caixa do zero */}
+          <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} registrado={st.r.boletim_registrado} />
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}
       {st.kind === 'error' && <p role="alert" className="mt-6 text-sm text-accent">Não foi possível consultar agora. Tente de novo em instantes.</p>}
+    </div>
+  );
+}
+
+// Quem relatou sem boletim pode voltar e dizer que registrou depois. É o que faz a
+// taxa de subnotificação acompanhar o que acontece depois do relato, e não só o dia do envio.
+function BoletimDepois({ protocolo, registrado }: { protocolo: string; registrado: boolean }) {
+  const [st, setSt] = useState<'' | 'enviando' | 'ok' | 'erro'>(registrado ? 'ok' : '');
+  async function marcar() {
+    setSt('enviando');
+    const r = await fetch(`/api/reports/${protocolo}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ police_report: 'sim' }),
+    }).catch(() => null);
+    setSt(r?.ok ? 'ok' : 'erro');
+  }
+  if (st === 'ok') {
+    return (
+      <p className="mt-6 flex items-center gap-2 border-t border-white/10 pt-5 text-sm text-ink-muted">
+        <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0 text-[#7BD389]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        Boletim de ocorrência registrado. O relato conta como registrado na taxa de subnotificação.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-6 border-t border-white/10 pt-5">
+      <p className="text-sm font-semibold">Registrou o boletim de ocorrência depois?</p>
+      <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+        Avise aqui. Nada muda no mapa: só a taxa de quantos relatos viram boletim, que aparece somada a todos os outros.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={marcar} disabled={st === 'enviando'} className="btn-secondary text-xs">
+          {st === 'enviando' ? 'Salvando…' : 'Sim, registrei'}
+        </button>
+        <Link href="/ajuda#bo" className="text-xs font-semibold text-amber hover:underline">Ainda não. Como registrar?</Link>
+      </div>
+      {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
     </div>
   );
 }

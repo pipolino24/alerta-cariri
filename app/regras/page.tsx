@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'O que entra no mapa do Alerta Cariri, o que não entra, e por quê. Em português claro, antes de você escrever.',
 };
 
-const EM_VIGOR = '30 de outubro de 2026';
+const EM_VIGOR = '31 de outubro de 2026';
 
 // Contraste do que entra e do que não entra: é a dúvida de quem está com o
 // formulário aberto, e responder antes evita o relato recusado.
@@ -137,6 +137,11 @@ const SECOES: Secao[] = [
           </p>
         </div>
         <p>
+          Descreva o que a pessoa <strong>fez</strong>, não como ela é. Cor da pele não ajuda ninguém a entender o fato e
+          acaba recaindo sobre quem não tem nada a ver: relato com esse tipo de descrição passa por revisão humana antes
+          de ir ao mapa. Roupa e veículo podem, porque descrevem o fato.
+        </p>
+        <p>
           Lugar você marca pelo CEP e ajusta no mapa. O ponto publicado é sempre aproximado, nunca o endereço exato.
         </p>
       </>
@@ -200,6 +205,11 @@ const SECOES: Secao[] = [
         <p>
           <strong>Não registrar não é problema nenhum aqui.</strong> Muita gente não registra por falta de tempo, por
           medo, por achar que não vai dar em nada. Responder &quot;não&quot; ajuda tanto quanto responder &quot;sim&quot;.
+        </p>
+        <p>
+          Se registrar depois, avise pela <Link href="/protocolo">consulta do protocolo</Link>: a conta passa a mostrar
+          também quem foi à polícia depois de relatar aqui. Para saber onde registrar, veja{' '}
+          <Link href="/ajuda#bo">onde buscar ajuda</Link>.
         </p>
       </>
     ),

@@ -17,7 +17,7 @@ export type Report = {
   relation?: string | null; lat?: number | null; lng?: number | null; sensitive_lock?: boolean; city?: string | null;
   police_report?: string | null;
   redactions?: unknown;
-  device_hash?: string | null; mesmo_aparelho?: number;
+  device_hash?: string | null; mesmo_aparelho?: number; parecidos?: string[] | null;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
@@ -356,6 +356,17 @@ function Cartao({
       {alertasDe(r.device).length > 0 && (
         <p className="mt-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
           Alerta de fraude: {alertasDe(r.device).join('; ')}
+        </p>
+      )}
+      {(r.parecidos?.length ?? 0) > 0 && (
+        <p className="mt-2 text-xs text-amber">
+          Possível duplicado (mesmo tipo, até ~300 m, até 1 dia de diferença):{' '}
+          {r.parecidos!.map((p, i) => (
+            <span key={p}>
+              {i > 0 && ', '}
+              <button type="button" onClick={() => aoBuscar?.(p)} className="font-mono underline hover:no-underline">{p}</button>
+            </span>
+          ))}
         </p>
       )}
       {(r.mesmo_aparelho ?? 0) > 1 && r.device_hash && (

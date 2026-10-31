@@ -2,6 +2,7 @@
 // 'block' = não aceita e pede para reescrever; 'hold' = publica só depois de um admin olhar.
 // ponytail: regras por regex e dicionário; trocar por classificador quando houver volume e dados rotulados.
 import { BAIRROS } from './bairros.ts';
+import { descreveAparencia } from './aparencia.ts';
 
 export type Severity = 'block' | 'hold';
 export type Issue = { kind: string; label: string; match: string; severity: Severity };
@@ -311,6 +312,8 @@ export function filterText(input: string): FilterResult {
   if (letters.length > 40 && letters.replace(/[^A-ZÀ-Ú]/g, '').length / letters.length > 0.6) push('caps', 'texto todo em maiúsculas', text.slice(0, 30), 'hold');
   if (/(.)\1{5,}/.test(text)) push('repeticao', 'caracteres repetidos', text.match(/(.)\1{5,}/)?.[0] ?? '', 'hold');
   if (/\b(menor|crian[cç]a|adolescente)\b.*\b(nome|chama|mora)\b/i.test(text)) push('menor', 'menção a menor com identificação', '', 'hold');
+  const aparencia = descreveAparencia(text);
+  if (aparencia) push('aparencia', 'descrição da cor da pele de alguém', aparencia, 'hold');
 
   const severity: FilterResult['severity'] = issues.some((i) => i.severity === 'block') ? 'block' : issues.some((i) => i.severity === 'hold') ? 'hold' : 'ok';
 

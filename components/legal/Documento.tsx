@@ -6,12 +6,13 @@ export type Secao = { id: string; titulo: string; corpo: ReactNode };
 // Casca dos documentos legais: cabeçalho, índice que acompanha a rolagem e as seções.
 // O índice sai da mesma lista que gera o texto, então nunca aponta para seção que não existe.
 export default function Documento({
-  sobretitulo, titulo, resumo, atualizadoEm, secoes, rodape,
+  sobretitulo, titulo, resumo, atualizadoEm, rotuloData = 'Em vigor desde', secoes, rodape,
 }: {
   sobretitulo: string;
   titulo: string;
   resumo: ReactNode;
   atualizadoEm: string;
+  rotuloData?: string;
   secoes: Secao[];
   rodape?: ReactNode;
 }) {
@@ -24,7 +25,7 @@ export default function Documento({
           <p className="eyebrow">{sobretitulo}</p>
           <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">{titulo}</h1>
           <div className="mt-5 text-base leading-relaxed text-ink-muted">{resumo}</div>
-          <p className="mt-6 text-xs text-ink-muted">Em vigor desde {atualizadoEm}.</p>
+          <p className="mt-6 text-xs text-ink-muted">{rotuloData} {atualizadoEm}.</p>
         </header>
 
         <div className="mt-14 gap-12 md:grid md:grid-cols-[220px_1fr]">

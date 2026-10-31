@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
-import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
+import Link from 'next/link';
+import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import { BAIRROS } from '@/lib/bairros';
+import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Foco, Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import Contagem from './Contagem';
@@ -181,6 +183,78 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
   );
 }
 
+const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const TURNO: Record<PeriodId, [string, string]> = {
+  madrugada: ['Madrugada', '0–6h'], manha: ['Manhã', '6–12h'], tarde: ['Tarde', '12–18h'], noite: ['Noite', '18–24h'],
+};
+
+// Dia da semana × período do dia. Os sensíveis ficam de fora como na linha do tempo:
+// não têm dia nem período publicados.
+function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis: boolean }) {
+  const { grade, max, total, pico } = useMemo(() => {
+    const grade = PERIOD_IDS.map(() => new Array<number>(7).fill(0));
+    let total = 0;
+    for (const f of features) {
+      const p = PERIOD_IDS.indexOf(f.properties.period as PeriodId);
+      if (p < 0 || !f.properties.occurred_on) continue;
+      grade[p][new Date(f.properties.occurred_on + 'T00:00:00').getDay()]++;
+      total++;
+    }
+    let max = 0;
+    let pico = [0, 0];
+    grade.forEach((l, p) => l.forEach((n, d) => { if (n > max) { max = n; pico = [p, d]; } }));
+    return { grade, max, total, pico };
+  }, [features]);
+  if (total < MIN_AGGREGATE) {
+    return <p className="mt-6 text-sm text-ink-muted">Aparece a partir de {MIN_AGGREGATE} relatos com dia e período no recorte.</p>;
+  }
+  return (
+    <>
+      <table className="mt-5 w-full table-fixed border-separate border-spacing-1">
+        <caption className="sr-only">Relatos por dia da semana e período do dia</caption>
+        <thead>
+          <tr>
+            <td className="w-[76px] sm:w-24" />
+            {SEMANA.map((d) => <th key={d} scope="col" className="pb-1 font-mono text-[10.5px] font-medium uppercase tracking-wider text-ink-muted">{d}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {PERIOD_IDS.map((p, i) => (
+            <tr key={p}>
+              <th scope="row" className="pr-1 text-left text-xs font-medium leading-tight">
+                {TURNO[p][0]}
+                <span className="block font-mono text-[10px] font-normal text-ink-muted">{TURNO[p][1]}</span>
+              </th>
+              {grade[i].map((n, d) => {
+                const forca = n / max;
+                return (
+                  <td key={d} className="p-0">
+                    <div
+                      title={`${SEMANA_LONGA[d]}, ${TURNO[p][0].toLowerCase()}: ${n} relato${n === 1 ? '' : 's'}`}
+                      className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${vis ? 'celula' : 'opacity-0'} ${i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
+                      style={{
+                        background: n ? `rgba(255,90,61,${0.14 + 0.76 * forca})` : 'rgba(255,255,255,.035)',
+                        color: forca > 0.85 ? '#0B0E12' : undefined, // texto escuro só no laranja quase cheio
+                        animationDelay: `${(i * 7 + d) * 16}ms`,
+                      }}
+                    >
+                      {n || <span className="sr-only">0</span>}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
+        mais relatos · <span className="text-accent">{SEMANA_LONGA[pico[1]]} · {TURNO[PERIOD_IDS[pico[0]]][0].toLowerCase()}</span> · {max}
+      </p>
+    </>
+  );
+}
+
 // Mede o cabeçalho (que inclui o aviso permanente) e guarda a altura em --chrome,
 // para o mapa ocupar o resto da tela mesmo quando o aviso quebra em mais linhas.
 function useChromeHeight() {
@@ -334,6 +408,11 @@ export default function Explorer() {
   }, []);
   // Últimos relatos com data exata (os sensíveis só têm o mês e ficam fora da lista).
   const ultimos = useMemo(() => (shown?.features ?? []).filter((f) => f.properties.period).slice(0, 6), [shown]);
+  function baixarCsv() {
+    if (!shown?.features.length) return;
+    const partes = ['alerta-cariri', normaliza(bairro || CITY.label).replace(/[^a-z0-9]+/g, '-'), `${days}-dias`, iso(new Date())];
+    baixar(`${partes.join('_')}.csv`, paraCsv(shown.features), 'text/csv;charset=utf-8');
+  }
   function verNoMapa(f: ReportFC['features'][number]) {
     const [lng, lat] = f.geometry.coordinates;
     setMode('pontos');
@@ -632,12 +711,23 @@ export default function Explorer() {
           <p className="eyebrow">Termômetro · {bairro || CITY.label}</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
-          <button type="button" onClick={() => window.print()} className="btn-secondary mt-6 text-xs print:hidden">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
-            </svg>
-            Relatório para imprimir ou salvar em PDF
-          </button>
+          <div className="mt-6 flex flex-wrap justify-center gap-2 print:hidden">
+            <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
+              </svg>
+              Relatório para imprimir ou salvar em PDF
+            </button>
+            <button type="button" onClick={baixarCsv} disabled={!total} className="btn-secondary text-xs disabled:opacity-40">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+              Baixar contagens (CSV)
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-ink-muted print:hidden">
+            <Link href="/dados" className="text-amber hover:underline">Dados abertos</Link>: o que vai no arquivo e como citar.
+          </p>
         </div>
 
         {/* Só no papel: o que é o recorte, quando foi gerado e como reabrir no site. */}
@@ -690,6 +780,19 @@ export default function Explorer() {
             </div>
             <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} />
           </div>
+        </div>
+
+        {/* Dia da semana × período: o "quando" que a linha do tempo, sozinha, esconde. */}
+        <div className="card card-hover reveal mt-4 p-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg font-semibold">Quando acontece</h3>
+            <span className="rotulo">dia da semana × período</span>
+          </div>
+          {shown ? (
+            <QuandoAcontece key={`q|${loadedKey}|${numerosVis}`} features={shown.features} vis={numerosVis} />
+          ) : (
+            <div className="shimmer mt-6 h-48 rounded-lg" />
+          )}
         </div>
 
         {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o

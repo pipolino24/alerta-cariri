@@ -12,6 +12,8 @@ import { coletarDoNavegadorCompleto } from '@/lib/device';
 import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
+import ProximoPasso from './ProximoPasso';
+import { descreveAparencia } from '@/lib/aparencia';
 
 const PickMap = dynamic(() => import('./PickMap'), {
   ssr: false,
@@ -21,7 +23,10 @@ const PickMap = dynamic(() => import('./PickMap'), {
 const STEPS = ['Onde', 'O que aconteceu', 'Quando', 'Você'] as const;
 type Point = { lng: number; lat: number };
 type Errors = Record<string, string>;
-type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; protocol: string; published: boolean };
+type Status =
+  | { kind: 'idle' }
+  | { kind: 'sending' }
+  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string };
 type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
 type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
 type View = { center: [number, number]; zoom: number } | null;
@@ -92,6 +97,7 @@ export default function ReportForm() {
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
   const [copied, setCopied] = useState(false);
+  const [aparencia, setAparencia] = useState<string | null>(null);
 
 
   const bairroCenter = BAIRROS.find((b) => b.name === bairro)?.center;
@@ -230,7 +236,10 @@ export default function ReportForm() {
     const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.protocol) {
-      setSt({ kind: 'done', protocol: j.protocol, published: j.status === 'publicado' });
+      setSt({
+        kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
+        category: String(body.category), subtype: String(body.subtype), boletim: String(body.police_report),
+      });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
       return;
     }
@@ -279,6 +288,7 @@ export default function ReportForm() {
           <Link href={`/protocolo?p=${st.protocol}`} className="btn-secondary">Acompanhar</Link>
           <Link href="/" className="btn-primary">Voltar ao mapa</Link>
         </div>
+        <ProximoPasso category={st.category} subtype={st.subtype} boletim={st.boletim} />
       </div>
     );
   }
@@ -418,8 +428,18 @@ export default function ReportForm() {
           </Field>
         </div>
         <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.">
-          <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." {...a11y('description', 'description-dica')} />
+          <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." onChange={(e) => setAparencia(descreveAparencia(e.target.value))} {...a11y('description', 'description-dica')} />
         </Field>
+        {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}
+        <p aria-live="polite" className={aparencia ? 'rise -mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
+          {aparencia && (
+            <>
+              <span className="font-semibold text-amber">“{aparencia}”</span>: descreva o que a pessoa fez, não a cor da
+              pele. Isso não ajuda a entender o fato e pode recair sobre quem não tem nada a ver. Com essa descrição, o
+              relato passa por revisão antes de ir ao mapa.
+            </>
+          )}
+        </p>
 
         {/* A regra tem que estar aqui, onde a pessoa escreve. Numa página que
             ninguém abre antes de relatar ela não evita um relato recusado. */}

@@ -104,6 +104,13 @@ block('segue no insta zezinho_crato que ele postou o video do roubo.', 'perfil')
 hold('Josenildo Ferreira me agrediu na frente de casa ontem a noite.');
 hold('o josenildo ferreira bateu na minha porta ontem de madrugada.');
 
+// Cor da pele de quem cometeu: revisão humana. Roupa e veículo descrevem o fato.
+hold('Um homem moreno levou minha bolsa na praça ontem de tarde.');
+hold('Dois rapazes negros passaram correndo depois do assalto na esquina.');
+hold('O suspeito era de pele escura e fugiu pela rua de trás.');
+ok('Um homem de camisa preta levou minha bolsa na praça ontem de tarde.');
+ok('Dois rapazes numa moto branca levaram o celular do meu filho.');
+
 // Instituição, marca e data não são nome de gente
 ok('A Guarda Municipal passou depois e anotou o que aconteceu na rua.');
 ok('Chamei a Polícia Militar e eles demoraram mais de uma hora para chegar.');

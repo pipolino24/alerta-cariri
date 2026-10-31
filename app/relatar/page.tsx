@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import ReportForm from '@/components/ReportForm';
+import SaidaRapida from '@/components/SaidaRapida';
 import { CITY } from '@/lib/cities';
 
 export const metadata: Metadata = { title: 'Relatar' };
@@ -20,6 +21,7 @@ export default function Page() {
         </p>
         <ReportForm />
       </div>
+      <SaidaRapida />
     </div>
   );
 }

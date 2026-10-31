@@ -25,6 +25,13 @@ export async function GET(req: Request) {
            r.occurred_on::text, r.period, r.created_at, r.ip, r.device, r.user_id, r.removed_reason, r.edited_at,
            r.relation, r.lat, r.lng, r.sensitive_lock, r.removed_at, r.city, r.police_report, r.redactions, r.device_hash,
            (select count(*)::int from reports x where r.device_hash is not null and x.device_hash = r.device_hash) as mesmo_aparelho,
+           -- possível duplicado: mesmo tipo, a uns 300 m e com um dia de diferença no máximo
+           (select json_agg(d.protocol) from (
+              select x.protocol from reports x
+              where x.id <> r.id and x.status <> 'removido' and x.subtype = r.subtype
+                and abs(x.occurred_on - r.occurred_on) <= 1
+                and abs(x.lat - r.lat) < 0.003 and abs(x.lng - r.lng) < 0.003
+              order by x.created_at limit 3) d) as parecidos,
            (select json_agg(json_build_object('action', m.action, 'reason', m.reason, 'created_at', m.created_at, 'admin_id', m.admin_id) order by m.created_at desc)
             from (select * from moderation_log where report_id = r.id order by created_at desc limit 10) m) as historico,
            p.email as author_email, p.name as author_name,

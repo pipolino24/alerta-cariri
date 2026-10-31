@@ -19,6 +19,7 @@ const LINKS = [
   { href: '/#numeros', label: 'Números' },
   { href: '/#como-funciona', label: 'Como funciona' },
   { href: '/protocolo', label: 'Protocolo', match: '/protocolo' },
+  { href: '/ajuda', label: 'Ajuda', match: '/ajuda' },
 ];
 
 export default function HeaderNav() {
@@ -55,7 +56,7 @@ export default function HeaderNav() {
 
   return (
     <div ref={caixa} className="contents">
-      <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium md:flex">
+      <nav aria-label="Principal" className="hidden items-center gap-8 text-sm font-medium lg:flex">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={`nav-link py-2.5 ${cls(l.match)}`} aria-current={l.match && path === l.match ? 'page' : undefined}>
             {l.label}
@@ -79,7 +80,7 @@ export default function HeaderNav() {
           aria-expanded={open}
           aria-controls="menu-mobile"
           aria-label={open ? 'Fechar menu' : 'Abrir menu'}
-          className="grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:bg-white/8 hover:text-ink md:hidden"
+          className="grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:bg-white/8 hover:text-ink lg:hidden"
         >
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -87,7 +88,7 @@ export default function HeaderNav() {
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[4.5rem] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] md:hidden">
+        <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[4.5rem] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
           {LINKS.map((l, i) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} style={{ animationDelay: `${60 + i * 45}ms` }} className={`rise block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}
