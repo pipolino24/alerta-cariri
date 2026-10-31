@@ -5,7 +5,7 @@ import Decodifica from './Decodifica';
 import CarregandoMapa from './CarregandoMapa';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
+import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehSensivel, legalOf, type CategoryId } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
@@ -13,6 +13,7 @@ import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
+import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
 
 const PickMap = dynamic(() => import('./PickMap'), {
@@ -93,6 +94,10 @@ export default function ReportForm() {
   const sessionUser = useSessionUser();
   const [cat, setCat] = useState<CategoryId>('patrimonio');
   const [subtype, setSubtype] = useState('');
+  // Com sessão aberta, o relato pode ficar fora da conta. Nos casos sensíveis já vem
+  // desmarcado: num celular dividido, a conta aberta pode ser a de outra pessoa.
+  const [vincularEscolha, setVincular] = useState<boolean | null>(null);
+  const vincular = vincularEscolha ?? !ehSensivel(cat, subtype);
   const [st, setSt] = useState<Status>({ kind: 'idle' });
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
@@ -225,6 +230,7 @@ export default function ReportForm() {
       description: fd.get('description'),
       relation: fd.get('relation'),
       police_report: fd.get('police_report'),
+      ...(sessionUser ? { vincular } : {}),
       website: fd.get('website') ?? '',
       device: await coletarDoNavegadorCompleto({
         tempoNoFormulario: abertoEm.current ? Date.now() - abertoEm.current : undefined,
@@ -279,13 +285,15 @@ export default function ReportForm() {
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
-            : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
+            : ehSensivel(st.category, st.subtype)
+              ? 'Casos como este sempre passam por revisão humana antes de ir ao mapa, para proteger quem sofreu. Guarde o protocolo para acompanhar.'
+              : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
           <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
             {copied ? 'Copiado' : 'Copiar protocolo'}
           </button>
-          <Link href={`/protocolo?p=${st.protocol}`} className="btn-secondary">Acompanhar</Link>
+          <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="btn-secondary">Acompanhar</Link>
           <Link href="/" className="btn-primary">Voltar ao mapa</Link>
         </div>
         <ProximoPasso category={st.category} subtype={st.subtype} boletim={st.boletim} />
@@ -333,7 +341,7 @@ export default function ReportForm() {
               required
               maxLength={9}
               inputMode="numeric"
-              autoComplete="postal-code"
+              autoComplete="off"
               value={cep}
               onChange={(e) => {
                 const v = maskCep(e.target.value);
@@ -477,9 +485,20 @@ export default function ReportForm() {
         <h2 className="text-2xl font-bold tracking-[-0.02em]">Sobre você</h2>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-ink-muted">
           {sessionUser
-            ? <>Relatando com a conta <span className="text-ink">{sessionUser.email}</span>. O relato fica no seu histórico; o mapa nunca mostra quem relatou.</>
+            ? vincular
+              ? <>Relatando com a conta <span className="text-ink">{sessionUser.email}</span>. O relato fica no seu histórico; o mapa nunca mostra quem relatou.</>
+              : <>Este relato <span className="text-ink">não vai ficar na conta {sessionUser.email}</span>. Guarde o protocolo: é o único jeito de acompanhar.</>
             : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" className="text-amber hover:underline">entre</Link> ou <Link href="/cadastro" className="text-amber hover:underline">crie uma conta</Link> (opcional).</>}
         </p>
+        {sessionUser && (
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={vincular} onChange={(e) => setVincular(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent" />
+            <span>
+              Guardar este relato no histórico da minha conta
+              <span className="mt-0.5 block text-xs text-ink-muted">Se outra pessoa usa este celular ou esta conta, deixe desmarcado.</span>
+            </span>
+          </label>
+        )}
         <fieldset>
           <legend className="text-sm font-medium">Sua relação com o fato</legend>
           <div className="mt-2 flex flex-wrap gap-2">

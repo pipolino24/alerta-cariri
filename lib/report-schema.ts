@@ -32,6 +32,8 @@ export const reportInput = z
     relation: z.enum(RELATION_IDS),
     police_report: z.enum(BOLETIM_IDS, { error: 'Diga se houve boletim de ocorrência.' }),
     website: z.string().max(0).optional(), // honeypot anti-bot
+    // com sessão aberta: false guarda o relato sem ligar à conta (celular dividido)
+    vincular: z.boolean().optional(),
     device: clientSignals,
   })
   .refine((d) => CATEGORIES[d.category].subtypes.some((s) => s.label === d.subtype), {

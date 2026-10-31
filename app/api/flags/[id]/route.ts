@@ -4,10 +4,11 @@ import { sql } from '@/lib/db';
 import { FLAG_REASON_IDS } from '@/lib/flags';
 import { aparelhoHash, montarDispositivo } from '@/lib/device';
 import { clientSignals } from '@/lib/device-schema';
-import { chaveIp, clientIp, ipHash, limited } from '@/lib/rate-limit';
+import { chaveIp, clientIp, ipHash, limited, redeIp } from '@/lib/rate-limit';
 import { ehUuid } from '@/lib/uuid';
 
-const AUTO_HIDE_AFTER = 3; // denúncias abertas que tiram o relato do ar até um admin olhar
+const AUTO_HIDE_AFTER = 3; // redes distintas que tiram o relato do ar até um admin olhar
+const TETO_POR_HORA = 5; // relatos tirados do ar sozinhos, no site todo, por hora
 
 const input = z.object({
   reason: z.enum(FLAG_REASON_IDS),
@@ -44,13 +45,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     insert into report_flags ${sql({ report_id: id, reason: parsed.data.reason, details: parsed.data.details || null, ip, ip_hash: hash, device: sql.json(aparelhoDenuncia), device_hash: await aparelhoHash(aparelhoDenuncia) })}
     on conflict do nothing`;
 
-  // Conta denunciantes distintos, não linhas.
-  const [{ n }] = await sql`select count(distinct ip_hash)::int as n from report_flags where report_id = ${id} and resolved_at is null`;
+  // Quantas PESSOAS diferentes: conta redes (IPv4 /24, IPv6 /48), não endereços, e só
+  // conexões do Brasil. Sem isso, trocar de IP pelo celular ou por VPN bastava para
+  // derrubar qualquer relato, inclusive o de uma vítima. Toda denúncia vai para a fila;
+  // isto só decide se o relato sai do ar antes de alguém da moderação olhar.
+  const abertas = await sql`select ip, device->>'paisIp' as pais from report_flags where report_id = ${id} and resolved_at is null`;
+  const redes = new Set(abertas.filter((f) => f.ip && (!f.pais || f.pais === 'BR')).map((f) => redeIp(f.ip)));
   let held = false;
-  if (n >= AUTO_HIDE_AFTER) {
-    await sql`update reports set status = 'retido' where id = ${id} and status = 'publicado'`;
-    await sql`insert into moderation_log ${sql({ report_id: id, action: 'auto_retido', reason: `${n} denunciantes distintos` })}`;
-    held = true;
+  if (redes.size >= AUTO_HIDE_AFTER) {
+    // teto no site todo: uma enxurrada de denúncias não esvazia o mapa sozinha
+    // só as retiradas por denúncia (o envio de relato também grava auto_retido)
+    const [{ recentes: tirados }] = await sql`select count(*)::int as recentes from moderation_log
+      where action = 'auto_retido' and reason like '%denunci%' and created_at > now() - interval '1 hour'`;
+    if (tirados < TETO_POR_HORA) {
+      const r = await sql`update reports set status = 'retido' where id = ${id} and status = 'publicado' returning id`;
+      if (r.length) {
+        await sql`insert into moderation_log ${sql({ report_id: id, action: 'auto_retido', reason: `${redes.size} redes distintas denunciaram` })}`;
+        held = true;
+      }
+    }
   }
   return NextResponse.json({ ok: true, held });
 }

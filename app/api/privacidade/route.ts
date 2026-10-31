@@ -20,8 +20,10 @@ export async function POST(req: Request) {
   }
   const { website: _isca, ...d } = parsed.data;
   void _isca;
-  // limite que vale entre instâncias, contado no banco
-  const [{ n }] = await sql`select count(*)::int as n from privacy_requests where ip = ${ip} and created_at > now() - interval '1 hour'`;
+  // limite que vale entre instâncias, contado no banco e pela mesma chave do resto do
+  // site (no IPv6, o /64 inteiro): trocar de endereço dentro do bloco não zera a conta
+  const recentes = await sql`select ip from privacy_requests where created_at > now() - interval '1 hour'`;
+  const n = recentes.filter((r) => r.ip && chaveIp(r.ip) === chaveIp(ip)).length;
   if (n >= 5) return NextResponse.json({ error: 'Muitos pedidos em pouco tempo. Aguarde um instante.' }, { status: 429 });
 
   await sql`insert into privacy_requests ${sql({

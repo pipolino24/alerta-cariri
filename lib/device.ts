@@ -126,9 +126,11 @@ export function alertasDeFraude(d: ReturnType<typeof sinaisDoServidor> & NonNull
   return a;
 }
 
-// Os dois sinais que não deixam o relato ir direto para o mapa.
+// O que não deixa o relato ir direto para o mapa: navegador automatizado, formulário
+// preenchido rápido demais, ou SEM o tempo de formulário. O formulário do site sempre
+// manda esse tempo; quem chama a API direto com device vazio pulava a checagem.
 export const exigeRevisao = (d: NonNullable<ClientSignals>) =>
-  d.automatizado === true || (typeof d.tempoNoFormulario === 'number' && d.tempoNoFormulario < 8000);
+  d.automatizado === true || typeof d.tempoNoFormulario !== 'number' || d.tempoNoFormulario < 8000;
 
 // Identificador do aparelho: resumo dos sinais estáveis, para ligar relatos do mesmo
 // aparelho que chegaram por IPs diferentes. É dado pessoal derivado do que já se

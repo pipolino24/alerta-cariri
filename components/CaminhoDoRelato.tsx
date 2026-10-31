@@ -11,7 +11,7 @@ const ETAPAS = [
   },
   {
     titulo: 'Checagem automática',
-    texto: 'Barra nome, telefone, placa e ofensa. Na dúvida, espera revisão.',
+    texto: 'Barra nome, telefone, placa e ofensa. Na dúvida, e em caso sensível, revisão humana.',
     icone: <><path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></>,
   },
   {

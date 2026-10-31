@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import ProtocolLookup from '@/components/ProtocolLookup';
 import AtalhosDuvidas from '@/components/duvidas/AtalhosDuvidas';
+import Esquecer from '@/components/Esquecer';
+import SaidaRapida from '@/components/SaidaRapida';
 
 export const metadata: Metadata = { title: 'Consultar protocolo' };
 
@@ -16,7 +18,7 @@ export default function Page() {
           Digite o protocolo que você recebeu ao enviar o relato para ver se ele está publicado, em revisão ou fora do ar.
         </p>
         <Suspense fallback={<div className="shimmer mt-10 h-12 rounded-2xl" />}>
-          <ProtocolLookup />
+          <Esquecer><ProtocolLookup /></Esquecer>
         </Suspense>
         <AtalhosDuvidas
           className="mt-10"
@@ -24,6 +26,7 @@ export default function Page() {
           rotulos={{ 'nao-apareceu': 'Não apareceu no mapa?', apagar: 'Como apagar?', 'bo-depois': 'Fiz o BO depois', removido: 'Foi tirado do ar?' }}
         />
       </div>
+      <SaidaRapida />
     </div>
   );
 }

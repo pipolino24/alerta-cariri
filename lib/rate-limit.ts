@@ -34,6 +34,15 @@ export function chaveIp(ip: string) {
 }
 export const clientKey = (req: Request) => chaveIp(clientIp(req));
 
+// Rede do IP, mais larga que a chave: IPv4 /24 e IPv6 /48. Para decidir quantas pessoas
+// DIFERENTES reportaram um relato, trocar de endereço dentro da mesma rede (modo avião,
+// IPv4 e IPv6 da mesma casa) não pode virar outra pessoa.
+export function redeIp(ip: string) {
+  const k = chaveIp(ip);
+  if (!k.includes(':')) return k.split('.').slice(0, 3).join('.') + '.0/24';
+  return k.split(':').slice(0, 3).join(':') + '::/48';
+}
+
 // Hash curto do IP (do /64, no IPv6): detecta repetição sem guardar o IP em si.
 export async function ipHash(ip: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chaveIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));

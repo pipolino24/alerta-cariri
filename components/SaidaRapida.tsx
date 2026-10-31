@@ -6,7 +6,13 @@ import { useEffect } from 'react';
 // Um toque, ou Esc duas vezes, troca a página por uma busca qualquer, e o replace
 // tira esta página do "voltar". O que estava digitado no formulário se perde junto.
 const NEUTRA = 'https://www.google.com/search?q=previs%C3%A3o+do+tempo+crato';
-const sair = () => window.location.replace(NEUTRA);
+// Esvazia a tela antes de trocar de endereço: enquanto a busca carrega, quem olha
+// por cima do ombro já não vê nada.
+const sair = () => {
+  document.title = 'Google';
+  document.body.replaceChildren();
+  window.location.replace(NEUTRA);
+};
 
 export default function SaidaRapida() {
   useEffect(() => {

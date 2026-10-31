@@ -156,6 +156,7 @@ const SECOES: Secao[] = [
           itens={[
             'O relato passa pela checagem automática e, se estiver tudo certo, entra no mapa na hora.',
             'Se a checagem ficar em dúvida, ele espera um administrador olhar. Você acompanha pelo protocolo.',
+            'Violência sexual, violência doméstica e feminicídio sempre passam por revisão humana antes de aparecer, para conferir que o texto não identifica ninguém.',
             'Qualquer pessoa pode reportar um relato no mapa. Com três pessoas diferentes, ele sai do ar até alguém decidir.',
             'A administração pode publicar, corrigir a categoria, apagar um trecho que identifique alguém, tirar do ar ou excluir.',
             'Toda decisão fica registrada com data e autor.',

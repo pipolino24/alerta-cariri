@@ -350,7 +350,8 @@ function Cartao({
         {r.period ? `${PERIODS[r.period as PeriodId] ?? r.period} · ` : ''}
         {r.lat != null && r.lng != null && (
           <>
-            <a href={`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}`} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
+            {/* 4 casas (~10 m): basta para conferir o lugar, sem mandar o ponto exato para fora */}
+            <a href={`https://www.openstreetmap.org/?mlat=${(+r.lat).toFixed(4)}&mlon=${(+r.lng!).toFixed(4)}#map=17/${(+r.lat).toFixed(4)}/${(+r.lng!).toFixed(4)}`} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
             {' · '}
           </>
         )}
@@ -680,7 +681,8 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
   async function sair() {
     await supabaseBrowser().auth.signOut();
-    router.replace('/entrar');
+    // recarga de verdade: com navegação do Next, o painel (IPs, e-mails) ficava escondido na memória
+    window.location.replace('/entrar');
     router.refresh();
   }
 

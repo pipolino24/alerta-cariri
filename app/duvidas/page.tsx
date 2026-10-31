@@ -3,6 +3,7 @@ import Link from 'next/link';
 import CentralDuvidas from '@/components/duvidas/CentralDuvidas';
 import CaminhoDoRelato from '@/components/CaminhoDoRelato';
 import { GRUPOS } from '@/lib/duvidas';
+import SaidaRapida from '@/components/SaidaRapida';
 
 export const metadata: Metadata = {
   title: 'Dúvidas frequentes',
@@ -37,6 +38,7 @@ export default function Page() {
 
         <CaminhoDoRelato />
         <CentralDuvidas />
+        <SaidaRapida />
 
         <div className="card reveal mt-16 flex flex-wrap items-center justify-between gap-4 p-7">
           <p className="text-sm text-ink-muted">

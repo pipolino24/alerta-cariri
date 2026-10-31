@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CATEGORIES, type CategoryId } from '@/lib/categories';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import DatePicker from '@/components/DatePicker';
+import { guardarProtocolo } from '../ProtocolLookup';
 
 export type AccountData = {
   email: string;
@@ -70,7 +71,8 @@ export default function AccountPanel({ data }: { data: AccountData }) {
   }
   async function logout() {
     await supabaseBrowser().auth.signOut();
-    router.replace('/');
+    // recarga de verdade: com navegação do Next, a página da conta ficava escondida na memória
+    window.location.replace('/');
     router.refresh();
   }
 
@@ -112,7 +114,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
                   <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · <span className="font-mono">{r.protocol}</span></p>
                 </div>
                 <span className={`text-xs font-semibold ${STATUS[r.status]?.tone ?? ''}`}>{STATUS[r.status]?.label ?? r.status}</span>
-                <Link href={`/protocolo?p=${r.protocol}`} className="btn-secondary !px-3 !py-1.5 text-xs">Ver</Link>
+                <Link href="/protocolo" onClick={() => guardarProtocolo(r.protocol)} className="btn-secondary !px-3 !py-1.5 text-xs">Ver</Link>
                 {r.status !== 'removido' && <button type="button" onClick={() => remove(r.id)} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>}
               </li>
             ))}

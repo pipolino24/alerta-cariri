@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'As regras do Alerta Cariri: o que você pode relatar, o que não é permitido e como funciona a moderação.',
 };
 
-const EM_VIGOR = '29 de outubro de 2026';
+const EM_VIGOR = '31 de outubro de 2026';
 
 const SECOES: Secao[] = [
   {
@@ -23,6 +23,11 @@ const SECOES: Secao[] = [
           O que você envia aqui é um <strong>relato público</strong>, escrito por uma pessoa da comunidade e não verificado
           por ninguém. <strong>Não é um boletim de ocorrência</strong> e não substitui a polícia. Todo crime deve ser
           comunicado à Polícia Militar e à Polícia Civil. Em emergência, ligue 190.
+        </p>
+        <p>
+          O projeto é <strong>independente</strong>: não tem vínculo com a Polícia Militar, a Polícia Civil ou qualquer
+          outra força de segurança pública, nem com o Governo do Estado do Ceará, a Prefeitura do Crato ou qualquer outra
+          prefeitura, nem com o Governo Federal. Nenhum relato é encaminhado a esses órgãos.
         </p>
       </>
     ),

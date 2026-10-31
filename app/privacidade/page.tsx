@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Documento, { Lista, type Secao } from '@/components/legal/Documento';
 import PedidoPrivacidade from '@/components/legal/PedidoPrivacidade';
+import Esquecer from '@/components/Esquecer';
+import SaidaRapida from '@/components/SaidaRapida';
 
 export const metadata: Metadata = {
   title: 'Privacidade',
@@ -271,7 +273,8 @@ export default function Page() {
       secoes={SECOES}
       rodape={
         <section id="pedido" className="scroll-mt-32 pt-4">
-          <PedidoPrivacidade />
+          <Esquecer><PedidoPrivacidade /></Esquecer>
+          <SaidaRapida />
         </section>
       }
     />

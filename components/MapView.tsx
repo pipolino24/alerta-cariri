@@ -357,7 +357,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               if (n) n.textContent = confirmaTexto(j?.n ?? 1);
             } else {
               b.textContent = 'Eu também vi ou soube disso';
-              b.disabled = r?.status === 409;
+              b.disabled = false;
               if (n) n.textContent = j?.error ?? 'Não deu para confirmar agora.';
             }
           }

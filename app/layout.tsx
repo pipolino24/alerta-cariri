@@ -5,6 +5,7 @@ import Logo from '@/components/Logo';
 import { Suspense } from 'react';
 import HeaderNav, { MenuBase } from '@/components/HeaderNav';
 import AvisoFixo from '@/components/AvisoFixo';
+import AvisoIndependente from '@/components/AvisoIndependente';
 import Movimento from '@/components/Movimento';
 import { CITIES } from '@/lib/cities';
 import { SITE_URL } from '@/lib/site';
@@ -55,26 +56,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <footer className="border-t border-white/5">
           <div className="mx-auto max-w-6xl px-5 py-14">
+            <AvisoIndependente />
+            <div className="h-12" />
             <div className="flex flex-col gap-10 md:flex-row md:items-start md:justify-between">
               <div className="max-w-sm">
                 <Logo />
                 <p className="mt-4 text-sm leading-relaxed text-ink-muted">
-                  Projeto de extensão em Direito Penal. Relatos comunitários não são ocorrências policiais confirmadas e a
-                  plataforma não substitui os canais oficiais.
+                  Projeto de extensão em Direito Penal, independente de governo e de polícia. Relatos comunitários não são
+                  ocorrências policiais confirmadas e a plataforma não substitui os canais oficiais.
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-10 text-sm md:grid-cols-3">
-                <div>
-                  <h2 className="eyebrow">Emergência</h2>
-                  <ul className="mt-4 space-y-3 text-ink-muted">
-                    <li><span className="font-bold text-ink">190</span> Polícia Militar</li>
-                    <li><span className="font-bold text-ink">192</span> SAMU</li>
-                    <li><span className="font-bold text-ink">181</span> Disque Denúncia</li>
-                    <li><span className="font-bold text-ink">180</span> Central da Mulher</li>
-                    <li><span className="font-bold text-ink">100</span> Direitos Humanos</li>
-                  </ul>
-                  <Link href="/ajuda" className="mt-3 inline-block py-1.5 font-semibold text-amber hover:underline">Toda a rede de apoio</Link>
-                </div>
+              <div className="grid grid-cols-2 gap-10 text-sm">
                 <div>
                   <h2 className="eyebrow">Navegar</h2>
                   <ul className="mt-3 text-ink-muted">

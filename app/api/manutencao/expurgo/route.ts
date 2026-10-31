@@ -27,9 +27,18 @@ export async function GET(req: Request) {
     where created_at < ${corte} and (ip is not null or ip_hash is not null or device <> '{}'::jsonb or device_hash is not null)
     returning 1`;
   const denuncias = await sql`
-    update report_flags set ip = null, device = '{}'::jsonb, device_hash = null
-    where created_at < ${corte} and (ip is not null or device <> '{}'::jsonb or device_hash is not null)
+    update report_flags set ip = null, ip_hash = null, device = '{}'::jsonb, device_hash = null
+    where created_at < ${corte} and (ip is not null or ip_hash is not null or device <> '{}'::jsonb or device_hash is not null)
     returning 1`;
+  // confirmação: o código do IP vira um valor aleatório, para a contagem do relato ficar igual
+  const confirmacoes = await sql`
+    update report_confirmations set ip_hash = 'expurgado:' || gen_random_uuid()
+    where created_at < ${corte} and ip_hash not like 'expurgado:%'
+    returning 1`;
+  const pedidos = await sql`
+    update privacy_requests set ip = null where created_at < ${corte} and ip is not null returning 1`;
 
-  return NextResponse.json({ meses: MESES, relatos: relatos.length, denuncias: denuncias.length });
+  return NextResponse.json({
+    meses: MESES, relatos: relatos.length, denuncias: denuncias.length, confirmacoes: confirmacoes.length, pedidos: pedidos.length,
+  });
 }

@@ -29,6 +29,15 @@ export const GRUPOS: Grupo[] = [
         busca: 'policia investigacao investigar delegado prender denuncia vai para policia encaminham',
       },
       {
+        id: 'vinculo',
+        pergunta: 'O site é do governo, da prefeitura ou da polícia?',
+        resposta: [
+          '**Não.** É um projeto de extensão universitária, independente. Não tem relação com a Polícia Militar, a Polícia Civil ou qualquer força de segurança, nem com o Governo do Estado do Ceará, a Prefeitura do Crato, outras prefeituras ou o Governo Federal.',
+          'Em emergência, ligue **190** (Polícia Militar), **192** (SAMU) ou **153** (Guarda Municipal do Crato). Os outros números estão na [rede de apoio](/ajuda).',
+        ],
+        busca: 'governo prefeitura estado federal oficial vinculo dono quem faz independente guarda',
+      },
+      {
         id: 'outras-cidades',
         pergunta: 'Por que só o Crato?',
         resposta: ['O projeto começou pelo Crato. Juazeiro do Norte e Barbalha aparecem como "em breve" e entram quando a moderação der conta de mais cidades.'],
@@ -53,7 +62,7 @@ export const GRUPOS: Grupo[] = [
         id: 'o-que-acontece',
         pergunta: 'O que acontece com o meu relato depois que eu envio?',
         resposta: [
-          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar.',
+          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar. Casos de violência sexual, violência doméstica e feminicídio **sempre** passam por revisão humana antes de aparecer.',
           'Ele **não vai para a polícia** e ninguém vai procurar você. O relato serve para visibilidade pública e para os números do site, como a taxa de casos que nunca viraram boletim e o [boletim mensal](/boletim).',
           'Você acompanha tudo na [consulta do protocolo](/protocolo).',
         ],
@@ -63,7 +72,7 @@ export const GRUPOS: Grupo[] = [
         id: 'nao-apareceu',
         pergunta: 'Por que meu relato não apareceu no mapa?',
         resposta: [
-          'Três motivos comuns: ele está **em revisão** (a checagem pediu um olhar humano); o **filtro de período** do mapa não cobre a data do fato (o padrão é "últimos 30 dias"); ou é um **caso sensível**, que aparece numa área maior e só com o mês.',
+          'Três motivos comuns: ele está **em revisão** (a checagem pediu um olhar humano, ou é um caso sensível, que sempre é revisado); o **filtro de período** do mapa não cobre a data do fato (o padrão é "últimos 30 dias"); ou é um **caso sensível**, que aparece numa área maior e só com o mês.',
           'A [consulta do protocolo](/protocolo) diz em que pé ele está.',
         ],
         busca: 'sumiu nao aparece cade nao publicou demora retido',
@@ -185,7 +194,7 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'O que é "Eu também vi ou soube disso"?',
         resposta: [
           'Na ficha de um relato, quem também viu ou soube do mesmo fato pode confirmar. A ficha mostra quantas pessoas confirmaram: é um sinal de que o relato não está sozinho, não uma prova.',
-          'Vale uma confirmação por conexão, quem enviou o relato não confirma o próprio e casos sensíveis não recebem confirmação. O número não muda o tamanho nem o destaque do ponto.',
+          'Vale uma confirmação por conexão, e casos sensíveis não recebem confirmação. O número não muda o tamanho nem o destaque do ponto.',
         ],
         busca: 'confirmar confirmacao tambem vi verdade credibilidade',
       },

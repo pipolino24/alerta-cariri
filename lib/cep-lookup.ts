@@ -23,7 +23,9 @@ function doCache(cep: string) {
   return g.valor;
 }
 const guardar = <T extends Geocode | CepError>(cep: string, valor: T) => {
-  if (cache.size > 2000) cache.clear();
+  // cheio: tira o mais antigo (o Map guarda a ordem de entrada). Esvaziar tudo deixava
+  // qualquer um zerar o cache com 2 mil CEPs e jogar a carga nos serviços externos.
+  if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
   cache.set(cep, { em: Date.now(), valor });
   return valor;
 };

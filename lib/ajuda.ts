@@ -3,7 +3,9 @@
 //
 // Contatos conferidos em 31/10/2026 em fontes públicas: Ministério das Mulheres (180),
 // Ministério dos Direitos Humanos (100), SSPDS (181), MPCE e Senado Federal (rede de
-// atendimento do Ceará), gov.br (BO eletrônico) e MJSP (Celular Seguro).
+// atendimento do Ceará), gov.br (BO eletrônico), MJSP (Celular Seguro), CVV (188) e
+// imprensa local (O Povo: 153 da Prefeitura do Crato e Delegacia Regional).
+// O Ceará não usa o 197 da Polícia Civil de outros estados: não pôr.
 // ponytail: lista manual; revisar a cada trimestre e mudar CONFERIDO_EM.
 export const CONFERIDO_EM = '31 de outubro de 2026';
 
@@ -20,6 +22,26 @@ const wa = (n: string) => `https://wa.me/55${n.replace(/\D/g, '')}`;
 export const CANAIS = {
   pm: { nome: 'Polícia Militar', contato: '190', href: 'tel:190', nota: 'Emergência, 24 horas.' },
   samu: { nome: 'SAMU', contato: '192', href: 'tel:192', nota: 'Socorro médico, 24 horas.' },
+  bombeiros: { nome: 'Corpo de Bombeiros', contato: '193', href: 'tel:193', nota: 'Incêndio, resgate e salvamento.' },
+  guarda: {
+    nome: 'Guarda Municipal do Crato',
+    contato: '153',
+    href: 'tel:153',
+    nota: 'Gratuito, 24 horas. O mesmo número atende Defesa Civil, trânsito (Demutran) e ambulâncias da Prefeitura.',
+  },
+  delegaciaCrato: {
+    nome: 'Polícia Civil · Delegacia Regional do Crato',
+    contato: '(88) 3102-1285',
+    href: 'tel:+558831021285',
+    nota: 'Para registrar ocorrência e acompanhar investigação. Ligue antes para confirmar horário.',
+  },
+  cvv: {
+    nome: 'CVV · Centro de Valorização da Vida',
+    contato: '188',
+    href: 'tel:188',
+    extra: { rotulo: 'Chat em cvv.org.br', href: 'https://cvv.org.br/' },
+    nota: 'Apoio emocional e prevenção do suicídio. Gratuito, sigiloso, 24 horas.',
+  },
   mulher: {
     nome: 'Central de Atendimento à Mulher',
     contato: '180',
@@ -86,7 +108,7 @@ export const SITUACOES = [
     id: 'agora',
     titulo: 'Está acontecendo agora',
     quando: 'Alguém está em perigo, ferido, ou o crime ainda está em curso.',
-    canais: ['pm', 'samu'],
+    canais: ['pm', 'samu', 'guarda', 'bombeiros'],
   },
   {
     id: 'mulher',
@@ -133,7 +155,7 @@ export const SITUACOES = [
     id: 'presencial',
     titulo: 'Crimes que pedem delegacia',
     quando: 'Homicídio, tentativa, agressão com ferimento, sequestro, cárcere privado, extorsão.',
-    canais: ['delegacia', 'pm', 'denuncia'],
+    canais: ['delegaciaCrato', 'delegacia', 'pm', 'denuncia'],
   },
   {
     id: 'anonimo',
@@ -146,6 +168,13 @@ export const SITUACOES = [
     titulo: 'Trânsito',
     quando: 'Motorista embriagado ou racha agora; atropelamento; fuga depois de acidente.',
     canais: ['pm', 'samu', 'boOnline'],
+  },
+  {
+    id: 'crise',
+    titulo: 'Sofrimento emocional ou risco de suicídio',
+    quando: 'Depois de uma violência, ou em qualquer momento em que a dor parecer grande demais.',
+    canais: ['cvv', 'samu'],
+    passos: ['Se a vida estiver em risco agora, ligue 192 ou 190.'],
   },
   {
     id: 'orientacao',

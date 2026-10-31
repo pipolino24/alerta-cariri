@@ -12,10 +12,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
     return NextResponse.json({ error: 'Muitas consultas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
   const { protocol } = await params;
-  const [r] = await sql`select protocol, status, created_at, moderated_at, coalesce(police_report = 'sim', false) as boletim_registrado
-    from reports where protocol = ${protocol.toUpperCase()}`;
+  // nada sobre boletim aqui: quem achasse um protocolo alheio saberia se a pessoa foi à polícia
+  const [r] = await sql`select protocol, status, created_at, moderated_at from reports where protocol = ${protocol.toUpperCase()}`;
   if (!r) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
-  return NextResponse.json(r);
+  return NextResponse.json(r, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 // "Registrei o boletim depois": quem tem o protocolo avisa que foi à polícia. Só vai

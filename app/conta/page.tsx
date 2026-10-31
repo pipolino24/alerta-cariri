@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import AccountPanel, { type AccountData } from '@/components/account/AccountPanel';
+import Esquecer from '@/components/Esquecer';
+import SaidaRapida from '@/components/SaidaRapida';
 
 export const metadata: Metadata = { title: 'Minha conta', robots: { index: false } };
 
@@ -25,7 +27,7 @@ async function Content() {
     reports: reports as unknown as AccountData['reports'],
     admin: !!admin,
   };
-  return <AccountPanel data={data} />;
+  return <Esquecer><AccountPanel data={data} /></Esquecer>;
 }
 
 export default function Page() {
@@ -34,6 +36,7 @@ export default function Page() {
       <Suspense fallback={<div className="shimmer h-40 rounded-2xl" />}>
         <Content />
       </Suspense>
+      <SaidaRapida />
     </div>
   );
 }

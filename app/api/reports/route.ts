@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const { website: _honeypot, device: sinais, ...d } = parsed.data;
+  const { website: _honeypot, device: sinais, vincular, ...d } = parsed.data;
   void _honeypot;
 
   // Nesta fase só aceitamos relatos com CEP da cidade ativa; a checagem vale também para quem chama o API direto.
@@ -60,6 +60,11 @@ export async function POST(req: Request) {
   const aparelho = montarDispositivo(req, sinais);
   const suspeito = !sinais || exigeRevisao(sinais);
   if (suspeito) status = 'retido';
+  // Caso sensível (violência sexual, doméstica, feminicídio) sempre passa por revisão
+  // humana. O mapa já arredonda o lugar e a data, mas o texto livre pode trazer o dia,
+  // a hora e um ponto de referência; e publicar na hora deixava saber quando foi enviado.
+  const sensivel = ehSensivel(d.category, d.subtype);
+  if (sensivel) status = 'retido';
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();
@@ -78,12 +83,16 @@ export async function POST(req: Request) {
     const [r] = await tx`
       insert into reports ${tx({
         ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: tx.json([...f.issues, ...nb.issues]),
-        sensitive_lock: ehSensivel(d.category, d.subtype),
-        user_id: user?.id ?? null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
+        sensitive_lock: sensivel,
+        user_id: vincular === false ? null : user?.id ?? null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
       })}
       returning id`;
     if (status === 'retido') {
-      const motivo = suspeito ? `possível fraude: ${aparelho.alertas.join('; ')}` : dup ? 'texto repetido nas últimas 24h' : f.issues.map((i) => i.label).join(', ');
+      const motivo = suspeito
+        ? `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`
+        : dup ? 'texto repetido nas últimas 24h'
+        : f.issues.length || nb.issues.length ? [...f.issues, ...nb.issues].map((i) => i.label).join(', ')
+        : 'caso sensível: revisão antes de publicar';
       await tx`insert into moderation_log ${tx({ report_id: r.id, action: 'auto_retido', reason: motivo })}`;
     }
     return r;

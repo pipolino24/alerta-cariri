@@ -3,6 +3,7 @@ import ReportForm from '@/components/ReportForm';
 import SaidaRapida from '@/components/SaidaRapida';
 import AtalhosDuvidas from '@/components/duvidas/AtalhosDuvidas';
 import { CITY } from '@/lib/cities';
+import Esquecer from '@/components/Esquecer';
 
 export const metadata: Metadata = { title: 'Relatar' };
 
@@ -25,7 +26,7 @@ export default function Page() {
           ids={['investigam', 'o-que-acontece', 'anonimo', 'nomear-alguem']}
           rotulos={{ investigam: 'Vai para a polícia?', 'o-que-acontece': 'O que acontece depois?', anonimo: 'Sou identificado?', 'nomear-alguem': 'Posso citar nomes?' }}
         />
-        <ReportForm />
+        <Esquecer><ReportForm /></Esquecer>
       </div>
       <SaidaRapida />
     </div>

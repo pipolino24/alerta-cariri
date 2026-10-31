@@ -15,6 +15,7 @@ const MINIMO_BOLETIM = 30; // subnotificação: mesma regra da rota /api/estatis
 export type Boletim = {
   mes: string;
   fechado: boolean;
+  congelado: boolean; // fechado há pelo menos um mês: a subnotificação já não muda
   ate: string; // último dia contado (hoje, no mês em andamento)
   total: number;
   anterior: number;
@@ -68,17 +69,20 @@ export async function boletimDe(mes: string): Promise<Boletim> {
       (select count(*)::int from public_reports
          where city = ${ACTIVE_CITY} and occurred_on >= ${antes} and occurred_on < ${ini}) as anterior,
       date_trunc('month', now() at time zone 'America/Fortaleza')::date > ${ini}::date as fechado,
+      date_trunc('month', now() at time zone 'America/Fortaleza')::date >= (${fim}::date + interval '1 month')::date as congelado,
       least((now() at time zone 'America/Fortaleza')::date, ${fim}::date - 1)::text as ate`;
 
-  // Subnotificação só de mês fechado: no mês em andamento a janela mudaria a cada
-  // relato novo, e subtrair uma consulta da outra voltaria a ser possível.
+  // Subnotificação só um mês depois de o mês fechar, contando relatos enviados até
+  // então: daí em diante o número não muda, e comparar antes e depois de um relato
+  // atrasado não revela a resposta de ninguém.
   let subnotificacao: Boletim['subnotificacao'] = null;
-  if (a.fechado) {
+  if (a.congelado) {
     const [b] = await sql`
       select count(*) filter (where police_report = 'sim')::int as sim,
              count(*) filter (where police_report = 'nao')::int as nao
       from reports
-      where status = 'publicado' and city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}`;
+      where status = 'publicado' and city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}
+        and created_at < (${fim}::date + interval '1 month')::timestamp at time zone 'America/Fortaleza'`;
     const base = b.sim + b.nao;
     if (base >= MINIMO_BOLETIM) {
       subnotificacao = { percentual: Math.round(((b.nao / base) * 100) / 5) * 5, base: Math.floor(base / 10) * 10 };
@@ -90,6 +94,7 @@ export async function boletimDe(mes: string): Promise<Boletim> {
   return {
     mes,
     fechado: a.fechado,
+    congelado: a.congelado,
     ate: a.ate,
     total: a.total,
     anterior: a.anterior,

@@ -53,6 +53,10 @@ const nextConfig: NextConfig = {
       // O painel e a conta nunca devem ficar em cache de proxy nem em buscador.
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "private, no-store" }] },
       { source: "/conta/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "private, no-store" }] },
+      // respostas com dado de alguém: nenhum cache no meio do caminho, nem por engano
+      { source: "/api/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/api/account/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     ];
   },
   turbopack: {

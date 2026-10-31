@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import Decodifica from './Decodifica';
 
-type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; boletim_registrado: boolean };
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
 
 const STATUS = {
@@ -29,17 +29,29 @@ async function lookup(p: string): Promise<State> {
   return j && j.status in STATUS ? { kind: 'ok', r: j } : { kind: 'error' };
 }
 
+// O protocolo chega pela memória da aba, não pelo endereço: /protocolo?p=AC-… ficava no
+// histórico do navegador, e num celular dividido quem abrisse o histórico via o relato.
+const CHAVE = 'ac-protocolo';
+export function guardarProtocolo(p: string) {
+  try { sessionStorage.setItem(CHAVE, p); } catch { /* sem armazenamento: a pessoa digita */ }
+}
+function pegarProtocolo() {
+  try { const p = sessionStorage.getItem(CHAVE) ?? ''; sessionStorage.removeItem(CHAVE); return p; } catch { return ''; }
+}
+
 export default function ProtocolLookup() {
-  const initial = useSearchParams().get('p') ?? '';
-  const [q, setQ] = useState(initial);
+  // ?p= continua valendo para link antigo, mas o site não gera mais esse link
+  const doEndereco = useSearchParams().get('p') ?? '';
+  const [q, setQ] = useState(doEndereco);
   const [st, setSt] = useState<State>({ kind: 'idle' });
 
   useEffect(() => {
-    if (!initial) return;
+    const p = doEndereco || pegarProtocolo();
+    if (!p) return;
     let alive = true;
-    lookup(initial).then((s) => { if (alive) setSt(s); });
+    lookup(p).then((s) => { if (alive) { setQ(p.toUpperCase()); setSt(s); } });
     return () => { alive = false; };
-  }, [initial]);
+  }, [doEndereco]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -72,7 +84,7 @@ export default function ProtocolLookup() {
             {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR')}` : ''}
           </p>
           {/* key: trocar de protocolo começa a caixa do zero */}
-          <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} registrado={st.r.boletim_registrado} />
+          <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}
@@ -83,8 +95,10 @@ export default function ProtocolLookup() {
 
 // Quem relatou sem boletim pode voltar e dizer que registrou depois. É o que faz a
 // taxa de subnotificação acompanhar o que acontece depois do relato, e não só o dia do envio.
-function BoletimDepois({ protocolo, registrado }: { protocolo: string; registrado: boolean }) {
-  const [st, setSt] = useState<'' | 'enviando' | 'ok' | 'erro'>(registrado ? 'ok' : '');
+// A consulta não diz se já houve boletim: quem acha um protocolo alheio não fica sabendo.
+// Marcar de novo não muda nada (a rota só grava "sim").
+function BoletimDepois({ protocolo }: { protocolo: string }) {
+  const [st, setSt] = useState<'' | 'enviando' | 'ok' | 'erro'>('');
   async function marcar() {
     setSt('enviando');
     const r = await fetch(`/api/reports/${protocolo}`, {
@@ -98,7 +112,7 @@ function BoletimDepois({ protocolo, registrado }: { protocolo: string; registrad
     return (
       <p className="mt-6 flex items-center gap-2 border-t border-white/10 pt-5 text-sm text-ink-muted">
         <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0 text-[#7BD389]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-        Boletim de ocorrência registrado. O relato conta como registrado na taxa de subnotificação.
+        Anotado. O relato passa a contar como registrado na taxa de subnotificação.
       </p>
     );
   }

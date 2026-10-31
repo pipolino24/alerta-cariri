@@ -201,7 +201,7 @@ async function Conteudo({ params }: Props) {
       ) : (
         <p className="mt-4 text-xs text-ink-muted">
           Subnotificação:{' '}
-          {b.fechado ? 'menos de 30 respostas no mês, então o número não sai.' : 'sai quando o mês fechar.'}
+          {b.congelado ? 'menos de 30 respostas no mês, então o número não sai.' : 'sai um mês depois de o mês fechar, quando já não muda.'}
         </p>
       )}
 
