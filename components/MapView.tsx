@@ -64,13 +64,16 @@ function when(p: Record<string, string | null>) {
   return d.toLocaleDateString('pt-BR') + ' · ' + period;
 }
 
-export default function MapView({ data, mode }: { data: ReportFC | null; mode: Mode }) {
+export type Foco = { id: string; lng: number; lat: number; vez: number };
+
+export default function MapView({ data, mode, foco }: { data: ReportFC | null; mode: Mode; foco?: Foco | null }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const popup = useRef<Popup | null>(null);
   const latest = useRef({ data, mode });
   const apply = useRef<() => void>(() => {});
   const hud = useRef<HTMLParagraphElement>(null);
+  const focar = useRef<(f: Foco) => void>(() => {});
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -239,9 +242,8 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           .getClusterExpansionZoom(f.properties.cluster_id)
           .then((zoom: number) => (reduceMotion ? m.jumpTo({ center, zoom }) : m.easeTo({ center, zoom })));
       });
-      m.on('click', 'pontos-toque', (e: MapLayerMouseEvent) => {
-        const f = e.features?.[0];
-        if (!f) return;
+      // Abre a ficha de um ponto: no clique e quando a lista "Últimos relatos" pede foco.
+      const abrirFicha = (f: { properties: unknown; geometry: unknown }) => {
         const p = f.properties as Record<string, string | null>;
         const cat = CATEGORIES[p.category as keyof typeof CATEGORIES];
         const legal = legalOf(p.subtype ?? '');
@@ -301,7 +303,23 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
           }
           if (t.classList.contains('popup-cancel')) pop.setHTML(detail);
         });
+      };
+      m.on('click', 'pontos-toque', (e: MapLayerMouseEvent) => {
+        const f = e.features?.[0];
+        if (f) abrirFicha(f);
       });
+      // Voa até o relato escolhido na lista e abre a ficha quando ele estiver desenhado.
+      focar.current = (alvo) => {
+        const abrir = () => {
+          const f = m.queryRenderedFeatures({ layers: ['pontos-toque'] }).find((x) => x.properties.id === alvo.id);
+          if (f) abrirFicha(f);
+        };
+        popup.current?.remove();
+        const destino = { center: [alvo.lng, alvo.lat] as [number, number], zoom: 16 };
+        if (reduceMotion) m.jumpTo(destino);
+        else m.flyTo({ ...destino, duration: 1800, curve: 1.6 });
+        m.once('moveend', () => m.once('idle', abrir));
+      };
       for (const layer of ['clusters', 'pontos-toque']) {
         m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
@@ -405,6 +423,7 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
     return () => {
       cancelAnimationFrame(rafHud);
       apply.current = () => {};
+      focar.current = () => {};
       popup.current = null;
       map.current = null;
       m.remove();
@@ -416,10 +435,14 @@ export default function MapView({ data, mode }: { data: ReportFC | null; mode: M
     apply.current();
   }, [data, mode]);
 
+  useEffect(() => {
+    if (foco) focar.current(foco);
+  }, [foco]);
+
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
-      <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted/80 amplo:block" />
+      <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted amplo:block" />
     </div>
   );
 }

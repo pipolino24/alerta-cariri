@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
-import type { Mode, ReportFC } from './MapView';
+import type { Foco, Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import Contagem from './Contagem';
 
@@ -52,6 +52,14 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
   );
 }
 
+// "hoje", "ontem", "há 5 dias" a partir da data do fato (AAAA-MM-DD, dia local).
+function haQuanto(dia: string) {
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const n = Math.round((hoje.getTime() - new Date(dia + 'T00:00:00').getTime()) / 86400000);
+  return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`;
+}
+
 // Avisa uma vez quando o elemento entra na tela: os números contam e as barras
 // crescem na frente de quem está olhando, não lá embaixo sem ninguém ver.
 function useNaVista<T extends Element>() {
@@ -74,7 +82,7 @@ function Stat({ idx, label, value, note, compact }: { idx: number; label: string
     <div className="card card-hover reveal p-6" style={{ '--i': idx } as React.CSSProperties}>
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {label}
-        <span className="font-mono text-[10px] text-ink-muted/60">0{idx + 1}</span>
+        <span aria-hidden="true" className="font-mono text-[10px] text-ink-muted/60">0{idx + 1}</span>
       </dt>
       <dd className={`mt-3 font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl break-words' : 'text-3xl truncate sm:text-4xl'}`}>{value}</dd>
       {note && <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">{note}</dd>}
@@ -272,6 +280,17 @@ export default function Explorer() {
   const shown = cats.size === 0 ? EMPTY : data;
   const total = shown?.features.length ?? 0;
   const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
+  const [foco, setFoco] = useState<Foco | null>(null);
+  // Últimos relatos com data exata (os sensíveis só têm o mês e ficam fora da lista).
+  const ultimos = useMemo(() => (shown?.features ?? []).filter((f) => f.properties.period).slice(0, 6), [shown]);
+  function verNoMapa(f: ReportFC['features'][number]) {
+    const [lng, lat] = f.geometry.coordinates;
+    setMode('pontos');
+    // "vez" muda a cada toque: tocar no mesmo relato de novo volta a voar até ele
+    setFoco((ant) => ({ id: f.properties.id ?? '', lng, lat, vez: (ant?.vez ?? 0) + 1 }));
+    // o mapa é o topo da página; rolar até o elemento deixava a barra de filtros sob o cabeçalho fixo
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   const perCat = useMemo(() => {
     const m = new Map<CategoryId, number>();
     for (const f of shown?.features ?? []) {
@@ -431,7 +450,7 @@ export default function Explorer() {
 
         <div className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
-            <MapView data={shown} mode={effectiveMode} />
+            <MapView data={shown} mode={effectiveMode} foco={foco} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* varredura a cada recorte que chega; a chave reinicia a animação */}
@@ -588,6 +607,41 @@ export default function Explorer() {
             </p>
           </div>
         )}
+        {/* Últimos relatos: cada um leva ao ponto no mapa, com a ficha aberta. */}
+        {ultimos.length > 0 && (
+          <div className="card reveal mt-4 p-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-lg font-semibold">Últimos relatos</h3>
+              <span className="rotulo">toque para ver no mapa</span>
+            </div>
+            <ul className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {ultimos.map((f, i) => {
+                const c = CATEGORIES[f.properties.category as CategoryId]?.color ?? '#C9D1D9';
+                return (
+                  <li key={f.properties.id ?? i} className={numerosVis ? 'rise' : 'opacity-0'} style={{ animationDelay: `${i * 60}ms` }}>
+                    <button
+                      type="button"
+                      onClick={() => verNoMapa(f)}
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-white/8 bg-white/[.03] px-4 py-3 text-left transition-colors hover:border-white/15 hover:bg-white/[.06]"
+                    >
+                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: c, boxShadow: `0 0 10px ${c}` }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{f.properties.subtype}</span>
+                        <span className="block truncate text-xs text-ink-muted">
+                          {f.properties.neighborhood} · <span className="font-mono text-[11px]">{haQuanto(f.properties.occurred_on ?? '')}</span>
+                        </span>
+                      </span>
+                      <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted transition-transform duration-300 group-hover:translate-x-1 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M5 12h14m-5-5 5 5-5 5" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div className="card card-hover reveal p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>

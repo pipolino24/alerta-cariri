@@ -92,7 +92,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 © 2026 Alerta Cariri · Em emergência, ligue 190.
                 {/* versão no ar (commit publicado): ajuda a saber o que está rodando quando alguém reporta um problema */}
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted/70">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
                   <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-[#7BD389]" />
                   no ar · {VERSAO}
                 </span>
