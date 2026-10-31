@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import DatePicker from './DatePicker';
 
 export default function SignupForm() {
@@ -20,15 +19,11 @@ export default function SignupForm() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const { data, error } = await supabaseBrowser().auth.signUp({
-      email,
-      password,
-      // O link de confirmação já entra na conta (ver /auth/confirmar).
-      options: { data: { name: name.trim() || null, birth_date: birth || null }, emailRedirectTo: `${window.location.origin}/auth/confirmar?next=/conta` },
-    });
+    const r = await fetch('/api/auth/cadastro', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: name.trim(), birth }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
     setBusy(false);
-    if (error) return setErr(error.message.includes('already') ? 'Este e-mail já tem conta. Entre com ele.' : 'Não foi possível criar a conta. Confira os dados.');
-    if (!data.session) return setSent(true); // confirmação por e-mail ativada no Supabase
+    if (!r?.ok) return setErr(j?.error ?? 'Não foi possível criar a conta agora. Tente de novo.');
+    if (!j?.sessao) return setSent(true); // confirmação por e-mail ativada no Supabase
     router.replace('/conta');
     router.refresh();
   }

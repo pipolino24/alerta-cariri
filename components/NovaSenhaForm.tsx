@@ -2,32 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { supabaseBrowser } from '@/lib/supabase/client';
 
-// Quem chegou pelo link do e-mail (sessão aberta por recuperação, há pouco) troca direto.
-// Quem só está logado precisa da senha atual: num celular dividido, outra pessoa com a
-// conta aberta trocava a senha e trancava a dona do lado de fora.
-const RECENTE_S = 15 * 60;
-function veioDoLink(token: string) {
-  try {
-    const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    const agora = Date.now() / 1000;
-    return (p.amr ?? []).some((a: { method?: string; timestamp?: number }) =>
-      ['recovery', 'otp', 'magiclink', 'email/signup', 'invite'].includes(a.method ?? '') && agora - (a.timestamp ?? 0) < RECENTE_S);
-  } catch {
-    return false;
-  }
-}
-
+// Quem chegou pelo link do e-mail troca direto; quem só está logado precisa da senha
+// atual. O servidor decide (app/api/auth/senha) e confere; aqui só mostra o campo.
 export default function NovaSenhaForm() {
   const [precisaAtual, setPrecisaAtual] = useState<boolean | null>(null);
   const [atual, setAtual] = useState('');
-  const [email, setEmail] = useState('');
   useEffect(() => {
-    supabaseBrowser().auth.getSession().then(({ data }) => {
-      setEmail(data.session?.user.email ?? '');
-      setPrecisaAtual(!data.session || !veioDoLink(data.session.access_token));
-    });
+    fetch('/api/auth/sessao')
+      .then((r) => r.json())
+      .then((j: { recuperacao?: boolean }) => setPrecisaAtual(!j.recuperacao))
+      .catch(() => setPrecisaAtual(true));
   }, []);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -40,23 +25,12 @@ export default function NovaSenhaForm() {
     if (password !== again) return setErr('As duas senhas não são iguais.');
     setBusy(true);
     setErr('');
-    const sb = supabaseBrowser();
-    if (precisaAtual) {
-      const conferida = await sb.auth.signInWithPassword({ email, password: atual });
-      if (conferida.error) {
-        setBusy(false);
-        return setErr('A senha atual não confere. Esqueceu? Peça um link pelo e-mail.');
-      }
-    }
-    const { error } = await sb.auth.updateUser({ password });
-    if (error) {
+    const r = await fetch('/api/auth/senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password, atual: precisaAtual ? atual : undefined }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok) {
       setBusy(false);
-      if (error.code === 'same_password') return setErr('A senha nova precisa ser diferente da atual.');
-      if (error.code === 'weak_password') return setErr('Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.');
-      return setErr('Não foi possível trocar a senha. Peça um link novo e tente de novo.');
+      return setErr(j?.error ?? 'Não foi possível trocar a senha. Tente de novo.');
     }
-    // Se alguém entrou na conta com a senha antiga, perde o acesso agora.
-    await sb.auth.signOut({ scope: 'others' }).catch(() => null);
     setBusy(false);
     setDone(true);
   }

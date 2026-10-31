@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { JetBrains_Mono, Montserrat } from 'next/font/google';
 import Logo from '@/components/Logo';
 import { Suspense } from 'react';
@@ -29,7 +30,14 @@ const active = Object.values(CITIES).filter((c) => c.active).map((c) => c.label)
 const VERSAO = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local';
 const soon = Object.values(CITIES).filter((c) => !c.active).map((c) => c.label);
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Pode bloquear: sem casca pré-gerada, nada sai antes de ter o nonce.
+export const instant = false;
+
+// Toda página é gerada no pedido: é o que deixa o Next marcar cada script com o nonce da
+// política de conteúdo (ver middleware.ts). Página pré-gerada não teria o nonce e o
+// navegador recusaria os scripts. Os dados continuam em cache ('use cache').
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection();
   // suppressHydrationWarning: extensões (corretor, tradutor) gravam atributos no <html> antes do React
   return (
     <html lang="pt-BR" className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>

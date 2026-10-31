@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 
 export default function LoginForm() {
   const router = useRouter();
@@ -16,9 +15,11 @@ export default function LoginForm() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+    // o login acontece no servidor: a sessão volta em cookie que o JavaScript não lê
+    const r = await fetch('/api/auth/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
     setBusy(false);
-    if (error) return setErr(error.message.includes('confirm') ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.');
+    if (!r?.ok) return setErr(j?.error ?? 'Não foi possível entrar agora. Tente de novo.');
     // Só caminho interno. Uma regex não basta: "/<TAB>/site.com" passava nela e o
     // navegador descarta o TAB, virando "//site.com". Resolver a URL e comparar a
     // origem é o que o navegador vai fazer de fato.

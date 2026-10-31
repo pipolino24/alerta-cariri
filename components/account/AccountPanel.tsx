@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CATEGORIES, type CategoryId } from '@/lib/categories';
-import { supabaseBrowser } from '@/lib/supabase/client';
 import DatePicker from '@/components/DatePicker';
 import { guardarProtocolo } from '../ProtocolLookup';
 
@@ -65,12 +64,12 @@ export default function AccountPanel({ data }: { data: AccountData }) {
       const j = await r?.json().catch(() => null);
       return setErroExclusao(j?.error ?? 'Não foi possível excluir a conta. Tente de novo.');
     }
-    // O login já não existe no servidor; aqui só limpa a sessão deste navegador.
-    await supabaseBrowser().auth.signOut({ scope: 'local' }).catch(() => null);
+    // O login já não existe no servidor; aqui só apaga os cookies deste navegador.
+    await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
     setExcluida(true);
   }
   async function logout() {
-    await supabaseBrowser().auth.signOut();
+    await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
     // recarga de verdade: com navegação do Next, a página da conta ficava escondida na memória
     window.location.replace('/');
     router.refresh();

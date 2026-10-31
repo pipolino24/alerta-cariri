@@ -7,7 +7,6 @@ import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import Contagem from '@/components/Contagem';
 import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
-import { supabaseBrowser } from '@/lib/supabase/client';
 
 export type Report = {
   id: string; protocol: string; cep?: string | null; category: CategoryId; subtype: string; neighborhood: string; status: string;
@@ -680,7 +679,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   });
 
   async function sair() {
-    await supabaseBrowser().auth.signOut();
+    await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
     // recarga de verdade: com navegação do Next, o painel (IPs, e-mails) ficava escondido na memória
     window.location.replace('/entrar');
     router.refresh();

@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import PainelDuvidas from './duvidas/PainelDuvidas';
 
-// Só para escolher entre "Entrar" e "Minha conta": basta saber se o cookie de sessão
-// existe. Usar o cliente do Supabase aqui carregava ~55 KB em todas as páginas.
-// Relido a cada navegação (o componente re-renderiza quando o caminho muda).
-const temSessao = () => /(?:^|; )sb-[^=]+-auth-token(?:\.0)?=/.test(document.cookie);
+// Só para escolher entre "Entrar" e "Minha conta". A sessão fica em cookie httpOnly,
+// que o navegador não deixa ler: o servidor acende a marca "ac-sessao" (sem segredo)
+// junto com ela. Relido a cada navegação (o componente re-renderiza quando o caminho muda).
+const temSessao = () => /(?:^|; )ac-sessao=1(?:;|$)/.test(document.cookie);
 const nenhum = () => () => {};
 
 // Pedido de instalação do navegador (Android/Chrome). Guardado para virar o item

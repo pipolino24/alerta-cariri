@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { supabaseBrowser } from '@/lib/supabase/client';
 
 export default function RecuperarSenhaForm() {
   // /auth/confirmar manda para cá quando o link do e-mail não serve mais.
@@ -17,12 +16,10 @@ export default function RecuperarSenhaForm() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const { error } = await supabaseBrowser().auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/confirmar?next=/nova-senha`,
-    });
+    const r = await fetch('/api/auth/recuperar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
     setBusy(false);
-    if (error?.status === 429) return setErr('Muitos pedidos seguidos. Espere um minuto e tente de novo.');
-    if (error) return setErr('Não foi possível enviar agora. Confira o e-mail e tente de novo.');
+    if (!r?.ok) return setErr(j?.error ?? 'Não foi possível enviar agora. Confira o e-mail e tente de novo.');
     setSent(true);
   }
 
