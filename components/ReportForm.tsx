@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Decodifica from './Decodifica';
+import CarregandoMapa from './CarregandoMapa';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, legalOf, type CategoryId } from '@/lib/categories';
@@ -12,7 +13,10 @@ import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import DatePicker from './DatePicker';
 
-const PickMap = dynamic(() => import('./PickMap'), { ssr: false, loading: () => <div className="shimmer h-72 md:h-80 baixo:h-[60dvh]" /> });
+const PickMap = dynamic(() => import('./PickMap'), {
+  ssr: false,
+  loading: () => <div className="relative h-72 md:h-80 baixo:h-[60dvh]"><CarregandoMapa className="rounded-b-2xl" /></div>,
+});
 
 const STEPS = ['Onde', 'O que aconteceu', 'Quando', 'Você'] as const;
 type Point = { lng: number; lat: number };

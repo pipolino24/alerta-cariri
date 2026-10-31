@@ -7,10 +7,11 @@ import { CITY } from '@/lib/cities';
 import type { Foco, Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import Contagem from './Contagem';
+import CarregandoMapa from './CarregandoMapa';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
-  loading: () => <div className="shimmer h-full w-full" role="status" aria-label="Carregando mapa" />,
+  loading: () => <CarregandoMapa />,
 });
 
 const MIN_AGGREGATE = 5; // limiar mínimo para exibir agregados (mapa de calor)
@@ -464,6 +465,16 @@ export default function Explorer() {
             resumo={`Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
             className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16"
           />
+
+          {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
+          {effectiveMode === 'calor' && (
+            <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 amplo:left-5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Volume de relatos</p>
+              <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(228,175,97,.3),rgba(228,175,97,.7),rgba(255,90,61,.9),#FFD9CF)]" />
+              <div className="mt-1 flex justify-between text-[10px] text-ink-muted"><span>menos</span><span>mais</span></div>
+              <p className="mt-2 text-[10.5px] leading-snug text-ink-muted">Mostra onde há mais relatos, não onde é mais perigoso.</p>
+            </div>
+          )}
 
           {/* Contagem: cartão no desktop, pílula no celular */}
           <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">

@@ -207,6 +207,30 @@ body {
   animation: gira 3.2s linear infinite;
 }
 
+/* Radar da tela de carregamento: anéis fixos e o feixe girando (mesmo --ang da borda de radar). */
+.radar-disco {
+  position: relative; width: 148px; aspect-ratio: 1; border-radius: 9999px;
+  border: 1px solid rgba(255, 90, 61, .4);
+  background:
+    radial-gradient(circle, var(--color-accent) 0 3px, transparent 4px),
+    repeating-radial-gradient(circle, transparent 0 36px, rgba(255, 90, 61, .2) 36px 37px);
+}
+.radar-disco::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from var(--ang), rgba(255, 90, 61, .5), transparent 22%);
+  animation: gira 2.2s linear infinite;
+}
+.radar-disco::after { content: ''; position: absolute; inset: 50% 0 auto; height: 1px; background: rgba(255, 90, 61, .25); }
+/* Mira do mapa de marcar o local: aparece com o foco do teclado e gira devagar. */
+@keyframes mira-gira { to { rotate: 1turn; } }
+.mapa-mira .mira { opacity: 0; transition: opacity .2s ease; }
+.mapa-mira:has(canvas:focus-visible) .mira { opacity: 1; }
+.mapa-mira .mira circle:first-child { transform-origin: center; transform-box: fill-box; animation: mira-gira 8s linear infinite; }
+
+/* Cursor de terminal piscando depois do texto. */
+@keyframes pisca { 50% { opacity: 0; } }
+.cursor-pisca::after { content: '▍'; margin-left: .2em; color: var(--color-accent); animation: pisca 1s steps(1) infinite; }
+
 /* Link do menu: traço que corre por baixo no hover e marca a página atual. */
 .nav-link { position: relative; }
 .nav-link::after {

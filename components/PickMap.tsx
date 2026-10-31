@@ -101,17 +101,26 @@ export default function PickMap({
   // Teclado: o mapa recebe foco e Enter marca o ponto no centro da visão.
   // Sem isto, marcar o local só era possível com mouse ou toque — e o ponto é obrigatório.
   return (
-    <div
-      ref={el}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        const m = map.current;
-        if (!m) return;
-        e.preventDefault();
-        const c = m.getCenter();
-        cb.current({ lng: c.lng, lat: c.lat });
-      }}
-      className="h-72 w-full rounded-b-2xl has-[canvas:focus-visible]:outline has-[canvas:focus-visible]:outline-2 has-[canvas:focus-visible]:outline-offset-2 has-[canvas:focus-visible]:outline-accent md:h-80 baixo:h-[60dvh]"
-    />
+    <div className="mapa-mira relative">
+      <div
+        ref={el}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          const m = map.current;
+          if (!m) return;
+          e.preventDefault();
+          const c = m.getCenter();
+          cb.current({ lng: c.lng, lat: c.lat });
+        }}
+        className="h-72 w-full rounded-b-2xl has-[canvas:focus-visible]:outline has-[canvas:focus-visible]:outline-2 has-[canvas:focus-visible]:outline-offset-2 has-[canvas:focus-visible]:outline-accent md:h-80 baixo:h-[60dvh]"
+      />
+      {/* Mira: mostra onde o Enter marca o ponto. Só com o mapa em foco pelo teclado; quem toca
+          na tela marca onde tocou e não precisa dela. Fica fora do contêiner que o MapLibre controla. */}
+      <svg aria-hidden="true" viewBox="0 0 48 48" className="mira pointer-events-none absolute left-1/2 top-1/2 size-12 -translate-x-1/2 -translate-y-1/2 text-accent">
+        <circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" />
+        <path d="M24 2v10M24 36v10M2 24h10M36 24h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="24" cy="24" r="2" fill="currentColor" />
+      </svg>
+    </div>
   );
 }

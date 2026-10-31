@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import CarregandoMapa from './CarregandoMapa';
 import {
   AttributionControl,
   GeolocateControl,
@@ -74,6 +75,8 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
   const apply = useRef<() => void>(() => {});
   const hud = useRef<HTMLParagraphElement>(null);
   const focar = useRef<(f: Foco) => void>(() => {});
+  // cobertura do radar até o primeiro desenho; some com fade em vez de cortar seco
+  const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,6 +120,11 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
     // sem isso o console enche de aviso.
     m.on('styleimagemissing', (e: { id: string }) => {
       if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
+
+    m.once('idle', () => {
+      setCarga('saindo');
+      setTimeout(() => setCarga('pronto'), 500);
     });
 
     m.on('load', () => {
@@ -442,6 +450,7 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
+      {carga !== 'pronto' && <CarregandoMapa className={`z-[2] transition-opacity duration-500 ${carga === 'saindo' ? 'opacity-0' : ''}`} texto="Recebendo sinal" />}
       <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted amplo:block" />
     </div>
   );
