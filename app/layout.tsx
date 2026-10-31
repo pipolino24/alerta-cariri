@@ -87,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/duvidas" className="inline-block py-1.5 transition-colors hover:text-ink">Dúvidas frequentes</Link></li>
                     <li><Link href="/ajuda" className="inline-block py-1.5 transition-colors hover:text-ink">Onde buscar ajuda</Link></li>
                     <li><Link href="/boletim" className="inline-block py-1.5 transition-colors hover:text-ink">Boletim mensal</Link></li>
+                    <li><Link href="/comparar" className="inline-block py-1.5 transition-colors hover:text-ink">Relatos × dados oficiais</Link></li>
                     <li><Link href="/dados" className="inline-block py-1.5 transition-colors hover:text-ink">Dados abertos</Link></li>
                   </ul>
                 </div>

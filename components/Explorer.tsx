@@ -743,7 +743,8 @@ export default function Explorer() {
             </button>
           </div>
           <p className="mt-3 text-xs text-ink-muted print:hidden">
-            <Link href="/boletim" className="text-amber hover:underline">Boletim mensal</Link>, com nota de interpretação ·{' '}
+            <Link href="/boletim" className="text-amber hover:underline">Boletim mensal</Link> ·{' '}
+            <Link href="/comparar" className="text-amber hover:underline">Comparar com dados oficiais</Link> ·{' '}
             <Link href="/dados" className="text-amber hover:underline">Dados abertos</Link>
           </p>
         </div>

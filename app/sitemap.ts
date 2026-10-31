@@ -9,6 +9,7 @@ const PAGINAS: { caminho: string; prioridade: number; frequencia: MetadataRoute.
   { caminho: '/ajuda', prioridade: 0.8, frequencia: 'monthly' },
   { caminho: '/duvidas', prioridade: 0.8, frequencia: 'monthly' },
   { caminho: '/boletim', prioridade: 0.7, frequencia: 'weekly' },
+  { caminho: '/comparar', prioridade: 0.6, frequencia: 'monthly' },
   { caminho: '/dados', prioridade: 0.5, frequencia: 'monthly' },
   { caminho: '/protocolo', prioridade: 0.6, frequencia: 'monthly' },
   { caminho: '/entrar', prioridade: 0.3, frequencia: 'yearly' },

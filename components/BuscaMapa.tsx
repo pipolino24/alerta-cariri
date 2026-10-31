@@ -3,14 +3,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BAIRROS } from '@/lib/bairros';
 import { CITY } from '@/lib/cities';
+import { buscarRuas, carregarRuas, type Rua } from '@/lib/ruas';
 
 export type Lugar = { lng: number; lat: number; zoom: number; rotulo: string };
-type Opcao = { tipo: 'bairro'; nome: string; centro: [number, number] } | { tipo: 'cep'; cep: string };
+type Opcao =
+  | { tipo: 'bairro'; nome: string; centro: [number, number] }
+  | { tipo: 'rua'; rua: Rua }
+  | { tipo: 'cep'; cep: string };
 
 const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const fmtCep = (d: string) => `${d.slice(0, 5)}-${d.slice(5)}`;
 
-// Busca do mapa: bairro (da lista do Crato) ou CEP. Escolher voa até o lugar.
+// Busca do mapa: bairro, rua (lista do Crato, no próprio aparelho) ou CEP. Escolher voa até o lugar.
 // Combobox acessível: setas escolhem, Enter vai, Esc limpa e fecha.
 export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar) => void; compacta?: boolean }) {
   const [texto, setTexto] = useState('');
@@ -18,6 +22,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   const [ativo, setAtivo] = useState(0);
   const [msg, setMsg] = useState('');
   const [buscando, setBuscando] = useState(false);
+  const [ruas, setRuas] = useState<Rua[] | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const lista = useId();
 
@@ -28,11 +33,21 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
     }
     const t = sem(texto);
     if (t.length < 2) return [];
-    return BAIRROS.filter((b) => sem(b.name).includes(t))
+    const bairros: Opcao[] = BAIRROS.filter((b) => sem(b.name).includes(t))
       .sort((a, b) => Number(!sem(a.name).startsWith(t)) - Number(!sem(b.name).startsWith(t)))
-      .slice(0, 6)
-      .map((b) => ({ tipo: 'bairro' as const, nome: b.name, centro: b.center }));
-  }, [texto]);
+      .slice(0, 3)
+      .map((b) => ({ tipo: 'bairro', nome: b.name, centro: b.center }));
+    const achadas: Opcao[] = ruas ? buscarRuas(ruas, texto, 7 - bairros.length).map((rua) => ({ tipo: 'rua', rua })) : [];
+    return [...bairros, ...achadas];
+  }, [texto, ruas]);
+
+  // a lista de ruas só desce quando alguém começa a digitar
+  function digitar(v: string) {
+    setTexto(v);
+    setAtivo(0);
+    setMsg('');
+    if (!ruas && v.trim().length >= 2 && !/^\d/.test(v.trim())) carregarRuas().then(setRuas).catch(() => {});
+  }
 
   useEffect(() => {
     if (compacta && aberta) campo.current?.focus();
@@ -40,8 +55,10 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
 
   async function escolher(o: Opcao) {
     setMsg('');
-    if (o.tipo === 'bairro') {
-      aoIr({ lng: o.centro[0], lat: o.centro[1], zoom: 15, rotulo: o.nome });
+    if (o.tipo === 'bairro' || o.tipo === 'rua') {
+      aoIr(o.tipo === 'bairro'
+        ? { lng: o.centro[0], lat: o.centro[1], zoom: 15, rotulo: o.nome }
+        : { lng: o.rua.lng, lat: o.rua.lat, zoom: 16, rotulo: o.rua.nome });
       setTexto('');
       if (compacta) setAberta(false);
       return;
@@ -70,8 +87,8 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
         type="button"
         data-tour="busca"
         onClick={() => setAberta(true)}
-        aria-label="Buscar bairro ou CEP no mapa"
-        title="Buscar bairro ou CEP"
+        aria-label="Buscar rua, bairro ou CEP no mapa"
+        title="Buscar rua, bairro ou CEP"
         className="glass grid size-10 place-items-center rounded-full text-ink transition-colors hover:bg-white/10"
       >
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -79,7 +96,8 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
     );
   }
 
-  const mostrar = texto.trim().length > 0 && (opcoes.length > 0 || !!msg || buscando);
+  const nada = texto.trim().length >= 3 && !opcoes.length && !msg && !buscando && (!!ruas || /^\d/.test(texto.trim()));
+  const mostrar = texto.trim().length > 0 && (opcoes.length > 0 || !!msg || buscando || nada);
   return (
     <div data-tour="busca" className={`rise relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
       <div className="glass flex items-center gap-2 rounded-full pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] focus-within:ring-2 focus-within:ring-accent/70">
@@ -90,12 +108,12 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
           aria-expanded={mostrar}
           aria-controls={lista}
           aria-activedescendant={mostrar && opcoes[ativo] ? `${lista}-${ativo}` : undefined}
-          aria-label="Buscar bairro ou CEP no mapa"
+          aria-label="Buscar rua, bairro ou CEP no mapa"
           value={texto}
-          onChange={(e) => { setTexto(e.target.value); setAtivo(0); setMsg(''); }}
+          onChange={(e) => digitar(e.target.value)}
           onKeyDown={tecla}
           onBlur={() => { if (compacta && !texto) setTimeout(() => setAberta(false), 150); }}
-          placeholder="Bairro ou CEP"
+          placeholder="Rua, bairro ou CEP"
           autoComplete="off"
           enterKeyHint="go"
           className="campo-busca-mapa min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink placeholder:text-ink-muted sm:text-sm"
@@ -111,7 +129,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
           <ul id={lista} role="listbox" aria-label="Lugares encontrados">
             {opcoes.map((o, i) => (
               <li
-                key={o.tipo === 'bairro' ? o.nome : o.cep}
+                key={o.tipo === 'bairro' ? `b-${o.nome}` : o.tipo === 'rua' ? `r-${o.rua.nome}-${o.rua.lng}` : o.cep}
                 id={`${lista}-${i}`}
                 role="option"
                 aria-selected={i === ativo}
@@ -119,12 +137,19 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
                 onMouseEnter={() => setAtivo(i)}
                 className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors ${i === ativo ? 'bg-white/10 text-ink' : 'text-ink-muted'}`}
               >
-                <span aria-hidden="true" className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber">{o.tipo === 'bairro' ? 'bairro' : 'cep'}</span>
-                {o.tipo === 'bairro' ? o.nome : `Ir para o CEP ${fmtCep(o.cep)}`}
+                <span aria-hidden="true" className="w-11 shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-amber">{o.tipo}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{o.tipo === 'bairro' ? o.nome : o.tipo === 'rua' ? o.rua.nome : `Ir para o CEP ${fmtCep(o.cep)}`}</span>
+                  {o.tipo === 'rua' && o.rua.perto && <span className="block truncate text-[11px] text-ink-muted">perto de {o.rua.perto}</span>}
+                </span>
               </li>
             ))}
           </ul>
-          {(msg || buscando) && <p role="status" className="px-4 py-2.5 text-xs text-ink-muted">{buscando ? 'Procurando o CEP…' : msg}</p>}
+          {(msg || buscando || nada) && (
+            <p role="status" className="px-4 py-2.5 text-xs text-ink-muted">
+              {buscando ? 'Procurando o CEP…' : msg || `Nada com esse nome no ${CITY.label}. Tente só um pedaço do nome ou o CEP com 8 números.`}
+            </p>
+          )}
         </div>
       )}
     </div>

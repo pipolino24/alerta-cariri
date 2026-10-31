@@ -10,7 +10,7 @@ const PASSOS = [
   { alvo: 'mapa', titulo: 'Este é o mapa', texto: 'Cada ponto é o relato de um morador, num local aproximado. Um círculo com número junta relatos próximos: aproxime para separar. Toque num ponto para ler.' },
   { alvo: 'contagem', titulo: 'Quantos relatos', texto: 'O total do recorte que você está vendo. Ele muda quando você filtra.' },
   { alvo: 'filtros', titulo: 'Escolha o que ver', texto: 'Período, tipo de crime, categorias e o seu bairro.' },
-  { alvo: 'busca', titulo: 'Vá direto a um lugar', texto: 'Digite um bairro ou um CEP e o mapa voa até lá.' },
+  { alvo: 'busca', titulo: 'Vá direto a um lugar', texto: 'Digite uma rua, um bairro ou um CEP e o mapa voa até lá.' },
   { alvo: 'modo', titulo: 'Pontos ou calor', texto: 'O calor mostra onde há mais relatos, não onde é mais perigoso. Mais relatos pode ser só mais gente participando.' },
   { alvo: 'compartilhar', titulo: 'Mande para alguém', texto: 'O link leva o recorte junto: período, tipo e bairro.' },
   { alvo: 'numeros', titulo: 'Os números', texto: 'Gráficos, o dia e o horário com mais relatos, a subnotificação e o boletim do mês.' },
