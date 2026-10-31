@@ -83,8 +83,10 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
   const enquadrar = useRef<(c: Caixa | null) => void>(() => {});
   const caixaPendente = useRef<Caixa | null | undefined>(undefined);
   const caixaAnterior = useRef<Caixa | null>(null);
-  // cobertura do radar até o primeiro desenho; some com fade em vez de cortar seco
+  // cobertura do radar até o mapa E os dados estarem prontos; some com fade em vez de cortar seco
   const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
+  // cada valor novo dispara uma varredura (a chave remonta o elemento e reinicia a animação)
+  const [varredura, setVarredura] = useState(0);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,7 +98,9 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
       container: el.current!,
       style: MAP_STYLE,
       center: CITY.center,
-      zoom: reduceMotion ? 13 : 11.6,
+      // Começa um pouco mais perto e recua até 13 na entrada, sem sair do nível 13: cruzar
+      // níveis (o antigo 11,6 → 13) desmontava e remontava os agrupamentos no meio da animação.
+      zoom: reduceMotion ? 13 : 13.35,
       minZoom: 10,
       maxBounds: CARIRI_BOUNDS,
       cooperativeGestures: !mouse,
@@ -130,14 +134,24 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
       if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
     });
 
-    // A cobertura sai quando o estilo e os primeiros blocos carregam (não em "idle", que
-    // espera o zoom de entrada e nunca chega se um servidor de blocos falhar). Prazo de 8 s.
+    // Entrada coreografada: a cobertura só sai quando o mapa carregou E os dados chegaram,
+    // e aí tudo acontece de uma vez (cobertura some, varredura passa, pontos surgem atrás
+    // dela, câmera assenta). Prazo de 8 s: servidor de blocos fora do ar não prende a tela.
+    let carregou = false;
+    let revelado = false;
+    let revelarCamadas = () => {};
     const tirarCobertura = () => {
       setCarga((c) => (c === 'carregando' ? 'saindo' : c));
-      setTimeout(() => setCarga('pronto'), 500);
+      setTimeout(() => setCarga('pronto'), 600);
     };
-    m.once('load', tirarCobertura);
-    const prazoCobertura = setTimeout(tirarCobertura, 8000);
+    const revelar = () => {
+      if (revelado) return;
+      revelado = true;
+      tirarCobertura();
+      revelarCamadas();
+    };
+    const tentarRevelar = () => { if (carregou && latest.current.data) revelar(); };
+    const prazoCobertura = setTimeout(revelar, 8000);
 
     m.on('load', () => {
       m.addSource('relatos', { type: 'geojson', data: EMPTY, cluster: true, clusterRadius: 40, clusterMaxZoom: 15 });
@@ -359,30 +373,44 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
       }
 
-      // Materializa: as camadas vão de 0 à opacidade final (pontos em 0,7 s; calor ao trocar de modo).
+      // Materializa: as camadas vão de "de" × final até a opacidade final.
       // Uma alça por grupo: a carga de dados (pontos) não pode cancelar o surgimento do calor.
       const rafs: Record<'pontos' | 'calor', number> = { pontos: 0, calor: 0 };
-      const animar = (grupo: 'pontos' | 'calor', itens: [string, Opacidade, number][], ms = 700) => {
+      const CALOR: [string, Opacidade, number][] = [['calor', 'heatmap-opacity', 0.85]];
+      const animar = (grupo: 'pontos' | 'calor', itens: [string, Opacidade, number][], ms = 700, de = 0) => {
         cancelAnimationFrame(rafs[grupo]);
         if (reduceMotion) { for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim); return; }
-        // começa em 0 já: sem isto a camada aparecia um quadro na opacidade cheia antes de sumir
-        for (const [l, prop] of itens) m.setPaintProperty(l, prop, 0);
+        // valor inicial já no quadro atual: sem isto a camada aparecia um quadro cheia antes de sumir
+        for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim * de);
         const t0 = performance.now();
         const passo = (t: number) => {
           // o carimbo do quadro pode vir um pouco antes de t0: sem o max, a opacidade sai negativa
           const e = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - t0) / ms)), 3);
-          for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim * e);
+          for (const [l, prop, fim] of itens) m.setPaintProperty(l, prop, fim * (de + (1 - de) * e));
           if (e < 1) rafs[grupo] = requestAnimationFrame(passo);
         };
         rafs[grupo] = requestAnimationFrame(passo);
       };
-      const surgir = () => animar('pontos', SURGE);
-      let ultimoModo: Mode | null = null;
+      // tudo invisível até a revelação (a cobertura do radar está por cima)
+      for (const [l, prop] of [...SURGE, ...CALOR]) m.setPaintProperty(l, prop, 0);
 
+      revelarCamadas = () => {
+        setVarredura((n) => n + 1);
+        if (latest.current.mode === 'calor') animar('calor', CALOR, 900);
+        else animar('pontos', SURGE, 1100);
+        if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1800, easing: (t) => 1 - Math.pow(1 - t, 3) });
+        // pedidos feitos antes (link com ?bairro=, toque na lista) vêm depois e mandam na câmera
+        if (caixaPendente.current !== undefined) enquadrar.current(caixaPendente.current);
+        if (focoPendente.current) focar.current(focoPendente.current);
+        pulsar();
+      };
+
+      let ultimoModo: Mode | null = null;
       let ultimoDado: ReportFC | null = null;
       let recentes = 0;
       apply.current = () => {
         const fc = latest.current.data ?? EMPTY;
+        const heat = latest.current.mode === 'calor';
         if (fc !== ultimoDado) {
           ultimoDado = fc;
           (m.getSource('relatos') as GeoJSONSource).setData(fc);
@@ -390,17 +418,23 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
           const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
           recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
           m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);
-          surgir();
+          // recorte novo depois da entrada: varredura curta e os pontos só "piscam" de leve
+          // (35% → 100%), em vez de sumir por inteiro a cada filtro
+          if (revelado && latest.current.data) {
+            setVarredura((n) => n + 1);
+            if (heat) animar('calor', CALOR, 450, 0.35);
+            else animar('pontos', SURGE, 450, 0.35);
+          }
         }
-        const heat = latest.current.mode === 'calor';
         m.setLayoutProperty('calor', 'visibility', heat ? 'visible' : 'none');
         for (const l of POINT_LAYERS) m.setLayoutProperty(l, 'visibility', heat ? 'none' : 'visible');
         // troca de modo: a camada que aparece surge em vez de pular na tela
-        if (ultimoModo !== null && ultimoModo !== latest.current.mode) {
-          if (heat) animar('calor', [['calor', 'heatmap-opacity', 0.85]], 600);
-          else surgir();
+        if (revelado && ultimoModo !== null && ultimoModo !== latest.current.mode) {
+          if (heat) animar('calor', CALOR, 600);
+          else animar('pontos', SURGE, 600);
         }
         ultimoModo = latest.current.mode;
+        tentarRevelar();
         pulsar();
       };
 
@@ -410,19 +444,16 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
       let naTela = true;
       const pulsar = () => {
         cancelAnimationFrame(rafPulso);
-        if (reduceMotion || !naTela || document.hidden || latest.current.mode === 'calor' || recentes === 0) {
+        if (reduceMotion || !revelado || !naTela || document.hidden || latest.current.mode === 'calor' || recentes === 0) {
           m.setPaintProperty('pulso', 'circle-stroke-opacity', 0);
           return;
         }
-        // 30 quadros por segundo bastam para um anel suave e gastam metade da bateria
-        let ultimo = 0;
+        // 60 quadros com curva de saída: a 30 o anel andava aos trancos. O raio cresce rápido e
+        // desacelera; a opacidade cai devagar no começo e some no fim (sem "piscar" ao recomeçar).
         const passo = (t: number) => {
-          if (t - ultimo >= 33) {
-            ultimo = t;
-            const fase = (t % 2200) / 2200;
-            m.setPaintProperty('pulso', 'circle-radius', 6 + fase * 20);
-            m.setPaintProperty('pulso', 'circle-stroke-opacity', 0.7 * (1 - fase));
-          }
+          const fase = (t % 2600) / 2600;
+          m.setPaintProperty('pulso', 'circle-radius', 5 + 18 * (1 - Math.pow(1 - fase, 3)));
+          m.setPaintProperty('pulso', 'circle-stroke-opacity', 0.6 * Math.pow(1 - fase, 1.6));
           rafPulso = requestAnimationFrame(passo);
         };
         rafPulso = requestAnimationFrame(passo);
@@ -438,13 +469,8 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
         document.removeEventListener('visibilitychange', pulsar);
       });
 
-      apply.current();
-
-      if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) });
-      // Pedidos feitos antes de o mapa carregar (link com ?bairro=, toque na lista) vêm depois
-      // do zoom de entrada: atendidos antes, o zoom de entrada desfazia o enquadramento.
-      if (caixaPendente.current !== undefined) enquadrar.current(caixaPendente.current);
-      if (focoPendente.current) focar.current(focoPendente.current);
+      carregou = true;
+      apply.current(); // aplica os dados que já chegaram e revela, se for o caso
     });
 
     // Telemetria do canto: centro e zoom, escritos direto no DOM (sem re-renderizar o React).
@@ -494,8 +520,10 @@ export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | 
   }, [foco]);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full overflow-hidden">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
+      {/* varredura: atravessa exatamente a altura do mapa a cada revelação/recorte novo */}
+      {varredura > 0 && <div key={varredura} aria-hidden="true" className="varredura z-[1]" />}
       {carga !== 'pronto' && <CarregandoMapa className={`z-[2] transition-opacity duration-500 ${carga === 'saindo' ? 'opacity-0' : ''}`} texto="Recebendo sinal" />}
       <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted amplo:block" />
     </div>

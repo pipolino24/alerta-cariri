@@ -518,8 +518,6 @@ export default function Explorer() {
             <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
-          {/* varredura a cada recorte que chega; a chave reinicia a animação */}
-          {data && <div key={loadedKey} aria-hidden="true" className="varredura z-[1]" />}
           {/* cantos de mira: o mapa como visor de instrumento */}
           {['left-1.5 top-1.5 border-l border-t', 'right-1.5 top-1.5 border-r border-t', 'left-1.5 bottom-1.5 border-b border-l', 'right-1.5 bottom-1.5 border-b border-r'].map((c) => (
             <span key={c} aria-hidden="true" className={`pointer-events-none absolute z-[1] size-3.5 border-accent/60 ${c}`} />

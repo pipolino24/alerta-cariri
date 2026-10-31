@@ -177,12 +177,13 @@ body {
 @keyframes anel { from { transform: translate(-50%, -50%) scale(.2); opacity: .55; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
 .anel { position: absolute; left: 50%; top: 50%; width: 900px; aspect-ratio: 1; border-radius: 9999px; border: 1px solid rgba(255, 90, 61, .5); opacity: 0; transform: translate(-50%, -50%); animation: anel 6s var(--ease-out) infinite; pointer-events: none; }
 
-/* Varredura que atravessa o mapa quando chega um recorte novo. */
-@keyframes varre { from { transform: translateY(-100%); opacity: 0; } 12% { opacity: 1; } to { transform: translateY(100vh); opacity: 0; } }
+/* Varredura que atravessa o mapa: a camada tem a altura do mapa e o traço fica na borda de
+   baixo dela; ela desce de -100% a 0, então o traço cruza exatamente o mapa e some no fim. */
+@keyframes varre { from { transform: translateY(-100%); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(0); opacity: 0; } }
 .varredura {
-  position: absolute; inset-inline: 0; top: 0; height: 120px; pointer-events: none; opacity: 0;
-  background: linear-gradient(180deg, transparent, rgba(255, 90, 61, .07) 70%, rgba(255, 90, 61, .55) 99%, transparent);
-  animation: varre 1.4s var(--ease-io) backwards;
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, transparent calc(100% - 160px), rgba(255, 90, 61, .05) calc(100% - 70px), rgba(255, 90, 61, .5) calc(100% - 1px), transparent);
+  animation: varre 1.15s var(--ease-io) backwards;
 }
 
 /* Traço que se desenha (ícones com pathLength="1"). */
