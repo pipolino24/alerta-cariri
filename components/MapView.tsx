@@ -67,8 +67,9 @@ function when(p: Record<string, string | null>) {
 }
 
 export type Foco = { id: string; lng: number; lat: number; vez: number };
+export type Caixa = [[number, number], [number, number]];
 
-export default function MapView({ data, mode, foco }: { data: ReportFC | null; mode: Mode; foco?: Foco | null }) {
+export default function MapView({ data, mode, foco, caixa }: { data: ReportFC | null; mode: Mode; foco?: Foco | null; caixa?: Caixa | null }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const popup = useRef<Popup | null>(null);
@@ -78,6 +79,10 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
   const focar = useRef<(f: Foco) => void>(() => {});
   // relato escolhido antes de o mapa terminar de carregar: atendido no fim do "load"
   const focoPendente = useRef<Foco | null>(null);
+  // Enquadramento do bairro escolhido (null = cidade toda); guardado até o mapa carregar.
+  const enquadrar = useRef<(c: Caixa | null) => void>(() => {});
+  const caixaPendente = useRef<Caixa | null | undefined>(undefined);
+  const caixaAnterior = useRef<Caixa | null>(null);
   // cobertura do radar até o primeiro desenho; some com fade em vez de cortar seco
   const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
 
@@ -341,7 +346,13 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
         // qualquer ouvinte ser registrado e deixava um ouvinte velho abrindo a ficha errada.
         m.once('idle', abrir);
       };
-      if (focoPendente.current) focar.current(focoPendente.current);
+      enquadrar.current = (c) => {
+        caixaPendente.current = undefined;
+        popup.current?.remove();
+        const duration = reduceMotion ? 0 : 1400;
+        if (c) m.fitBounds(c, { padding: 80, maxZoom: 15, duration });
+        else m.flyTo({ center: CITY.center, zoom: 13, duration });
+      };
       for (const layer of ['clusters', 'pontos-toque']) {
         m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
@@ -429,6 +440,10 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
       apply.current();
 
       if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) });
+      // Pedidos feitos antes de o mapa carregar (link com ?bairro=, toque na lista) vêm depois
+      // do zoom de entrada: atendidos antes, o zoom de entrada desfazia o enquadramento.
+      if (caixaPendente.current !== undefined) enquadrar.current(caixaPendente.current);
+      if (focoPendente.current) focar.current(focoPendente.current);
     });
 
     // Telemetria do canto: centro e zoom, escritos direto no DOM (sem re-renderizar o React).
@@ -451,6 +466,7 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
       cancelAnimationFrame(rafHud);
       apply.current = () => {};
       focar.current = () => {};
+      enquadrar.current = () => {};
       popup.current = null;
       map.current = null;
       m.remove();
@@ -461,6 +477,14 @@ export default function MapView({ data, mode, foco }: { data: ReportFC | null; m
     latest.current = { data, mode };
     apply.current();
   }, [data, mode]);
+
+  // bairro escolhido: enquadra os relatos dele; bairro limpo: volta para a cidade (só se havia um)
+  useEffect(() => {
+    if (caixa === undefined || (!caixa && !caixaAnterior.current)) return;
+    caixaAnterior.current = caixa;
+    caixaPendente.current = caixa;
+    enquadrar.current(caixa);
+  }, [caixa]);
 
   useEffect(() => {
     if (!foco) return;

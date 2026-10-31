@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
-import type { Foco, Mode, ReportFC } from './MapView';
+import type { Caixa, Foco, Mode, ReportFC } from './MapView';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import Contagem from './Contagem';
 import CarregandoMapa from './CarregandoMapa';
@@ -189,6 +189,8 @@ export default function Explorer() {
   useChromeHeight();
   const [cats, setCats] = useState<Set<CategoryId>>(() => new Set(CATEGORY_IDS));
   const [subtype, setSubtype] = useState('');
+  // Meu bairro: recorta mapa, números e listas no navegador (a API continua por cidade)
+  const [bairro, setBairro] = useState('');
   const [days, setDays] = useState<number>(30);
   const [mode, setMode] = useState<Mode>('pontos');
   const [data, setData] = useState<ReportFC | null>(null);
@@ -220,6 +222,8 @@ export default function Explorer() {
     const t = q.get('tipo');
     if (t && ALL_SUBTYPES.includes(t)) setSubtype(t);
     if (q.get('mapa') === 'calor') setMode('calor');
+    const b = q.get('bairro');
+    if (b) setBairro(b.slice(0, 80));
     marcarLido();
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -239,12 +243,13 @@ export default function Explorer() {
     if (cats.size !== CATEGORY_IDS.length) q.set('categorias', [...cats].join(','));
     if (activeSubtype) q.set('tipo', activeSubtype);
     if (mode === 'calor') q.set('mapa', 'calor');
+    if (bairro) q.set('bairro', bairro);
     const busca = q.toString();
     const alvo = busca ? `?${busca}` : window.location.pathname;
     if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
       window.history.replaceState(null, '', alvo + window.location.hash);
     }
-  }, [days, cats, activeSubtype, mode]);
+  }, [days, cats, activeSubtype, mode, bairro]);
 
   useEffect(() => {
     if (cats.size === 0) return;
@@ -279,7 +284,17 @@ export default function Explorer() {
   }, [days]);
 
   const sub = estat?.subnotificacao;
-  const shown = cats.size === 0 ? EMPTY : data;
+  // Bairros do recorte, em ordem alfabética e sem contagem: o site não faz ranking de bairros.
+  const bairrosDoRecorte = useMemo(() => {
+    const nomes = new Set((data?.features ?? []).map((f) => f.properties.neighborhood ?? '').filter(Boolean));
+    if (bairro) nomes.add(bairro); // o escolhido continua na lista mesmo se ficar sem relatos
+    return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [data, bairro]);
+  const shown = useMemo(() => {
+    if (cats.size === 0) return EMPTY;
+    if (!data || !bairro) return data;
+    return { ...data, features: data.features.filter((f) => f.properties.neighborhood === bairro) };
+  }, [cats.size, data, bairro]);
   const total = shown?.features.length ?? 0;
   const [numerosRef, numerosVis] = useNaVista<HTMLElement>();
   const [foco, setFoco] = useState<Foco | null>(null);
@@ -325,7 +340,14 @@ export default function Explorer() {
   const allOn = cats.size === CATEGORY_IDS.length;
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // o que está restringindo o mapa agora, para o selo no botão do celular
-  const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0);
+  const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0) + (bairro ? 1 : 0);
+  // caixa que cobre os relatos do bairro escolhido (o mapa se enquadra nela)
+  const caixa = useMemo<Caixa | null>(() => {
+    if (!bairro || !shown?.features.length) return null;
+    const lngs = shown.features.map((f) => f.geometry.coordinates[0]);
+    const lats = shown.features.map((f) => f.geometry.coordinates[1]);
+    return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
+  }, [bairro, shown]);
 
   // Folha de filtros do celular: o foco entra nela ao abrir, fica preso enquanto
   // aberta (Tab circula), Esc fecha, e ao fechar volta para o botão "Filtros".
@@ -370,6 +392,12 @@ export default function Explorer() {
       ))}
     </select>
   );
+  const bairroSelect = (
+    <select aria-label="Bairro" value={bairro} onChange={(e) => setBairro(e.target.value)} className="pill-select w-full min-w-0 md:w-auto md:max-w-[220px]">
+      <option value="">Todos os bairros</option>
+      {bairrosDoRecorte.map((b) => <option key={b} value={b}>{b}</option>)}
+    </select>
+  );
   const modeToggle = (
     <div role="group" aria-label="Visualização" className="relative col-span-2 grid grid-cols-2 rounded-full bg-white/7 p-1 text-xs font-semibold md:col-span-1">
       <span
@@ -403,6 +431,7 @@ export default function Explorer() {
           <div className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
             {periodSelect}
             {subtypeSelect}
+            {bairroSelect}
             <div className="col-span-2 md:col-span-1 md:ml-auto">{modeToggle}</div>
           </div>
           <div className="mt-2.5 flex items-center gap-3">
@@ -452,7 +481,7 @@ export default function Explorer() {
 
         <div className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
-            <MapView data={shown} mode={effectiveMode} foco={foco} />
+            <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* varredura a cada recorte que chega; a chave reinicia a animação */}
@@ -482,7 +511,7 @@ export default function Explorer() {
           <div className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
             <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
               <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
-              {CITY.label} · {days} dias{atualizado && ` · ${atualizado}`}
+              {bairro || CITY.label} · {days} dias{atualizado && ` · ${atualizado}`}
             </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
               {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
@@ -490,7 +519,7 @@ export default function Explorer() {
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
           <p className="glass pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden">
-            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {days} dias</span>
+            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {bairro ? `${bairro} · ` : ''}{days} dias</span>
           </p>
 
           <a href="#numeros" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
@@ -532,6 +561,9 @@ export default function Explorer() {
               <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Tipo</p>
               <div className="mt-2">{subtypeSelect}</div>
 
+              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Meu bairro</p>
+              <div className="mt-2">{bairroSelect}</div>
+
               <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Categorias</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {CATEGORY_IDS.map((id) => {
@@ -565,14 +597,18 @@ export default function Explorer() {
       {/* Números abaixo da dobra */}
       <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
         <div className="reveal mx-auto max-w-2xl text-center">
-          <p className="eyebrow">Termômetro · {CITY.label}</p>
+          <p className="eyebrow">Termômetro · {bairro || CITY.label}</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
         </div>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           <Stat idx={0} label="Relatos elegíveis" value={shown ? <Contagem valor={numerosVis ? total : 0} ms={1100} /> : '—'} note={`últimos ${days} dias`} />
-          <Stat idx={1} label="Bairros com relato" value={shown ? <Contagem valor={numerosVis ? bairros : 0} ms={1100} /> : '—'} />
+          {bairro ? (
+            <Stat idx={1} compact label="Recorte" value={bairro} note="bairro escolhido" />
+          ) : (
+            <Stat idx={1} label="Bairros com relato" value={shown ? <Contagem valor={numerosVis ? bairros : 0} ms={1100} /> : '—'} />
+          )}
           <Stat idx={2} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
           <Stat idx={3} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
@@ -609,7 +645,7 @@ export default function Explorer() {
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
             </div>
             <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
-              dos relatos dos últimos {estat?.janela_dias ?? days} dias <span className="text-ink">não viraram boletim de ocorrência</span>.
+              dos relatos dos últimos {estat?.janela_dias ?? days} dias{bairro && ` no ${CITY.label} todo`} <span className="text-ink">não viraram boletim de ocorrência</span>.
               Quem relatou aqui respondeu que não registrou na polícia. É o tipo de crime que não aparece em nenhuma
               estatística oficial, porque o que não foi registrado não está no banco da polícia.
               <span className="mt-1 block text-xs">
