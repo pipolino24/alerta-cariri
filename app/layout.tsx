@@ -1,15 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { cookies } from 'next/headers';
+import { CHAVE_TEMA, ehTema } from '@/lib/tema';
 import { JetBrains_Mono, Montserrat } from 'next/font/google';
 import Logo from '@/components/Logo';
 import { Suspense } from 'react';
 import HeaderNav, { MenuBase } from '@/components/HeaderNav';
+import SeletorArea, { SeletorBase } from '@/components/SeletorArea';
 import AvisoFixo from '@/components/AvisoFixo';
 import AvisoIndependente from '@/components/AvisoIndependente';
-import Movimento from '@/components/Movimento';
 import { CITIES } from '@/lib/cities';
 import { SITE_URL } from '@/lib/site';
+import { AREAS, AREA_IDS, rotaDaArea } from '@/lib/areas';
 import './globals.css';
 
 const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-montserrat' });
@@ -20,11 +23,16 @@ export const metadata: Metadata = {
   // sem isto o Next monta as URLs de compartilhamento a partir do host do pedido
   metadataBase: new URL(SITE_URL),
   title: { default: 'Alerta Cariri', template: '%s · Alerta Cariri' },
-  description: 'Mapa colaborativo por um Cariri mais seguro. Relatos comunitários não são ocorrências policiais confirmadas.',
+  description: 'Mapa colaborativo do Crato: segurança e serviços públicos (água, esgoto, saúde, ruas, iluminação e mais), relatados por quem mora aqui.',
   // iPhone: aberto da tela inicial, vira app de tela cheia com a barra de status escura
   appleWebApp: { capable: true, title: 'Alerta Cariri', statusBarStyle: 'black' },
 };
-export const viewport: Viewport = { themeColor: '#0B0E12' };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F4F2ED' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B0E12' },
+  ],
+};
 
 const active = Object.values(CITIES).filter((c) => c.active).map((c) => c.label);
 const VERSAO = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local';
@@ -38,19 +46,26 @@ export const instant = false;
 // navegador recusaria os scripts. Os dados continuam em cache ('use cache').
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection();
+  const escolhido = (await cookies()).get(CHAVE_TEMA)?.value;
   // suppressHydrationWarning: extensões (corretor, tradutor) gravam atributos no <html> antes do React
   return (
-    <html lang="pt-BR" className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" data-theme={ehTema(escolhido) ? escolhido : undefined} className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh flex flex-col">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 btn-primary">
           Ir para o conteúdo
         </a>
 
         <header className="sticky top-0 z-40 border-b border-white/5 bg-night/70 backdrop-blur-xl">
-          <div className="relative flex h-16 items-center justify-between px-5 baixo:h-12">
-            <Link href="/" aria-label="Alerta Cariri — início">
-              <Logo />
-            </Link>
+          <div className="relative flex h-16 items-center justify-between gap-2 px-3 sm:px-5 baixo:h-12">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <Link href="/" aria-label="Alerta Cariri, página inicial">
+                <Logo />
+              </Link>
+              <span aria-hidden="true" className="h-6 w-px bg-white/10 max-sm:hidden" />
+              <Suspense fallback={<SeletorBase path="" />}>
+                <SeletorArea />
+              </Suspense>
+            </div>
             <Suspense fallback={<MenuBase path="" />}>
               <HeaderNav />
             </Suspense>
@@ -58,7 +73,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AvisoFixo />
           <div aria-hidden="true" className="progresso-leitura absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-accent/0 via-accent to-amber" />
         </header>
-        <Movimento />
 
         <main id="conteudo" className="flex-1">{children}</main>
 
@@ -70,15 +84,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <div className="max-w-sm">
                 <Logo />
                 <p className="mt-4 text-sm leading-relaxed text-ink-muted">
-                  Projeto de extensão em Direito Penal, independente de governo e de polícia. Relatos comunitários não são
-                  ocorrências policiais confirmadas e a plataforma não substitui os canais oficiais.
+                  Projeto de extensão em Direito Penal, independente de governo e de polícia. Relatos comunitários de crimes
+                  e de problemas nos serviços públicos não são ocorrências confirmadas e a plataforma não substitui os
+                  canais oficiais.
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-10 text-sm">
+              <div className="grid grid-cols-2 gap-10 text-sm md:grid-cols-3">
                 <div>
                   <h2 className="eyebrow">Navegar</h2>
                   <ul className="mt-3 text-ink-muted">
-                    <li><Link href="/" className="inline-block py-1.5 transition-colors hover:text-ink">Mapa</Link></li>
+                    <li><Link href="/" className="inline-block py-1.5 transition-colors hover:text-ink">Mapa da segurança</Link></li>
                     <li><Link href="/#numeros" className="inline-block py-1.5 transition-colors hover:text-ink">Números</Link></li>
                     <li><Link href="/#como-funciona" className="inline-block py-1.5 transition-colors hover:text-ink">Como funciona</Link></li>
                     <li><Link href="/relatar" className="inline-block py-1.5 transition-colors hover:text-ink">Relatar</Link></li>
@@ -88,6 +103,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <li><Link href="/ajuda" className="inline-block py-1.5 transition-colors hover:text-ink">Onde buscar ajuda</Link></li>
                     <li><Link href="/boletim" className="inline-block py-1.5 transition-colors hover:text-ink">Boletim mensal</Link></li>
                     <li><Link href="/dados" className="inline-block py-1.5 transition-colors hover:text-ink">Dados abertos</Link></li>
+                  </ul>
+                </div>
+                <div>
+                  <h2 className="eyebrow">Serviços públicos</h2>
+                  <ul className="mt-3 text-ink-muted">
+                    {AREA_IDS.filter((a) => a !== 'seguranca').map((a) => (
+                      <li key={a}><Link href={rotaDaArea(a)} className="inline-block py-1.5 transition-colors hover:text-ink">{AREAS[a].curto}</Link></li>
+                    ))}
                   </ul>
                 </div>
                 <div className="col-span-2 md:col-span-1">
@@ -102,7 +125,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 © 2026 Alerta Cariri · Em emergência, ligue 190.
                 {/* versão no ar (commit publicado): ajuda a saber o que está rodando quando alguém reporta um problema */}
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
-                  <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-[#7BD389]" />
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#7BD389]" />
                   no ar · {VERSAO}
                 </span>
               </span>

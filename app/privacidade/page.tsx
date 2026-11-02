@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: 'O que o Alerta Cariri guarda sobre você, por quê, por quanto tempo e como pedir para ver ou apagar.',
 };
 
-const EM_VIGOR = '31 de outubro de 2026';
+const EM_VIGOR = '2 de novembro de 2026';
 
 // Contraste entre o que o mapa mostra e o que nunca sai do banco.
 // É a dúvida real de quem vai relatar, então ganha destaque no meio do texto.
@@ -72,7 +72,7 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <>O que você escreve: categoria e tipo do fato, data e período, bairro, CEP, o ponto que você marcou no mapa, a descrição e a sua relação com o fato.</>,
-            <>O que o site registra sozinho: o <strong>endereço IP</strong> (e a cadeia de endereços, quando o pedido passa por proxy ou VPN), a data e a hora, e os <strong>dados técnicos do aparelho</strong> — tamanho da tela e da janela, fuso horário, idiomas, sistema e versão do sistema, modelo do aparelho (quando o navegador informa), navegador e versão, se é celular, pontos de toque, núcleos do processador, memória, tipo de conexão, se o navegador aceita cookies e se ele está sendo controlado por um programa automático.</>,
+            <>O que o site registra sozinho: o <strong>endereço IP</strong> (e a cadeia de endereços, quando o pedido passa por proxy ou VPN), a data e a hora, e os <strong>dados técnicos do aparelho</strong>: tamanho da tela e da janela, fuso horário, idiomas, sistema e versão do sistema, modelo do aparelho (quando o navegador informa), navegador e versão, se é celular, pontos de toque, núcleos do processador, memória, tipo de conexão, se o navegador aceita cookies e se ele está sendo controlado por um programa automático.</>,
             <>Como o relato foi feito: quanto tempo o formulário ficou aberto, de que site você chegou (só o endereço do site, não a página), e se o ponto no mapa veio do CEP, de um toque no mapa ou do GPS.</>,
             <>A localização aproximada que a hospedagem deduz do IP: cidade, estado, país, CEP e fuso da região, e o provedor de internet. É aproximada e não aponta sua casa.</>,
             <><strong>GPS do aparelho, só se você tocar em &quot;Estou no local&quot;</strong> e o navegador pedir permissão. Nesse caso guardamos a leitura e a precisão dela. Sem esse toque, o site nunca pede nem lê sua localização.</>,
@@ -90,6 +90,28 @@ const SECOES: Secao[] = [
           aparelho. Não temos rastreador de publicidade nem ferramenta de medição de audiência. Não pedimos CPF, RG ou
           qualquer documento.
         </p>
+      </>
+    ),
+  },
+  {
+    id: 'servicos-e-fotos',
+    titulo: 'Relatos de serviço público e fotos',
+    corpo: (
+      <>
+        <p>
+          No relato de água, esgoto, saúde, ruas e demais serviços guardamos também a área, a unidade de saúde escolhida,
+          a hora, as respostas às perguntas da área, se o problema ainda acontece e se alguém comunicou o órgão. Se você
+          informar o <strong>número de protocolo do órgão</strong> ou o <strong>motivo de não ter comunicado</strong>,
+          isso fica só com a administração e nunca aparece no mapa.
+        </p>
+        <Lista
+          itens={[
+            <><strong>Fotos são reduzidas no seu aparelho</strong> antes de sair dele, e nisso some o que o arquivo traz escondido: localização do GPS, modelo do celular, data. O servidor regrava a imagem de novo, sem nada disso.</>,
+            <><strong>Nenhuma foto aparece sem moderação humana.</strong> Foto com rosto, placa de carro, documento, criança ou casa identificável é recusada; a recusada é apagada na hora e fica só um código do arquivo, para ele não ser enviado de novo.</>,
+            <><strong>Material ilegal</strong> (abuso ou exploração de criança e adolescente) não é publicado nem apagado de imediato: fica guardado sob sigilo, sem acesso de ninguém além da administração, para a comunicação às autoridades que a lei exige, e é apagado em até 6 meses.</>,
+            <>&quot;Continua assim&quot; e &quot;já resolveram&quot; guardam só um código calculado a partir do IP, como nas confirmações: um voto por conexão.</>,
+          ]}
+        />
       </>
     ),
   },
@@ -122,11 +144,12 @@ const SECOES: Secao[] = [
         <p>A lei exige uma justificativa para cada dado. Estas são as nossas:</p>
         <Lista
           itens={[
-            <><strong>O relato e o mapa</strong> — interesse público em segurança comunitária, a finalidade do projeto (art. 7, IX da LGPD).</>,
-            <><strong>IP, dados do aparelho e identificador do aparelho</strong> — legítimo interesse em conter relato falso, ofensa e envio em massa (art. 7, IX). São esses dados que permitem aplicar o limite de dois relatos por hora, segurar para revisão o relato enviado por robô ou preenchido rápido demais, e apurar abuso depois.</>,
-            <><strong>GPS do aparelho</strong> — consentimento (art. 7, I), dado no toque em &quot;Estou no local&quot; e na permissão do navegador.</>,
-            <><strong>E-mail e senha da conta</strong> — executar o que você pediu ao se cadastrar (art. 7, V).</>,
-            <><strong>Nome, data de nascimento e telefone</strong> — consentimento (art. 7, I). São opcionais e você pode retirar o consentimento quando quiser.</>,
+            <><strong>O relato e o mapa</strong>: interesse público em segurança comunitária, a finalidade do projeto (art. 7, IX da LGPD).</>,
+            <><strong>IP, dados do aparelho e identificador do aparelho</strong>: legítimo interesse em conter relato falso, ofensa e envio em massa (art. 7, IX). São esses dados que permitem aplicar o limite de dois relatos por hora, segurar para revisão o relato enviado por robô ou preenchido rápido demais, e apurar abuso depois.</>,
+            <><strong>GPS do aparelho</strong>: consentimento (art. 7, I), dado no toque em &quot;Estou no local&quot; e na permissão do navegador.</>,
+            <><strong>Relato de serviço público e fotos</strong>: interesse público na fiscalização dos serviços pela comunidade (art. 7, IX); a moderação das fotos é o que impede a exposição de terceiros.</>,
+            <><strong>E-mail e senha da conta</strong>: executar o que você pediu ao se cadastrar (art. 7, V).</>,
+            <><strong>Nome, data de nascimento e telefone</strong>: consentimento (art. 7, I). São opcionais e você pode retirar o consentimento quando quiser.</>,
           ]}
         />
       </>
@@ -143,6 +166,7 @@ const SECOES: Secao[] = [
             <><strong>O relato</strong>: enquanto estiver publicado. Se for removido, o texto fica no registro de moderação, para podermos explicar a decisão se você questionar.</>,
             <><strong>A conta</strong>: enquanto você quiser. Em Minha conta, &quot;Excluir conta&quot; apaga na hora o login e os dados do perfil; você escolhe se os relatos ficam no mapa ou saem do ar.</>,
             <><strong>Pedidos de privacidade</strong>: guardamos o pedido e a resposta, como prova de que foi atendido.</>,
+            <><strong>Fotos</strong>: enquanto o relato estiver publicado. A não moderada em 60 dias e a de relato tirado do ar há mais de 30 dias são apagadas automaticamente.</>,
           ]}
         />
       </>
@@ -188,7 +212,7 @@ const SECOES: Secao[] = [
             <><strong>Apagar</strong> dados tratados com consentimento, e pedir a remoção do seu relato ou da sua conta.</>,
             <><strong>Levar</strong> os dados em arquivo, para usar em outro serviço.</>,
             <><strong>Retirar o consentimento</strong> dos dados opcionais, sem perder o acesso ao site.</>,
-            <><strong>Se opor</strong> a um tratamento que você considere indevido, e pedir a revisão de uma decisão automática — no nosso caso, a retenção de um relato pelo filtro.</>,
+            <><strong>Se opor</strong> a um tratamento que você considere indevido, e pedir a revisão de uma decisão automática (no nosso caso, a retenção de um relato pelo filtro).</>,
           ]}
         />
         <p>

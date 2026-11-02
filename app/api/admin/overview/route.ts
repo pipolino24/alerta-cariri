@@ -19,7 +19,9 @@ export async function GET() {
       (select count(*)::int from reports where status = 'removido') as removidos,
       (select count(distinct report_id)::int from report_flags where resolved_at is null) as denuncias,
       (select count(*)::int from profiles) as pessoas,
-      (select count(*)::int from privacy_requests where answered_at is null) as privacidade`;
+      (select count(*)::int from privacy_requests where answered_at is null) as privacidade,
+      (select count(*)::int from report_photos where status = 'pendente') as fotos,
+      (select coalesce(json_object_agg(area, n), '{}') from (select area, count(*)::int as n from reports where status = 'publicado' group by 1) a) as areas`;
 
   const serie = await sql`
     select to_char(d::date, 'YYYY-MM-DD') as dia, coalesce(c.n, 0)::int as n

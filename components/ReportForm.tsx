@@ -1,33 +1,44 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Decodifica from './Decodifica';
 import CarregandoMapa from './CarregandoMapa';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { BOLETIM, BOLETIM_IDS, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehSensivel, legalOf, type CategoryId } from '@/lib/categories';
+import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehSensivel, legalOf } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
 import { norm, type Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
+import { useTema } from './useTema';
 import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
+import { AREAS, RELACAO_SERVICO, ehAreaId, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { unidadePorId } from '@/lib/unidades-saude';
+import EscolhaArea from './relato/EscolhaArea';
+import IconeArea from './IconeArea';
+import UnidadeSaude from './relato/UnidadeSaude';
+import PerguntasArea from './relato/PerguntasArea';
+import Comunicacao from './relato/Comunicacao';
+import FotosRelato, { type FotoPronta } from './relato/FotosRelato';
+import OrgaoCartao from './relato/OrgaoCartao';
 
 const PickMap = dynamic(() => import('./PickMap'), {
   ssr: false,
   loading: () => <div className="relative h-72 md:h-80 baixo:h-[60dvh]"><CarregandoMapa className="rounded-b-2xl" /></div>,
 });
 
-const STEPS = ['Onde', 'O que aconteceu', 'Quando', 'Você'] as const;
+const PASSOS_CRIME = ['Onde', 'O que aconteceu', 'Quando', 'Você'];
+const PASSOS_SERVICO = ['Onde', 'O problema', 'Quando', 'Comunicação'];
+const STEPS = PASSOS_CRIME; // quatro passos nas duas formas
 type Point = { lng: number; lat: number };
 type Errors = Record<string, string>;
 type Status =
   | { kind: 'idle' }
-  | { kind: 'sending' }
-  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string };
+  | { kind: 'sending'; fotos?: string }
+  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; orgaos: OrgaoId[] };
 type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
 type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
 type View = { center: [number, number]; zoom: number } | null;
@@ -92,12 +103,46 @@ export default function ReportForm() {
   const [cepSt, setCepSt] = useState<CepState>({ kind: 'idle' });
   const buscaCep = useRef(0); // número de ordem da busca de CEP; só a última vale
   const sessionUser = useSessionUser();
-  const [cat, setCat] = useState<CategoryId>('patrimonio');
+  const tema = useTema();
+  // Área do relato: vem do endereço (/relatar?area=agua, ?unidade=…) ou da primeira tela
+  const [area, setArea] = useState<AreaId | null>(null);
+  const [unidade, setUnidade] = useState('');
+  const [respostas, setRespostas] = useState<Record<string, string>>({});
+  const [fotos, setFotos] = useState<FotoPronta[]>([]);
+  const [semHora, setSemHora] = useState(false);
+  const [cat, setCat] = useState<string>('patrimonio');
+  // Lido depois da montagem: o HTML do servidor não sabe da URL (mesmo motivo do mapa).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const a = q.get('area');
+    if (!ehAreaId(a)) return;
+    setArea(a);
+    setCat(Object.keys(AREAS[a].categorias)[0]);
+    const u = q.get('unidade');
+    if (a === 'saude' && u && unidadePorId(u)) setUnidade(u);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  const seg = area === 'seguranca';
+  const A = area ? AREAS[area] : null;
+  const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
+  const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
+  const comPonto = !!unidadeSel?.ponto;
+  function escolherArea(a: AreaId | null) {
+    setArea(a);
+    if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
+    setSubtype('');
+    setRespostas({});
+    setUnidade('');
+    setErrors({});
+    setStep(0);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
   const [subtype, setSubtype] = useState('');
   // Com sessão aberta, o relato pode ficar fora da conta. Nos casos sensíveis já vem
   // desmarcado: num celular dividido, a conta aberta pode ser a de outra pessoa.
   const [vincularEscolha, setVincular] = useState<boolean | null>(null);
-  const vincular = vincularEscolha ?? !ehSensivel(cat, subtype);
+  const vincular = vincularEscolha ?? !(seg && ehSensivel(cat, subtype));
   const [st, setSt] = useState<Status>({ kind: 'idle' });
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
@@ -108,7 +153,7 @@ export default function ReportForm() {
   const bairroCenter = BAIRROS.find((b) => b.name === bairro)?.center;
   const mapCenter = view?.center ?? bairroCenter ?? CITIES[city].center;
   const mapZoom = view?.zoom ?? (bairroCenter ? 15 : 13);
-  const legal = legalOf(subtype);
+  const legal = seg ? legalOf(subtype) : undefined;
 
   const clearErr = (name: string) => setErrors((prev) => { if (!prev[name]) return prev; const n = { ...prev }; delete n[name]; return n; });
   const placePoint = (p: Point, zoom: number) => { setPt(p); setView({ center: [p.lng, p.lat], zoom }); clearErr('location'); };
@@ -179,8 +224,9 @@ export default function ReportForm() {
     steps.current[i]?.querySelectorAll<FieldEl>('input, select, textarea').forEach((el) => {
       if (el.name && el.name !== 'website' && !el.checkValidity()) e[el.name] = validityMessage(el);
     });
-    if (i === 0 && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
-    if (i === 0 && !pt) e.location = 'Marque o local aproximado no mapa.';
+    // unidade de saúde com ponto conferido: o lugar é ela, sem CEP nem mapa
+    if (i === 0 && !comPonto && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
+    if (i === 0 && !comPonto && !pt) e.location = 'Marque o local aproximado no mapa.';
     return e;
   }
 
@@ -219,17 +265,31 @@ export default function ReportForm() {
     enviando.current = true;
     setSt({ kind: 'sending' });
     const fd = new FormData(ev.currentTarget);
+    const texto = (k: string) => { const v = String(fd.get(k) ?? '').trim(); return v || undefined; };
+    const hora = !seg && !semHora ? texto('hora') : undefined;
     const body = {
+      area,
       city,
-      cep: cep.replace(/\D/g, ''),
-      neighborhood: bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
+      cep: comPonto ? undefined : cep.replace(/\D/g, '') || undefined,
+      neighborhood: comPonto ? unidadeSel!.bairro : bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
       category: fd.get('category'),
       subtype: fd.get('subtype'),
       occurred_on: occurredOn,
-      period: fd.get('period'),
+      period: hora ? undefined : fd.get('period'),
       description: fd.get('description'),
       relation: fd.get('relation'),
-      police_report: fd.get('police_report'),
+      ...(seg
+        ? { police_report: fd.get('police_report') }
+        : {
+            hora,
+            unidade: unidadeSel?.id,
+            // só respostas das perguntas do tipo escolhido (trocar o tipo deixava respostas que o servidor recusa)
+            detalhes: Object.fromEntries(Object.entries(respostas).filter(([k, v]) => v.trim() && perguntasDe(area!, subtype).some((q) => q.id === k))),
+            comunicado: fd.get('comunicado'),
+            ainda_acontece: texto('ainda_acontece'),
+            comunicacao: { canal: texto('comunicacao.canal'), protocolo: texto('comunicacao.protocolo'), resposta: texto('comunicacao.resposta'), motivo: texto('comunicacao.motivo') },
+            fotos: A?.fotos ? fotos.length : 0,
+          }),
       ...(sessionUser ? { vincular } : {}),
       website: fd.get('website') ?? '',
       device: await coletarDoNavegadorCompleto({
@@ -237,14 +297,29 @@ export default function ReportForm() {
         pontoPor: pontoPor.current,
         gps: gpsLido.current,
       }),
-      ...pt,
+      ...(comPonto ? { lng: unidadeSel!.ponto![0], lat: unidadeSel!.ponto![1] } : pt),
     };
     const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.protocol) {
+      // Fotos: uma por pedido, com a chave que veio na resposta (vale 30 minutos)
+      let enviadas = 0;
+      if (j.fotos_token && fotos.length) {
+        for (const [i, f] of fotos.entries()) {
+          setSt({ kind: 'sending', fotos: `Enviando foto ${i + 1} de ${fotos.length}…` });
+          const rf = await fetch('/api/fotos', {
+            method: 'POST',
+            headers: { 'content-type': 'image/jpeg', 'x-protocolo': j.protocol, 'x-fotos-token': j.fotos_token },
+            body: f.blob,
+          }).catch(() => null);
+          if (rf?.ok) enviadas++;
+        }
+      }
+      const orgaos = (unidadeSel?.esfera === 'estadual' ? ['sesa', 'ceara155'] : A?.orgaos ?? []) as OrgaoId[];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
-        category: String(body.category), subtype: String(body.subtype), boletim: String(body.police_report),
+        category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
+        area: area!, fotos: enviadas, fotosFalhas: fotos.length - enviadas, orgaos,
       });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
       return;
@@ -269,19 +344,55 @@ export default function ReportForm() {
     setErrors({ form: j?.error ?? 'Não foi possível enviar agora. Tente de novo em instantes.' });
   }
 
+  if (st.kind === 'done' && st.area !== 'seguranca') {
+    const X = AREAS[st.area];
+    return (
+      <div style={{ '--area': X.cor } as React.CSSProperties} className="card rise relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
+        <span className="relative mx-auto mb-5 block w-fit text-(--area-tinta)">
+          <svg viewBox="0 0 24 24" className="desenha-ja size-14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m8 12.5 2.7 2.7L16 9.8" />
+          </svg>
+        </span>
+        <p className="eyebrow relative !text-(--area-tinta)">{st.published ? 'Relato publicado' : 'Relato recebido'} · {X.curto}</p>
+        <p className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] md:text-5xl">{st.protocol}</p>
+        <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
+          {st.published ? `O problema já está na página de ${X.rotulo.toLowerCase()}.` : 'A checagem automática pediu um olhar humano antes de publicar.'}{' '}
+          {st.fotos > 0 && `${st.fotos === 1 ? 'A foto chegou e aparece' : `As ${st.fotos} fotos chegaram e aparecem`} depois da moderação. `}
+          {st.fotosFalhas > 0 && `${st.fotosFalhas} foto${st.fotosFalhas === 1 ? ' não foi' : 's não foram'} enviada${st.fotosFalhas === 1 ? '' : 's'}; o relato ficou sem ela${st.fotosFalhas === 1 ? '' : 's'}. `}
+          Guarde o protocolo: com ele você avisa quando for resolvido.
+        </p>
+        <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+          <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
+            {copied ? 'Copiado' : 'Copiar protocolo'}
+          </button>
+          <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="btn-secondary">Acompanhar</Link>
+          <Link href={rotaDaArea(st.area)} className="btn-area">Ver {X.curto.toLowerCase()}</Link>
+        </div>
+        <section className="rise relative mt-10 border-t border-white/10 pt-8 text-left" style={{ animationDelay: '500ms' }}>
+          <p className="eyebrow !text-(--area-tinta)">Próximo passo</p>
+          <h2 className="mt-2 text-xl font-semibold tracking-[-0.01em]">O relato não chega sozinho a quem resolve.</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            O Alerta Cariri mostra o problema para a cidade. Para ele entrar na fila de quem conserta, comunique o órgão e
+            anote o protocolo dele. Se não resolverem, cada um destes é um degrau acima:
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {st.orgaos.slice(0, 4).map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0} />)}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (st.kind === 'done') {
     return (
-      <div className="card rise grade relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
-        <span aria-hidden="true" className="anel" style={{ width: 520, animationDuration: '3s' }} />
-        <span aria-hidden="true" className="anel" style={{ width: 520, animationDuration: '3s', animationDelay: '1.5s' }} />
-        <span className="relative mx-auto mb-5 grid size-16 place-items-center rounded-full bg-accent/15 text-accent">
-          <span aria-hidden="true" className="radar-giro" />
-          <svg viewBox="0 0 24 24" className="desenha-ja size-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <div className="card rise relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
+        <span className="relative mx-auto mb-5 block w-fit text-accent">
+          <svg viewBox="0 0 24 24" className="desenha-ja size-14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m8 12.5 2.7 2.7L16 9.8" />
           </svg>
         </span>
         <p className="eyebrow relative">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
-        <p className="relative mt-4 bg-linear-to-r from-accent to-amber bg-clip-text font-mono text-4xl font-medium tracking-[0.04em] text-transparent md:text-5xl"><Decodifica texto={st.protocol} ms={900} /></p>
+        <p className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
@@ -306,33 +417,51 @@ export default function ReportForm() {
     'aria-describedby': errors[name] ? `${name}-erro` : hintId,
   });
 
+  if (!area) return <EscolhaArea aoEscolher={escolherArea} />;
+
   return (
     <form
+      style={{ '--area': A!.cor } as React.CSSProperties}
       ref={formRef}
       onSubmit={onSubmit}
       onChangeCapture={(e) => { const name = (e.target as unknown as FieldEl).name; if (name && errors[name]) setErrors((prev) => { const n = { ...prev }; delete n[name]; return n; }); }}
       noValidate
       className="card mt-10 scroll-mt-24 p-6 text-left md:p-9"
     >
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold">
+          <IconeArea area={area} className="size-5 text-(--area-tinta)" />
+          {A!.rotulo}
+        </p>
+        <button type="button" onClick={() => escolherArea(null)} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
+      </div>
       <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
-        {STEPS.map((s, i) => (
+        {PASSOS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined}>
             {/* trilho com o preenchimento correndo da esquerda: a barra enche ao avançar */}
             <div className="h-1 overflow-hidden rounded-full bg-white/10">
-              <div className={`h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-out ${i <= step ? 'scale-x-100' : 'scale-x-0'}`} />
+              <div className={`h-full origin-left rounded-full bg-(--area) transition-transform duration-500 ease-out ${i <= step ? 'scale-x-100' : 'scale-x-0'}`} />
             </div>
-            <span className={`mt-2 block truncate font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${i === step ? 'text-ink' : i < step ? 'text-accent' : 'text-ink-muted'}`}>
-              <span className="opacity-60">0{i + 1}</span> {s}
+            <span className={`mt-2 block truncate text-[11px] font-medium transition-colors ${i === step ? 'text-ink' : i < step ? 'text-(--area-tinta)' : 'text-ink-muted'}`}>
+              {s}
             </span>
           </li>
         ))}
       </ol>
-      <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">Passo {step + 1} de {STEPS.length} · {Math.round(((step + 1) / STEPS.length) * 100)}%</p>
+      <p className="mt-6 text-xs text-ink-muted">Passo {step + 1} de {STEPS.length}</p>
 
       {/* Passo 1 · Onde */}
       <div ref={(n) => { steps.current[0] = n; }} hidden={step !== 0} className={`mt-2 space-y-6 ${step === 0 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">Onde aconteceu?</h2>
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'Onde aconteceu?' : area === 'saude' ? 'Em que unidade, ou onde?' : 'Onde é o problema?'}</h2>
 
+        {area === 'saude' && (
+          <div>
+            <UnidadeSaude valor={unidade} aoEscolher={setUnidade} />
+            {!unidade && <p className="mt-2 text-xs text-ink-muted">Não foi numa unidade da lista (transporte de paciente, por exemplo)? Informe o CEP abaixo.</p>}
+          </div>
+        )}
+
+        {!comPonto && <>
         <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
           <div className="mt-2 flex flex-wrap gap-2">
             <input
@@ -361,9 +490,9 @@ export default function ReportForm() {
           {cepSt.kind === 'error' && <p role="alert" className="mt-2 text-xs font-medium text-accent">{cepSt.msg}</p>}
           {cepSt.kind === 'ok' && (
             <p className="mt-2 text-xs text-ink-muted" role="status">
-              <span className="text-[#7BD389]">✓ CEP do {cepSt.g.city}.</span>{' '}
+              <span className="text-ok">✓ CEP do {cepSt.g.city}.</span>{' '}
               <span className="text-ink">{[cepSt.g.street, cepSt.g.neighborhood].filter(Boolean).join(', ')}</span>
-              {cepSt.g.precision ? ` — ${PRECISION_TEXT[cepSt.g.precision]}` : ' — Endereço sem coordenadas. Toque no mapa para marcar o ponto.'}
+              {cepSt.g.precision ? `. ${PRECISION_TEXT[cepSt.g.precision]}` : '. Endereço sem coordenadas. Toque no mapa para marcar o ponto.'}
             </p>
           )}
         </Field>
@@ -406,38 +535,41 @@ export default function ReportForm() {
           </div>
           {geo.kind === 'error' && <p role="alert" className="mb-3 text-xs font-medium text-accent">{geo.msg}</p>}
           {geo.kind === 'ok' && (
-            <p className="mb-3 text-xs text-[#7BD389]" role="status">
+            <p className="mb-3 text-xs text-ok" role="status">
               Localização obtida (precisão de ~{Math.round(geo.accuracy)} m). Arraste o marcador se precisar ajustar.
             </p>
           )}
           <div className={`overflow-hidden rounded-2xl border transition-colors ${errors.location ? 'border-accent' : 'border-white/10'}`}>
-            <PickMap center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
+            <PickMap key={tema} center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
           </div>
           <p className={`mt-2 text-xs ${errors.location ? 'font-medium text-accent' : 'text-ink-muted'}`} aria-live="polite">
             {errors.location ?? (pt ? `Ponto marcado (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).` : 'Nenhum ponto marcado ainda.')}
           </p>
         </div>
+        </>}
       </div>
 
       {/* Passo 2 · O que aconteceu */}
       <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className={`mt-2 space-y-6 ${step === 1 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">O que aconteceu?</h2>
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'O que aconteceu?' : 'Qual é o problema?'}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="category" label="Categoria" error={errors.category}>
-            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSubtype(''); }} {...a11y('category')}>
-              {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
+            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value); setSubtype(''); setRespostas({}); }} {...a11y('category')}>
+              {Object.entries(A!.categorias as Record<string, { label: string }>).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
             </select>
           </Field>
-          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : 'Classificação preliminar; a administração pode reclassificar.'}>
-            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => setSubtype(e.target.value)} {...a11y('subtype', 'subtype-dica')}>
+          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : seg ? 'Classificação preliminar; a administração pode reclassificar.' : 'Escolha o mais parecido; a administração pode ajustar.'}>
+            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => { setSubtype(e.target.value); setRespostas({}); }} {...a11y('subtype', 'subtype-dica')}>
               <option value="" disabled>Selecione</option>
-              {CATEGORIES[cat].subtypes.map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
+              {((A!.categorias as Record<string, { subtypes: readonly { label: string }[] }>)[cat]?.subtypes ?? []).map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
             </select>
           </Field>
         </div>
-        <Field id="description" label="Descreva o fato" error={errors.description} hint="Entre 20 e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.">
-          <textarea id="description" name="description" required minLength={20} maxLength={2000} rows={5} className="field" placeholder="O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros." onChange={(e) => setAparencia(descreveAparencia(e.target.value))} {...a11y('description', 'description-dica')} />
+        {!seg && <PerguntasArea area={area} tipo={subtype} respostas={respostas} aoMudar={(id, v) => setRespostas((r) => ({ ...r, [id]: v }))} erros={errors} />}
+        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.`}>
+          <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
+        {!seg && A!.fotos && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
         {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}
         <p aria-live="polite" className={aparencia ? 'rise -mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
           {aparencia && (
@@ -454,8 +586,9 @@ export default function ReportForm() {
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <p className="text-xs font-semibold text-ink">Antes de continuar</p>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-            Não escreva nada que identifique alguém: nome, apelido, endereço, placa ou telefone, nem de quem fez nem de
-            quem sofreu. Você pode estar enganado, e acusar quem não fez nada causa um dano que não se desfaz.
+            {seg
+              ? 'Não escreva nada que identifique alguém: nome, apelido, endereço, placa ou telefone, nem de quem fez nem de quem sofreu. Você pode estar enganado, e acusar quem não fez nada causa um dano que não se desfaz.'
+              : 'Relate o serviço, não a pessoa: nada de nome de médico, professor, servidor ou vizinho. O problema é o posto sem médico, não quem estava de plantão.'}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">
             <Link href="/regras" className="text-amber hover:underline">Ver as regras do relato</Link>, com exemplo do
@@ -471,18 +604,42 @@ export default function ReportForm() {
           <Field id="occurred_on" label="Data" error={errors.occurred_on} hint="Digite ou escolha no calendário.">
             <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={setOccurredOn} min="2020-01-01" maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
           </Field>
-          <Field id="period" label="Período do dia" error={errors.period}>
-            <select id="period" name="period" required className="field" defaultValue="" {...a11y('period')}>
-              <option value="" disabled>Selecione</option>
-              {PERIOD_IDS.map((id) => <option key={id} value={id}>{PERIODS[id]}</option>)}
-            </select>
-          </Field>
+          {seg || semHora ? (
+            <Field id="period" label="Período do dia" error={errors.period}>
+              <select id="period" name="period" required className="field" defaultValue="" {...a11y('period')}>
+                <option value="" disabled>Selecione</option>
+                {PERIOD_IDS.map((id) => <option key={id} value={id}>{PERIODS[id]}</option>)}
+              </select>
+            </Field>
+          ) : (
+            <Field id="hora" label="Hora, mesmo aproximada" error={errors.hora}>
+              <input id="hora" name="hora" type="time" required className="field" {...a11y('hora')} />
+            </Field>
+          )}
         </div>
+        {!seg && (
+          <>
+            <label className="-mt-2 flex items-center gap-2 text-xs text-ink-muted">
+              <input type="checkbox" checked={semHora} onChange={(e) => setSemHora(e.target.checked)} className="size-4 accent-(--area)" />
+              Não sei a hora, só o período do dia
+            </label>
+            <fieldset>
+              <legend className="text-sm font-medium">Ainda está acontecendo? <span className="font-normal text-ink-muted">(opcional)</span></legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([['sim', 'Sim, continua'], ['nao', 'Não, já parou'], ['nao_sei', 'Não sei']] as const).map(([v, r]) => (
+                  <label key={v} className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-ink-muted transition-[background-color,color,border-color,transform] duration-200 active:scale-95 has-[:checked]:border-(--area) has-[:checked]:bg-(--area) has-[:checked]:font-semibold has-[:checked]:text-on-vivid has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--area)">
+                    <input type="radio" name="ainda_acontece" value={v} className="sr-only" /> {r}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        )}
       </div>
 
       {/* Passo 4 · Você */}
       <div ref={(n) => { steps.current[3] = n; }} hidden={step !== 3} className={`mt-2 space-y-6 ${step === 3 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">Sobre você</h2>
+        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'Sobre você' : 'Você e o órgão'}</h2>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-ink-muted">
           {sessionUser
             ? vincular
@@ -500,20 +657,22 @@ export default function ReportForm() {
           </label>
         )}
         <fieldset>
-          <legend className="text-sm font-medium">Sua relação com o fato</legend>
+          <legend className="text-sm font-medium">{seg ? 'Sua relação com o fato' : 'Como isso chega até você?'}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {RELATION_IDS.map((id) => (
-              <label key={id} className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-ink-muted transition-[background-color,color,border-color,transform] duration-200 active:scale-95 has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:font-semibold has-[:checked]:text-night has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-night">
-                <input type="radio" name="relation" value={id} required className="sr-only" /> {RELATIONS[id]}
+              <label key={id} className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-ink-muted transition-[background-color,color,border-color,transform] duration-200 active:scale-95 has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:font-semibold has-[:checked]:text-on-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-night">
+                <input type="radio" name="relation" value={id} required className="sr-only" /> {seg ? RELATIONS[id] : RELACAO_SERVICO[id]}
               </label>
             ))}
           </div>
           {errors.relation && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.relation}</p>}
         </fieldset>
 
+        {!seg && <Comunicacao area={area} erros={errors} />}
+
         {/* A resposta não aparece no mapa. Serve para medir quanto crime nunca
             chega à polícia — número que só um registro fora dela consegue ter. */}
-        <fieldset>
+        {seg && <fieldset>
           <legend className="text-sm font-medium">Houve boletim de ocorrência?</legend>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
             Esta resposta não vai para o mapa. Ela entra só na conta de quantos crimes nunca chegam à polícia.
@@ -534,7 +693,7 @@ export default function ReportForm() {
             ))}
           </div>
           {errors.police_report && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.police_report}</p>}
-        </fieldset>
+        </fieldset>}
 
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-muted">
@@ -544,8 +703,9 @@ export default function ReportForm() {
             aria-describedby={errors.consent ? 'consent-erro' : undefined}
           />
           <span>
-            Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode
-            ser removido pela administração, que não devo incluir dados que identifiquem pessoas, e que o site registra meu
+            {seg
+              ? 'Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode ser removido pela administração,'
+              : 'Entendi que o relato é público e não é enviado ao órgão responsável, que fotos só aparecem depois da moderação, que passa por checagem automática e pode ser removido pela administração,'} que não devo incluir dados que identifiquem pessoas, e que o site registra meu
             endereço de IP e informações do aparelho para apurar relatos falsos e abusos. Li os{' '}
             <Link href="/termos" className="text-amber hover:underline">termos de uso</Link> e a{' '}
             <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
@@ -559,10 +719,10 @@ export default function ReportForm() {
       <div className="mt-10 flex items-center justify-between gap-3">
         <button type="button" onClick={() => go(step - 1)} className={`btn-secondary ${step === 0 ? 'invisible' : ''}`}>Voltar</button>
         {step < STEPS.length - 1 ? (
-          <button key="next" type="button" onClick={next} className="btn-primary">Continuar</button>
+          <button key="next" type="button" onClick={next} className={seg ? 'btn-primary' : 'btn-area'}>Continuar</button>
         ) : (
-          <button key="submit" type="submit" disabled={st.kind === 'sending'} className="btn-primary disabled:opacity-60">
-            {st.kind === 'sending' ? 'Enviando…' : 'Enviar relato'}
+          <button key="submit" type="submit" disabled={st.kind === 'sending'} className={`${seg ? 'btn-primary' : 'btn-area'} disabled:opacity-60`}>
+            {st.kind === 'sending' ? st.fotos ?? 'Enviando…' : 'Enviar relato'}
           </button>
         )}
       </div>

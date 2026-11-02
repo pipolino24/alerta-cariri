@@ -12,10 +12,11 @@ import { paraPublico } from '@/lib/tarja';
 // `pessoal=1` inclui IP, aparelho e e-mail do autor. Fica de fora por padrão:
 // a maioria das exportações é para fora do projeto e não pode levar isso junto.
 const CAMPOS_PUBLICOS = [
-  'protocol', 'city', 'status', 'category', 'subtype', 'neighborhood', 'cep',
+  'protocol', 'city', 'status', 'area', 'category', 'subtype', 'neighborhood', 'cep',
   'occurred_on', 'period', 'relation', 'lat', 'lng', 'public_summary', 'created_at',
+  'detalhes', 'comunicado', 'ainda_acontece', 'resolvido_em',
 ] as const;
-const CAMPOS_PESSOAIS = ['description', 'ip', 'author_email', 'device'] as const;
+const CAMPOS_PESSOAIS = ['description', 'ip', 'author_email', 'device', 'detalhes_privados'] as const;
 
 const celula = (v: unknown) => {
   if (v === null || v === undefined) return '';
@@ -43,6 +44,7 @@ export async function GET(req: Request) {
   const status = q.get('status') ?? '';
   const categoria = q.get('category') ?? '';
   const user = q.get('user') ?? '';
+  const area = q.get('area') ?? '';
   const like = `%${text}%`;
 
   const linhas = await sql`
@@ -51,6 +53,7 @@ export async function GET(req: Request) {
     where (${text} = '' or r.description ilike ${like} or r.protocol ilike ${like} or r.neighborhood ilike ${like} or p.email ilike ${like} or r.ip = ${text})
       and (${status} = '' or r.status = ${status})
       and (${categoria} = '' or r.category = ${categoria})
+      and (${area} = '' or r.area = ${area})
       and (${user} = '' or r.user_id::text = ${user})
     order by r.created_at desc
     limit 20000`;

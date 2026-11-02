@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { CITY } from '@/lib/cities';
 import { comecarTour } from './TourMapa';
 
-const CHAVE = 'ac-boas-vindas-v1';
+const CHAVE = 'ac-boas-vindas-v2'; // v2: apresenta as áreas de serviço público
 
 // Quem abre o site pela primeira vez cai direto num mapa cheio de pontos, sem
 // saber o que é aquilo. Esta apresentação explica em três telas curtas, em
@@ -15,8 +15,9 @@ const PASSOS = [
     titulo: 'Um mapa feito por quem mora aqui.',
     texto: (
       <>
-        Cada ponto é o relato de um morador do {CITY.label} sobre um crime que aconteceu: assalto, furto, golpe,
-        violência. Assim dá para ver onde as coisas acontecem, inclusive o que nunca chegou à polícia.
+        Cada ponto é o relato de um morador do {CITY.label}: um crime que aconteceu, ou um serviço público que falhou,
+        como a água que faltou ou o posto sem médico. Assim dá para ver o que acontece, inclusive o que nunca chegou à
+        polícia nem ao órgão responsável.
       </>
     ),
     icone: (
@@ -43,8 +44,9 @@ const PASSOS = [
     titulo: 'Como usar.',
     texto: (
       <>
-        Arraste e aproxime o mapa para ver a sua região. Toque num ponto para ler o relato. Em <strong>Filtros</strong>{' '}
-        você escolhe o período e o tipo de crime. Aconteceu algo? Toque em <strong>Relatar</strong>: leva dois minutos e
+        Arraste e aproxime o mapa para ver a sua região. Toque num ponto para ler o relato. No botão ao lado do logo você
+        troca de área: <strong>segurança, água, saúde, ruas</strong> e outras. Em <strong>Filtros</strong> você escolhe
+        o período e o tipo. Aconteceu algo? Toque em <strong>Relatar</strong>: leva dois minutos e
         não precisa de conta. Ninguém é identificado e o ponto no mapa é sempre aproximado.
       </>
     ),
@@ -149,10 +151,7 @@ export default function BoasVindas() {
         </div>
 
         <div key={passo} className={`${dir} mt-6`}>
-          <span className="desenha-ja relative grid size-14 place-items-center rounded-2xl bg-accent/15 text-accent">
-            <span aria-hidden="true" className="radar-giro" />
-            {p.icone}
-          </span>
+          <span className="desenha-ja block size-14 text-accent">{p.icone}</span>
           <h2 id="bv-titulo" className="mt-5 text-2xl font-bold tracking-[-0.02em]">{p.titulo}</h2>
           <p id="bv-texto" className="mt-3 text-sm leading-relaxed text-ink-muted [&_strong]:font-semibold [&_strong]:text-ink">
             {p.texto}

@@ -81,7 +81,7 @@ const SECOES: Secao[] = [
         <EntraOuNao />
         <p>
           <strong>Sobre &quot;pessoa suspeita&quot;.</strong> Este é o único item da lista que merece explicação.
-          Relato de gente parada na rua, sem crime nenhum, é como um mapa de segurança vira ferramenta de perseguição —
+          Relato de gente parada na rua, sem crime nenhum, é como um mapa de segurança vira ferramenta de perseguição,
           quase sempre contra quem é pobre, jovem ou negro. Numa cidade do tamanho do Crato, isso tem nome e endereço.
           Se houve um crime, relate o crime. Se não houve, não há o que relatar aqui.
         </p>
@@ -127,7 +127,7 @@ const SECOES: Secao[] = [
       <>
         <p>Conte como contaria para um vizinho: o que houve, onde e quando. Objetivo, sem adjetivo.</p>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#7BD389]">Funciona</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ok">Funciona</p>
           <p className="mt-2 text-sm leading-relaxed">
             &quot;Dois homens em uma moto abordaram um pedestre na avenida e levaram o celular. Era por volta das 20h.&quot;
           </p>
@@ -200,7 +200,7 @@ const SECOES: Secao[] = [
         </p>
         <p>
           Ela entra só numa conta: quantos dos relatos daqui nunca viraram registro policial. Esse número não existe em
-          nenhuma fonte oficial, por um motivo simples — o que não foi registrado na polícia não está no banco da polícia.
+          nenhuma fonte oficial, por um motivo simples: o que não foi registrado na polícia não está no banco da polícia.
           É a única estatística que um mapa comunitário consegue produzir e um órgão público não.
         </p>
         <p>

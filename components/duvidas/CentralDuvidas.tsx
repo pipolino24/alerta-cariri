@@ -31,7 +31,7 @@ export default function CentralDuvidas() {
       <Busca valor={termo} mudar={setTermo} className="mx-auto max-w-xl" />
       {achadas ? (
         <div className="mx-auto mt-8 max-w-3xl" aria-live="polite">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="text-xs font-medium text-ink-muted first-letter:uppercase">
             {achadas.length ? `${achadas.length} resposta${achadas.length === 1 ? '' : 's'}` : 'nada encontrado'}
           </p>
           {achadas.length ? (
@@ -50,10 +50,9 @@ export default function CentralDuvidas() {
         </div>
       ) : (
         <div className="mt-14 space-y-12">
-          {GRUPOS.map((g, gi) => (
-            <section key={g.id} aria-labelledby={`grupo-${g.id}`} className="reveal grid gap-4 md:grid-cols-[240px_1fr] md:gap-10">
+          {GRUPOS.map((g) => (
+            <section key={g.id} aria-labelledby={`grupo-${g.id}`} className="grid gap-4 md:grid-cols-[240px_1fr] md:gap-10">
               <h2 id={`grupo-${g.id}`} className="flex items-baseline gap-3 text-lg font-semibold tracking-[-0.01em] md:sticky md:top-32 md:self-start">
-                <span className="font-mono text-[11px] text-amber tabular-nums">{String(gi + 1).padStart(2, '0')}</span>
                 {g.titulo}
               </h2>
               <div className="border-t border-white/[.07]">

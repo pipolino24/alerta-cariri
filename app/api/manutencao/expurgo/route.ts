@@ -37,8 +37,26 @@ export async function GET(req: Request) {
     returning 1`;
   const pedidos = await sql`
     update privacy_requests set ip = null where created_at < ${corte} and ip is not null returning 1`;
+  const votos = await sql`
+    update report_status_votes set ip_hash = 'expurgado:' || gen_random_uuid()
+    where created_at < ${corte} and ip_hash not like 'expurgado:%'
+    returning 1`;
+  // Fotos: o código do IP segue o prazo de 12 meses. Material ilegal em quarentena fica
+  // 6 meses (o necessário para a comunicação às autoridades) e depois some de vez.
+  // Foto que ninguém moderou em 60 dias, ou de relato tirado do ar, também sai.
+  const fotos = await sql`
+    update report_photos set ip_hash = 'expurgado:' || gen_random_uuid()
+    where created_at < ${corte} and ip_hash not like 'expurgado:%'
+    returning 1`;
+  const apagadas = await sql`
+    delete from report_photos p
+    where (p.status = 'quarentena' and p.moderado_em < now() - interval '6 months')
+       or (p.status = 'pendente' and p.created_at < now() - interval '60 days')
+       or (p.status <> 'quarentena' and exists (select 1 from reports r where r.id = p.report_id and r.status = 'removido' and r.removed_at < now() - interval '30 days'))
+    returning 1`;
 
   return NextResponse.json({
     meses: MESES, relatos: relatos.length, denuncias: denuncias.length, confirmacoes: confirmacoes.length, pedidos: pedidos.length,
+    votos: votos.length, fotos: fotos.length, fotos_apagadas: apagadas.length,
   });
 }

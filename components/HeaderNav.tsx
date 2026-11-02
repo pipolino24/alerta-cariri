@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import PainelDuvidas from './duvidas/PainelDuvidas';
+import TrocarTema from './TrocarTema';
+import { areaDaRota } from '@/lib/areas';
 
 // Só para escolher entre "Entrar" e "Minha conta". A sessão fica em cookie httpOnly,
 // que o navegador não deixa ler: o servidor acende a marca "ac-sessao" (sem segredo)
@@ -15,9 +17,8 @@ const nenhum = () => () => {};
 // "Instalar app" do menu em vez da faixa automática do navegador.
 type PedidoInstalar = Event & { prompt: () => Promise<void> };
 
+// As áreas (segurança, água, saúde…) ficam no seletor ao lado do logo.
 const LINKS = [
-  { href: '/', label: 'Mapa', match: '/' },
-  { href: '/#numeros', label: 'Números' },
   { href: '/#como-funciona', label: 'Como funciona' },
   { href: '/boletim', label: 'Boletim', match: '/boletim' },
   { href: '/protocolo', label: 'Protocolo', match: '/protocolo' },
@@ -49,6 +50,8 @@ export function MenuBase({ path }: { path: string }) {
   }, []);
   const caixa = useRef<HTMLDivElement>(null);
   const onReport = path === '/relatar';
+  // na página de uma área, "Relatar" já abre o formulário dela
+  const area = areaDaRota(path);
 
   // Esc e toque fora fecham o menu. Sem isso ele fica aberto cobrindo a página
   // até a pessoa achar o botão de novo.
@@ -79,11 +82,13 @@ export function MenuBase({ path }: { path: string }) {
         ) : user === false ? (
           <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Entrar</Link>
         ) : null}
-        <PainelDuvidas />
+        {/* celular: as dúvidas vão para o menu, o espaço do topo é do seletor de área */}
+        <TrocarTema className="max-sm:hidden" />
+        <span className="max-sm:hidden"><PainelDuvidas /></span>
         {onReport ? (
           <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs">Ver o mapa</Link>
         ) : (
-          <Link href="/relatar" data-tour="relatar" className="btn-primary !px-5 !py-2.5 text-xs">Relatar</Link>
+          <Link href={area && area !== 'seguranca' ? `/relatar?area=${area}` : '/relatar'} data-tour="relatar" className="btn-primary !px-5 !py-2.5 text-xs">Relatar</Link>
         )}
         <button
           type="button"
@@ -105,6 +110,12 @@ export function MenuBase({ path }: { path: string }) {
               {l.label}
             </Link>
           ))}
+          <div className="flex items-center justify-between rounded-xl px-4 py-1 text-sm font-medium text-ink-muted sm:hidden">
+            Tema <TrocarTema />
+          </div>
+          <Link href="/duvidas" onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 sm:hidden ${cls('/duvidas')}`}>
+            Dúvidas
+          </Link>
           <Link href={user ? '/conta' : '/entrar'} onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/8">
             {user ? 'Minha conta' : 'Entrar'}
           </Link>

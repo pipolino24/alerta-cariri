@@ -15,7 +15,7 @@ export type AccountData = {
 };
 
 const STATUS: Record<string, { label: string; tone: string }> = {
-  publicado: { label: 'No mapa', tone: 'text-[#7BD389]' },
+  publicado: { label: 'No mapa', tone: 'text-ok' },
   retido: { label: 'Em revisão', tone: 'text-amber' },
   removido: { label: 'Removido', tone: 'text-accent' },
 };

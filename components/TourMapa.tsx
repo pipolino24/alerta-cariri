@@ -152,8 +152,8 @@ export default function TourMapa() {
         style={cartao}
       >
         <div className="flex items-center justify-between">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-amber">
-            Tour · {String(i + 1).padStart(2, '0')} / {String(passos.length).padStart(2, '0')}
+          <p className="text-xs font-semibold tabular-nums text-amber">
+            {i + 1} de {passos.length}
           </p>
           <button type="button" onClick={fechar} className="-my-2 py-2 text-xs font-medium text-ink-muted hover:text-ink">Pular</button>
         </div>

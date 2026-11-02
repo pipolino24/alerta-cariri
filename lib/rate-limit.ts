@@ -43,6 +43,13 @@ export function redeIp(ip: string) {
   return k.split(':').slice(0, 3).join(':') + '::/48';
 }
 
+// Hash curto da REDE do IP: um voto por casa, não por endereço (IPv4 e IPv6 do mesmo
+// celular, ou o modo avião, não viram duas pessoas).
+export async function redeHash(ip: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rede:' + redeIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));
+  return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Hash curto do IP (do /64, no IPv6): detecta repetição sem guardar o IP em si.
 export async function ipHash(ip: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chaveIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
-import { CATEGORIES, CATEGORY_IDS, ehSensivel } from '@/lib/categories';
+import { ehSensivel } from '@/lib/categories';
+import { CATEGORIAS } from '@/lib/areas';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
 import { censurar, descensurar, proximoN, type Censura } from '@/lib/tarja';
@@ -20,7 +21,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('descensurar'), n: z.number().int().min(1) }),
   z.object({
     action: z.literal('editar'),
-    category: z.enum(CATEGORY_IDS),
+    category: z.string().refine((c) => c in CATEGORIAS, 'Categoria inválida'),
     subtype: z.string().min(1),
     neighborhood: z.string().trim().min(2).max(80),
     public_summary: z.string().trim().max(2000),
@@ -95,15 +96,26 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'mantido' where report_id = ${id} and resolved_at is null`;
     await sql`insert into moderation_log ${sql({ report_id: id, action: d.action === 'publicar' ? 'publicado' : 'restaurado', admin_id: admin })}`;
   } else if (d.action === 'excluir') {
+    // a exclusão apagaria junto (cascata) a foto guardada como prova para as autoridades
+    const [q] = await sql`select 1 from report_photos where report_id = ${id} and status = 'quarentena' limit 1`;
+    if (q) return NextResponse.json({ error: 'Este relato tem foto em quarentena (material ilegal). Tire do ar em vez de excluir: a foto fica guardada pelo prazo legal.' }, { status: 409 });
     // Exclusão definitiva: some do banco; o log guarda só a ação.
     await sql`insert into moderation_log ${sql({ report_id: null, action: 'excluido', reason: `relato ${id}`, admin_id: admin })}`;
     await sql`delete from reports where id = ${id}`;
   } else {
-    if (!CATEGORIES[d.category].subtypes.some((s) => s.label === d.subtype)) return NextResponse.json({ error: 'Tipo não pertence à categoria' }, { status: 400 });
+    const cat = CATEGORIAS[d.category];
+    if (!cat.subtypes.some((s) => s.label === d.subtype)) return NextResponse.json({ error: 'Tipo não pertence à categoria' }, { status: 400 });
+    // Troca de área só entre serviços (esgoto relatado como água, por exemplo). Crime e
+    // serviço guardam perguntas diferentes (boletim × órgão comunicado): não se misturam.
+    const [atual] = await sql`select area from reports where id = ${id}`;
+    if (!atual) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
+    if ((atual.area === 'seguranca') !== (cat.area === 'seguranca')) {
+      return NextResponse.json({ error: 'Relato de segurança não vira serviço público, nem o contrário.' }, { status: 400 });
+    }
     // Reclassificar pode ACRESCENTAR a proteção reforçada, nunca tirar sem querer:
     // sem isto, trocar "Feminicídio" por "Agressão" revelaria o ponto a ~110 m e o dia exato.
     const trava = d.desproteger ? sql`sensitive_lock = false,` : ehSensivel(d.category, d.subtype) ? sql`sensitive_lock = true,` : sql``;
-    const feito = await sql`update reports set ${trava} category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${d.neighborhood}, public_summary = ${d.public_summary || null}, edited_at = now(), edited_by = ${admin} where id = ${id} returning id`;
+    const feito = await sql`update reports set ${trava} area = ${cat.area}, category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${d.neighborhood}, public_summary = ${d.public_summary || null}, edited_at = now(), edited_by = ${admin} where id = ${id} returning id`;
     if (!feito.length) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
     await sql`insert into moderation_log ${sql({ report_id: id, action: 'editado', reason: `${d.category}/${d.subtype}${d.desproteger ? ' · proteção reforçada retirada' : ''}`, admin_id: admin })}`;
   }

@@ -23,8 +23,14 @@ begin
     'relato sensível publicado com precisão indevida';
   assert not exists (
     select 1 from information_schema.columns
-    where table_name = 'public_reports' and column_name in ('description','moderation_note','protocol','created_at','cep','filter_issues','removed_reason','user_id','ip','ip_hash','device')),
+    where table_name = 'public_reports' and column_name in ('description','moderation_note','protocol','created_at','cep','filter_issues','removed_reason','user_id','ip','ip_hash','device','detalhes_privados','fotos_token','fotos_token_ate','police_report','redactions')),
     'view expõe coluna privada';
+  -- foto só aparece aprovada; detalhe e "comunicado" de segurança nunca saem por relato
+  assert not exists (
+    select 1 from public_reports p, unnest(p.fotos) f join report_photos ph on ph.id = f where ph.status <> 'aprovada'),
+    'view expõe foto não aprovada';
+  assert not exists (select 1 from public_reports where area = 'seguranca' and (detalhes <> '{}'::jsonb or comunicado is not null)),
+    'view expõe detalhe ou comunicação de relato de segurança';
   raise notice 'check.sql: ok';
 end $$;
 rollback;

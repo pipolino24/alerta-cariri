@@ -38,9 +38,9 @@ export default function Documento({
 
           <div className="min-w-0 space-y-12">
             {secoes.map((s, i) => (
-              <section key={s.id} id={s.id} className="reveal scroll-mt-32">
+              <section key={s.id} id={s.id} className="scroll-mt-32">
                 <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.01em]">
-                  <span className="w-4 shrink-0 text-right font-mono text-[11px] leading-7 text-amber tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="w-4 shrink-0 text-right text-xs font-semibold leading-7 text-amber tabular-nums">{i + 1}</span>
                   {s.titulo}
                 </h2>
                 <div className="mt-4 space-y-4 pl-7 text-sm leading-relaxed text-ink-muted [&_a]:text-amber [&_a:hover]:underline [&_strong]:font-semibold [&_strong]:text-ink">

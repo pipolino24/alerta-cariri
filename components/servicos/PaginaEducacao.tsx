@@ -1,0 +1,151 @@
+'use client';
+
+import { useMemo } from 'react';
+import MapaServico, { useVer } from './MapaDinamico';
+import { PadroesDaArea } from './Padroes';
+import { Barras, CabecalhoArea, Categorias, Estado, PaginaArea, QuemResolve, Secao, Vazio, contar } from './pecas';
+import { diasAcumulados, diasDesde, haQuanto, nomeLugar, useRelatos, type Relato } from './useRelatos';
+
+// Dias sem professor em marcas de giz, de cinco em cinco, como no quadro (até 30; depois o número basta).
+function Tracos({ n }: { n: number }) {
+  const t = Math.min(n, 30);
+  const grupos = Math.ceil(t / 5);
+  return (
+    <svg viewBox={`0 0 ${grupos * 26} 20`} className="giz h-5 w-auto text-(--area-tinta)" style={{ maxWidth: `${grupos * 26}px` }} aria-hidden="true">
+      {Array.from({ length: grupos }, (_, g) => {
+        const k = Math.min(5, t - g * 5);
+        return (
+          <g key={g} transform={`translate(${g * 26} 0)`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            {Array.from({ length: Math.min(k, 4) }, (_, i) => <path key={i} d={`M${4 + i * 5} 3v14`} style={{ animationDelay: `${(g * 5 + i) * 40}ms` }} />)}
+            {k === 5 && <path d="M1 14 21 6" style={{ animationDelay: `${(g * 5 + 4) * 40}ms` }} />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// Turmas sem professor em aberto: há quantos dias, pelo menos (resposta + dias desde o relato).
+function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  const dias = (r: Relato) => diasAcumulados(r) ?? diasDesde(r.occurred_on);
+  const lista = relatos.filter((r) => r.subtype === 'Turma sem professor' && !r.resolvido_em).sort((a, b) => dias(b) - dias(a)).slice(0, 6);
+  if (!lista.length) return <Vazio area="educacao" texto="Nenhuma turma sem professor em aberto. Se a da sua escola está, relate com o nome da escola e há quantos dias." />;
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {lista.map((r) => {
+        const n = dias(r);
+        return (
+          <li key={r.id} className="min-w-0">
+            <button type="button" onClick={() => aoVer(r)} className="flex h-full w-full flex-col gap-3 rounded-3xl border border-white/8 bg-white/[.03] p-5 text-left transition-colors hover:bg-white/[.06]">
+              <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`}</span>
+                  <span className="block truncate text-xs text-ink-muted">{[r.detalhes.etapa, r.neighborhood].filter(Boolean).join(' · ')}</span>
+                </span>
+                <Estado r={r} />
+              </span>
+              <span className="flex items-end gap-3">
+                <span className="text-3xl font-extrabold leading-none tabular-nums">{n}</span>
+                <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia' : 'dias'} sem professor, pelo menos</span>
+              </span>
+              <span className="flex items-center gap-2"><Tracos n={n} />{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Rotas({ relatos }: { relatos: Relato[] }) {
+  const linhas = contar(relatos.filter((r) => r.category === 'educacao_transporte'), (r) => r.detalhes.rota?.trim(), 8);
+  return <Barras linhas={linhas} vazio="Nenhuma rota informada nos relatos de transporte escolar." />;
+}
+
+export default function PaginaEducacao() {
+  const { relatos, erro } = useRelatos('educacao');
+  const [foco, ver] = useVer();
+  const rs = relatos ?? [];
+  // por escola: o nome vem escrito por quem relatou; relatos sem nome ficam em "escola não informada"
+  const escolas = useMemo(() => {
+    // a mesma escola escrita de jeitos diferentes ("Escola X", "ESCOLA X", "escola x ") cai no mesmo grupo
+    const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const m = new Map<string, { nome: string; rs: Relato[] }>();
+    for (const r of relatos ?? []) {
+      const nome = nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`;
+      const k = chave(nome);
+      const g = m.get(k) ?? { nome, rs: [] };
+      g.rs.push(r);
+      m.set(k, g);
+    }
+    return [...m.values()].map((g) => [g.nome, g.rs] as const).sort((a, b) => b[1][0].occurred_on.localeCompare(a[1][0].occurred_on));
+  }, [relatos]);
+
+  return (
+    <PaginaArea area="educacao">
+      <CabecalhoArea
+        area="educacao"
+        erro={erro}
+        titulo="Escola é direito. Falta não é rotina."
+        texto="Turma sem professor, merenda que não chegou, transporte escolar que não passou, escola caindo aos pedaços. Nunca escreva o nome de aluno, professor ou funcionário: só o da escola."
+        aoVivo={relatos ? `${escolas.filter(([nome]) => !nome.startsWith('Escola não informada')).length} escolas citadas nos últimos 6 meses` : 'carregando…'}
+      />
+
+      <Secao id="quem-resolve" rotulo="Primeiro, de quem é a escola" titulo="Municipal ou estadual?" texto="Creche e ensino fundamental costumam ser do município. Ensino médio, do Estado. Cada um tem um caminho.">
+        <QuemResolve
+          pergunta="Qual é a rede da escola?"
+          opcoes={[
+            { rotulo: 'Municipal (creche e fundamental)', orgaos: ['educacao', 'ouvidoria'], nota: 'Merenda e transporte escolar da rede municipal também são da Secretaria Municipal de Educação.' },
+            { rotulo: 'Estadual (ensino médio)', orgaos: ['crede', 'ceara155'], nota: 'A CREDE 18 coordena as escolas estaduais da região do Crato.' },
+            { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: 'Vaga em creche e pré-escola é direito da criança, e o município tem o dever de oferecer (STF, 2022). Com a negativa por escrito, a Defensoria cobra na Justiça, de graça.' },
+            { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: 'A Ouvidoria encaminha para a rede certa.' },
+          ]}
+        />
+      </Secao>
+
+      <Secao rotulo="Sem professor" titulo="Turmas sem professor" texto="Cada marca é um dia sem professor (as marcas vão até 30). A conta parte do que quem relatou informou e segue até alguém dizer, no mapa, que o professor chegou.">
+        {relatos ? <SemProfessor relatos={rs} aoVer={ver} /> : <div className="shimmer h-32 rounded-2xl" />}
+      </Secao>
+
+      <Secao rotulo="Por tipo" titulo="O que falta nas escolas">
+        <Categorias area="educacao" relatos={rs} />
+      </Secao>
+
+      <Secao rotulo="Padrões" titulo="O que se repete na escola" texto="A mesma falta, na mesma escola, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
+        {relatos ? <PadroesDaArea area="educacao" relatos={rs} vazio="Nenhum padrão ainda." /> : <div className="shimmer h-32 rounded-2xl" />}
+      </Secao>
+
+      <Secao rotulo="Transporte escolar" titulo="Rotas em que o transporte falhou" texto="Pelo que quem relatou escreveu como rota ou comunidade. Rota que se repete é falha de contrato, não de um dia.">
+        {relatos && <Rotas relatos={rs} />}
+      </Secao>
+
+      <Secao rotulo="Por escola" titulo="Escola por escola">
+        {relatos && (escolas.length ? (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {escolas.slice(0, 9).map(([nome, lista]) => (
+              <li key={nome} className="card min-w-0 p-5">
+                <p className="text-xs font-semibold text-(--area-tinta)">{lista[0].detalhes.rede ?? 'Rede não informada'}</p>
+                <p className="mt-1 text-base font-semibold">{nome}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{lista.length} {lista.length === 1 ? 'relato' : 'relatos'} · {lista.filter((r) => !r.resolvido_em).length} em aberto</p>
+                <ul className="mt-3 space-y-1.5">
+                  {lista.slice(0, 4).map((r) => (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => ver(r)} className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition-colors hover:bg-white/5">
+                        <span className="min-w-0 truncate">{r.subtype} <span className="text-ink-muted">· {haQuanto(r.occurred_on)}</span></span>
+                        <Estado r={r} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        ) : <Vazio area="educacao" texto="Nenhum relato de escola ou creche ainda." />)}
+      </Secao>
+
+      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
+        <MapaServico relatos={relatos} area="educacao" foco={foco} />
+      </Secao>
+    </PaginaArea>
+  );
+}

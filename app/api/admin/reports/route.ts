@@ -11,6 +11,7 @@ export async function GET(req: Request) {
   const status = q.get('status') ?? '';
   const user = q.get('user') ?? '';
   const categoria = q.get('category') ?? '';
+  const area = q.get('area') ?? '';
   const limit = Math.min(50, Math.max(5, Number(q.get('limit')) || 20));
   const offset = Math.max(0, Number(q.get('offset')) || 0);
   const like = `%${text}%`;
@@ -18,12 +19,16 @@ export async function GET(req: Request) {
     where (${text} = '' or r.description ilike ${like} or r.protocol ilike ${like} or r.neighborhood ilike ${like} or p.email ilike ${like} or r.ip = ${text} or r.device_hash = ${text})
       and (${status} = '' or r.status = ${status})
       and (${categoria} = '' or r.category = ${categoria})
+      and (${area} = '' or r.area = ${area})
       and (${user} = '' or r.user_id::text = ${user})`;
   const [{ total }] = await sql`select count(*)::int as total from reports r left join profiles p on p.user_id = r.user_id ${onde}`;
   const rows = await sql`
     select r.id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues,
            r.occurred_on::text, r.period, r.created_at, r.ip, r.device, r.user_id, r.removed_reason, r.edited_at,
            r.relation, r.lat, r.lng, r.sensitive_lock, r.removed_at, r.city, r.police_report, r.redactions, r.device_hash,
+           r.area, r.detalhes, r.detalhes_privados, r.comunicado, r.ainda_acontece, r.resolvido_em::text, r.resolvido_por,
+           (select json_agg(json_build_object('id', f.id, 'status', f.status) order by f.ordem)
+            from report_photos f where f.report_id = r.id) as fotos,
            (select count(*)::int from reports x where r.device_hash is not null and x.device_hash = r.device_hash) as mesmo_aparelho,
            (select count(*)::int from report_confirmations c where c.report_id = r.id) as confirmacoes,
            -- possível duplicado: mesmo tipo, a uns 300 m e com um dia de diferença no máximo

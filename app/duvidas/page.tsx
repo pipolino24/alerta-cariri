@@ -40,7 +40,7 @@ export default function Page() {
         <CentralDuvidas />
         <SaidaRapida />
 
-        <div className="card reveal mt-16 flex flex-wrap items-center justify-between gap-4 p-7">
+        <div className="card mt-16 flex flex-wrap items-center justify-between gap-4 p-7">
           <p className="text-sm text-ink-muted">
             Não achou? Em emergência, ligue <a href="tel:190" className="font-semibold text-ink hover:underline">190</a>. Para
             apoio, veja a <Link href="/ajuda" className="text-amber hover:underline">rede de apoio</Link>.

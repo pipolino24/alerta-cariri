@@ -83,8 +83,7 @@ export default function PainelDuvidas() {
         title="Dúvidas"
         className="relative grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:bg-white/8 hover:text-ink"
       >
-        {/* .radar-dot tem position: relative fora de camada (vence o absolute): fica num invólucro */}
-        {!visto && <span aria-hidden="true" className="absolute right-2 top-2 flex"><span className="radar-dot size-2 rounded-full bg-accent ring-2 ring-night" /></span>}
+        {!visto && <span aria-hidden="true" className="absolute right-2 top-2 flex"><span className="size-2 rounded-full bg-accent ring-2 ring-night" /></span>}
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><path d="M12 17h.01" />
         </svg>
@@ -115,7 +114,7 @@ export default function PainelDuvidas() {
               <Busca ref={busca} valor={termo} mudar={setTermo} />
             </div>
             <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-muted" aria-live="polite">
+              <p className="text-xs font-medium text-ink-muted first-letter:uppercase" aria-live="polite">
                 {achadas ? (achadas.length ? `${achadas.length} resposta${achadas.length === 1 ? '' : 's'}` : 'nada encontrado') : 'mais perguntadas'}
               </p>
               <div className="mt-1">

@@ -2,6 +2,7 @@ import { cacheLife } from 'next/cache';
 import { sql } from './db';
 import { ACTIVE_CITY } from './cities';
 import type { CategoryId, PeriodId } from './categories';
+import type { AreaId } from './areas';
 
 // Boletim mensal: resumo do que foi relatado em um mês, pela data do fato.
 // Tudo sai da view public_reports (a mesma do mapa): caso sensível já vem com o
@@ -26,6 +27,8 @@ export type Boletim = {
   periodos: Partial<Record<PeriodId, number>>;
   semana: number[];
   subnotificacao: { percentual: number; base: number } | null;
+  // serviços públicos: o que foi relatado, quanto chegou ao órgão e quanto já se resolveu
+  servicos: { area: Exclude<AreaId, 'seguranca'>; n: number; comunicados: number; resolvidos: number }[];
 };
 
 const proximo = (mes: string, d: number) => {
@@ -54,7 +57,7 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
   const [a] = await sql`
     with r as (
       select category, subtype, neighborhood, period, occurred_on from public_reports
-      where city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}
+      where city = ${ACTIVE_CITY} and area = 'seguranca' and occurred_on >= ${ini} and occurred_on < ${fim}
     )
     select
       (select count(*)::int from r) as total,
@@ -69,7 +72,13 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
       (select coalesce(json_object_agg(d, n), '{}')
          from (select extract(dow from occurred_on)::int as d, count(*)::int as n from r where period is not null group by 1) s) as semana,
       (select count(*)::int from public_reports
-         where city = ${ACTIVE_CITY} and occurred_on >= ${antes} and occurred_on < ${ini}) as anterior,
+         where city = ${ACTIVE_CITY} and area = 'seguranca' and occurred_on >= ${antes} and occurred_on < ${ini}) as anterior,
+      (select coalesce(json_agg(json_build_object('area', area, 'n', n, 'comunicados', c, 'resolvidos', z) order by n desc, area), '[]')
+         from (select area, count(*)::int as n, count(*) filter (where comunicado = 'sim')::int as c,
+                      count(*) filter (where resolvido_em is not null)::int as z
+               from public_reports
+               where city = ${ACTIVE_CITY} and area <> 'seguranca' and occurred_on >= ${ini} and occurred_on < ${fim}
+               group by 1) s) as servicos,
       date_trunc('month', ${hoje}::date)::date > ${ini}::date as fechado,
       date_trunc('month', ${hoje}::date)::date >= (${fim}::date + interval '1 month')::date as congelado,
       least(${hoje}::date, ${fim}::date - 1)::text as ate`;
@@ -83,7 +92,7 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
       select count(*) filter (where police_report = 'sim')::int as sim,
              count(*) filter (where police_report = 'nao')::int as nao
       from reports
-      where status = 'publicado' and city = ${ACTIVE_CITY} and occurred_on >= ${ini} and occurred_on < ${fim}
+      where status = 'publicado' and city = ${ACTIVE_CITY} and area = 'seguranca' and occurred_on >= ${ini} and occurred_on < ${fim}
         and created_at < (${fim}::date + interval '1 month')::timestamp at time zone 'America/Fortaleza'`;
     const base = b.sim + b.nao;
     if (base >= MINIMO_BOLETIM) {
@@ -107,6 +116,7 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
     periodos: a.periodos,
     semana,
     subnotificacao,
+    servicos: a.servicos,
   };
 }
 

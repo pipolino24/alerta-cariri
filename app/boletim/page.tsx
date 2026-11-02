@@ -22,7 +22,7 @@ async function Meses() {
           <Link href={`/boletim/${m.mes}`} className="card card-hover group block p-6">
             <span className="flex items-baseline justify-between gap-3">
               <span className="text-lg font-semibold">{nomeDoMes(m.mes)}</span>
-              {i === 0 && <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">mais recente</span>}
+              {i === 0 && <span className="text-xs font-semibold text-accent">Mais recente</span>}
             </span>
             <span className="mt-1 block text-sm text-ink-muted">{m.n} relato{m.n === 1 ? '' : 's'}</span>
             <span aria-hidden="true" className="mt-4 block h-1 overflow-hidden rounded-full bg-white/7">

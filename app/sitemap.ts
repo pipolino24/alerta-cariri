@@ -1,9 +1,11 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site';
+import { AREA_IDS, rotaDaArea } from '@/lib/areas';
 
 // Só as páginas públicas e estáveis. /admin e /conta ficam de fora de propósito.
 const PAGINAS: { caminho: string; prioridade: number; frequencia: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
   { caminho: '', prioridade: 1, frequencia: 'hourly' },
+  ...AREA_IDS.filter((a) => a !== 'seguranca').map((a) => ({ caminho: rotaDaArea(a), prioridade: 0.9, frequencia: 'hourly' as const })),
   { caminho: '/relatar', prioridade: 0.9, frequencia: 'monthly' },
   { caminho: '/regras', prioridade: 0.8, frequencia: 'monthly' },
   { caminho: '/ajuda', prioridade: 0.8, frequencia: 'monthly' },

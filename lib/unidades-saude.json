@@ -1,0 +1,570 @@
+[
+{
+"id": "ponto-de-apoio-baixio-do-muquem-vinculado-a-equipe-de-saude-da-familia-baixio-das-palmeiras",
+"nome": "Ponto de Apoio Baixio do Muquém (vinculado a Equipe de Saúde da Família Baixio das Palmeiras)",
+"bairro": "Baixio do Muquem",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "ponto-de-apoio-raimunda-bezerra-teles-vinculado-a-equipe-de-saude-da-familia-baixio-das-palmeiras",
+"nome": "Ponto de Apoio Raimunda Bezerra Teles (vinculado a Equipe de Saúde da Família Baixio das Palmeiras)",
+"bairro": "Baixio das Palmeiras",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "ponto-de-apoio-riacho-fundo-vinculado-a-equipe-de-saude-da-familia-riacho-vermelho",
+"nome": "Ponto de Apoio Riacho Fundo (vinculado a Equipe de Saúde da Família Riacho Vermelho)",
+"bairro": "Riacho Fundo",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.43909,
+-7.21094
+]
+},
+{
+"id": "usf-alcides-peixoto-grangeiro-i",
+"nome": "USF Alcides Peixoto · Grangeiro I",
+"bairro": "Parque Grangeiro",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42223,
+-7.25291
+]
+},
+{
+"id": "usf-amelia-pinheiro-teles",
+"nome": "USF Amélia Pinheiro Teles",
+"bairro": "Giselia Pinheiro",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42897,
+-7.22346
+]
+},
+{
+"id": "usf-augusto-de-araujo-lima-vila-lobo-i-e-ii",
+"nome": "USF Augusto de Araujo Lima · Vila Lobo I e II",
+"bairro": "Vila Lobo",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.4249,
+-7.24438
+]
+},
+{
+"id": "usf-centro-de-nutricao-de-crato-alto-da-penha-e-mutirao",
+"nome": "USF Centro de Nutrição de Crato · Alto da Penha e Mutirão",
+"bairro": "Alto da Penha e Mutirão",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.41192,
+-7.24465
+]
+},
+{
+"id": "usf-dr-ailton-esmeraldo-centro",
+"nome": "USF Dr. Ailton Esmeraldo · Centro",
+"bairro": "Centro",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.41605,
+-7.23798
+]
+},
+{
+"id": "usf-dr-eligio-figueiredo-abath-santa-rosa",
+"nome": "USF Dr. Eligio Figueiredo Abath · Santa Rosa",
+"bairro": "Distrito Santa Rosa",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-dr-jose-ribeiro-da-cruz-recreio",
+"nome": "USF Dr. José Ribeiro da Cruz · Recreio",
+"bairro": "Independência",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.41405,
+-7.22717
+]
+},
+{
+"id": "usf-dr-raimundo-bezerra-de-farias-vila-alta-i-ii-e-iii",
+"nome": "USF Dr. Raimundo Bezerra de Farias Vila Alta I, II e III",
+"bairro": "Vila Alta",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.41336,
+-7.22607
+]
+},
+{
+"id": "usf-edite-mariano-zacarias-goncalves",
+"nome": "USF Edite Mariano · Zacarias Gonçalves",
+"bairro": "Zacarias Gonçalves",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42877,
+-7.24026
+]
+},
+{
+"id": "usf-francisco-das-chagas-lobo-soares-muriti-i",
+"nome": "USF Francisco das Chagas Lobo Soares · Muriti I",
+"bairro": "Muriti",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.37298,
+-7.22128
+]
+},
+{
+"id": "usf-fabio-pinheiro-esmeraldo-seminario-i-iii-e-misericordia",
+"nome": "USF Fábio Pinheiro Esmeraldo · Seminário I, III e Misericórdia",
+"bairro": "Seminário",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42177,
+-7.23155
+]
+},
+{
+"id": "usf-gizelia-pinheiro-giselia-pinheiro-i-caic",
+"nome": "USF Gizelia Pinheiro · Giselia Pinheiro I · Caic",
+"bairro": "Gisélia Pinheiro",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42255,
+-7.22433
+]
+},
+{
+"id": "usf-joaquim-ferreira-leite-ponta-da-serra-ii-e-iv",
+"nome": "USF Joaquim Ferreira Leite · Ponta da Serra II e IV",
+"bairro": "Ponta da Serra",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42608,
+-7.1186
+]
+},
+{
+"id": "usf-jose-augusto-siebra-malhada-ponta-da-serra-i",
+"nome": "USF Jose Augusto Siebra · Malhada · Ponta da Serra I",
+"bairro": "Distrito de Ponta da Serra",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-jose-pinheiro-esmeraldo-muriti-iii",
+"nome": "USF José Pinheiro Esmeraldo · Muriti III",
+"bairro": "Muriti",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.36602,
+-7.233
+]
+},
+{
+"id": "usf-jose-wellington-luiz-de-sousa-dom-quintino",
+"nome": "USF José Wellington Luiz de Sousa · Dom Quintino",
+"bairro": "Dom Quintino",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.3827,
+-7.22859
+]
+},
+{
+"id": "usf-madre-feitosa",
+"nome": "USF Madre Feitosa",
+"bairro": "Bela Vista",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.31672,
+-7.2921
+]
+},
+{
+"id": "usf-maria-duarte-guaribas",
+"nome": "USF Maria Duarte · Guaribas",
+"bairro": "Distrito Campo Alegre",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.46559,
+-7.21858
+]
+},
+{
+"id": "usf-maria-menino-de-sousa-cemic-seminario-ii",
+"nome": "USF Maria Menino de Sousa · CEMIC · Seminario II",
+"bairro": "Seminário",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.41853,
+-7.22836
+]
+},
+{
+"id": "usf-marinila-calderaro-munguba-macedo-palmeiral",
+"nome": "USF Marinila Calderaro Munguba Macedo · Palmeiral",
+"bairro": "Palmeiral",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.39829,
+-7.22066
+]
+},
+{
+"id": "usf-marta-nascimento-da-silva-pantanal",
+"nome": "USF Marta Nascimento da Silva · Pantanal",
+"bairro": "Pantanal",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-parque-grangeiro-ii",
+"nome": "USF Parque Grangeiro II",
+"bairro": "Novo Horizonte",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.43352,
+-7.26044
+]
+},
+{
+"id": "usf-paulo-nertand-cartaxo-esmeraldo-nossa-senhora-de-fatima-i-e-ii",
+"nome": "USF Paulo Nertand Cartaxo Esmeraldo · Nossa Senhora de Fátima I e II",
+"bairro": "Loteamento Nossa Senhora de Fátima",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.40958,
+-7.23822
+]
+},
+{
+"id": "usf-pedro-simao-do-nascimento-santa-fe-ii",
+"nome": "USF Pedro Simão do Nascimento · Santa Fé II",
+"bairro": "Santa Fé",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-santa-fe-santa-fe-i",
+"nome": "USF Santa Fé · Santa Fé I",
+"bairro": "Santa Fé",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.52929,
+-7.16454
+]
+},
+{
+"id": "usf-sinobilina-peixoto-de-carvalho-ossian-araripe",
+"nome": "USF Sinobilina Peixoto de Carvalho · Ossian Araripe",
+"bairro": "Ossian Araripe",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42024,
+-7.24396
+]
+},
+{
+"id": "usf-sao-francisco-ponta-da-serra-iii",
+"nome": "USF São Francisco · Ponta da Serra III",
+"bairro": "Sítio Quebra · Ponta da Serra",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.42715,
+-7.11907
+]
+},
+{
+"id": "usf-tarciso-pinheiro-sao-miguel-e-santa-luzia",
+"nome": "USF Tarciso Pinheiro · São Miguel e Santa Luzia",
+"bairro": "Santa Luzia",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.39439,
+-7.22832
+]
+},
+{
+"id": "usf-veronica-maria-couto-belmonte-i-e-ii",
+"nome": "USF Veronica Maria Couto · Belmonte I e II",
+"bairro": "Belmonte",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.44059,
+-7.2484
+]
+},
+{
+"id": "usf-vicencia-garrido-muriti-ii",
+"nome": "USF Vicência Garrido · Muriti II",
+"bairro": "Muriti",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.38285,
+-7.23068
+]
+},
+{
+"id": "usf-da-cohab-parque-sao-jose-ii",
+"nome": "USF da COHAB · Parque São José II",
+"bairro": "Conjunto Novo Crato",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-da-vila-padre-cicero",
+"nome": "USF da Vila Padre Cícero",
+"bairro": "Distrito Bela Vista",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-da-vila-sao-bento",
+"nome": "USF da Vila São Bento",
+"bairro": "Distrito de Bela Vista",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-do-baixio-das-palmeiras",
+"nome": "USF do Baixio das Palmeiras",
+"bairro": "Zona Rural",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-do-monte-alverne",
+"nome": "USF do Monte Alverne",
+"bairro": "Distrito Monte Alverne",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": [
+-39.4588,
+-7.19233
+]
+},
+{
+"id": "usf-do-riacho-vermelho",
+"nome": "USF do Riacho Vermelho",
+"bairro": "Santa Fé",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "usf-do-sertaozinho",
+"nome": "USF do Sertãozinho",
+"bairro": "Novo Crato",
+"tipo": "usf",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "caps-ad",
+"nome": "CAPS AD",
+"bairro": "Zacarias Gonçalves",
+"tipo": "caps",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "caps-iii",
+"nome": "CAPS III",
+"bairro": "Zacarias Gonçalves",
+"tipo": "caps",
+"esfera": "municipal",
+"ponto": [
+-39.41719,
+-7.23899
+]
+},
+{
+"id": "casa-de-saude-santa-tereza",
+"nome": "Casa de Saúde Santa Tereza",
+"bairro": "Vila Alta",
+"tipo": "hospital",
+"esfera": "hospital",
+"ponto": null
+},
+{
+"id": "centro-municipal-de-infectologia",
+"nome": "Centro Municipal de Infectologia",
+"bairro": "Palmeiral",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": [
+-39.40397,
+-7.22918
+]
+},
+{
+"id": "centro-de-especialidades-odontologicas-do-crato",
+"nome": "Centro de Especialidades Odontologicas do Crato",
+"bairro": "Pinto Madeira",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "centro-de-especialidades-do-crato",
+"nome": "Centro de Especialidades do Crato",
+"bairro": "Pinto Madeira",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "centro-de-saude-da-mulher-gilbertina-das-neves-carvalho",
+"nome": "Centro de Saude da Mulher Gilbertina das Neves Carvalho",
+"bairro": "Pimenta",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "centro-de-zoonoses",
+"nome": "Centro de Zoonoses",
+"bairro": "São Miguel",
+"tipo": "vigilancia",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "equipe-assistencial-de-cuidados-paliativos-centro-de-especialidades",
+"nome": "Equipe Assistencial de Cuidados Paliativos · Centro de Especialidades",
+"bairro": "Pinto Madeira",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "equipe-multiprofissional-de-atencao-domiciliar-i",
+"nome": "Equipe Multiprofissional de Atencao Domiciliar I",
+"bairro": "Pinto Madeira",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "equipe-multiprofissional-na-atencao-primaria-a-saude-belmonte",
+"nome": "Equipe Multiprofissional na Atenção Primaria a Saude · Belmonte",
+"bairro": "Belmonte",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "equipe-multiprofissional-na-atencao-primaria-a-saude-santa-luzia",
+"nome": "Equipe Multiprofissional na Atenção Primaria a Saude · Santa Luzia",
+"bairro": "Santa Luzia",
+"tipo": "especialidade",
+"esfera": "municipal",
+"ponto": [
+-39.39452,
+-7.22492
+]
+},
+{
+"id": "farmacia-central",
+"nome": "Farmácia Central",
+"bairro": "São Miguel",
+"tipo": "farmacia",
+"esfera": "municipal",
+"ponto": [
+-39.40316,
+-7.23287
+]
+},
+{
+"id": "hospital-regional-manuel-de-abreu",
+"nome": "Hospital Regional Manuel de Abreu",
+"bairro": "Recreio",
+"tipo": "hospital",
+"esfera": "hospital",
+"ponto": null
+},
+{
+"id": "hospital-sante-cariri",
+"nome": "Hospital Santé Cariri",
+"bairro": "São Miguel",
+"tipo": "hospital",
+"esfera": "hospital",
+"ponto": null
+},
+{
+"id": "hospital-sao-raimundo",
+"nome": "Hospital São Raimundo",
+"bairro": "Centro",
+"tipo": "hospital",
+"esfera": "hospital",
+"ponto": null
+},
+{
+"id": "hospital-e-maternidade-sao-francisco-de-assis",
+"nome": "Hospital e Maternidade São Francisco de Assis",
+"bairro": "Pimenta",
+"tipo": "hospital",
+"esfera": "hospital",
+"ponto": null
+},
+{
+"id": "nucleo-de-endemias",
+"nome": "Núcleo de Endemias",
+"bairro": "São Miguel",
+"tipo": "vigilancia",
+"esfera": "municipal",
+"ponto": null
+},
+{
+"id": "policlinica-regional-do-crato",
+"nome": "Policlínica Regional do Crato",
+"bairro": "Mirandão",
+"tipo": "especialidade",
+"esfera": "estadual",
+"ponto": null
+}
+]

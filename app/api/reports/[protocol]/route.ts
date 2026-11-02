@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sql } from '@/lib/db';
 import { clientKey, limited } from '@/lib/rate-limit';
+import { hojeNoCrato, isIsoDate } from '@/lib/report-schema';
 
 const FORMATO = /^AC-[0-9A-F]{8}$/;
 
@@ -13,15 +14,25 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
   }
   const { protocol } = await params;
   // nada sobre boletim aqui: quem achasse um protocolo alheio saberia se a pessoa foi à polícia
-  const [r] = await sql`select protocol, status, created_at, moderated_at from reports where protocol = ${protocol.toUpperCase()}`;
+  const [r] = await sql`
+    select protocol, status, created_at, moderated_at, area,
+      case when area = 'seguranca' then null else resolvido_em::text end as resolvido_em,
+      case when area = 'seguranca' then null else resolvido_por end as resolvido_por
+    from reports where protocol = ${protocol.toUpperCase()}`;
   if (!r) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
   return NextResponse.json(r, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
-// "Registrei o boletim depois": quem tem o protocolo avisa que foi à polícia. Só vai
-// para "sim", nunca volta: quem achasse um protocolo alheio só conseguiria marcar
-// como registrado, e a subnotificação passa a acompanhar o que acontece depois do relato.
-const pedido = z.object({ police_report: z.literal('sim') });
+// Quem tem o protocolo atualiza o próprio relato, sempre num sentido só que não esconde
+// nada de ninguém:
+// - crime: "registrei o boletim depois". Só vai para "sim": quem achasse um protocolo
+//   alheio só conseguiria marcar como registrado, e a subnotificação acompanha o depois.
+// - serviço público: "já foi resolvido" (com a data) ou "voltou a acontecer". O ponto
+//   continua no mapa nos dois casos, só muda de estado.
+const pedido = z.union([
+  z.object({ police_report: z.literal('sim') }),
+  z.object({ situacao: z.enum(['resolvido', 'aberto']), resolvido_em: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+]);
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ protocol: string }> }) {
   if (limited(`protocoloBo:${clientKey(req)}`, 10, 60 * 60 * 1000)) {
@@ -29,10 +40,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ protoc
   }
   const { protocol } = await params;
   const p = protocol.toUpperCase();
-  if (!FORMATO.test(p) || !pedido.safeParse(await req.json().catch(() => null)).success) {
-    return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
+  const d = pedido.safeParse(await req.json().catch(() => null));
+  if (!FORMATO.test(p) || !d.success) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
+  let rows;
+  if ('police_report' in d.data) {
+    rows = await sql`update reports set police_report = 'sim' where protocol = ${p} and area = 'seguranca' returning protocol`;
+  } else if (d.data.situacao === 'resolvido') {
+    const quando = d.data.resolvido_em ?? hojeNoCrato();
+    if (!isIsoDate(quando) || quando > hojeNoCrato()) return NextResponse.json({ error: 'Data inválida' }, { status: 400 });
+    rows = await sql`
+      update reports set resolvido_em = greatest(${quando}::date, occurred_on), resolvido_por = 'autor', ainda_acontece = 'nao'
+      where protocol = ${p} and area <> 'seguranca' returning protocol`;
+  } else {
+    rows = await sql`
+      update reports set resolvido_em = null, resolvido_por = null, ainda_acontece = 'sim'
+      where protocol = ${p} and area <> 'seguranca' returning id, protocol`;
+    // votos antigos de "resolvido" fechariam de novo o que quem relatou acabou de reabrir
+    if (rows.length) await sql`delete from report_status_votes where report_id = ${rows[0].id}`;
   }
-  const rows = await sql`update reports set police_report = 'sim' where protocol = ${p} returning protocol`;
   if (!rows.length) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

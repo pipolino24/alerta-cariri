@@ -7,6 +7,7 @@ import { hojeNoCrato } from '@/lib/report-schema';
 import Imprimir from '@/components/Imprimir';
 import { CATEGORIES, PERIODS, PERIOD_IDS, type PeriodId } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
+import { AREAS } from '@/lib/areas';
 import { FORMATO_MES, K, MINIMO, boletimDe, mesAnterior, mesSeguinte, nomeDoMes, type Boletim } from '@/lib/boletim';
 
 type Props = { params: Promise<{ mes: string }> };
@@ -56,10 +57,9 @@ function Numero({ i, rotulo, valor, nota }: { i: number; rotulo: string; valor: 
     <div className="card rise p-6" style={{ animationDelay: `${120 + i * 60}ms` }}>
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {rotulo}
-        <span aria-hidden="true" className="font-mono text-[10px] text-ink-muted/60">0{i + 1}</span>
       </dt>
       <dd className="mt-3 text-3xl font-bold leading-none tracking-[-0.02em] tabular-nums sm:text-4xl">{valor}</dd>
-      {nota && <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">{nota}</dd>}
+      {nota && <dd className="mt-2 text-xs text-ink-muted first-letter:uppercase">{nota}</dd>}
     </div>
   );
 }
@@ -93,6 +93,54 @@ function nota(b: Boletim) {
   return frases;
 }
 
+// Serviços públicos do mês: por área, quanto chegou ao órgão responsável e quanto já
+// foi dado como resolvido (por quem relatou ou por quem passou no lugar).
+function Servicos({ b }: { b: Boletim }) {
+  const total = b.servicos.reduce((t, s) => t + s.n, 0);
+  const comunicados = b.servicos.reduce((t, s) => t + s.comunicados, 0);
+  const resolvidos = b.servicos.reduce((t, s) => t + s.resolvidos, 0);
+  return (
+    <section aria-labelledby="servicos" className="mt-12 border-t border-white/10 pt-10">
+      <p className="eyebrow">Serviços públicos</p>
+      <h2 id="servicos" className="mt-3 text-2xl font-bold tracking-[-0.02em] md:text-3xl">
+        {conta(total, 'problema relatado', 'problemas relatados')} em água, ruas, saúde e outros serviços.
+      </h2>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
+        {comunicados} {comunicados === 1 ? 'foi comunicado' : 'foram comunicados'} pela pessoa ao órgão responsável e{' '}
+        {conta(resolvidos, 'já aparece como resolvido', 'já aparecem como resolvidos')}. Relato que ninguém comunicou dificilmente
+        chega a quem pode resolver.
+      </p>
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <section className="card p-7">
+          <h3 className="text-lg font-semibold">Por área</h3>
+          <Barras linhas={b.servicos.map((s) => ({ chave: s.area, rotulo: AREAS[s.area].rotulo, cor: AREAS[s.area].cor, n: s.n }))} />
+        </section>
+        <section className="card p-7">
+          <h3 className="text-lg font-semibold">Chegou ao órgão?</h3>
+          <ul className="mt-6 space-y-4">
+            {b.servicos.map((s, i) => (
+              <li key={s.area} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="truncate">{AREAS[s.area].curto}</span>
+                  <span className="shrink-0 tabular-nums text-ink-muted">{s.comunicados} de {s.n} · {s.resolvidos} resolvido{s.resolvidos === 1 ? '' : 's'}</span>
+                </div>
+                <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/7">
+                  <div className="bar h-full" style={{ width: `${(s.resolvidos / s.n) * 100}%`, background: '#7BD389', animationDelay: `${i * 50 + 120}ms` }} />
+                  <div className="bar h-full" style={{ width: `${((s.comunicados - Math.min(s.comunicados, s.resolvidos)) / s.n) * 100}%`, background: AREAS[s.area].cor, animationDelay: `${i * 50 + 160}ms` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-[#7BD389]" />resolvido</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-white/40" />comunicado, ainda aberto</span>
+          </p>
+        </section>
+      </div>
+    </section>
+  );
+}
+
 async function Conteudo({ params }: Props) {
   const { mes } = await params;
   await connection(); // "hoje" é do pedido, não da pré-renderização
@@ -114,8 +162,8 @@ async function Conteudo({ params }: Props) {
           Resumo dos relatos publicados no mapa, contados pela data do fato. Relato da comunidade, não ocorrência policial
           confirmada.
         </p>
-        <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.14em] text-ink-muted">
-          <span aria-hidden="true" className={`size-1.5 rounded-full ${b.fechado ? 'bg-[#7BD389]' : 'radar-dot bg-accent'}`} />
+        <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-ink-muted first-letter:uppercase">
+          <span aria-hidden="true" className={`size-1.5 rounded-full ${b.fechado ? 'bg-[#7BD389]' : 'bg-accent'}`} />
           {b.fechado ? 'mês fechado' : `parcial · até ${dia(b.ate)}`}
         </p>
       </header>
@@ -157,7 +205,7 @@ async function Conteudo({ params }: Props) {
       {detalhe && (
         <>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <section className="card reveal p-7">
+            <section className="card p-7">
               <h2 className="text-lg font-semibold">Por categoria</h2>
               <Barras
                 linhas={b.categorias.map((c) => ({
@@ -165,7 +213,7 @@ async function Conteudo({ params }: Props) {
                 }))}
               />
             </section>
-            <section className="card reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
+            <section className="card p-7">
               <h2 className="text-lg font-semibold">Tipos mais citados</h2>
               {tipos.length ? (
                 <Barras linhas={tipos.map((t) => ({ chave: t.tipo, rotulo: t.tipo, cor: CATEGORIES[t.categoria].color, n: t.n }))} />
@@ -178,11 +226,11 @@ async function Conteudo({ params }: Props) {
 
           {comDia >= MINIMO && (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <section className="card reveal p-7">
+              <section className="card p-7">
                 <h2 className="text-lg font-semibold">Período do dia</h2>
                 <Barras linhas={PERIOD_IDS.map((p) => ({ chave: p, rotulo: PERIODS[p], cor: '#FF5A3D', n: b.periodos[p] ?? 0 }))} />
               </section>
-              <section className="card reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
+              <section className="card p-7">
                 <h2 className="text-lg font-semibold">Dia da semana</h2>
                 <Barras linhas={SEMANA.map((d, i) => ({ chave: d, rotulo: d, cor: '#E4AF61', n: b.semana[i] }))} />
               </section>
@@ -192,7 +240,7 @@ async function Conteudo({ params }: Props) {
       )}
 
       {b.subnotificacao ? (
-        <section className="card reveal mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
+        <section className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
           <div>
             <p className="eyebrow">Subnotificação</p>
             <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{b.subnotificacao.percentual}%</p>
@@ -208,6 +256,8 @@ async function Conteudo({ params }: Props) {
           {b.congelado ? 'menos de 30 respostas no mês, então o número não sai.' : 'sai um mês depois de o mês fechar, quando já não muda.'}
         </p>
       )}
+
+      {b.servicos.length > 0 && <Servicos b={b} />}
 
       <section aria-labelledby="como-ler" className="mt-12 grid gap-8 border-t border-white/10 pt-10 md:grid-cols-[220px_1fr]">
         <h2 id="como-ler" className="eyebrow">Como ler este boletim</h2>

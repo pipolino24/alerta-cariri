@@ -5,6 +5,7 @@ import { COOKIE_MARCA, OPCOES_SESSAO, ehCookieDeSessao, marcaPara } from '@/lib/
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const SESSAO_INVALIDA = new Set(['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'user_not_found', 'bad_jwt']);
 const LIMITE_CORPO = 64 * 1024; // nenhum pedido legítimo do site passa de alguns KB
+const LIMITE_FOTO = 2_000_000; // igual a MAX_BYTES de lib/fotos.ts
 
 // Barreira de entrada das rotas /api que gravam alguma coisa.
 //
@@ -32,10 +33,16 @@ function barrarEscritaDeFora(req: NextRequest) {
     if (host !== req.nextUrl.host) return NextResponse.json({ error: 'Pedido de outro site recusado.' }, { status: 403 });
   }
   // Corpo só em JSON: text/plain e formulário são justamente o que escapa do CORS.
+  // A única exceção é a foto do relato, que vai crua (image/*) e com teto próprio.
+  // a foto do relato e a versão corrigida pelo moderador (rosto borrado) vão como imagem crua
+  const foto = req.nextUrl.pathname === '/api/fotos' || /^\/api\/admin\/fotos\/[0-9a-f-]{36}$/.test(req.nextUrl.pathname);
   const tamanho = Number(req.headers.get('content-length') ?? 0);
-  if (tamanho > LIMITE_CORPO) return NextResponse.json({ error: 'Pedido grande demais.' }, { status: 413 });
-  const tipo = req.headers.get('content-type') ?? '';
-  if (tamanho > 0 && !tipo.toLowerCase().startsWith('application/json')) {
+  if (tamanho > (foto ? LIMITE_FOTO : LIMITE_CORPO)) return NextResponse.json({ error: 'Pedido grande demais.' }, { status: 413 });
+  const tipo = (req.headers.get('content-type') ?? '').toLowerCase();
+  // Corpo sem tamanho declarado (chunked, ou HTTP/2 sem content-length) também tem o tipo
+  // checado: antes ele passava por baixo desta regra. O tamanho, nesse caso, a rota mede.
+  const temCorpo = tamanho > 0 || !!tipo || req.headers.has('transfer-encoding');
+  if (temCorpo && !(foto ? tipo.startsWith('image/') : tipo.startsWith('application/json'))) {
     return NextResponse.json({ error: 'Formato de pedido não aceito.' }, { status: 415 });
   }
   return null;

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'As regras do Alerta Cariri: o que você pode relatar, o que não é permitido e como funciona a moderação.',
 };
 
-const EM_VIGOR = '31 de outubro de 2026';
+const EM_VIGOR = '2 de novembro de 2026';
 
 const SECOES: Secao[] = [
   {
@@ -59,6 +59,11 @@ const SECOES: Secao[] = [
           ]}
         />
         <p>Escreva como você contaria para um vizinho: o que houve, onde e quando. Isso basta.</p>
+        <p>
+          Também pode relatar um problema num <strong>serviço público</strong> do Crato: falta d&apos;água, esgoto, posto
+          de saúde, rua, iluminação, lixo, obra, escola, meio ambiente. O relato mostra o problema para a cidade; ele
+          <strong> não é enviado</strong> à Prefeitura, à empresa do serviço nem a órgão nenhum.
+        </p>
         <p>As <Link href="/regras">regras do relato</Link> explicam isso em detalhe, com exemplo do que funciona e do que não funciona.</p>
       </>
     ),
@@ -70,7 +75,7 @@ const SECOES: Secao[] = [
       <>
         <Lista
           itens={[
-            <><strong>Identificar pessoas.</strong> Nome, apelido, endereço, placa de veículo, telefone, CPF, perfil de rede social — de vítima, de suspeito ou de qualquer um.</>,
+            <><strong>Identificar pessoas.</strong> Nome, apelido, endereço, placa de veículo, telefone, CPF, perfil de rede social. Nem de vítima, nem de suspeito, nem de ninguém.</>,
             <><strong>Ofender.</strong> Xingamento, humilhação, discurso de ódio contra pessoa ou grupo.</>,
             <><strong>Inventar.</strong> Relato falso, exagerado de propósito ou sobre fato que não aconteceu.</>,
             <><strong>Usar o site para atingir alguém.</strong> Perseguir, ameaçar, constranger ou se vingar.</>,
@@ -83,6 +88,22 @@ const SECOES: Secao[] = [
           é <strong>comunicação falsa de crime</strong> (art. 340 do Código Penal), e acusar alguém que você sabe ser
           inocente é <strong>denunciação caluniosa</strong> (art. 339).
         </p>
+      </>
+    ),
+  },
+  {
+    id: 'fotos',
+    titulo: 'Fotos',
+    corpo: (
+      <>
+        <p>Nos relatos de serviço público você pode mandar até 4 fotos. Ao enviar, você declara que tirou a foto ou tem o direito de usá-la, e autoriza a publicação na ficha do relato.</p>
+        <Lista
+          itens={[
+            'Fotografe o problema, não as pessoas. Rosto, placa de carro, documento, criança e fachada que identifique a casa de alguém fazem a foto ser recusada.',
+            'Toda foto passa por moderação humana antes de aparecer. A administração pode recusar ou retirar qualquer foto sem aviso.',
+            'Foto com conteúdo ilegal é guardada sob sigilo e comunicada às autoridades, como manda a lei, e quem enviou pode responder por ela.',
+          ]}
+        />
       </>
     ),
   },

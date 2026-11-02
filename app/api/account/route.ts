@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/admin-auth';
-import { sql } from '@/lib/db';
+import { sql, transacao } from '@/lib/db';
 
 const input = z.object({
   confirmacao: z.literal('EXCLUIR'),
@@ -21,7 +21,7 @@ export async function DELETE(req: Request) {
   const [admin] = await sql`select 1 from admins where user_id = ${id}`;
   if (admin) return NextResponse.json({ error: 'Contas da administração não podem ser excluídas por aqui.' }, { status: 403 });
 
-  await sql.begin(async (tx) => {
+  await transacao(async (tx) => {
     if (parsed.data.tirarRelatos) {
       const fora = await tx`update reports set status = 'removido', removed_reason = 'conta excluída pelo autor', removed_at = now(), removed_by = ${id}
         where user_id = ${id} and status <> 'removido' returning id`;

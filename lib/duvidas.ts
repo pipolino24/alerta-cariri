@@ -14,7 +14,7 @@ export const GRUPOS: Grupo[] = [
         id: 'o-que-e',
         pergunta: 'O que é o Alerta Cariri?',
         resposta: [
-          'Um mapa colaborativo onde quem mora no Crato conta um crime que viveu, viu ou soube. Cada relato vira um ponto aproximado no mapa, para todo mundo enxergar onde as coisas acontecem, inclusive o que nunca chegou à polícia.',
+          'Um mapa colaborativo onde quem mora no Crato conta um crime que viveu, viu ou soube, ou um problema num serviço público: falta d’água, esgoto, posto sem médico, buraco, rua apagada, lixo, obra parada. Cada relato vira um ponto aproximado no mapa, para todo mundo enxergar o que acontece, inclusive o que nunca chegou à polícia ou ao órgão responsável.',
           'É um projeto de extensão em Direito Penal. Nesta fase, só o Crato recebe relatos.',
         ],
         busca: 'site para que serve sobre projeto',
@@ -220,6 +220,57 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'Meu relato foi tirado do ar. E agora?',
         resposta: ['Peça explicação pelo [formulário da privacidade](/privacidade#pedido), com o protocolo. Toda decisão da moderação fica registrada com data e autor.'],
         busca: 'removido tirado do ar recusado contestar',
+      },
+    ],
+  },
+  {
+    id: 'servicos',
+    titulo: 'Serviços públicos',
+    itens: [
+      {
+        id: 'areas',
+        pergunta: 'O que são as áreas, como Água, Saúde e Ruas?',
+        resposta: [
+          'Além da segurança, cada serviço público do Crato tem a sua página: água, esgoto, saúde, ruas, iluminação, lixo, obras, educação, meio ambiente e outros. Escolha a área no botão ao lado do logo, no alto da página.',
+          'Cada página mostra o problema do jeito que faz sentido para ele: na água, onde faltou na última semana; na saúde, cada posto com a sua ficha; na iluminação, há quantas noites a rua está apagada.',
+        ],
+        busca: 'agua esgoto saude posto rua buraco iluminacao lixo obra escola abas paginas servico publico',
+      },
+      {
+        id: 'vai-para-prefeitura',
+        pergunta: 'O relato vai para a Prefeitura, a SAAEC ou o posto?',
+        resposta: [
+          '**Não.** Como na segurança, o Alerta Cariri só **mapeia**: o problema fica público, mas ninguém do órgão é avisado por nós. Para entrar na fila de conserto, comunique o órgão responsável e guarde o protocolo dele.',
+          'Cada página de área tem o bloco **Quem resolve**, com o telefone de quem responde primeiro e a quem subir se não resolverem. A lista completa está na [rede de apoio](/ajuda#servicos).',
+        ],
+        busca: 'prefeitura saaec ambiental enel secretaria encaminha envia orgao chamado protocolo reclamacao ouvidoria',
+      },
+      {
+        id: 'quem-e-responsavel',
+        pergunta: 'Posto de saúde é do SUS ou da Prefeitura?',
+        resposta: [
+          'O SUS é o sistema, federal. Quem cuida do posto de saúde (USF), do CAPS e dos centros de especialidades do Crato é a **Secretaria Municipal de Saúde**. A Policlínica é do Governo do Ceará. A Ouvidoria do SUS, no **136**, recebe a reclamação e encaminha a quem cuida da unidade.',
+          'Na água e no esgoto também tem dono: a **SAAEC** é o serviço de água do município, e a **Ambiental Crato** é a empresa privada que cuida do esgoto por concessão do município.',
+        ],
+        busca: 'sus 136 secretaria municipal saude estado federal policlinica saaec ambiental esfera responsavel dono',
+      },
+      {
+        id: 'fotos',
+        pergunta: 'Posso mandar fotos? Quem vê?',
+        resposta: [
+          'Sim, até 4 fotos nos relatos de serviço público. A foto é reduzida no seu celular e perde a localização e os dados escondidos no arquivo antes de sair dele.',
+          'Nenhuma foto aparece sem passar por uma pessoa da moderação. Foto com rosto, placa de carro, documento ou criança é recusada. Fotografe o problema, não as pessoas. No relato de crime não há foto.',
+        ],
+        busca: 'foto imagem camera anexar enviar quem ve moderacao rosto placa',
+      },
+      {
+        id: 'resolvido',
+        pergunta: 'Consertaram. Como aviso que foi resolvido?',
+        resposta: [
+          'Quem relatou avisa pelo [protocolo](/protocolo): o ponto fica marcado como resolvido, com a data. Quem passa pelo lugar também pode tocar no ponto e escolher **Continua assim** ou **Já resolveram**; com dois votos a mais dizendo que resolveu, o ponto muda sozinho.',
+          'O ponto não some do mapa: resolvido também é informação, e mostra quanto tempo levou.',
+        ],
+        busca: 'resolvido consertaram arrumaram voltou terminou avisar marcar fechado continua',
       },
     ],
   },

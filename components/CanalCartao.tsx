@@ -11,7 +11,7 @@ export default function CanalCartao({ id, compacto }: { id: CanalId; compacto?: 
         <a
           href={c.href}
           {...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="mt-1 inline-flex items-center gap-1.5 font-mono text-lg font-semibold tracking-tight !text-ink transition-colors hover:!text-accent"
+          className="mt-1 inline-flex items-center gap-1.5 text-lg font-semibold tabular-nums tracking-tight !text-ink transition-colors hover:!text-accent"
         >
           {c.contato}
           {externo && (
@@ -20,7 +20,7 @@ export default function CanalCartao({ id, compacto }: { id: CanalId; compacto?: 
           {externo && <span className="sr-only">(abre em outra aba)</span>}
         </a>
       ) : (
-        <p className="mt-1 font-mono text-lg font-semibold tracking-tight text-ink">{c.contato}</p>
+        <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-ink">{c.contato}</p>
       )}
       {'extra' in c && (
         <a href={c.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline">

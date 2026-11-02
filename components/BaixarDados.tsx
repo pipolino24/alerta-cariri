@@ -12,7 +12,7 @@ export default function BaixarDados() {
   async function pegar() {
     setEstado('baixando');
     try {
-      const r = await fetch(`/api/reports?${new URLSearchParams({ from: haUmAno(), to: hoje() })}`);
+      const r = await fetch(`/api/reports?${new URLSearchParams({ from: haUmAno(), to: hoje(), area: 'todas' })}`);
       if (!r.ok) throw new Error(String(r.status));
       const fc = await r.json();
       baixar(`alerta-cariri_crato_365-dias_${hoje()}.csv`, paraCsv(fc.features), 'text/csv;charset=utf-8');

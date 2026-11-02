@@ -10,7 +10,8 @@ import {
   type MapMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
+import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
+import { temaAtual } from './useTema';
 
 // ponytail: o Turbopack não resolve a URL do module worker do MapLibre; servimos a cópia de public/maplibre (postinstall).
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
@@ -42,7 +43,7 @@ export default function PickMap({
   useEffect(() => {
     const m = new MLMap({
       container: el.current!,
-      style: MAP_STYLE,
+      style: estiloMapa(temaAtual() === 'light'),
       center,
       zoom,
       minZoom: 10,

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
-import { sql } from '@/lib/db';
-import { ALL_SUBTYPES, CATEGORY_IDS, ehSensivel, type CategoryId } from '@/lib/categories';
+import { sql, transacao } from '@/lib/db';
+import { ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { BAIRROS } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { describeIssues, filterText } from '@/lib/content-filter';
+import { describeIssues, filterText, type Issue } from '@/lib/content-filter';
+import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
+import { unidadePorId } from '@/lib/unidades-saude';
 import { currentUser } from '@/lib/auth';
 import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { norm } from '@/lib/geocode';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput, hojeNoCrato } from '@/lib/report-schema';
+
+const sha256 = async (t: string) =>
+  Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).toString('hex');
 
 const invalid = (path: string, message: string, status = 400) =>
   NextResponse.json({ error: 'Dados inválidos', issues: [{ path, message }] }, { status });
@@ -29,14 +34,28 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const { website: _honeypot, device: sinais, vincular, ...d } = parsed.data;
+  const { website: _honeypot, device: sinais, vincular, detalhes: respostas, comunicacao, unidade: unidadeId, fotos, hora, ...d } = parsed.data;
   void _honeypot;
+  const seg = d.area === 'seguranca';
 
-  // Nesta fase só aceitamos relatos com CEP da cidade ativa; a checagem vale também para quem chama o API direto.
-  const g = await lookupCep(d.cep);
-  if (isCepError(g)) return invalid('cep', g.error, g.status === 502 ? 502 : 400);
-  if (g.cityId !== d.city || !CITIES[g.cityId].active) {
-    return invalid('cep', `Nesta fase só aceitamos relatos com CEP de ${CITIES[ACTIVE_CITY].label}.`);
+  // Unidade de saúde da lista: o lugar é a própria unidade (prédio público). Com ponto
+  // conferido, dispensa o CEP; sem ponto, vale o que a pessoa marcou.
+  const unidade = d.area === 'saude' && unidadeId ? unidadePorId(unidadeId) : undefined;
+  if (unidadeId && !unidade) return invalid('unidade', 'Unidade de saúde não encontrada.');
+
+  // Nesta fase só aceitamos relatos do Crato; a checagem vale também para quem chama a API direto.
+  let cep: string | null = null;
+  if (d.cep) {
+    const g = await lookupCep(d.cep);
+    if (isCepError(g)) return invalid('cep', g.error, g.status === 502 ? 502 : 400);
+    if (g.cityId !== d.city || !CITIES[g.cityId].active) {
+      return invalid('cep', `Nesta fase só aceitamos relatos com CEP de ${CITIES[ACTIVE_CITY].label}.`);
+    }
+    cep = g.cep;
+  }
+  if (unidade?.ponto) {
+    [d.lng, d.lat] = unidade.ponto;
+    d.neighborhood = unidade.bairro;
   }
 
   // Publicação sem revisão prévia: o filtro bloqueia dados pessoais e ofensas; casos em dúvida ficam retidos.
@@ -45,13 +64,36 @@ export async function POST(req: Request) {
   let status: 'publicado' | 'retido' = f.severity === 'hold' ? 'retido' : 'publicado';
 
   // O bairro escolhido na lista é seguro; localidade digitada à mão passa pelo mesmo filtro.
-  const known = BAIRROS.some((b) => norm(b.name) === norm(d.neighborhood));
+  const known = !!unidade?.ponto || BAIRROS.some((b) => norm(b.name) === norm(d.neighborhood));
   const nb = known ? { severity: 'ok' as const, issues: [], sanitized: d.neighborhood } : filterText(d.neighborhood);
   if (nb.severity === 'block') {
     return invalid('neighborhood', `Use só o nome do lugar. ${describeIssues(nb.issues)}`);
   }
   if (nb.severity === 'hold') status = 'retido';
   d.neighborhood = nb.sanitized;
+
+  // Respostas de texto livre das perguntas (remédio, escola, rota…): o mesmo filtro.
+  const detalhes: Record<string, string> = {};
+  const extras: Issue[] = [];
+  for (const [k, v] of Object.entries(respostas)) {
+    const t = v.trim();
+    if (!t) continue;
+    const r = perguntasDe(d.area, d.subtype).find((p) => p.id === k)?.tipo === 'texto' ? filterText(t) : null;
+    if (r?.severity === 'block') return invalid(`detalhes.${k}`, describeIssues(r.issues));
+    if (r?.severity === 'hold') { status = 'retido'; extras.push(...r.issues); }
+    detalhes[k] = r ? r.sanitized : t;
+  }
+  if (unidade) detalhes.unidade = unidade.nome;
+  if (hora) detalhes.hora = hora;
+  // canal e resposta do órgão são públicos; protocolo e motivo de não comunicar, não
+  if (!seg && d.comunicado === 'sim') {
+    if (comunicacao.canal) detalhes.canal = comunicacao.canal;
+    if (comunicacao.resposta) detalhes.resposta = comunicacao.resposta;
+  }
+  const privados: Record<string, string> = {};
+  if (!seg && d.comunicado === 'sim' && comunicacao.protocolo) privados.protocolo = comunicacao.protocolo;
+  if (!seg && d.comunicado === 'nao' && comunicacao.motivo) privados.motivo = comunicacao.motivo;
+
   const [dup] = await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1`;
   if (dup) status = 'retido';
 
@@ -63,27 +105,39 @@ export async function POST(req: Request) {
   // Caso sensível (violência sexual, doméstica, feminicídio) sempre passa por revisão
   // humana. O mapa já arredonda o lugar e a data, mas o texto livre pode trazer o dia,
   // a hora e um ponto de referência; e publicar na hora deixava saber quando foi enviado.
-  const sensivel = ehSensivel(d.category, d.subtype);
+  const sensivel = seg && ehSensivel(d.category, d.subtype);
   if (sensivel) status = 'retido';
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();
   const protocol = newProtocol();
   const hash = await ipHash(ip);
+  // Fotos vêm depois, cada uma num pedido, com esta chave de uso curto (só o hash fica no banco).
+  const querFotos = !seg && fotos > 0 && AREAS[d.area].fotos;
+  const fotosToken = querFotos ? Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url') : null;
 
   // Cota de verdade: dois relatos aceitos por hora por IP, contada NO BANCO.
   // Em memória ela valia por instância da Vercel, e um envio em rajada caía em
   // instâncias diferentes. A trava consultiva serializa os envios do mesmo IP
   // dentro da transação: sem ela, dez pedidos simultâneos contavam zero e
   // passavam todos juntos.
-  const row = await sql.begin(async (tx) => {
+  const row = await transacao(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${'cota:' + hash}))`;
     const [{ n }] = await tx`select count(*)::int as n from reports where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
     if (n >= 2) return null;
     const [r] = await tx`
       insert into reports ${tx({
-        ...d, cep: g.cep, protocol, status, public_summary: f.sanitized, filter_issues: tx.json([...f.issues, ...nb.issues]),
+        ...d,
+        period: d.period ?? periodoDaHora(hora!),
+        police_report: seg ? d.police_report : null,
+        comunicado: seg ? null : d.comunicado,
+        ainda_acontece: seg ? null : d.ainda_acontece ?? null,
+        detalhes: tx.json(seg ? {} : detalhes),
+        detalhes_privados: tx.json(privados),
+        cep, protocol, status, public_summary: f.sanitized, filter_issues: tx.json([...f.issues, ...nb.issues, ...extras]),
         sensitive_lock: sensivel,
+        fotos_token: fotosToken ? await sha256(fotosToken) : null,
+        fotos_token_ate: fotosToken ? new Date(Date.now() + 30 * 60 * 1000) : null,
         user_id: vincular === false ? null : user?.id ?? null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
       })}
       returning id`;
@@ -91,14 +145,14 @@ export async function POST(req: Request) {
       const motivo = suspeito
         ? `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`
         : dup ? 'texto repetido nas últimas 24h'
-        : f.issues.length || nb.issues.length ? [...f.issues, ...nb.issues].map((i) => i.label).join(', ')
+        : f.issues.length || nb.issues.length || extras.length ? [...f.issues, ...nb.issues, ...extras].map((i) => i.label).join(', ')
         : 'caso sensível: revisão antes de publicar';
       await tx`insert into moderation_log ${tx({ report_id: r.id, action: 'auto_retido', reason: motivo })}`;
     }
     return r;
   });
   if (!row) return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
-  return NextResponse.json({ protocol, status }, { status: 201 });
+  return NextResponse.json({ protocol, status, ...(fotosToken ? { fotos_token: fotosToken } : {}) }, { status: 201 });
 }
 
 export async function GET(req: Request) {
@@ -115,23 +169,39 @@ export async function GET(req: Request) {
   if (!(dias >= 0 && dias <= 370)) return NextResponse.json({ error: 'Período inválido' }, { status: 400 });
   const city = (q.get('city') ?? ACTIVE_CITY) as CityId;
   if (!CITY_IDS.includes(city)) return NextResponse.json({ error: 'Cidade inválida' }, { status: 400 });
+  // Área do mapa: uma das áreas, ou "todas" (panorama). Na área, `category` filtra as
+  // categorias dela; no panorama, `category` é a lista de áreas.
+  const areaParam = q.get('area') ?? 'seguranca';
+  const panorama = areaParam === 'todas';
+  if (!panorama && !(AREA_IDS as string[]).includes(areaParam)) return NextResponse.json({ error: 'Área inválida' }, { status: 400 });
+  const area = areaParam as AreaId;
   const catParam = q.get('category');
-  const cats = catParam === null ? CATEGORY_IDS : catParam.split(',').filter((c): c is CategoryId => (CATEGORY_IDS as string[]).includes(c));
+  const validas = panorama ? (AREA_IDS as string[]) : Object.keys(AREAS[area].categorias);
+  const cats = catParam === null ? validas : catParam.split(',').filter((c) => validas.includes(c));
   if (cats.length === 0) return NextResponse.json({ type: 'FeatureCollection', features: [] });
   const subtype = q.get('subtype') || null;
-  if (subtype && !ALL_SUBTYPES.includes(subtype)) return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 });
+  // Páginas de serviço: o que segue aberto entra mesmo se for mais antigo que a janela
+  // (o buraco de 200 dias é justamente o que a lista "aberto há mais tempo" precisa mostrar).
+  // Na segurança não existe "resolvido", então não se aplica.
+  const abertos = q.get('abertos') === '1' && !panorama && area !== 'seguranca';
+  if (subtype && (panorama || !cats.some((c) => CATEGORIAS[c]?.subtypes.some((s) => s.label === subtype)))) {
+    return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 });
+  }
 
   // Caso sensível tem a data publicada no dia 1º do mês, para proteger a vítima.
   // Por isso a janela dele é comparada com o mês inteiro: senão um relato do dia 27
   // (publicado como dia 1º) sumiria do recorte "últimos 7 dias".
   const rows = await sql`
-    select id, category, subtype, neighborhood, public_summary, occurred_on::text, period, lat, lng,
+    select id, area, category, subtype, neighborhood, public_summary, occurred_on::text, period, lat, lng,
+           detalhes, comunicado, ainda_acontece, resolvido_em::text, fotos, votos_resolvido, votos_aberto,
            (select count(*)::int from report_confirmations c where c.report_id = public_reports.id) as confirmacoes
     from public_reports
-    where city = ${city} and category in ${sql(cats)}
-      and case when sensitive
+    where city = ${city}
+      and ${panorama ? sql`area in ${sql(cats)}` : sql`area = ${area} and category in ${sql(cats)}`}
+      and (case when sensitive
                then occurred_on between date_trunc('month', ${from}::date)::date and ${to}
                else occurred_on between ${from} and ${to} end
+           ${abertos ? sql`or (resolvido_em is null and occurred_on <= ${to})` : sql``})
       ${subtype ? sql`and subtype = ${subtype}` : sql``}
     order by occurred_on desc
     limit 5000`;

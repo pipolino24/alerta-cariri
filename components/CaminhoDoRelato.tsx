@@ -33,7 +33,7 @@ const ETAPAS = [
 
 export default function CaminhoDoRelato({ className = '' }: { className?: string }) {
   return (
-    <figure className={`caminho reveal mt-14 ${className}`} aria-label="O caminho de um relato">
+    <figure className={`caminho mt-14 ${className}`} aria-label="O caminho de um relato">
       <ol className="relative grid gap-6 md:grid-cols-5 md:gap-4">
         {/* trilho e pulso: na vertical no celular, na horizontal no computador */}
         <span aria-hidden="true" className="caminho-trilho" />
@@ -41,7 +41,7 @@ export default function CaminhoDoRelato({ className = '' }: { className?: string
           <li key={e.titulo} className="caminho-etapa relative flex gap-4 md:block md:text-center" style={{ '--n': i } as React.CSSProperties}>
             <span className="caminho-no relative z-[1] grid size-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-surface text-ink-muted md:mx-auto">
               <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{e.icone}</svg>
-              <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-night font-mono text-[10px] text-ink-muted ring-1 ring-white/10">{i + 1}</span>
+              <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-night text-[10px] font-semibold tabular-nums text-ink-muted ring-1 ring-white/10">{i + 1}</span>
             </span>
             <span className="block pt-1 md:pt-4">
               <span className="block text-sm font-semibold">{e.titulo}</span>
@@ -51,8 +51,8 @@ export default function CaminhoDoRelato({ className = '' }: { className?: string
         ))}
       </ol>
       <figcaption className="mt-8 flex flex-col gap-4 rounded-2xl border border-accent/25 bg-accent/[0.06] p-5 sm:flex-row sm:items-center">
-        <span aria-hidden="true" className="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-accent/15 text-accent">
-          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <span aria-hidden="true" className="shrink-0 text-accent">
+          <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 3 4 6v6c0 5 3.5 8.6 8 9 4.5-.4 8-4 8-9V6l-8-3Z" />
             <path className="caminho-risco" pathLength="1" d="M5 5l14 14" />
           </svg>

@@ -17,14 +17,14 @@ const TELEFONES = [
 
 export default function AvisoIndependente() {
   return (
-    <section aria-labelledby="aviso-independente" className="reveal rounded-3xl border border-amber/25 bg-amber/[0.06] p-6 md:p-8">
+    <section aria-labelledby="aviso-independente" className="rounded-3xl border border-amber/25 bg-amber/[0.06] p-6 md:p-8">
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
         <div className="lg:w-[38%]">
           <p className="flex items-center gap-2 text-amber">
             <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3 2.5 20h19L12 3Z" /><path d="M12 10v4.5M12 17.5h.01" />
             </svg>
-            <span id="aviso-independente" className="text-xs font-bold uppercase tracking-[0.18em]">Projeto independente</span>
+            <span id="aviso-independente" className="text-sm font-bold">Projeto independente</span>
           </p>
           <p className="mt-3 text-sm leading-relaxed text-ink">
             O Alerta Cariri é um projeto de extensão universitária, <strong>independente</strong>. Não tem relação com a
@@ -44,7 +44,7 @@ export default function AvisoIndependente() {
                 href={t.href}
                 className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors ${t.destaque ? 'border-accent/40 bg-accent/10 hover:bg-accent/20' : 'border-white/8 bg-night/40 hover:border-white/20 hover:bg-white/[0.06]'}`}
               >
-                <span className={`shrink-0 font-mono text-base font-semibold tabular-nums ${t.destaque ? 'text-accent' : 'text-ink'}`}>{t.n}</span>
+                <span className={`shrink-0 text-base font-semibold tabular-nums ${t.destaque ? 'text-accent' : 'text-ink'}`}>{t.n}</span>
                 <span className="min-w-0 text-xs leading-snug text-ink-muted group-hover:text-ink">{t.nome}</span>
               </a>
             </li>

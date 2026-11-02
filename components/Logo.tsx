@@ -3,7 +3,7 @@ export function Mark({ className = '' }: { className?: string }) {
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true" focusable="false">
       <path
         d="M12.5 3.5a8.5 8.5 0 0 0-8.5 8.5c0 6.3 8.5 16.5 8.5 16.5S21 18.3 21 12a8.5 8.5 0 0 0-8.5-8.5Z"
-        fill="none" stroke="#F2F4F6" strokeWidth="2.6" strokeLinejoin="round"
+        fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round"
       />
       <circle cx="12.5" cy="12" r="3.2" fill="#FF5A3D" />
       <path className="onda-1" d="M21.5 6.5a7 7 0 0 1 4 4" fill="none" stroke="#FF5A3D" strokeWidth="2.6" strokeLinecap="round" />

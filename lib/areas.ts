@@ -1,0 +1,316 @@
+// Áreas do Alerta Cariri: a segurança pública (o mapa original) e os serviços públicos.
+// Tudo o que muda de uma área para outra mora aqui, como dado: tipos, perguntas,
+// órgãos responsáveis, avisos de emergência. Formulário, mapa, números e painel leem
+// daqui (no espírito do Open311: área → tipo → perguntas).
+import { CATEGORIES } from './categories.ts';
+
+export type Esfera = 'municipal' | 'concessionaria' | 'estadual' | 'federal' | 'regulador' | 'controle';
+export const ESFERAS: Record<Esfera, string> = {
+  municipal: 'Prefeitura do Crato',
+  concessionaria: 'Empresa que presta o serviço ao município',
+  estadual: 'Governo do Ceará',
+  federal: 'Governo Federal',
+  regulador: 'Agência reguladora',
+  controle: 'Fiscalização e defesa de direitos',
+};
+
+// Órgão a quem comunicar. A ordem importa: o responsável direto vem primeiro.
+// Contatos conferidos em 02/11/2026 nos sites dos próprios órgãos (ver o vault).
+export type Orgao = { id: string; nome: string; esfera: Esfera; contato: string; href?: string; extra?: { rotulo: string; href: string }; nota?: string };
+
+const O = {
+  ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal, também sem se identificar. Por lei, não pode recusar a manifestação e tem 30 dias para responder (Lei 13.460/2017).' },
+  saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. Ouvidoria em saaeccrato.com.br. Seg a sex, 7h30 às 17h30.' },
+  ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida do esgoto do Crato por concessão do município. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
+  arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula o esgoto do Crato e a energia.' },
+  seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
+  servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
+  demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Departamento de trânsito do município. O 153 também atende Guarda Municipal e Defesa Civil.' },
+  defesaCivil: { id: 'defesaCivil', nome: 'Defesa Civil do Crato', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Alagamento, desabamento, risco. Gratuito, 24 horas.' },
+  saudeMunicipal: { id: 'saudeMunicipal', nome: 'Secretaria Municipal de Saúde', esfera: 'municipal', contato: '(88) 3586-8000', href: 'tel:+558835868000', extra: { rotulo: 'saude@crato.ce.gov.br', href: 'mailto:saude@crato.ce.gov.br' }, nota: 'Responsável pelos postos de saúde (USF), CAPS, centros de especialidades e Zoonoses do Crato.' },
+  sesa: { id: 'sesa', nome: 'Ouvidoria da Saúde do Ceará (SESA)', esfera: 'estadual', contato: '0800 085 0025', href: 'tel:08000850025', nota: 'Unidades do Estado, como a Policlínica Regional.' },
+  sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal).' },
+  educacao: { id: 'educacao', nome: 'Secretaria Municipal de Educação', esfera: 'municipal', contato: '(88) 3523-1050', href: 'tel:+558835231050', extra: { rotulo: 'gabinete@sme.crato.ce.gov.br', href: 'mailto:gabinete@sme.crato.ce.gov.br' }, nota: 'Escolas e creches municipais, merenda e transporte escolar do município.' },
+  crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Escolas de ensino médio do Estado. Pelo 155 (Ceará Transparente) ou na CREDE, Rua André Cartaxo, 07, Centro.' },
+  meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
+  zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Escorpião, animais peçonhentos, foco de mosquito, animais (ligado à Secretaria de Saúde).' },
+  enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
+  bombeiros: { id: 'bombeiros', nome: 'Corpo de Bombeiros', esfera: 'estadual', contato: '193', href: 'tel:193', nota: 'Incêndio, queimada, árvore caída com risco, resgate.' },
+  sop: { id: 'sop', nome: 'SOP · rodovias estaduais (CE)', esfera: 'estadual', contato: '(85) 3108-2847', href: 'tel:+558531082847', nota: 'Estrada com placa "CE" (ex.: CE-292, Crato–Juazeiro).' },
+  dnit: { id: 'dnit', nome: 'DNIT · rodovias federais (BR)', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Estrada com placa "BR".' },
+  ceara155: { id: 'ceara155', nome: 'Ceará Transparente', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Ouvidoria de qualquer órgão do Governo do Estado.' },
+  mpce: { id: 'mpce', nome: 'Ministério Público · Promotorias do Crato', esfera: 'controle', contato: '(88) 3523-8268', href: 'tel:+558835238268', extra: { rotulo: 'Ouvidoria MPCE 127', href: 'tel:127' }, nota: 'Quando o poder público não resolve um problema que afeta muita gente (omissão).' },
+  defensoria: { id: 'defensoria', nome: 'Defensoria Pública do Crato', esfera: 'controle', contato: '129', href: 'tel:129', nota: 'Orientação jurídica gratuita para cobrar um direito (ex.: tratamento de saúde negado).' },
+  policia190: { id: 'policia190', nome: 'Polícia Militar', esfera: 'estadual', contato: '190', href: 'tel:190', nota: 'Emergência.' },
+} satisfies Record<string, Orgao>;
+export const ORGAOS = O;
+export type OrgaoId = keyof typeof O;
+
+// Pergunta da área. As respostas vão para `detalhes` (públicas) ou `detalhes_privados`.
+export type Pergunta = {
+  id: string;
+  rotulo: string;
+  tipo: 'opcao' | 'texto';
+  opcoes?: readonly string[];
+  tipos?: readonly string[]; // só aparece para estes tipos
+  ajuda?: string;
+  privado?: boolean;
+};
+
+export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string }[] };
+export type Aviso = { tipos: readonly string[]; texto: string; ligar: string };
+
+export type Area = {
+  rotulo: string;
+  curto: string; // na aba
+  frase: string; // o que cabe aqui
+  cor: string;
+  icone: string; // pictograma CHEIO 24×24 (fill, evenodd): o mesmo desenho em todas as áreas, ver IconeArea
+  fotos: boolean;
+  categorias: Record<string, Categoria>;
+  perguntas: readonly Pergunta[];
+  orgaos: readonly OrgaoId[];
+  avisos?: readonly Aviso[];
+  saude?: boolean; // escolhe a unidade de saúde na lista
+};
+
+const SIM_NAO = ['Sim', 'Não', 'Não sei'] as const;
+
+export const AREAS = {
+  seguranca: {
+    rotulo: 'Segurança pública', curto: 'Segurança', cor: '#FF5A3D',
+    frase: 'Crimes que aconteceram: assalto, furto, golpe, violência, trânsito perigoso.',
+    icone: 'M12 2 4 5v6.2c0 5 3.4 9.3 8 10.8 4.6-1.5 8-5.8 8-10.8V5l-8-3Z',
+    fotos: false, categorias: CATEGORIES, perguntas: [], orgaos: ['policia190'],
+  },
+  agua: {
+    rotulo: 'Água', curto: 'Água', cor: '#38BDF8',
+    frase: 'Falta d’água, água fraca ou suja, vazamento, carro-pipa.',
+    icone: 'M12 2.5c-.4 0-.7.2-.9.5C8.6 6.6 5 11.3 5 15a7 7 0 0 0 14 0c0-3.7-3.6-8.4-6.1-12-.2-.3-.5-.5-.9-.5Zm-3.4 12.7c.4 0 .7.3.8.7.3 1.4 1.3 2.4 2.7 2.7a.8.8 0 1 1-.3 1.6 5 5 0 0 1-4-4 .8.8 0 0 1 .8-1Z',
+    fotos: true,
+    categorias: {
+      agua_falta: { label: 'Falta e pressão', color: '#38BDF8', subtypes: [{ label: 'Falta d’água' }, { label: 'Água fraca' }, { label: 'Rodízio sem aviso' }] },
+      agua_qualidade: { label: 'Qualidade', color: '#A3E635', subtypes: [{ label: 'Água suja ou barrenta' }, { label: 'Cheiro ou gosto ruim' }] },
+      agua_rede: { label: 'Rede e ligação', color: '#818CF8', subtypes: [{ label: 'Vazamento na rua' }, { label: 'Vazamento no hidrômetro' }, { label: 'Buraco deixado pela companhia' }, { label: 'Carro-pipa não veio' }, { label: 'Problema na cisterna ou poço comunitário' }] },
+    },
+    perguntas: [
+      { id: 'alcance', rotulo: 'Quem está sem água ou é afetado?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'] },
+      { id: 'avisado', rotulo: 'A companhia avisou antes?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'] },
+      { id: 'motivo', rotulo: 'Sabe o motivo?', tipo: 'opcao', opcoes: ['Manutenção avisada', 'Cano rompido', 'Rodízio', 'Falta de energia', 'Não sei'], tipos: ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'] },
+      { id: 'intensidade', rotulo: 'Como está o vazamento?', tipo: 'opcao', opcoes: ['Pingando', 'Correndo', 'Jorrando'], tipos: ['Vazamento na rua', 'Vazamento no hidrômetro'] },
+    ],
+    orgaos: ['saaec', 'ouvidoria', 'arce', 'mpce'],
+  },
+  esgoto: {
+    rotulo: 'Esgoto e drenagem', curto: 'Esgoto', cor: '#B08968',
+    frase: 'Esgoto a céu aberto, mau cheiro, bueiro, alagamento.',
+    icone: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM7.3 8.6h9.4v1.6H7.3Zm-1 3.2h11.4v1.6H6.3Zm1 3.2h9.4v1.6H7.3Z',
+    fotos: true,
+    categorias: {
+      esgoto_esgoto: { label: 'Esgoto', color: '#B08968', subtypes: [{ label: 'Esgoto a céu aberto' }, { label: 'Esgoto transbordando ou voltando' }, { label: 'Mau cheiro' }, { label: 'Rua sem rede de esgoto' }, { label: 'Esgoto em rio ou riacho' }] },
+      esgoto_drenagem: { label: 'Chuva e drenagem', color: '#5EEAD4', subtypes: [{ label: 'Bueiro entupido' }, { label: 'Bueiro sem tampa' }, { label: 'Alagamento' }, { label: 'Cratera ou erosão depois da chuva' }] },
+    },
+    perguntas: [
+      { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'risco', rotulo: 'Tem risco de queda ou acidente?', tipo: 'opcao', opcoes: SIM_NAO },
+    ],
+    orgaos: ['ambiental', 'servicos', 'defesaCivil', 'ouvidoria', 'arce'],
+    avisos: [{ tipos: ['Alagamento', 'Bueiro sem tampa', 'Cratera ou erosão depois da chuva'], texto: 'Se há risco para alguém agora, ligue para a Defesa Civil.', ligar: '153' }],
+  },
+  saude: {
+    rotulo: 'Saúde', curto: 'Saúde', cor: '#F472B6',
+    frase: 'Posto sem médico, consulta desmarcada, falta de remédio ou vacina.',
+    icone: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z',
+    fotos: true, saude: true,
+    categorias: {
+      saude_atendimento: { label: 'Atendimento', color: '#F472B6', subtypes: [{ label: 'Falta de médico' }, { label: 'Falta de especialista' }, { label: 'Consulta ou exame desmarcado' }, { label: 'Não conseguiu ficha ou vaga' }, { label: 'Demora no atendimento' }, { label: 'Unidade fechada no horário' }] },
+      saude_insumos: { label: 'Remédio, vacina e exame', color: '#C084FC', subtypes: [{ label: 'Falta de remédio' }, { label: 'Falta de vacina' }, { label: 'Falta de exame ou material' }] },
+      saude_estrutura: { label: 'Estrutura', color: '#FB7185', subtypes: [{ label: 'Estrutura precária' }, { label: 'Falta de acessibilidade' }, { label: 'Transporte de paciente não veio' }] },
+    },
+    perguntas: [
+      { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'] },
+      { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
+      { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
+      { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'] },
+      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
+      { id: 'remedio', rotulo: 'Qual remédio ou vacina faltou?', tipo: 'texto', ajuda: 'Só o nome do remédio ou da vacina. Nada sobre doença ou diagnóstico.', tipos: ['Falta de remédio', 'Falta de vacina'] },
+    ],
+    orgaos: ['saudeMunicipal', 'ouvidoria', 'sesa', 'sus136', 'defensoria', 'mpce'],
+  },
+  ruas: {
+    rotulo: 'Ruas e trânsito', curto: 'Ruas', cor: '#FBBF24',
+    frase: 'Buraco, calçamento, calçada, placa irregular, semáforo.',
+    icone: 'M9.3 3h5.4l5.1 18H4.2L9.3 3Zm1.9 3v2.8h1.6V6Zm-.2 5v3.4h2V11Zm-.3 5.6V20h2.6v-3.4Z',
+    fotos: true,
+    categorias: {
+      ruas_pavimento: { label: 'Pavimento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
+      ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
+      ruas_calcada: { label: 'Calçada e acessibilidade', color: '#34D399', subtypes: [{ label: 'Calçada quebrada' }, { label: 'Calçada obstruída' }, { label: 'Falta de rampa' }] },
+      ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Veículo abandonado' }] },
+    },
+    perguntas: [
+      { id: 'tamanho', rotulo: 'Qual o tamanho?', tipo: 'opcao', opcoes: ['Cabe um pé', 'Cabe um pneu', 'Maior que um carro'], tipos: ['Buraco', 'Calçamento solto ou afundado', 'Asfalto ou calçamento mal refeito'] },
+      { id: 'onde', rotulo: 'Onde fica?', tipo: 'opcao', opcoes: ['No meio da pista', 'Na faixa de pedestre', 'Na calçada', 'No acostamento'] },
+      { id: 'acidente', rotulo: 'Já causou acidente ou queda?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'semaforo', rotulo: 'Como está o semáforo?', tipo: 'opcao', opcoes: ['Apagado', 'Piscando', 'Tempo errado', 'Danificado'], tipos: ['Semáforo com defeito'] },
+      { id: 'linha', rotulo: 'Qual linha ou rota?', tipo: 'texto', tipos: ['Ônibus ou topic não passou'] },
+      { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'] },
+    ],
+    orgaos: ['servicos', 'seinfra', 'demutran', 'ouvidoria', 'sop', 'dnit'],
+  },
+  iluminacao: {
+    rotulo: 'Iluminação e energia', curto: 'Iluminação', cor: '#FDE68A',
+    frase: 'Lâmpada do poste apagada, rua escura, fio caído, falta de luz.',
+    icone: 'M5.6 21V6.8A3 3 0 0 1 8.6 3.8H16v2.8H8.8a.4.4 0 0 0-.4.4V21H5.6Zm-2.1-1.4h7.4V22H3.5Zm8.6-12.3h9.2L19.4 12h-5.4Z',
+    fotos: true,
+    categorias: {
+      iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado' }] },
+      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }] },
+    },
+    perguntas: [
+      { id: 'postes', rotulo: 'Quantos postes?', tipo: 'opcao', opcoes: ['1', '2 a 5', 'A rua toda'], tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Rua sem iluminação', 'Luminária ou poste danificado'] },
+      { id: 'plaqueta', rotulo: 'Número da plaqueta do poste (se tiver)', tipo: 'texto', ajuda: 'Fica numa placa presa ao poste. Ajuda a equipe a achar o lugar.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'] },
+      { id: 'alcance', rotulo: 'Quem está sem energia?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: ['Falta de energia', 'Energia oscilando'] },
+    ],
+    orgaos: ['seinfra', 'ouvidoria', 'enel', 'arce'],
+    avisos: [{ tipos: ['Fio caído ou baixo'], texto: 'Fio caído pode dar choque. Não chegue perto e ligue para a Enel ou para os Bombeiros.', ligar: '193' }],
+  },
+  limpeza: {
+    rotulo: 'Limpeza e lixo', curto: 'Lixo', cor: '#4ADE80',
+    frase: 'Coleta que não passou, lixo e entulho na rua, terreno sujo.',
+    icone: 'M9 2.5h6V4h5v2.5H4V4h5V2.5ZM5.5 8h13l-1.1 13.5H6.6L5.5 8Zm3.7 3v7.5h1.6V11Zm4 0v7.5h1.6V11Z',
+    fotos: true,
+    categorias: {
+      limpeza_coleta: { label: 'Coleta', color: '#4ADE80', subtypes: [{ label: 'Coleta não passou' }, { label: 'Lixeira ou contêiner quebrado' }] },
+      limpeza_descarte: { label: 'Descarte irregular', color: '#A78BFA', subtypes: [{ label: 'Lixo jogado em local irregular' }, { label: 'Entulho' }, { label: 'Terreno baldio sujo ou com mato' }, { label: 'Animal morto na via' }] },
+      limpeza_varricao: { label: 'Varrição e capina', color: '#2DD4BF', subtypes: [{ label: 'Rua sem varrição' }, { label: 'Mato alto na rua ou praça' }] },
+    },
+    perguntas: [
+      { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
+      { id: 'material', rotulo: 'Que material?', tipo: 'opcao', opcoes: ['Lixo de casa', 'Entulho de obra', 'Galhos e mato', 'Móveis', 'Pneus', 'Outro'], tipos: ['Lixo jogado em local irregular', 'Entulho', 'Terreno baldio sujo ou com mato'] },
+      { id: 'recorrente', rotulo: 'Acontece sempre nesse lugar?', tipo: 'opcao', opcoes: SIM_NAO },
+    ],
+    orgaos: ['servicos', 'meioAmbiente', 'ouvidoria'],
+  },
+  obras: {
+    rotulo: 'Obras públicas', curto: 'Obras', cor: '#D97706',
+    frase: 'Obra parada, atrasada, abandonada, sem placa ou sem sinalização.',
+    icone: 'M10.2 3h3.6l4.4 15H5.8L10.2 3Zm-1.3 5.5-.6 2h7.4l-.6-2Zm-1.3 4.5-.6 2h10l-.6-2ZM3 18.5h18V21H3Z',
+    fotos: true,
+    categorias: {
+      obras_andamento: { label: 'Andamento', color: '#D97706', subtypes: [{ label: 'Obra parada' }, { label: 'Obra atrasada' }, { label: 'Obra abandonada' }] },
+      obras_irregular: { label: 'Irregularidade', color: '#F87171', subtypes: [{ label: 'Obra sem placa' }, { label: 'Obra sem sinalização ou cercamento' }, { label: 'Defeito logo depois de entregue' }] },
+    },
+    perguntas: [
+      { id: 'obra', rotulo: 'Que obra é?', tipo: 'opcao', opcoes: ['Escola ou creche', 'Posto de saúde', 'Praça ou quadra', 'Pavimentação', 'Saneamento', 'Ponte ou passagem', 'Prédio público', 'Outra'] },
+      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Se puder, fotografe a placa.' },
+      { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
+      { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO },
+    ],
+    orgaos: ['seinfra', 'ouvidoria', 'mpce'],
+  },
+  educacao: {
+    rotulo: 'Educação', curto: 'Educação', cor: '#A78BFA',
+    frase: 'Turma sem professor, merenda, transporte escolar, estrutura da escola.',
+    icone: 'M2.5 5.2c3.2-.9 6.4-.5 8.7 1.4v14c-2.3-1.6-5.5-2-8.7-1.1V5.2Zm19 0c-3.2-.9-6.4-.5-8.7 1.4v14c2.3-1.6 5.5-2 8.7-1.1V5.2Z',
+    fotos: true,
+    categorias: {
+      educacao_ensino: { label: 'Aulas e vagas', color: '#A78BFA', subtypes: [{ label: 'Turma sem professor' }, { label: 'Escola fechada sem aviso' }, { label: 'Falta de vaga em creche ou escola' }] },
+      educacao_alimentacao: { label: 'Merenda', color: '#F472B6', subtypes: [{ label: 'Falta de merenda' }, { label: 'Merenda ruim' }] },
+      educacao_transporte: { label: 'Transporte escolar', color: '#FBBF24', subtypes: [{ label: 'Transporte escolar não passou' }, { label: 'Transporte escolar em mau estado' }] },
+      educacao_estrutura: { label: 'Estrutura', color: '#38BDF8', subtypes: [{ label: 'Estrutura precária' }, { label: 'Falta de material ou fardamento' }, { label: 'Falta de acessibilidade' }] },
+    },
+    perguntas: [
+      { id: 'escola', rotulo: 'Qual escola ou creche?', tipo: 'texto', ajuda: 'O nome da escola. Nunca o nome de aluno, professor ou funcionário.' },
+      { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Não sei'] },
+      { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'] },
+      { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
+      { id: 'rota', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
+    ],
+    orgaos: ['educacao', 'crede', 'ouvidoria', 'mpce'],
+  },
+  ambiente: {
+    rotulo: 'Meio ambiente e animais', curto: 'Ambiente', cor: '#2DD4BF',
+    frase: 'Árvore com risco, queimada, som alto, lixo em rio, escorpião, animal abandonado.',
+    icone: 'M20.5 3.5C11 3.5 4.6 8 4.6 14.6c0 1.4.3 2.6.8 3.7L3.3 20.4l1.4 1.4 2.1-2.1c1.1.6 2.3.9 3.7.9C17 20.6 21.4 14 20.5 3.5Zm-4 4.4-1.3.8C12.6 10.4 10.5 13 9.3 16l-1.4-.6c1.3-3.3 3.6-6.1 6.5-7.9l1.3-.8.8 1.3Z',
+    fotos: true,
+    categorias: {
+      ambiente_vegetacao: { label: 'Árvores e vegetação', color: '#2DD4BF', subtypes: [{ label: 'Árvore caída' }, { label: 'Árvore com risco de cair' }, { label: 'Poda perto da fiação' }, { label: 'Corte de árvore irregular' }, { label: 'Queimada' }] },
+      ambiente_poluicao: { label: 'Poluição', color: '#94A3B8', subtypes: [{ label: 'Som alto recorrente' }, { label: 'Lixo em rio, riacho ou encosta' }, { label: 'Fumaça ou cheiro forte' }, { label: 'Ocupação de área protegida' }] },
+      ambiente_animais: { label: 'Animais e pragas', color: '#FB923C', subtypes: [{ label: 'Animal abandonado' }, { label: 'Animal solto na via' }, { label: 'Escorpião ou animal peçonhento' }, { label: 'Foco de mosquito' }] },
+    },
+    perguntas: [
+      { id: 'agora', rotulo: 'Está acontecendo agora?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'risco', rotulo: 'Há risco para casas, fiação ou pessoas?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Árvore caída', 'Árvore com risco de cair', 'Poda perto da fiação', 'Queimada'] },
+      { id: 'quando_som', rotulo: 'Quando acontece?', tipo: 'opcao', opcoes: ['Dias de semana', 'Fins de semana', 'Todos os dias', 'De madrugada'], tipos: ['Som alto recorrente'] },
+    ],
+    orgaos: ['meioAmbiente', 'zoonoses', 'bombeiros', 'ouvidoria', 'mpce'],
+    avisos: [
+      { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
+      { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, ligue para a Defesa Civil.', ligar: '153' },
+    ],
+  },
+  outros: {
+    rotulo: 'Outros serviços públicos', curto: 'Outros', cor: '#94A3B8',
+    frase: 'Atendimento em repartição pública e qualquer serviço que não está nas outras abas.',
+    icone: 'M12 2.2 2.8 7v2.2h18.4V7L12 2.2ZM5 10.5h2.6v7.2H5Zm5.7 0h2.6v7.2h-2.6Zm5.7 0H19v7.2h-2.6ZM2.8 19h18.4v2.8H2.8Z',
+    fotos: true,
+    categorias: {
+      outros_atendimento: { label: 'Atendimento público', color: '#94A3B8', subtypes: [{ label: 'Repartição fechada no horário' }, { label: 'Demora ou descaso no atendimento' }, { label: 'Falta de acessibilidade em prédio público' }] },
+      outros_outro: { label: 'Outro', color: '#CBD5E1', subtypes: [{ label: 'Outro serviço público' }] },
+    },
+    perguntas: [
+      { id: 'reparticao', rotulo: 'Qual repartição ou serviço?', tipo: 'texto', ajuda: 'O nome do órgão ou do prédio (CRAS, INSS, cartório, Detran…). Nunca o nome de servidor.' },
+      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Voltei outro dia'], tipos: ['Demora ou descaso no atendimento'] },
+    ],
+    orgaos: ['ouvidoria', 'ceara155', 'mpce', 'defensoria'],
+  },
+} as const satisfies Record<string, Area>;
+
+export type AreaId = keyof typeof AREAS;
+export const AREA_IDS = Object.keys(AREAS) as AreaId[];
+export const AREA_PADRAO: AreaId = 'seguranca';
+export const ehAreaId = (x: unknown): x is AreaId => typeof x === 'string' && (AREA_IDS as string[]).includes(x);
+// Cada área tem a sua página: a segurança é o mapa da página inicial, as outras /agua, /saude…
+export const rotaDaArea = (a: AreaId) => (a === 'seguranca' ? '/' : `/${a}`);
+export const areaDaRota = (caminho: string): AreaId | null => {
+  if (caminho === '/') return 'seguranca';
+  const a = caminho.split('/')[1];
+  return a !== 'seguranca' && ehAreaId(a) ? a : null;
+};
+
+// Todas as categorias de todas as áreas (os ids não se repetem entre áreas).
+export const CATEGORIAS = Object.fromEntries(
+  AREA_IDS.flatMap((a) => Object.entries(AREAS[a].categorias).map(([id, c]) => [id, { ...c, area: a }])),
+) as Record<string, Categoria & { area: AreaId }>;
+export const areaDaCategoria = (cat: string): AreaId | undefined => CATEGORIAS[cat]?.area;
+export const categoriaDoTipo = (area: AreaId, tipo: string) =>
+  Object.keys(AREAS[area].categorias).find((id) => (AREAS[area].categorias as Record<string, Categoria>)[id].subtypes.some((s) => s.label === tipo));
+export const corDaCategoria = (cat: string) => CATEGORIAS[cat]?.color ?? '#C9D1D9';
+
+// Perguntas que valem para um tipo.
+export const perguntasDe = (area: AreaId, tipo: string) =>
+  (AREAS[area].perguntas as readonly Pergunta[]).filter((p) => !p.tipos || p.tipos.includes(tipo));
+
+// "Você comunicou ao órgão?": o mesmo bloco em todas as áreas de serviço. Na segurança,
+// a pergunta continua sendo a do boletim de ocorrência.
+export const COMUNICADO = {
+  sim: 'Sim, comuniquei',
+  nao: 'Não comuniquei',
+  nao_sei: 'Não sei se alguém comunicou',
+} as const;
+export type ComunicadoId = keyof typeof COMUNICADO;
+export const COMUNICADO_IDS = Object.keys(COMUNICADO) as ComunicadoId[];
+export const RESPOSTAS_ORGAO = ['Ainda não', 'Sim, mas não resolveu', 'Sim, deram prazo', 'Resolveram'] as const;
+export const MOTIVOS_NAO = ['Não sabia onde comunicar', 'Acho que não adianta', 'Já comuniquei antes e nada mudou', 'Medo de represália', 'Dá muito trabalho', 'Outro motivo'] as const;
+
+// Relação com o fato, nas palavras de cada caso (os valores no banco são os mesmos).
+export const RELACAO_SERVICO = { vitima: 'Me afeta', testemunha: 'Vi ou presenciei', terceiro: 'Soube por outras pessoas' } as const;
+
+// Período do dia a partir da hora (o banco guarda o período em todas as áreas).
+export const periodoDaHora = (hora: string) => {
+  const h = Number(hora.slice(0, 2));
+  return h < 6 ? 'madrugada' : h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite';
+};

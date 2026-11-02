@@ -148,7 +148,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
                 onMouseEnter={() => setAtivo(i)}
                 className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors ${i === ativo ? 'bg-white/10 text-ink' : 'text-ink-muted'}`}
               >
-                <span aria-hidden="true" className="w-11 shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-amber">{o.tipo}</span>
+                <span aria-hidden="true" className="w-11 shrink-0 text-xs font-medium text-ink-muted">{o.tipo === 'cep' ? 'CEP' : o.tipo === 'rua' ? 'Rua' : 'Bairro'}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{o.tipo === 'bairro' ? o.nome : o.tipo === 'rua' ? o.rua.nome : `Ir para o CEP ${fmtCep(o.cep)}`}</span>
                   {o.tipo === 'rua' && o.rua.perto && <span className="block truncate text-[11px] text-ink-muted">perto de {o.rua.perto}</span>}

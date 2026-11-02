@@ -1,6 +1,8 @@
 import type { LngLatBoundsLike } from 'maplibre-gl';
 
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+// Estilo do mapa conforme o tema da página.
+export const estiloMapa = (claro: boolean) => (claro ? 'https://tiles.openfreemap.org/styles/positron' : MAP_STYLE);
 
 // Região do Cariri: o usuário não consegue arrastar o mapa para fora daqui.
 export const CARIRI_BOUNDS: LngLatBoundsLike = [

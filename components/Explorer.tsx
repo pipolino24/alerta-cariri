@@ -14,6 +14,7 @@ import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import TourMapa from './TourMapa';
 import Contagem from './Contagem';
 import CarregandoMapa from './CarregandoMapa';
+import { useTema } from './useTema';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
@@ -49,7 +50,7 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
       className={`glass grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-white/10 pointer-coarse:size-10 ${className}`}
     >
       {copiado ? (
-        <svg viewBox="0 0 24 24" className="desenha-ja size-4 text-[#7BD389]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        <svg viewBox="0 0 24 24" className="desenha-ja size-4 text-ok" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
       ) : (
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
@@ -93,15 +94,14 @@ function useNaVista<T extends Element>() {
   return [ref, vis] as const;
 }
 
-function Stat({ idx, label, value, note, compact }: { idx: number; label: string; value: React.ReactNode; note?: string; compact?: boolean }) {
+function Stat({ label, value, note, compact }: { label: string; value: React.ReactNode; note?: string; compact?: boolean }) {
   return (
-    <div className="card card-hover reveal p-6" style={{ '--i': idx } as React.CSSProperties}>
+    <div className="card card-hover p-6">
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {label}
-        <span aria-hidden="true" className="font-mono text-[10px] text-ink-muted/60">0{idx + 1}</span>
       </dt>
       <dd className={`mt-3 font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl break-words' : 'text-3xl truncate sm:text-4xl'}`}>{value}</dd>
-      {note && <dd className="mt-2 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">{note}</dd>}
+      {note && <dd className="mt-2 text-xs text-ink-muted">{note}</dd>}
     </div>
   );
 }
@@ -176,7 +176,7 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
           </div>
         ))}
       </div>
-      <div className="mt-2 flex justify-between font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
+      <div className="mt-2 flex justify-between text-xs text-ink-muted">
         <span>{curto(diaDe(0))}</span>
         {cols[pico] > 0 && <span className="text-accent">pico · {curto(diaDe(pico))} · {cols[pico]}</span>}
         <span>hoje</span>
@@ -219,7 +219,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
         <thead>
           <tr>
             <td className="w-[76px] sm:w-24" />
-            {SEMANA.map((d) => <th key={d} scope="col" className="pb-1 font-mono text-[10.5px] font-medium uppercase tracking-wider text-ink-muted">{d}</th>)}
+            {SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-xs font-medium text-ink-muted">{d}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -227,7 +227,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
             <tr key={p}>
               <th scope="row" className="pr-1 text-left text-xs font-medium leading-tight">
                 {TURNO[p][0]}
-                <span className="block font-mono text-[10px] font-normal text-ink-muted">{TURNO[p][1]}</span>
+                <span className="block text-[11px] font-normal text-ink-muted">{TURNO[p][1]}</span>
               </th>
               {grade[i].map((n, d) => {
                 const forca = n / max;
@@ -237,7 +237,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
                       title={`${SEMANA_LONGA[d]}, ${TURNO[p][0].toLowerCase()}: ${n} relato${n === 1 ? '' : 's'}`}
                       className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${vis ? 'celula' : 'opacity-0'} ${i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
                       style={{
-                        background: n ? `rgba(255,90,61,${0.14 + 0.76 * forca})` : 'rgba(255,255,255,.035)',
+                        background: n ? `rgba(255,90,61,${0.14 + 0.76 * forca})` : 'color-mix(in srgb, var(--color-white) 3.5%, transparent)',
                         color: forca > 0.85 ? '#0B0E12' : undefined, // texto escuro só no laranja quase cheio
                         animationDelay: `${(i * 7 + d) * 16}ms`,
                       }}
@@ -251,7 +251,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
           ))}
         </tbody>
       </table>
-      <p className="mt-3 font-mono text-[10.5px] uppercase tracking-wider text-ink-muted">
+      <p className="mt-3 text-xs text-ink-muted">
         mais relatos · <span className="text-accent">{SEMANA_LONGA[pico[1]]} · {TURNO[PERIOD_IDS[pico[0]]][0].toLowerCase()}</span> · {max}
       </p>
     </>
@@ -274,6 +274,7 @@ function useChromeHeight() {
 
 export default function Explorer() {
   useChromeHeight();
+  const tema = useTema();
   const [cats, setCats] = useState<Set<CategoryId>>(() => new Set(CATEGORY_IDS));
   const [subtype, setSubtype] = useState('');
   // Meu bairro: recorta mapa, números e listas no navegador (a API continua por cidade)
@@ -557,7 +558,7 @@ export default function Explorer() {
             <div className="col-span-2 md:col-span-1 md:ml-auto">{modeToggle}</div>
           </div>
           <div className="mt-2.5 flex items-center gap-3">
-            <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted md:inline">Categorias</span>
+            <span className="hidden shrink-0 text-xs font-semibold text-ink-muted md:inline">Categorias</span>
             <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%_-_36px),transparent)] md:flex-wrap md:[mask-image:none]">
               {CATEGORY_IDS.map((id) => {
                 const on = cats.has(id);
@@ -595,7 +596,7 @@ export default function Explorer() {
           >
             <span className="truncate">Filtros · {days} dias</span>
             {restricoes > 0 && (
-              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-night">{restricoes}</span>
+              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-on-accent">{restricoes}</span>
             )}
             <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
@@ -604,13 +605,9 @@ export default function Explorer() {
 
         <div data-tour="mapa" className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
-            <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
+            <MapView key={tema} data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
-          {/* cantos de mira: o mapa como visor de instrumento */}
-          {['left-1.5 top-1.5 border-l border-t', 'right-1.5 top-1.5 border-r border-t', 'left-1.5 bottom-1.5 border-b border-l', 'right-1.5 bottom-1.5 border-b border-r'].map((c) => (
-            <span key={c} aria-hidden="true" className={`pointer-events-none absolute z-[1] size-3.5 border-accent/60 ${c}`} />
-          ))}
           <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
           {/* Busca de bairro ou CEP: campo no alto do mapa no computador; lupa que abre no celular */}
           <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
@@ -628,7 +625,7 @@ export default function Explorer() {
           {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
           {effectiveMode === 'calor' && (
             <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 max-sm:bottom-[5.25rem] amplo:left-5 baixo:bottom-12 baixo:py-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Volume de relatos</p>
+              <p className="text-xs font-semibold text-ink-muted">Volume de relatos</p>
               <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(228,175,97,.3),rgba(228,175,97,.7),rgba(255,90,61,.9),#FFD9CF)]" />
               <div className="mt-1 flex justify-between text-[10px] text-ink-muted"><span>menos</span><span>mais</span></div>
               {/* celular deitado: o mapa tem ~190 px de altura e a legenda inteira encostava no contador */}
@@ -638,9 +635,8 @@ export default function Explorer() {
 
           {/* Contagem: cartão no desktop, pílula no celular */}
           <div data-tour="contagem" className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
-            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
-              <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
-              {bairro || CITY.label} · {days} dias{atualizado && ` · ${atualizado}`}
+            <p className="text-xs text-ink-muted">
+              {bairro || CITY.label}, últimos {days} dias{atualizado && ` (atualizado às ${atualizado})`}
             </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
               {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
@@ -685,16 +681,16 @@ export default function Explorer() {
                 </button>
               </div>
 
-              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Período</p>
+              <p className="mt-6 text-[13px] font-semibold text-ink-muted">Período</p>
               <div className="mt-2">{periodSelect}</div>
 
-              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Tipo</p>
+              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Tipo</p>
               <div className="mt-2">{subtypeSelect}</div>
 
-              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Meu bairro</p>
+              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Meu bairro</p>
               <div className="mt-2">{bairroSelect}</div>
 
-              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">Categorias</p>
+              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Categorias</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {CATEGORY_IDS.map((id) => {
                   const on = cats.has(id);
@@ -726,11 +722,10 @@ export default function Explorer() {
 
       {/* Números abaixo da dobra */}
       <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
-        <div className="reveal mx-auto max-w-2xl text-center">
-          <p className="eyebrow">Termômetro · {bairro || CITY.label}</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou.</h2>
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2 print:hidden">
+          <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
@@ -769,19 +764,19 @@ export default function Explorer() {
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
-          <Stat idx={0} label="Relatos elegíveis" value={shown ? (impressao.quando ? total : <Contagem valor={numerosVis ? total : 0} ms={1100} />) : '—'} note={`últimos ${days} dias`} />
+          <Stat label="Relatos elegíveis" value={shown ? (impressao.quando ? total : <Contagem valor={numerosVis ? total : 0} ms={1100} />) : '—'} note={`últimos ${days} dias`} />
           {bairro ? (
-            <Stat idx={1} compact label="Recorte" value={bairro} note="bairro escolhido" />
+            <Stat compact label="Recorte" value={bairro} note="bairro escolhido" />
           ) : (
-            <Stat idx={1} label="Bairros com relato" value={shown ? (impressao.quando ? bairros : <Contagem valor={numerosVis ? bairros : 0} ms={1100} />) : '—'} />
+            <Stat label="Bairros com relato" value={shown ? (impressao.quando ? bairros : <Contagem valor={numerosVis ? bairros : 0} ms={1100} />) : '—'} />
           )}
-          <Stat idx={2} compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
-          <Stat idx={3} label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
+          <Stat compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
+          <Stat label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
 
         {/* Linha do tempo e período do dia: quando as coisas acontecem. */}
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div className="card card-hover reveal p-7 md:col-span-2">
+          <div className="card card-hover p-7 md:col-span-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-lg font-semibold">Linha do tempo</h3>
               <span className="rotulo">{days > 90 ? 'por semana' : 'por dia'} · data do fato</span>
@@ -793,7 +788,7 @@ export default function Explorer() {
               <div className="shimmer mt-6 h-36 rounded-lg" />
             )}
           </div>
-          <div className="card card-hover reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
+          <div className="card card-hover p-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-lg font-semibold">Hora do dia</h3>
               <span className="rotulo">período</span>
@@ -803,7 +798,7 @@ export default function Explorer() {
         </div>
 
         {/* Dia da semana × período: o "quando" que a linha do tempo, sozinha, esconde. */}
-        <div className="card card-hover reveal mt-4 p-7">
+        <div className="card card-hover mt-4 p-7">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-lg font-semibold">Quando acontece</h3>
             <span className="rotulo">dia da semana × período</span>
@@ -818,9 +813,9 @@ export default function Explorer() {
         {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o
             que não foi registrado na polícia não está no banco da polícia. */}
         {sub?.percentual != null && (
-          <div className="card reveal mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
+          <div className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
             <div>
-              <p className="eyebrow">Subnotificação</p>
+              <p className="text-sm font-semibold">Subnotificação</p>
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
             </div>
             <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
@@ -837,7 +832,7 @@ export default function Explorer() {
         )}
         {/* Últimos relatos: cada um leva ao ponto no mapa, com a ficha aberta. */}
         {ultimos.length > 0 && (
-          <div className="card reveal mt-4 p-7">
+          <div className="card mt-4 p-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-lg font-semibold">Últimos relatos</h3>
               <span className="rotulo">toque para ver no mapa</span>
@@ -846,17 +841,17 @@ export default function Explorer() {
               {ultimos.map((f, i) => {
                 const c = CATEGORIES[f.properties.category as CategoryId]?.color ?? '#C9D1D9';
                 return (
-                  <li key={f.properties.id ?? i} className={numerosVis ? 'rise' : 'opacity-0'} style={{ animationDelay: `${i * 60}ms` }}>
+                  <li key={f.properties.id ?? i}>
                     <button
                       type="button"
                       onClick={() => verNoMapa(f)}
                       className="group flex w-full items-center gap-3 rounded-2xl border border-white/8 bg-white/[.03] px-4 py-3 text-left transition-colors hover:border-white/15 hover:bg-white/[.06]"
                     >
-                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: c, boxShadow: `0 0 10px ${c}` }} />
+                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: c }} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{f.properties.subtype}</span>
                         <span className="block truncate text-xs text-ink-muted">
-                          {f.properties.neighborhood} · <span className="font-mono text-[11px]">{haQuanto(f.properties.occurred_on ?? '')}</span>
+                          {f.properties.neighborhood}, {haQuanto(f.properties.occurred_on ?? '')}
                         </span>
                       </span>
                       <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted transition-transform duration-300 group-hover:translate-x-1 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -871,15 +866,15 @@ export default function Explorer() {
         )}
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div className="card card-hover reveal p-7">
+          <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
             <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} />
           </div>
-          <div className="card card-hover reveal p-7" style={{ '--i': 1 } as React.CSSProperties}>
+          <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Por categoria</h3>
             <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} />
           </div>
-          <div className="card card-hover reveal p-7" style={{ '--i': 2 } as React.CSSProperties}>
+          <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Como ler este mapa</h3>
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>

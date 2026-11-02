@@ -3,13 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import Decodifica from './Decodifica';
 
-type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null };
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; area?: string; resolvido_em?: string | null; resolvido_por?: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
 
 const STATUS = {
-  publicado: { title: 'Publicado no mapa', text: 'O relato está no mapa com localização generalizada. Dados identificáveis foram mascarados.', tone: 'text-[#7BD389]' },
+  publicado: { title: 'Publicado no mapa', text: 'O relato está no mapa com localização generalizada. Dados identificáveis foram mascarados.', tone: 'text-ok' },
   retido: { title: 'Em revisão', text: 'A checagem automática pediu um olhar humano antes de publicar. Isso costuma levar pouco tempo.', tone: 'text-amber' },
   removido: { title: 'Removido', text: 'A administração tirou este relato do ar. Ele continua registrado de forma privada.', tone: 'text-accent' },
 } as const;
@@ -77,7 +76,7 @@ export default function ProtocolLookup() {
       </form>
       {st.kind === 'ok' && (
         <div className="card rise mt-6 p-7" role="status">
-          <p className="rotulo"><Decodifica texto={st.r.protocol} /></p>
+          <p className="font-mono text-sm text-ink-muted">{st.r.protocol}</p>
           <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
           <p className="mt-4 text-xs text-ink-muted">
@@ -85,7 +84,9 @@ export default function ProtocolLookup() {
             {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR')}` : ''}
           </p>
           {/* key: trocar de protocolo começa a caixa do zero */}
-          <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
+          {!st.r.area || st.r.area === 'seguranca'
+            ? <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
+            : <Resolvido key={st.r.protocol} r={st.r} />}
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}
@@ -112,7 +113,7 @@ function BoletimDepois({ protocolo }: { protocolo: string }) {
   if (st === 'ok') {
     return (
       <p className="mt-6 flex items-center gap-2 border-t border-white/10 pt-5 text-sm text-ink-muted">
-        <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0 text-[#7BD389]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
         Anotado. O relato passa a contar como registrado na taxa de subnotificação.
       </p>
     );
@@ -129,6 +130,56 @@ function BoletimDepois({ protocolo }: { protocolo: string }) {
         </button>
         <Link href="/ajuda#bo" className="text-xs font-semibold text-amber hover:underline">Ainda não. Como registrar?</Link>
       </div>
+      {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
+    </div>
+  );
+}
+
+// Serviço público: quem relatou diz que consertaram (com a data) ou que voltou a
+// acontecer. O ponto continua no mapa nos dois casos, só muda de estado.
+function Resolvido({ r }: { r: Result }) {
+  const [quando, setQuando] = useState(r.resolvido_em ?? '');
+  const [resolvido, setResolvido] = useState(!!r.resolvido_em);
+  const [st, setSt] = useState<'' | 'enviando' | 'erro'>('');
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  async function enviar(situacao: 'resolvido' | 'aberto') {
+    setSt('enviando');
+    const resp = await fetch(`/api/reports/${r.protocol}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(situacao === 'resolvido' ? { situacao, resolvido_em: quando || hoje } : { situacao }),
+    }).catch(() => null);
+    if (!resp?.ok) return setSt('erro');
+    setSt('');
+    setResolvido(situacao === 'resolvido');
+    if (situacao === 'resolvido' && !quando) setQuando(hoje);
+  }
+  return (
+    <div className="mt-6 border-t border-white/10 pt-5">
+      {resolvido ? (
+        <>
+          <p className="flex items-center gap-2 text-sm font-semibold text-ok">
+            <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            Marcado como resolvido{quando ? ` em ${quando.split('-').reverse().join('/')}` : ''}.
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">O ponto continua no mapa, com anel verde. Voltou a acontecer?</p>
+          <button type="button" onClick={() => enviar('aberto')} disabled={st === 'enviando'} className="btn-secondary mt-3 text-xs">Voltou a acontecer</button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-semibold">Já foi resolvido?</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-muted">Avise quando consertarem: o mapa mostra que resolveu e quanto tempo levou.</p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="text-xs text-ink-muted">
+              Resolvido em
+              <input type="date" value={quando} max={hoje} onChange={(e) => setQuando(e.target.value)} className="field !mt-1 !py-2 text-sm" />
+            </label>
+            <button type="button" onClick={() => enviar('resolvido')} disabled={st === 'enviando'} className="btn-primary text-xs">
+              {st === 'enviando' ? 'Salvando…' : 'Sim, resolveram'}
+            </button>
+          </div>
+        </>
+      )}
       {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
     </div>
   );

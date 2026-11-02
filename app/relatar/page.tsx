@@ -16,10 +16,10 @@ export default function Page() {
       />
       <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-16 text-center md:pt-20">
         <p className="eyebrow">Registro voluntário · {CITY.label}</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar um acontecimento.</h1>
+        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar.</h1>
         <p className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-muted">
-          Leva uns dois minutos. O texto passa por checagem automática, o ponto exato nunca é publicado e a administração
-          pode remover o relato a qualquer momento. Em emergência, ligue 190.
+          Um crime, a falta d’água, o buraco na rua, o posto sem médico. Leva uns dois minutos. O texto passa por checagem
+          automática e a administração pode remover o relato a qualquer momento. Em emergência, ligue 190, 192 ou 193.
         </p>
         <AtalhosDuvidas
           className="mt-6"

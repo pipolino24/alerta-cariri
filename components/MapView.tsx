@@ -19,7 +19,8 @@ import { CATEGORIES, PERIODS, legalOf } from '@/lib/categories';
 import { CITY } from '@/lib/cities';
 import { coletarDoNavegador } from '@/lib/device';
 import { TARJA } from '@/lib/tarja';
-import { CARIRI_BOUNDS, MAP_LOCALE, MAP_STYLE } from '@/lib/map';
+import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
+import { temaAtual } from './useTema';
 import { FLAG_REASONS } from '@/lib/flags';
 
 // ponytail: o Turbopack não resolve a URL do module worker do MapLibre; servimos a cópia de public/maplibre (postinstall).
@@ -80,7 +81,6 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
   const popup = useRef<Popup | null>(null);
   const latest = useRef({ data, mode });
   const apply = useRef<() => void>(() => {});
-  const hud = useRef<HTMLParagraphElement>(null);
   const focar = useRef<(f: Foco) => void>(() => {});
   // relato escolhido antes de o mapa terminar de carregar: atendido no fim do "load"
   const focoPendente = useRef<Foco | null>(null);
@@ -92,8 +92,6 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
   const destinoPendente = useRef<Destino | null>(null);
   // cobertura do radar até o mapa E os dados estarem prontos; some com fade em vez de cortar seco
   const [carga, setCarga] = useState<'carregando' | 'saindo' | 'pronto'>('carregando');
-  // cada valor novo dispara uma varredura (a chave remonta o elemento e reinicia a animação)
-  const [varredura, setVarredura] = useState(0);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,9 +99,11 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
     // inteira e quem quiser descer tem o botão "Ver números". No celular o gesto cooperativo
     // continua: sem ele, um dedo no mapa prenderia a rolagem da página.
     const mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    // o Explorer remonta o mapa quando o tema muda (key)
+    const claro = temaAtual() === 'light';
     const m = new MLMap({
       container: el.current!,
-      style: MAP_STYLE,
+      style: estiloMapa(claro),
       center: CITY.center,
       // Começa um pouco mais perto e recua até 13 na entrada, sem sair do nível 13: cruzar
       // níveis (o antigo 11,6 → 13) desmontava e remontava os agrupamentos no meio da animação.
@@ -142,7 +142,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
     });
 
     // Entrada coreografada: a cobertura só sai quando o mapa carregou E os dados chegaram,
-    // e aí tudo acontece de uma vez (cobertura some, varredura passa, pontos surgem atrás
+    // e aí tudo acontece de uma vez (cobertura some, pontos surgem atrás
     // dela, câmera assenta). Prazo de 8 s: servidor de blocos fora do ar não prende a tela.
     let carregou = false;
     let revelado = false;
@@ -204,7 +204,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         source: 'relatos',
         filter: ['has', 'point_count'],
         paint: {
-          'circle-color': '#1A2229',
+          'circle-color': claro ? '#FFFFFF' : '#1A2229',
           'circle-opacity-transition': SEM_TRANSICAO,
           'circle-stroke-color': '#FF5A3D',
           'circle-stroke-width': 1.5,
@@ -218,7 +218,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         source: 'relatos',
         filter: ['has', 'point_count'],
         layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
-        paint: { 'text-color': '#F2F4F6' },
+        paint: { 'text-color': claro ? '#15191D' : '#F2F4F6' },
       });
       m.addLayer({
         id: 'pontos-glow',
@@ -260,7 +260,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           'circle-color': colorByCategory,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7],
           'circle-opacity-transition': SEM_TRANSICAO,
-          'circle-stroke-color': '#0B0E12',
+          'circle-stroke-color': claro ? '#FFFFFF' : '#0B0E12',
           'circle-stroke-width': 1.5,
           'circle-stroke-opacity-transition': SEM_TRANSICAO,
         },
@@ -337,7 +337,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               // tinha o foco some com o setHTML e, sem isso, nada é dito sobre o envio.
               pop.setHTML(
                 r?.ok
-                  ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#7BD389">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
+                  ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-ok)">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
                   : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
               );
               // devolve o foco para dentro do popup, que foi reescrito por baixo da pessoa
@@ -440,7 +440,6 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       for (const [l, prop] of [...SURGE, ...CALOR]) m.setPaintProperty(l, prop, 0);
 
       revelarCamadas = () => {
-        setVarredura((n) => n + 1);
         if (latest.current.mode === 'calor') animar('calor', CALOR, 900);
         else animar('pontos', SURGE, 1100);
         if (!reduceMotion) m.easeTo({ zoom: 13, duration: 1800, easing: (t) => 1 - Math.pow(1 - t, 3) });
@@ -464,10 +463,9 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
           recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
           m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);
-          // recorte novo depois da entrada: varredura curta e os pontos só "piscam" de leve
+          // recorte novo depois da entrada: os pontos só "piscam" de leve
           // (35% → 100%), em vez de sumir por inteiro a cada filtro
           if (revelado && latest.current.data) {
-            setVarredura((n) => n + 1);
             if (heat) animar('calor', CALOR, 450, 0.35);
             else animar('pontos', SURGE, 450, 0.35);
           }
@@ -519,24 +517,10 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       apply.current(); // aplica os dados que já chegaram e revela, se for o caso
     });
 
-    // Telemetria do canto: centro e zoom, escritos direto no DOM (sem re-renderizar o React).
-    let rafHud = 0;
-    const lerCentro = () => {
-      cancelAnimationFrame(rafHud);
-      rafHud = requestAnimationFrame(() => {
-        if (!hud.current) return;
-        const c = m.getCenter();
-        hud.current.textContent =
-          `${Math.abs(c.lat).toFixed(4)}°${c.lat < 0 ? 'S' : 'N'}  ${Math.abs(c.lng).toFixed(4)}°${c.lng < 0 ? 'O' : 'L'}  ·  Z ${m.getZoom().toFixed(1)}`;
-      });
-    };
-    m.on('move', lerCentro);
-    lerCentro();
 
     map.current = m;
     return () => {
       clearTimeout(prazoCobertura);
-      cancelAnimationFrame(rafHud);
       apply.current = () => {};
       focar.current = () => {};
       enquadrar.current = () => {};
@@ -575,10 +559,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />
-      {/* varredura: atravessa exatamente a altura do mapa a cada revelação/recorte novo */}
-      {varredura > 0 && <div key={varredura} aria-hidden="true" className="varredura z-[1]" />}
-      {carga !== 'pronto' && <CarregandoMapa className={`z-[2] transition-opacity duration-500 ${carga === 'saindo' ? 'opacity-0' : ''}`} texto="Recebendo sinal" />}
-      <p ref={hud} aria-hidden="true" className="pointer-events-none absolute bottom-11 left-3 hidden whitespace-pre font-mono text-[10.5px] tracking-wider text-ink-muted amplo:block" />
+      {carga !== 'pronto' && <CarregandoMapa className={`z-[2] transition-opacity duration-500 ${carga === 'saindo' ? 'opacity-0' : ''}`} />}
     </div>
   );
 }

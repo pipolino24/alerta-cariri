@@ -30,7 +30,31 @@ export const sql = postgres(url, {
   max: supabase ? 2 : 5,
   ssl: supabase ? 'require' : undefined,
   prepare: !supabase,
+  // Sem fila na mesma conexão. Com as duas ocupadas, o postgres.js mandava as próximas
+  // consultas atrás das que estavam em curso; no pooler em modo transação isso travava a
+  // conexão para sempre (6 pedidos ao mesmo tempo bastavam para a instância parar de
+  // falar com o banco). Agora quem chega espera uma conexão livre.
+  // (opção existente no postgres.js 3.4, ausente da tipagem dele)
+  ...({ max_pipeline: supabase ? 0 : 100 } as object),
   idle_timeout: 20,
   max_lifetime: 60 * 30,
   connect_timeout: 10,
 });
+
+// Transação numa conexão reservada. Com max_pipeline 0 o sql.begin do postgres.js não
+// consegue reservar a conexão (o "begin" sai sem a marca de reservada e ele recusa com
+// UNSAFE_TRANSACTION). Reservando antes, a transação fica inteira numa conexão só.
+export async function transacao<T>(fn: (tx: postgres.ReservedSql) => Promise<T>): Promise<T> {
+  const tx = await sql.reserve();
+  try {
+    await tx`begin`;
+    const r = await fn(tx);
+    await tx`commit`;
+    return r;
+  } catch (e) {
+    await tx`rollback`.catch(() => {});
+    throw e;
+  } finally {
+    tx.release();
+  }
+}

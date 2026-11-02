@@ -35,7 +35,7 @@ async function subnotificacao(dias: number, hoje: string) {
       count(*) filter (where r.police_report = 'sim')::int as sim,
       count(*) filter (where r.police_report = 'nao')::int as nao
     from reports r, janela j
-    where r.status = 'publicado' and r.city = ${ACTIVE_CITY}
+    where r.status = 'publicado' and r.city = ${ACTIVE_CITY} and r.area = 'seguranca'
       and r.created_at < (${hoje}::date)::timestamp at time zone 'America/Fortaleza'
       and case
         when (r.sensitive_lock or r.category = 'sexual' or r.subtype in ('Feminicídio', 'Violência doméstica'))

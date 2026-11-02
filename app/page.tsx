@@ -2,6 +2,8 @@ import Link from 'next/link';
 import Explorer from '@/components/Explorer';
 import CaminhoDoRelato from '@/components/CaminhoDoRelato';
 import { CITY } from '@/lib/cities';
+import { AREAS, AREA_IDS, rotaDaArea } from '@/lib/areas';
+import IconeArea from '@/components/IconeArea';
 
 export default function Page() {
   return (
@@ -9,7 +11,7 @@ export default function Page() {
       <Explorer />
 
       <section id="como-funciona" className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
-        <div className="reveal mx-auto max-w-2xl text-center">
+        <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow">Como funciona</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">
@@ -19,7 +21,7 @@ export default function Page() {
         </div>
         <CaminhoDoRelato />
         <div className="mt-5 grid gap-5 md:grid-cols-2">
-          <div className="card card-hover reveal p-8">
+          <div className="card card-hover p-8">
             <h3 className="text-lg font-semibold">O que este mapa não é</h3>
             <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Não é boletim de ocorrência nem substitui o 190.</li>
@@ -27,7 +29,7 @@ export default function Page() {
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Não soma relatos comunitários a dados oficiais.</li>
             </ul>
           </div>
-          <div className="card card-hover reveal p-8" style={{ '--i': 1 } as React.CSSProperties}>
+          <div className="card card-hover p-8">
             <h3 className="text-lg font-semibold">Para quem é</h3>
             <p className="mt-4 text-sm leading-relaxed text-ink-muted">
               Moradores que querem registrar e acompanhar o que acontece no bairro, e um projeto de extensão em Direito Penal
@@ -37,17 +39,34 @@ export default function Page() {
         </div>
       </section>
 
+      {/* As outras áreas: cada uma é uma página com a sua lógica, não um filtro deste mapa */}
+      <section aria-labelledby="alem" className="mx-auto max-w-6xl px-5 pb-24">
+        <div className="grid gap-8 border-t border-white/10 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <div>
+            <h2 id="alem" className="text-3xl font-bold tracking-[-0.02em] md:text-4xl">O {CITY.label} também se mede pelos serviços.</h2>
+            <p className="mt-3 text-ink-muted">Falta d’água, posto sem médico, buraco, rua apagada. Cada área tem a sua página, com o que a comunidade relatou e a quem cobrar.</p>
+          </div>
+          <ul className="grid gap-x-6 sm:grid-cols-2">
+            {AREA_IDS.filter((a) => a !== 'seguranca').map((a) => (
+              <li key={a} className="border-b border-white/8">
+                <Link href={rotaDaArea(a)} style={{ '--cor': AREAS[a].cor } as React.CSSProperties} className="item-area group flex items-center gap-3 py-3.5">
+                  <IconeArea area={a} className="size-5 shrink-0 text-(--cor-tinta)" />
+                  <span className="flex-1 text-sm font-semibold">{AREAS[a].rotulo}</span>
+                  <span aria-hidden="true" className="text-ink-muted transition-transform duration-200 group-hover:translate-x-1">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="grade reveal relative overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(70%_120%_at_50%_120%,rgba(255,90,61,0.35),rgba(26,34,41,0.6)_60%)] px-6 py-16 text-center md:py-24">
-          {/* radar: anéis saindo do centro, um atrás do outro */}
-          {/* atraso em style: a classe utilitária perde para o "animation" do .anel (CSS fora de camada) */}
-          <span aria-hidden="true" className="anel" />
-          <span aria-hidden="true" className="anel" style={{ animationDelay: '2s' }} />
-          <span aria-hidden="true" className="anel" style={{ animationDelay: '4s' }} />
-          <p className="rotulo relative justify-center">Canal aberto · {CITY.label}</p>
-          <h2 className="relative mt-4 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Viu ou viveu algo no {CITY.label}?</h2>
-          <p className="relative mx-auto mt-4 max-w-xl text-ink-muted md:text-lg">Leva dois minutos. Sem conta. Você recebe um protocolo para acompanhar o relato.</p>
-          <Link href="/relatar" className="btn-primary relative mt-9">Relatar agora</Link>
+        <div className="flex flex-col items-start gap-6 rounded-2xl bg-accent px-6 py-10 text-on-accent md:flex-row md:items-center md:justify-between md:px-10">
+          <div>
+            <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-4xl">Viu ou viveu algo no {CITY.label}?</h2>
+            <p className="mt-2 max-w-xl opacity-80">Leva dois minutos e não precisa de conta. Você recebe um protocolo para acompanhar o relato.</p>
+          </div>
+          <Link href="/relatar" className="inline-flex shrink-0 items-center rounded-full bg-on-accent px-6 py-3 text-sm font-bold text-accent transition-opacity hover:opacity-90">Relatar agora</Link>
         </div>
       </section>
     </>

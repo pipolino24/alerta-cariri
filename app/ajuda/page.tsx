@@ -4,10 +4,12 @@ import Documento, { Lista, type Secao } from '@/components/legal/Documento';
 import CanalCartao from '@/components/CanalCartao';
 import SaidaRapida from '@/components/SaidaRapida';
 import { CONFERIDO_EM, SITUACOES } from '@/lib/ajuda';
+import OrgaoCartao from '@/components/relato/OrgaoCartao';
+import { AREAS, AREA_IDS, rotaDaArea } from '@/lib/areas';
 
 export const metadata: Metadata = {
   title: 'Onde buscar ajuda',
-  description: 'A quem recorrer no Crato e no Cariri em cada situação: emergência, violência contra a mulher, violência sexual, racismo, boletim pela internet, celular roubado e orientação jurídica gratuita.',
+  description: 'A quem recorrer no Crato e no Cariri em cada situação: emergência, violência, boletim pela internet, orientação jurídica gratuita e, para cada serviço público, o órgão certo para reclamar.',
 };
 
 const SECOES: Secao[] = [
@@ -21,6 +23,38 @@ const SECOES: Secao[] = [
           {s.canais.map((c) => <CanalCartao key={c} id={c} />)}
         </div>
         {'passos' in s && <Lista itens={[...s.passos]} />}
+      </>
+    ),
+  })),
+  {
+    id: 'servicos',
+    titulo: 'Serviço público: com quem reclamar',
+    corpo: (
+      <>
+        <p>
+          Cada serviço tem um dono, e reclamar no lugar certo encurta o caminho. Nos cartões abaixo, o primeiro de cada
+          área é quem responde direto; os seguintes são os degraus acima quando ele não resolve.
+        </p>
+        <Lista
+          itens={[
+            <><strong>Prefeitura do Crato</strong>: posto de saúde, escola municipal, rua, iluminação, coleta de lixo, obras do município. A Ouvidoria recebe tudo e tem 30 dias para responder.</>,
+            <><strong>Empresa que presta o serviço ao município</strong>: a SAAEC (água) e a Ambiental Crato (esgoto, empresa privada com concessão do município).</>,
+            <><strong>Governo do Ceará</strong>: Policlínica, escolas de ensino médio, rodovias CE.</>,
+            <><strong>Governo Federal</strong>: o SUS é federal; a Ouvidoria 136 recebe e encaminha ao município, que cuida do posto. Rodovias BR são do DNIT.</>,
+          ]}
+        />
+      </>
+    ),
+  },
+  ...AREA_IDS.filter((a) => a !== 'seguranca').map((a) => ({
+    id: a,
+    titulo: AREAS[a].rotulo,
+    corpo: (
+      <>
+        <p>{AREAS[a].frase} <Link href={rotaDaArea(a)} className="text-amber hover:underline">Ver o que foi relatado</Link>.</p>
+        <div className="grid gap-3 sm:grid-cols-2" style={{ '--area': AREAS[a].cor } as React.CSSProperties}>
+          {AREAS[a].orgaos.map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0} />)}
+        </div>
       </>
     ),
   })),

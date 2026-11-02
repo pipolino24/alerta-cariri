@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type CategoryId, type PeriodId } from '@/lib/categories';
+import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import Contagem from '@/components/Contagem';
 import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
+import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO, ORGAOS, ehAreaId, perguntasDe, type AreaId } from '@/lib/areas';
+import FilaFotos from './FilaFotos';
+import PainelPadroes from './PainelPadroes';
 
 export type Report = {
-  id: string; protocol: string; cep?: string | null; category: CategoryId; subtype: string; neighborhood: string; status: string;
+  id: string; protocol: string; cep?: string | null; category: string; subtype: string; neighborhood: string; status: string;
   description: string; public_summary?: string | null; occurred_on: string; period?: string; created_at?: string;
   filter_issues?: unknown; ip?: string | null; device?: unknown; user_id?: string | null; author_email?: string | null;
   removed_reason?: string | null; removed_at?: string | null; edited_at?: string | null; open_flags?: number;
@@ -18,6 +21,9 @@ export type Report = {
   redactions?: unknown;
   device_hash?: string | null; mesmo_aparelho?: number; parecidos?: string[] | null; confirmacoes?: number;
   historico?: { action: string; reason: string | null; created_at: string; admin_id: string | null }[] | null;
+  area?: string; detalhes?: Record<string, string> | null; detalhes_privados?: Record<string, string> | null;
+  comunicado?: string | null; ainda_acontece?: string | null; resolvido_em?: string | null; resolvido_por?: string | null;
+  fotos?: { id: string; status: string }[] | null;
 };
 // Um item da fila é um RELATO com as denúncias abertas dele, não uma denúncia solta.
 export type Denuncia = { id: string; reason: string; details: string | null; created_at: string; ip: string | null; device?: unknown };
@@ -25,11 +31,11 @@ export type Flag = Report & { report_id: string; denuncias: Denuncia[] };
 export type Person = { user_id: string; email: string; name: string | null; birth_date: string | null; phone: string | null; created_at: string; reports: number; is_admin: boolean };
 export type Pedido = { id: string; kind: string; email: string; protocol: string | null; message: string | null; ip: string | null; created_at: string; answered_at: string | null; answer_note: string | null };
 type Overview = {
-  contagens: { hoje: number; semana: number; retidos: number; publicados: number; removidos: number; denuncias: number; pessoas: number; privacidade: number };
+  contagens: { hoje: number; semana: number; retidos: number; publicados: number; removidos: number; denuncias: number; pessoas: number; privacidade: number; fotos: number; areas: Record<string, number> };
   serie: { dia: string; n: number }[];
   bairros: { bairro: string; n: number }[];
 };
-type Aba = 'visao' | 'denuncias' | 'retidos' | 'relatos' | 'pessoas' | 'privacidade';
+type Aba = 'visao' | 'denuncias' | 'retidos' | 'fotos' | 'relatos' | 'pessoas' | 'privacidade';
 type Lista<T> = { itens: T[]; total: number; carregando: boolean };
 
 const PAGINA = 20;
@@ -40,6 +46,8 @@ const ACOES_LOG: Record<string, string> = {
   auto_retido: 'Retido pela checagem', publicado: 'Publicado', removido: 'Removido',
   restaurado: 'Restaurado', editado: 'Editado', denuncia_ignorada: 'Denúncias mantidas no ar', excluido: 'Excluído',
   censurado: 'Trecho censurado', censura_removida: 'Censura desfeita',
+  foto_aprovar: 'Foto aprovada', foto_recusar: 'Foto recusada', foto_quarentena: 'Foto em quarentena',
+  foto_editada: 'Foto corrigida (rosto ou placa borrados)', foto_editada_aprovada: 'Foto corrigida e aprovada',
 };
 const vazio = <T,>(): Lista<T> => ({ itens: [], total: 0, carregando: false });
 // fmt: data pura vinda do banco ("2026-10-29"), lida como dia local, sem fuso no meio.
@@ -105,7 +113,9 @@ function Dispositivo({ dados: bruto, titulo }: { dados?: unknown; titulo: string
 
 function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
   const uid = useId();
-  const [cat, setCat] = useState<CategoryId>(r.category);
+  const [cat, setCat] = useState<string>(r.category);
+  // crime só vira outro crime; serviço pode mudar de área (esgoto relatado como água)
+  const seg = (r.area ?? 'seguranca') === 'seguranca';
   const [sub, setSub] = useState(r.subtype);
   const [nb, setNb] = useState(r.neighborhood);
   const [resumo, setResumo] = useState(r.public_summary ?? '');
@@ -131,15 +141,21 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
       <div>
         <label htmlFor={`${uid}-cat`} className="block text-xs font-medium">Categoria</label>
         {/* foco aqui ao abrir: sem ele, digitar depois do atalho E disparava os outros atalhos */}
-        <select id={`${uid}-cat`} autoFocus value={cat} onChange={(e) => { setCat(e.target.value as CategoryId); setSub(''); }} className="field">
-          {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
+        <select id={`${uid}-cat`} autoFocus value={cat} onChange={(e) => { setCat(e.target.value); setSub(''); }} className="field">
+          {seg
+            ? CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)
+            : AREA_IDS.filter((a) => a !== 'seguranca').map((a) => (
+                <optgroup key={a} label={AREAS[a].rotulo}>
+                  {Object.entries(AREAS[a].categorias as Record<string, { label: string }>).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
+                </optgroup>
+              ))}
         </select>
       </div>
       <div>
         <label htmlFor={`${uid}-sub`} className="block text-xs font-medium">Tipo</label>
         <select id={`${uid}-sub`} value={sub} onChange={(e) => setSub(e.target.value)} required className="field">
           <option value="" disabled>Selecione</option>
-          {CATEGORIES[cat].subtypes.map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
+          {(CATEGORIAS[cat]?.subtypes ?? []).map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
         </select>
       </div>
       <div>
@@ -282,6 +298,34 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
   );
 }
 
+// Serviço público: respostas, comunicação ao órgão (com o que só o painel vê) e fotos.
+function DetalhesServico({ r, area }: { r: Report; area: AreaId }) {
+  const d = r.detalhes ?? {};
+  const p = r.detalhes_privados ?? {};
+  const perguntas = perguntasDe(area, r.subtype).filter((q) => d[q.id]);
+  const canal = d.canal ? (d.canal in ORGAOS ? ORGAOS[d.canal as keyof typeof ORGAOS].nome : 'outro órgão') : '';
+  return (
+    <div className="mt-3 grid gap-x-6 gap-y-1 rounded-xl border border-white/8 bg-white/[.03] p-3 text-xs sm:grid-cols-2">
+      {d.unidade && <p className="sm:col-span-2"><span className="text-ink-muted">Unidade:</span> {d.unidade}</p>}
+      {d.hora && <p><span className="text-ink-muted">Hora:</span> {d.hora}</p>}
+      {perguntas.map((q) => <p key={q.id}><span className="text-ink-muted">{q.rotulo}</span> {d[q.id]}</p>)}
+      <p className="sm:col-span-2">
+        <span className="text-ink-muted">Órgão:</span> {r.comunicado ? COMUNICADO[r.comunicado as keyof typeof COMUNICADO] ?? r.comunicado : '—'}
+        {canal && ` · ${canal}`}{d.resposta && ` · ${d.resposta}`}
+        {p.protocolo && <span className="text-amber"> · protocolo do órgão {p.protocolo} (privado)</span>}
+        {p.motivo && <span className="text-amber"> · não comunicou: {p.motivo} (privado)</span>}
+      </p>
+      <p className="sm:col-span-2">
+        <span className="text-ink-muted">Situação:</span>{' '}
+        {r.resolvido_em ? `resolvido em ${fmt(r.resolvido_em)} (${r.resolvido_por ?? '—'})` : r.ainda_acontece === 'sim' ? 'continua' : r.ainda_acontece === 'nao' ? 'parou' : 'em aberto'}
+      </p>
+      {(r.fotos?.length ?? 0) > 0 && (
+        <p className="sm:col-span-2"><span className="text-ink-muted">Fotos:</span> {r.fotos!.map((f) => f.status).join(', ')} (modere na aba Fotos)</p>
+      )}
+    </div>
+  );
+}
+
 function Cartao({
   r, chave, selecionado, onSelecionar, children, editando, setEditando, aoMudar, aoBuscar, ativo, aoFocar,
 }: {
@@ -293,7 +337,8 @@ function Cartao({
   r: Report; chave?: string; selecionado?: boolean; onSelecionar?: (id: string) => void; children?: React.ReactNode;
   editando: string | null; setEditando: (v: string | null) => void; aoMudar: () => void;
 }) {
-  const cor = CATEGORIES[r.category]?.color ?? '#8A939C';
+  const cor = CATEGORIAS[r.category]?.color ?? '#8A939C';
+  const area = ehAreaId(r.area) ? r.area : 'seguranca';
   const eu = chave ?? r.id;
   return (
     <li data-ativo={ativo || undefined} onPointerDownCapture={aoFocar} onFocusCapture={aoFocar} className={`card p-5 transition-[box-shadow,border-color] duration-200 ${ativo ? '!border-accent/60 shadow-[0_0_0_1px_rgba(255,90,61,.35),0_18px_40px_-20px_rgba(255,90,61,.45)]' : ''}`}>
@@ -304,12 +349,13 @@ function Cartao({
             aria-label={`Selecionar relato ${r.protocol}`} className="size-4 accent-accent"
           />
         )}
-        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: cor + '22', color: cor }}>{CATEGORIES[r.category]?.label ?? r.category}</span>
+        {area !== 'seguranca' && <span className="rounded-full border px-2 py-0.5 font-semibold" style={{ borderColor: AREAS[area].cor + '66', color: AREAS[area].cor }}>{AREAS[area].curto}</span>}
+        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: cor + '22', color: cor }}>{CATEGORIAS[r.category]?.label ?? r.category}</span>
         <span className="font-medium text-ink">{r.subtype}</span>
         {/* sem "·" na frente: quebrando a linha no celular ele ficava sobrando no começo */}
         <span className="text-ink-muted">{r.neighborhood} · fato em {fmt(r.occurred_on)}</span>
         {(r.confirmacoes ?? 0) > 0 && (
-          <span title="Pessoas que disseram ter visto ou sabido do mesmo fato (uma por conexão)" className="rounded-full bg-[#7BD389]/15 px-2 py-0.5 font-semibold text-[#7BD389]">
+          <span title="Pessoas que disseram ter visto ou sabido do mesmo fato (uma por conexão)" className="rounded-full bg-[#7BD389]/15 px-2 py-0.5 font-semibold text-ok">
             {r.confirmacoes} confirma{r.confirmacoes === 1 ? 'ção' : 'ções'}
           </span>
         )}
@@ -321,6 +367,7 @@ function Cartao({
         <span className="font-mono text-ink-muted sm:ml-auto">{r.protocol} · {STATUS[r.status] ?? r.status}</span>
       </div>
       <TextoCensuravel r={r} aoMudar={aoMudar} />
+      {area !== 'seguranca' && <DetalhesServico r={r} area={area} />}
       {comoLista(r.filter_issues).length > 0 && (
         <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>
       )}
@@ -495,6 +542,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [categoria, setCategoria] = useState('');
+  const [areaFiltro, setAreaFiltro] = useState('');
   const [usuario, setUsuario] = useState('');
   const [pq, setPq] = useState('');
 
@@ -535,14 +583,14 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     setRetidos((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
   }, [pegar, retidos.itens.length]);
 
-  const carregarRelatos = useCallback(async (mais = false, filtros?: { q?: string; status?: string; category?: string; user?: string }) => {
+  const carregarRelatos = useCallback(async (mais = false, filtros?: { q?: string; status?: string; category?: string; user?: string; area?: string }) => {
     setRelatos((s) => ({ ...s, carregando: true }));
-    const f = filtros ?? { q, status, category: categoria, user: usuario };
+    const f = filtros ?? { q, status, category: categoria, user: usuario, area: areaFiltro };
     const off = mais ? relatos.itens.length : 0;
     const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: String(PAGINA), offset: String(off) });
     const d = await pegar(`/api/admin/reports?${params}`);
     setRelatos((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
-  }, [pegar, q, status, categoria, usuario, relatos.itens.length]);
+  }, [pegar, q, status, categoria, usuario, areaFiltro, relatos.itens.length]);
 
   const carregarPessoas = useCallback(async (mais = false, texto?: string) => {
     setPessoas((s) => ({ ...s, carregando: true }));
@@ -626,7 +674,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const responderPedido = (id: string, note: string) => acao(`/api/admin/privacidade/${id}`, { note });
   // mesmos filtros da busca, para a exportação sair igual ao que está na tela
   const filtrosAtuais = () =>
-    new URLSearchParams(Object.entries({ q, status, category: categoria, user: usuario }).filter(([, v]) => v) as [string, string][]).toString();
+    new URLSearchParams(Object.entries({ q, status, category: categoria, user: usuario, area: areaFiltro }).filter(([, v]) => v) as [string, string][]).toString();
   async function acaoLote(action: 'publicar' | 'remover') {
     const ids = [...selecao];
     if (!ids.length) return;
@@ -690,6 +738,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     { id: 'visao', label: 'Visão geral' },
     { id: 'denuncias', label: 'Denúncias', n: c?.denuncias },
     { id: 'retidos', label: 'Retidos', n: c?.retidos },
+    { id: 'fotos', label: 'Fotos', n: c?.fotos },
     { id: 'relatos', label: 'Todos os relatos' },
     { id: 'pessoas', label: 'Pessoas', n: c?.pessoas },
     { id: 'privacidade', label: 'Privacidade', n: c?.privacidade },
@@ -702,7 +751,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
           <p className="eyebrow">Administração</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">Painel</h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">
-            <span aria-hidden="true" className="radar-dot size-1.5 rounded-full bg-accent" />
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
             <span className="normal-case tracking-normal">{admin.email}</span>
             {atualizado && <span>· atualizado {atualizado}</span>}
           </p>
@@ -736,6 +785,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                   { r: 'Removidos', v: c!.removidos },
                   { r: 'Pessoas cadastradas', v: c!.pessoas, ir: 'pessoas' as Aba },
                   { r: 'Privacidade em aberto', v: c!.privacidade, tom: c!.privacidade ? 'text-accent' : '', ir: 'privacidade' as Aba },
+                  { r: 'Fotos para moderar', v: c!.fotos ?? 0, tom: c!.fotos ? 'text-amber' : '', ir: 'fotos' as Aba },
                 ]).map((x, i) => (
                   <div key={x.r} style={{ animationDelay: `${i * 45}ms` }} className={`card rise p-5 ${x.ir ? 'card-hover cursor-pointer' : ''}`} onClick={x.ir ? () => trocarAba(x.ir!) : undefined}>
                     <dt className="text-xs text-ink-muted">
@@ -749,6 +799,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                   </div>
                 ))}
               </dl>
+              <div className="mt-4"><PainelPadroes /></div>
               <div className="mt-4 grid gap-4 md:grid-cols-[2fr_1fr]">
                 <Grafico serie={visao.serie} />
                 <div className="card p-6">
@@ -840,6 +891,12 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         </section>
       )}
 
+      {aba === 'fotos' && (
+        <section role="tabpanel" id="painel-fotos" aria-labelledby="aba-fotos" tabIndex={-1} className="entra-dir">
+          <FilaFotos aoMudar={carregarVisao} />
+        </section>
+      )}
+
       {aba === 'relatos' && (
         <section role="tabpanel" id="painel-relatos" aria-labelledby="aba-relatos" tabIndex={-1} className="entra-dir mt-6">
           <form onSubmit={(e) => { e.preventDefault(); carregarRelatos(false); }} className="flex flex-wrap gap-2">
@@ -850,9 +907,13 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
               <option value="retido">Retidos</option>
               <option value="removido">Removidos</option>
             </select>
+            <select value={areaFiltro} onChange={(e) => { setAreaFiltro(e.target.value); setCategoria(''); }} className="pill-select">
+              <option value="">Todas as áreas</option>
+              {AREA_IDS.map((a) => <option key={a} value={a}>{AREAS[a].curto}</option>)}
+            </select>
             <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="pill-select">
               <option value="">Todas as categorias</option>
-              {CATEGORY_IDS.map((id) => <option key={id} value={id}>{CATEGORIES[id].label}</option>)}
+              {Object.entries(CATEGORIAS).filter(([, c]) => !areaFiltro || c.area === areaFiltro).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
             </select>
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
             {usuario && <button type="button" onClick={() => { setUsuario(''); carregarRelatos(false, { q, status, category: categoria, user: '' }); }} className="btn-secondary !py-2.5 text-xs">Limpar autor</button>}

@@ -1,7 +1,7 @@
 // Confere a consulta de "possível duplicado" do painel e a gravação do "registrei o
 // boletim depois". Só lê; a gravação roda numa transação desfeita.
 // Uso: node --env-file-if-exists=.env.local --experimental-strip-types scripts/db-check-parecidos.mts
-import { sql } from '../lib/db.ts';
+import { sql, transacao } from '../lib/db.ts';
 
 try {
   const rows = await sql`
@@ -17,8 +17,7 @@ try {
   console.log(`relatos olhados: ${rows.length} · com possível duplicado: ${com.length}`);
   console.log(com.slice(0, 5));
   const desfazer = new Error('desfazer');
-  await sql
-    .begin(async (tx) => {
+  await transacao(async (tx) => {
       const [r] = await tx`select protocol from reports where police_report <> 'sim' limit 1`;
       const feito = r ? await tx`update reports set police_report = 'sim' where protocol = ${r.protocol} returning protocol` : [];
       console.log('gravação do boletim depois:', feito.length === 1 ? 'ok' : 'sem relato para testar');
