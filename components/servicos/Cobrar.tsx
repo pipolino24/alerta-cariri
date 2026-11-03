@@ -1,0 +1,236 @@
+'use client';
+
+import { useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Imprimir from '../Imprimir';
+import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDe, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
+import { semAcento } from '@/lib/padroes';
+import { dataBr } from './ficha';
+import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
+import { OpcoesBairro } from './pecas';
+import { acharBairro } from '@/lib/bairros';
+import { aberto, diasAcumulados, diasDesde, hojeIso, nomeLugar, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+
+// Documento para cobrar: os problemas em aberto de um bairro (ou de uma unidade de saúde, de uma
+// escola ou de uma repartição) numa folha para imprimir ou salvar em PDF e levar ao órgão (balcão, reunião, ouvidoria).
+// Um bloco por responsável: no esgoto, a rede vai para a concessionária e o bueiro para a Prefeitura;
+// na saúde, o posto vai para a Secretaria Municipal e a Policlínica para o Estado; na educação, a
+// escola municipal para a Secretaria e a estadual para a CREDE. Só dados públicos do mapa.
+const SERVICOS = AREA_IDS.filter((a) => a !== 'seguranca');
+// Sem resposta de quem recebeu, o degrau seguinte: concessionária regulada → ARCE; o resto → Ouvidoria.
+// Rodovia e unidade do Estado → Ceará Transparente; DNIT (federal) não tem degrau local, fica sem a linha.
+const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { ambiental: 'arce', enel: 'arce', ouvidoria: 'mpce', crede: 'mpce', sesa: 'ceara155', sop: 'ceara155', dnit: null };
+const ENDERECO = 'alertacariri.dumbledore.com.br';
+// o lugar escrito à mão de cada área (comparado sem acento, na grafia de nomeLugar)
+const CAMPO_LUGAR: Partial<Record<AreaId, string>> = { educacao: 'escola', outros: 'reparticao' };
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+export default function Cobrar() {
+  const params = useSearchParams();
+  const a = params.get('area');
+  if (!ehAreaId(a) || a === 'seguranca') {
+    return (
+      <div className="mx-auto max-w-3xl px-5 py-16">
+        <h1 className="text-3xl font-bold tracking-[-0.02em]">Documento para cobrar</h1>
+        <p className="mt-3 text-ink-muted">Escolha o serviço. Depois, o bairro.</p>
+        <ul className="mt-6 flex flex-wrap gap-2">
+          {SERVICOS.map((s) => <li key={s}><Link href={`/cobrar?area=${s}`} className="btn-secondary text-sm">{AREAS[s].curto}</Link></li>)}
+        </ul>
+      </div>
+    );
+  }
+  const unidade = a === 'saude' ? unidadePorId(params.get('unidade') ?? '') : undefined;
+  // unidade que não existe não vira o documento do bairro guardado no aparelho (seria outra folha)
+  if (params.get('unidade') && !unidade) return <NaoEncontrado area={a} oque="Unidade de saúde não encontrada." />;
+  // a escola ou a repartição vem pelo nome, na mesma grafia da página (nomeLugar)
+  const lugar = CAMPO_LUGAR[a] ? nomeLugar(params.get('lugar') ?? '') : undefined;
+  return <Documento area={a} bairroUrl={params.get('bairro')} unidade={unidade} local={lugar} />;
+}
+
+function NaoEncontrado({ area, oque }: { area: AreaId; oque: string }) {
+  return (
+    <div className="mx-auto max-w-3xl px-5 py-16">
+      <h1 className="text-2xl font-bold tracking-[-0.02em]">{oque}</h1>
+      <p className="mt-3 text-ink-muted">O documento só sai para lugares que aparecem nos relatos. <Link href={`/${area}`} className="font-semibold underline underline-offset-4">Voltar para {AREAS[area].curto}</Link></p>
+    </div>
+  );
+}
+
+// A quem vai cada relato (a chave do bloco no documento): um órgão da lista ou, em Outros, a repartição
+// escrita à mão ("rep:" + nome sem acento), que o site não sabe se é da Prefeitura, do Estado ou da União.
+// Saúde: quem responde pela unidade. Educação: a rede da escola (no documento de uma escola, a rede vale
+// para a escola inteira: um "não sei" não manda um item para outra secretaria). Ruas: rodovia CE ou BR.
+type Destino = OrgaoId | `rep:${string}`;
+const destino = (area: AreaId, r: Relato, rede?: string): Destino => {
+  if (area === 'educacao') {
+    // rede não informada ("Não sei"): ensino médio é do Estado, como diz a página da Educação
+    const qual = rede ?? r.detalhes.rede;
+    return qual?.startsWith('Estadual') || (!qual?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
+  }
+  // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
+  if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
+  if (area === 'ruas' && r.detalhes.rodovia === 'Rodovia CE') return 'sop';
+  if (area === 'ruas' && r.detalhes.rodovia === 'Rodovia BR') return 'dnit';
+  const rep = area === 'outros' ? nomeLugar(r.detalhes.reparticao) : undefined;
+  if (rep) return `rep:${semAcento(rep)}`;
+  const u = area === 'saude' ? unidadePorNome(r.detalhes.unidade) : undefined;
+  return u ? responsavelDaUnidade(u)[0] : orgaoDe(area, r.category);
+};
+
+function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUrl: string | null; unidade?: Unidade; local?: string }) {
+  const router = useRouter();
+  const [meu] = useMeuBairro();
+  const { relatos, erro } = useRelatos(area);
+  // bairro do endereço: na grafia oficial ("centro" → "Centro") ou como aparece nos relatos (distrito,
+  // sítio); qualquer outro texto não vai para o título da folha
+  const bairro = bairroUrl ? acharBairro(bairroUrl)?.name ?? ((relatos ?? []).some((r) => r.neighborhood === bairroUrl) ? bairroUrl : '') : meu;
+  // o lugar do documento: a unidade de saúde, a escola ou a repartição, se veio uma, ou o bairro
+  const lugar = unidade?.nome ?? local ?? bairro;
+  const especial = !!(unidade || local);
+  const A = AREAS[area];
+  const doLugar = (r: Relato) => (unidade ? r.detalhes.unidade === unidade.nome : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
+  const abertos = (relatos ?? []).filter((r) => doLugar(r) && aberto(r)).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
+  // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
+  const lugarExiste = !local || (relatos ?? []).some(doLugar);
+  // a rede de cada escola é a da escola inteira (a primeira resposta que não é "não sei"), também na folha
+  // do bairro: um relato que pulou a pergunta não manda um item da escola estadual para a Secretaria
+  const redePorEscola = new Map<string, string>();
+  if (area === 'educacao') for (const r of relatos ?? []) {
+    const e = nomeLugar(r.detalhes.escola);
+    if (e && r.detalhes.rede && r.detalhes.rede !== 'Não sei' && !redePorEscola.has(semAcento(e))) redePorEscola.set(semAcento(e), r.detalhes.rede);
+  }
+  const grupos = new Map<Destino, Relato[]>();
+  const nomeRep = new Map<string, string>();
+  for (const r of abertos) {
+    const k = destino(area, r, redePorEscola.get(semAcento(nomeLugar(r.detalhes.escola) ?? '')));
+    if (k.startsWith('rep:') && !nomeRep.has(k)) nomeRep.set(k, nomeLugar(r.detalhes.reparticao)!);
+    grupos.set(k, [...(grupos.get(k) ?? []), r]);
+  }
+  // "no bairro Centro", "na escola EEF…", "na repartição Agência do INSS", "em Ponta da Serra" (distrito)
+  const noLugar = unidade ? 'na unidade' : local ? (area === 'educacao' ? 'na escola' : 'na repartição') : acharBairro(lugar) ? 'no bairro' : 'em';
+
+  // o nome do PDF salvo sai do título da aba
+  useEffect(() => {
+    if (lugar && lugarExiste) document.title = `${A.curto}, ${lugar}: problemas em aberto (${dataBr(hojeIso())})`;
+  }, [A.curto, lugar, lugarExiste]);
+
+  const hoje = new Date(hojeIso() + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const comunicados = abertos.filter((r) => r.comunicado === 'sim').length;
+  const confirmacoes = abertos.reduce((s, r) => s + r.confirmacoes, 0);
+  const antigo = abertos[0];
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-5 md:pt-12" style={{ '--area': A.cor } as React.CSSProperties}>
+      <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 print:hidden">
+        <Link href={`/${area}${unidade ? `#${unidade.id}` : ''}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Voltar para {A.curto}</Link>
+        {!especial && <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
+          Bairro
+          <select value={bairro} onChange={(e) => router.replace(`/cobrar?${new URLSearchParams({ area, bairro: e.target.value })}`, { scroll: false })} className="field !mt-0 !w-auto max-w-full min-w-0 !py-1.5 text-sm">
+            <option value="">Escolha</option>
+            <OpcoesBairro relatos={relatos ?? []} atual={bairro} />
+          </select>
+        </label>}
+        {abertos.length > 0 && <span className="sm:ml-auto"><Imprimir /></span>}
+      </div>
+
+      <article className="papel rounded-[6px] px-5 py-8 shadow-[0_1px_2px_rgba(0,0,0,.12),0_18px_50px_-18px_rgba(0,0,0,.45)] sm:px-12 sm:py-12">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-(--area) pb-4 text-xs text-ink-muted">
+          <span><span className="font-bold text-ink">Alerta Cariri</span> · relatos da comunidade do Crato</span>
+          <span>Crato (CE), {hoje}</span>
+        </header>
+
+        <h1 className="mt-6 text-2xl font-bold leading-tight tracking-[-0.02em] sm:text-3xl">
+          {A.rotulo}: problemas em aberto{lugar && lugarExiste && <span className="block text-ink-muted">{lugar}</span>}
+        </h1>
+
+        {!lugar ? (
+          <p className="mt-6 text-sm">Escolha o bairro acima para montar o documento.</p>
+        ) : erro && relatos === null ? (
+          <p role="alert" className="mt-6 text-sm">Não deu para carregar os relatos agora. Tente de novo em instantes.</p>
+        ) : relatos === null ? (
+          <div className="mt-6 space-y-3"><div className="shimmer h-5 w-2/3 rounded" /><div className="shimmer h-24 rounded" /></div>
+        ) : !lugarExiste ? (
+          <p className="mt-6 text-sm">{area === 'educacao' ? 'Escola' : 'Repartição'} não encontrada nos relatos. Volte à página e escolha pelo link de lá.</p>
+        ) : !abertos.length ? (
+          <p className="mt-6 text-sm">Nenhum problema de {A.rotulo.toLowerCase()} em aberto {noLugar} {lugar}, pelos relatos até hoje.</p>
+        ) : (
+          <>
+            <p className="mt-5 text-[15px] leading-relaxed">
+              {plural(abertos.length, 'problema segue', 'problemas seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'quem estuda, trabalha ou tem filho na escola' : 'quem mora ou passa por lá'}.
+              {' '}O mais antigo foi relatado em {dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
+              {comunicados > 0 && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
+              {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
+            </p>
+
+            {[...grupos.entries()].map(([k, rs]) => {
+              // repartição escrita à mão (Outros): pode ser da Prefeitura, do Estado ou da União (CRAS, Detran,
+              // INSS). O site não sabe de quem é: a folha vai à direção dela, e o degrau seguinte depende da esfera
+              const reparticao = nomeRep.get(k);
+              const para: Orgao | undefined = reparticao ? undefined : ORGAOS[k as OrgaoId];
+              const proximo = para && (unidade ? responsavelDaUnidade(unidade)[1] : DEPOIS[para.id as OrgaoId] === undefined ? 'ouvidoria' : DEPOIS[para.id as OrgaoId]);
+              const depois: Orgao | undefined = proximo && proximo !== para?.id ? ORGAOS[proximo] : undefined;
+              return (
+                <section key={k} className="mt-8 break-inside-avoid-page">
+                  <h2 className="text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
+                  <p className="text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}`}</p>
+                  <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
+                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} />)}
+                  </ol>
+                  {reparticao
+                    ? <p className="mt-3 text-xs text-ink-muted">Sem resposta: se a repartição é da Prefeitura, {ORGAOS.ouvidoria.nome}, {ORGAOS.ouvidoria.contato}; do Estado, {ORGAOS.ceara155.nome}, {ORGAOS.ceara155.contato}; federal (INSS, Receita, Correios), Fala.BR, falabr.cgu.gov.br.</p>
+                    : depois && <p className="mt-3 text-xs text-ink-muted">Sem resposta: {depois.nome}, {depois.contato}.</p>}
+                </section>
+              );
+            })}
+
+            <dl className="mt-10 grid gap-x-6 gap-y-5 text-xs sm:grid-cols-3">
+              {['Entregue em', 'Protocolo nº', 'Recebido por'].map((c) => (
+                <div key={c}><dt className="text-ink-muted">{c}</dt><dd className="mt-6 border-b border-white/40" /></div>
+              ))}
+            </dl>
+          </>
+        )}
+
+        <footer className="mt-10 border-t border-white/12 pt-4 text-[11px] leading-relaxed text-ink-muted">
+          Cada item é um relato público, feito sem identificação por quem mora ou passa no lugar, e não foi conferido pelo órgão. Em aberto quer
+          dizer que ninguém (quem relatou, os vizinhos ou a moderação) disse que se resolveu. Pela Lei 13.460/2017, a ouvidoria do serviço público
+          responde em até 30 dias, prorrogáveis uma vez. Mapa e relatos atualizados: {ENDERECO}/{area}.
+        </footer>
+      </article>
+    </div>
+  );
+}
+
+// comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
+function Item({ r, n, area, comUnidade }: { r: Relato; n: number; area: AreaId; comUnidade: boolean }) {
+  const acumulado = diasAcumulados(r);
+  const dias = acumulado ?? diasDesde(r.occurred_on);
+  // "não sei" não ajuda a cobrar: fica de fora da folha
+  // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
+  // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta
+  // "está acontecendo agora? Sim" valia na hora do relato; semanas depois, na folha, parece de hoje
+  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
+  const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-3.5 text-sm break-inside-avoid">
+      <span className="font-bold tabular-nums text-ink-muted">{n}.</span>
+      <div className="min-w-0">
+        <p><span className="font-bold">{r.subtype}</span> <span className="text-ink-muted">· {(comUnidade && (r.detalhes.unidade ?? nomeLugar(r.detalhes[CAMPO_LUGAR[area] ?? '']))) || CATEGORIAS[r.category]?.label}</span></p>
+        <p className="mt-0.5">
+          Relatado em {dataBr(r.occurred_on)}{r.detalhes.hora ? `, às ${r.detalhes.hora}` : ''}
+          {dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
+        </p>
+        {respostas.length > 0 && <p className="mt-1 text-ink-muted">{respostas.map((q) => `${q.rotulo.replace(/\?$/, '')}: ${r.detalhes[q.id]}`).join('. ')}.</p>}
+        {r.public_summary && <p className="mt-1 italic">“{r.public_summary}”</p>}
+        <p className="mt-1 text-xs text-ink-muted">
+          {[
+            r.comunicado === 'sim' && `Já avisado${canal ? `: ${canal}` : ' ao órgão'}${r.detalhes.resposta ? (r.detalhes.resposta === 'Resolveram' ? ', o órgão disse que resolveu, mas segue em aberto' : `, resposta: ${r.detalhes.resposta.toLowerCase()}`) : ''}`,
+            r.confirmacoes > 0 && `mais ${plural(r.confirmacoes, 'pessoa confirmou', 'pessoas confirmaram')}`,
+            `local aproximado ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`,
+          ].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+    </li>
+  );
+}

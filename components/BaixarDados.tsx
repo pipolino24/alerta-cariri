@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { baixar, paraCsv } from '@/lib/exportar';
+import { hojeNoCrato } from '@/lib/cities';
 
 // O último ano inteiro do Crato, direto da mesma API pública do mapa.
-const hoje = () => new Date().toLocaleDateString('sv-SE');
-const haUmAno = () => { const d = new Date(); d.setDate(d.getDate() - 365); return d.toLocaleDateString('sv-SE'); };
+const hoje = () => hojeNoCrato();
+const haUmAno = () => hojeNoCrato(-365);
 
 export default function BaixarDados() {
   const [estado, setEstado] = useState<'' | 'baixando' | 'erro'>('');

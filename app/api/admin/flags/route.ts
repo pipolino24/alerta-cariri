@@ -18,8 +18,10 @@ export async function GET(req: Request) {
   const [{ total }] = await sql`
     select count(distinct report_id)::int as total from report_flags where resolved_at is null`;
   const itens = await sql`
-    select r.id, r.id as report_id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status,
+    select r.id, r.id as report_id, r.protocol, r.cep, r.area, r.detalhes, r.detalhes_privados, r.category, r.subtype, r.neighborhood, r.status,
            r.description, r.public_summary, r.occurred_on::text, r.period, r.relation, r.ip, r.device,
+           r.comunicado, r.ainda_acontece, r.resolvido_em::text, r.resolvido_por,
+           (select json_agg(json_build_object('id', ph.id, 'status', ph.status) order by ph.ordem) from report_photos ph where ph.report_id = r.id) as fotos,
            r.filter_issues, r.removed_reason, r.edited_at, r.sensitive_lock, r.lat, r.lng, r.created_at, r.police_report, r.redactions,
            (select json_agg(json_build_object('action', m.action, 'reason', m.reason, 'created_at', m.created_at, 'admin_id', m.admin_id) order by m.created_at desc)
             from (select * from moderation_log where report_id = r.id order by created_at desc limit 10) m) as historico,

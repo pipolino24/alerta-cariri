@@ -1,7 +1,10 @@
 // Verificação dos relatos de serviço público: `npx jiti scripts/check-servicos.ts`
 import assert from 'node:assert/strict';
-import { reportInput } from '../lib/report-schema';
-import { AREAS, CATEGORIAS, areaDaRota, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { hojeNoCrato, reportInput } from '../lib/report-schema';
+import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { BAIRROS, acharBairro } from '../lib/bairros';
+import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
+import { readFileSync } from 'node:fs';
 import { UNIDADES } from '../lib/unidades-saude';
 import { gerarDemo } from '../lib/demo-servicos';
 import sharp from 'sharp';
@@ -9,7 +12,7 @@ import { reprocessar } from '../lib/fotos';
 
 const device = { tela: '390x844', janela: '390x700', pixelRatio: 3, fuso: 'America/Fortaleza', idiomas: 'pt-BR', toque: 5 };
 const base = {
-  area: 'agua', city: 'crato', cep: '63100-000', category: 'agua_falta', subtype: 'Falta d’água', occurred_on: '2026-10-30',
+  area: 'agua', city: 'crato', cep: '63100-000', category: 'agua_falta', subtype: 'Falta d’água', occurred_on: hojeNoCrato(),
   hora: '07:15', neighborhood: 'Centro', lat: -7.234, lng: -39.409, description: 'Sem água desde cedo na rua toda.',
   relation: 'vitima', comunicado: 'nao', detalhes: { alcance: 'A rua' }, device,
 };
@@ -23,6 +26,10 @@ assert.deepEqual(erros({ ...base, detalhes: { alcance: 'Meia rua' } }), ['detalh
 assert.deepEqual(erros({ ...base, detalhes: { intensidade: 'Pingando' } }), ['detalhes.intensidade']);
 // serviço precisa dizer se comunicou; categoria tem que ser da área
 assert.ok(erros({ ...base, comunicado: undefined }).includes('comunicado'));
+// serviço só até 60 dias atrás (a data recuada contava o tempo duas vezes); amanhã nunca
+assert.ok(ok({ ...base, occurred_on: hojeNoCrato(-60) }).success);
+assert.ok(erros({ ...base, occurred_on: hojeNoCrato(-61) }).includes('occurred_on'));
+assert.ok(erros({ ...base, occurred_on: hojeNoCrato(1) }).includes('occurred_on'));
 assert.ok(erros({ ...base, category: 'esgoto_esgoto', subtype: 'Mau cheiro' }).includes('category'));
 // canal precisa ser um órgão da área
 assert.ok(erros({ ...base, comunicado: 'sim', comunicacao: { canal: 'enel' } }).includes('comunicacao.canal'));
@@ -76,5 +83,35 @@ for (const d of a) {
   const comExif = await base.clone().jpeg().withMetadata({ exif: { IFD0: { Make: 'Celular X' } } }).toBuffer();
   const limpa = await reprocessar(comExif);
   assert.equal((await sharp(limpa.dados).metadata()).exif, undefined);
+  // plaqueta de poste: número curto passa sem máscara; telefone e endereço não passam
+  const plaqueta = perguntasDe('iluminacao', 'Lâmpada apagada à noite').find((p) => p.id === 'plaqueta')!.formato!.padrao;
+  for (const ok of ['10432', '10.432', 'CRT-10432']) assert.ok(plaqueta.test(ok), ok);
+  for (const nao of ['88999991234', '(88) 99999-1234', 'Rua das Flores 123']) assert.ok(!plaqueta.test(nao), nao);
   console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
+
+// bairro digitado com espaço a mais, sem acento ou em caixa alta cai na grafia oficial
+assert.equal(acharBairro('parque  GRANJEIRO')?.name, 'Parque Granjeiro');
+assert.equal(acharBairro(' zacarias goncalves ')?.name, 'Zacarias Gonçalves');
+assert.equal(acharBairro('Grangeiro')?.name, 'Grangeiro');
+assert.equal(acharBairro('Sítio Fundão'), undefined);
+// quem resolve: a categoria manda quando tem responsável próprio
+assert.equal(orgaoDe('esgoto', 'esgoto_drenagem'), 'servicos');
+assert.equal(orgaoDe('esgoto', 'esgoto_esgoto'), 'ambiental');
+assert.equal(orgaoDe('iluminacao', 'iluminacao_energia'), 'enel');
+assert.equal(orgaoDe('iluminacao', 'iluminacao_publica'), 'seinfra');
+assert.equal(orgaoDe('agua', null), 'saaec');
+for (const [id, c] of Object.entries(CATEGORIAS)) if (c.orgao) assert.ok((AREAS[c.area].orgaos as readonly string[]).includes(c.orgao), `${id}: órgão fora da área`);
+
+// toda pergunta limitada a tipos cita tipos que existem na área (um nome errado esconde a pergunta)
+for (const [id, A] of Object.entries(AREAS)) {
+  const tiposDaArea = new Set(Object.values(A.categorias as Record<string, { subtypes: readonly { label: string }[] }>).flatMap((c) => c.subtypes.map((t) => t.label)));
+  for (const q of A.perguntas as readonly { id: string; tipos?: readonly string[] }[]) for (const t of q.tipos ?? []) assert.ok(tiposDaArea.has(t), `${id}.${q.id}: tipo inexistente "${t}"`);
+}
+
+// a view do banco (migração 0020) generaliza o lugar do caso sensível pela lista de bairros e pelos tipos
+// sensíveis: os dois têm de ser os mesmos do site
+const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
+assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m20.includes(`'${t}'`), `0020: falta o tipo sensível ${t}`);
+

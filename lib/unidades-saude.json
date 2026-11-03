@@ -29,7 +29,7 @@
 {
 "id": "usf-alcides-peixoto-grangeiro-i",
 "nome": "USF Alcides Peixoto · Grangeiro I",
-"bairro": "Parque Grangeiro",
+"bairro": "Parque Granjeiro",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -40,7 +40,7 @@
 {
 "id": "usf-amelia-pinheiro-teles",
 "nome": "USF Amélia Pinheiro Teles",
-"bairro": "Giselia Pinheiro",
+"bairro": "Gisélia Pinheiro",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -62,7 +62,7 @@
 {
 "id": "usf-centro-de-nutricao-de-crato-alto-da-penha-e-mutirao",
 "nome": "USF Centro de Nutrição de Crato · Alto da Penha e Mutirão",
-"bairro": "Alto da Penha e Mutirão",
+"bairro": "Alto da Penha",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -84,7 +84,7 @@
 {
 "id": "usf-dr-eligio-figueiredo-abath-santa-rosa",
 "nome": "USF Dr. Eligio Figueiredo Abath · Santa Rosa",
-"bairro": "Distrito Santa Rosa",
+"bairro": "Santa Rosa",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": null
@@ -158,7 +158,7 @@
 {
 "id": "usf-joaquim-ferreira-leite-ponta-da-serra-ii-e-iv",
 "nome": "USF Joaquim Ferreira Leite · Ponta da Serra II e IV",
-"bairro": "Ponta da Serra",
+"bairro": "Distrito de Ponta da Serra",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -199,7 +199,7 @@
 {
 "id": "usf-madre-feitosa",
 "nome": "USF Madre Feitosa",
-"bairro": "Bela Vista",
+"bairro": "Distrito de Bela Vista",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -210,7 +210,7 @@
 {
 "id": "usf-maria-duarte-guaribas",
 "nome": "USF Maria Duarte · Guaribas",
-"bairro": "Distrito Campo Alegre",
+"bairro": "Campo Alegre",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -303,7 +303,7 @@
 {
 "id": "usf-sao-francisco-ponta-da-serra-iii",
 "nome": "USF São Francisco · Ponta da Serra III",
-"bairro": "Sítio Quebra · Ponta da Serra",
+"bairro": "Distrito de Ponta da Serra",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [
@@ -347,7 +347,7 @@
 {
 "id": "usf-da-cohab-parque-sao-jose-ii",
 "nome": "USF da COHAB · Parque São José II",
-"bairro": "Conjunto Novo Crato",
+"bairro": "Novo Crato",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": null
@@ -355,7 +355,7 @@
 {
 "id": "usf-da-vila-padre-cicero",
 "nome": "USF da Vila Padre Cícero",
-"bairro": "Distrito Bela Vista",
+"bairro": "Distrito de Bela Vista",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": null
@@ -379,7 +379,7 @@
 {
 "id": "usf-do-monte-alverne",
 "nome": "USF do Monte Alverne",
-"bairro": "Distrito Monte Alverne",
+"bairro": "Distrito de Monte Alverne",
 "tipo": "usf",
 "esfera": "municipal",
 "ponto": [

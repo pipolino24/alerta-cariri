@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { GRUPOS, buscar } from '@/lib/duvidas';
 import Busca from './Busca';
 import Pergunta from './Pergunta';
+import { comportamento } from '@/lib/movimento';
 
 // Página /duvidas: busca no topo, perguntas por assunto embaixo. Um link com
 // #id (de outra página ou do painel rápido) abre e mostra aquela pergunta.
@@ -17,7 +18,7 @@ export default function CentralDuvidas() {
       const id = decodeURIComponent(location.hash.slice(1));
       if (!id || !GRUPOS.some((g) => g.itens.some((d) => d.id === id))) return;
       setAbertas((s) => new Set(s).add(id));
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: comportamento(), block: 'start' }));
     };
     abrirDoEndereco();
     window.addEventListener('hashchange', abrirDoEndereco);

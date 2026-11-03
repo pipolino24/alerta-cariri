@@ -1,23 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import CarregandoMapa from '../CarregandoMapa';
+import { comportamento } from '@/lib/movimento';
 import OrgaoCartao from '../relato/OrgaoCartao';
-import { TIPOS_UNIDADE, UNIDADES, type Unidade } from '@/lib/unidades-saude';
-import type { OrgaoId } from '@/lib/areas';
-import { Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, PaginaArea, Secao, contar } from './pecas';
-import { diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
+import { AREAS } from '@/lib/areas';
+import { Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, contar } from './pecas';
+import { aberto, diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
 import { PadroesDaArea, REGRAS } from './Padroes';
-import type { Foco } from './MapaServico';
-
-const MapaServico = dynamic(() => import('./MapaServico'), { ssr: false, loading: () => <div className="relative h-full min-h-[380px] overflow-hidden rounded-2xl"><CarregandoMapa /></div> });
+import { nomeRemedio, semAcento } from '@/lib/padroes';
+import MapaDinamico, { verNoMapa } from './MapaDinamico';
 const normaliza = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-// Quem responde por cada tipo de unidade (a pessoa não precisa saber a estrutura do SUS).
-const responsavel = (u: Unidade): OrgaoId[] =>
-  u.esfera === 'estadual' ? ['sesa', 'ceara155'] : u.tipo === 'hospital' ? ['saudeMunicipal', 'sus136'] : ['saudeMunicipal', 'ouvidoria'];
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -32,7 +27,7 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
   const dias = new Set(relatos.filter(REGRAS.saude![0].filtro).map((r) => r.occurred_on));
   // a data do dia `w` na semana `k` (0 = a mais recente, terminando hoje)
   const data = (w: number, k: number) => menos(hoje, ((h - w + 7) % 7) + 7 * k);
-  const fim = [...dias].some((d) => d >= menos(hoje, SEMANAS * 7) && [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
+  const fim = [...dias].some((d) => d >= menos(hoje, SEMANAS * 7 - 1) && [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
   const linhas = (fim ? [1, 2, 3, 4, 5, 6, 0] : [1, 2, 3, 4, 5]).map((w) => ({ w, marcas: Array.from({ length: SEMANAS }, (_, i) => dias.has(data(w, SEMANAS - 1 - i))) }));
   const hojeLinha = linhas.find((l) => l.w === h);
   const vezes = hojeLinha?.marcas.filter(Boolean).length ?? 0;
@@ -52,7 +47,9 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
               <th scope="row" className={`w-9 pr-1 text-left text-[11px] ${l.w === h ? 'font-bold' : 'font-medium'}`}>{DIAS[l.w]}</th>
               {l.marcas.map((m, i) => (
                 <td key={i} className="p-0">
+                  <span className="sr-only">{data(l.w, SEMANAS - 1 - i).split('-').reverse().join('/')}: {m ? 'houve relato' : 'nenhum relato'}</span>
                   <span
+                    aria-hidden="true"
                     title={`${data(l.w, SEMANAS - 1 - i).split('-').reverse().join('/')}${m ? ': houve relato' : ''}`}
                     className={`celula block h-3.5 rounded-[3px] ${m ? 'bg-(--area)' : l.w === h ? 'bg-white/14' : 'bg-white/6'}`}
                     style={{ animationDelay: `${i * 25}ms` }}
@@ -63,13 +60,61 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 flex justify-between pl-10 text-[10.5px] text-ink-muted"><span>8 semanas atrás</span><span>esta semana</span></p>
+      <p className="mt-2 flex justify-between pl-10 text-[10.5px] text-ink-muted"><span>{SEMANAS - 1} semanas atrás</span><span>a mais recente</span></p>
     </div>
   );
 }
 
-function FichaUnidade({ u, relatos, aoVer, aoFechar }: { u: Unidade; relatos: Relato[]; aoVer: (r: Relato) => void; aoFechar: () => void }) {
-  const recentes = relatos.filter((r) => diasDesde(r.occurred_on) <= 90);
+// Os relatos da unidade ficam todos no mesmo ponto do mapa: é aqui que se chega a cada um.
+function ListaUnidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  const [todos, setTodos] = useState(false);
+  if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhum relato desta unidade. Se algo não funcionou, conte.</p>;
+  return (
+    <>
+      {(todos ? relatos : relatos.slice(0, 6)).map((r) => <CartaoRelato key={r.id} r={r} aoVer={aoVer} />)}
+      {relatos.length > 6 && (
+        <button type="button" onClick={() => setTodos((t) => !t)} className="text-xs font-semibold text-amber hover:underline">
+          {todos ? 'Mostrar menos' : `Ver todos os ${relatos.length}`}
+        </button>
+      )}
+    </>
+  );
+}
+
+// Quem foi lá: das respostas dos últimos 90 dias, se no fim foi atendido no mesmo dia e quanto esperou.
+// É a conta de quem relatou um problema (não de todo mundo que foi ao posto), e o texto diz isso.
+function QuemFoiLa({ relatos }: { relatos: Relato[] }) {
+  const atendido = relatos.filter((r) => r.detalhes.atendido);
+  const espera = relatos.filter((r) => r.detalhes.espera);
+  if (atendido.length < 2 && espera.length < 2) return null;
+  const linhas = [
+    atendido.length >= 2 && { rotulo: 'Atendidos no mesmo dia', n: atendido.filter((r) => r.detalhes.atendido === 'Sim, no mesmo dia').length, de: atendido.length },
+    espera.length >= 2 && { rotulo: 'Esperaram mais de 3 horas', n: espera.filter((r) => r.detalhes.espera === 'Mais de 3 horas' || r.detalhes.espera === 'Mais de um dia').length, de: espera.length },
+  ].filter((l): l is { rotulo: string; n: number; de: number } => !!l);
+  return (
+    <div className="mt-5">
+      <p className="text-xs font-semibold text-ink-muted">Entre quem relatou problema aqui, nos últimos 90 dias</p>
+      <ul className="mt-2 space-y-2">
+        {linhas.map((l) => (
+          <li key={l.rotulo} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
+            <span>{l.rotulo}</span>
+            <span className="font-semibold tabular-nums">{l.n} de {l.de}</span>
+            <span aria-hidden="true" className="col-span-2 h-1.5 overflow-hidden rounded-full bg-white/[.07]"><span className="bar block h-full rounded-full bg-(--area)" style={{ width: `${(l.n / l.de) * 100}%` }} /></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// carregando ou com a carga falhada, a ficha não mostra contas: "0 relatos" pareceria resposta (e o
+// "Mandar a ficha" mandaria isso para o grupo)
+function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Unidade; relatos: Relato[]; carregando: boolean; erro: boolean; aoVer: (r: Relato) => void; aoFechar: () => void }) {
+  const ok = !carregando && !erro;
+  // ao abrir, o foco vai para o nome da unidade (o botão clicado na lista some); só na abertura
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { titulo.current?.focus({ preventScroll: true }); }, []);
+  const recentes = relatos.filter((r) => diasDesde(r.occurred_on) < 90);
   const semMedico = recentes.filter((r) => r.subtype === 'Falta de médico' || r.subtype === 'Falta de especialista').length;
   const especialidades = contar(recentes, (r) => r.detalhes.especialidade, 4);
   return (
@@ -77,157 +122,160 @@ function FichaUnidade({ u, relatos, aoVer, aoFechar }: { u: Unidade; relatos: Re
       <button type="button" onClick={aoFechar} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink">
         <Icone d="M15 18l-6-6 6-6" className="size-4" largura={2.4} /> Todas as unidades
       </button>
-      <p className="text-sm font-semibold text-(--area-tinta)">{TIPOS_UNIDADE[u.tipo]}</p>
-      <h3 className="mt-1 text-2xl font-bold tracking-[-0.02em]">{u.nome}</h3>
+      <p className="text-sm font-semibold text-(--area-tinta)">{TIPO_UNIDADE[u.tipo]}</p>
+      <h3 ref={titulo} tabIndex={-1} className="mt-1 text-2xl font-bold tracking-[-0.02em] outline-none">{u.nome}</h3>
       <p className="mt-1 text-sm text-ink-muted">{u.bairro} · {u.esfera === 'estadual' ? 'Governo do Ceará' : u.tipo === 'hospital' ? 'Hospital' : 'Prefeitura do Crato'}</p>
-      <dl className="mt-5 grid grid-cols-3 gap-2">
-        {[['relatos em 90 dias', recentes.length], ['sem médico', semMedico], ['em aberto', recentes.filter((r) => !r.resolvido_em).length]].map(([k, v]) => (
-          <div key={k} className="rounded-2xl border border-white/8 bg-white/[.03] p-3">
-            <dd className="text-2xl font-bold tabular-nums">{v}</dd>
+      {erro && <p role="alert" className="mt-5 text-sm">Não deu para carregar os relatos desta unidade agora. Tente de novo em instantes.</p>}
+      {carregando && <div className="shimmer mt-5 h-20 rounded-2xl" />}
+      {ok && <><dl className="mt-5 grid grid-cols-3 gap-2">
+        {[['relatos em 90 dias', recentes.length], ['sem médico', semMedico], ['em aberto', relatos.filter((r) => aberto(r)).length]].map(([k, v]) => (
+          <div key={k} className="flex flex-col-reverse rounded-2xl border border-white/8 bg-white/[.03] p-3">
             <dt className="mt-1 text-[11px] leading-tight text-ink-muted">{k}</dt>
+            <dd className="text-2xl font-bold tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
+      <QuemFoiLa relatos={recentes} />
       <SemanaDoPosto relatos={relatos} />
       {especialidades.length > 0 && (
         <p className="mt-4 text-xs text-ink-muted">Mais citadas: {especialidades.map((e) => `${e.rotulo} (${e.n})`).join(' · ')}</p>
-      )}
+      )}</>}
       <Link href={`/relatar?area=saude&unidade=${u.id}`} className="btn-area mt-5">
         <Icone d="M12 5v14M5 12h14" className="size-4" largura={2.6} /> Relatar problema nesta unidade
       </Link>
-      <div className="mt-3">
+      {/* com os relatos ainda chegando (ou sem carregar), a ficha diria "0 relatos" e o compartilhar mandaria isso */}
+      {ok && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+        {relatos.some(aberto) && <LinkCobrar area="saude" unidade={u.id} />}
         <Compartilhar
           caminho={`/saude#${u.id}`}
           rotulo="Mandar a ficha desta unidade"
           texto={`${u.nome}: ${recentes.length} ${recentes.length === 1 ? 'relato' : 'relatos'} de problema nos últimos 90 dias${semMedico ? `, ${semMedico} de falta de médico` : ''}. Alerta Cariri:`}
         />
-      </div>
+      </div>}
       <div className="mt-6 space-y-2">
-        {relatos.slice(0, 6).map((r) => <CartaoRelato key={r.id} r={r} aoVer={aoVer} />)}
-        {!relatos.length && <p className="text-sm text-ink-muted">Nenhum relato desta unidade. Se algo não funcionou, conte.</p>}
+        {carregando ? <Carregando erro={erro} className="h-24" /> : ok && <ListaUnidade relatos={relatos} aoVer={aoVer} />}
       </div>
       <p className="mt-6 text-xs font-semibold text-ink-muted">Quem responde por esta unidade</p>
       <div className="mt-2 grid gap-2">
-        {responsavel(u).map((o, i) => <OrgaoCartao key={o} id={o} compacto destaque={i === 0} />)}
+        {responsavelDaUnidade(u).map((o, i) => <OrgaoCartao key={o} id={o} compacto destaque={i === 0} />)}
       </div>
     </div>
   );
 }
 
-export default function PaginaSaude() {
-  const { relatos, erro } = useRelatos('saude');
+// Remédio ou vacina que faltou nos últimos 30 dias, e em quais unidades (a mais recente primeiro).
+// Quem precisa de insulina quer saber onde faltou, não só quantas vezes.
+function RemediosEmFalta({ relatos }: { relatos: Relato[] }) {
+  const m = new Map<string, { nome: string; onde: Map<string, string> }>();
+  for (const r of relatos) {
+    const nome = (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina') && diasDesde(r.occurred_on) < 30 ? nomeRemedio(r.detalhes.remedio) : undefined;
+    if (!nome) continue;
+    const k = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const g = m.get(k) ?? { nome, onde: new Map<string, string>() };
+    const lugar = r.detalhes.unidade ?? r.neighborhood;
+    if ((g.onde.get(lugar) ?? '') < r.occurred_on) g.onde.set(lugar, r.occurred_on);
+    m.set(k, g);
+  }
+  const lista = [...m.values()].sort((a, b) => b.onde.size - a.onde.size || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 8);
+  if (!lista.length) return <p className="text-sm text-ink-muted">Nenhum remédio ou vacina citado pelo nome nos últimos 30 dias.</p>;
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {lista.map((g) => {
+        const onde = [...g.onde.entries()].sort((a, b) => b[1].localeCompare(a[1]));
+        return (
+          <li key={g.nome} className="card min-w-0 p-5">
+            <p className="text-base font-semibold">{g.nome}</p>
+            <p className="mt-0.5 text-xs font-semibold text-(--area-tinta)">Faltou em {onde.length} {onde.length === 1 ? 'lugar' : 'lugares'}</p>
+            <ul className="mt-3 space-y-1.5 text-xs">
+              {onde.slice(0, 4).map(([lugar, dia]) => (
+                <li key={lugar} className="flex justify-between gap-3"><span className="min-w-0 truncate">{lugar}</span><span className="shrink-0 text-ink-muted">{haQuanto(dia)}</span></li>
+              ))}
+              {onde.length > 4 && <li className="text-ink-muted">e mais {onde.length - 4}</li>}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// A busca de posto mora aqui, com o próprio estado: cada letra digitada refaz só esta lista, não a
+// página toda (no Android barato, a página inteira a cada letra travava a digitação).
+function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<string, Relato[]>; aoEscolher: (id: string) => void }) {
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState('');
-  const [escolhida, setEscolhida] = useState('');
-  const [foco, setFoco] = useState<Foco | null>(null);
-  // no celular o mapa fica embaixo da lista: tocar num relato desce até ele
-  const ver = (r: Relato) => {
-    setFoco((f) => ({ id: r.id, vez: (f?.vez ?? 0) + 1 }));
-    if (innerWidth < 1024) document.getElementById('mapa-saude')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-  // tocar numa unidade do mapa abre a ficha dela, que no celular fica acima do mapa
-  const escolherUnidade = useCallback((id: string) => {
-    setEscolhida(id);
-    history.replaceState(null, '', id ? `#${id}` : location.pathname + location.search);
-    if (innerWidth < 1024) requestAnimationFrame(() => document.getElementById('ficha-unidade')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  }, []);
-
-  // /saude#id-da-unidade abre a ficha (é o link que "Mandar a ficha" manda)
-  useEffect(() => {
-    const abrir = () => { const id = decodeURIComponent(location.hash.slice(1)); setEscolhida(UNIDADES.some((x) => x.id === id) ? id : ''); };
-    abrir();
-    addEventListener('hashchange', abrir);
-    return () => removeEventListener('hashchange', abrir);
-  }, []);
-
-  const porUnidade = useMemo(() => {
-    const m = new Map<string, Relato[]>();
-    for (const r of relatos ?? []) if (r.detalhes.unidade) m.set(r.detalhes.unidade, [...(m.get(r.detalhes.unidade) ?? []), r]);
-    return m;
-  }, [relatos]);
   // unidades com mais relatos no último mês primeiro (o que está acontecendo agora), o resto em ordem alfabética
   const lista = useMemo(() => {
     const q = normaliza(busca.trim());
-    const recente = (u: Unidade) => (porUnidade.get(u.nome) ?? []).filter((r) => diasDesde(r.occurred_on) <= 30).length;
     return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && (!q || normaliza(`${u.nome} ${u.bairro}`).includes(q)))
-      .map((u) => ({ u, n: recente(u) }))
+      .map((u) => ({ u, n: mesPorUnidade.get(u.nome)?.length ?? 0 }))
       .sort((a, b) => b.n - a.n || a.u.nome.localeCompare(b.u.nome, 'pt-BR'))
       .map(({ u }) => u);
-  }, [busca, tipo, porUnidade]);
-  const pontos = useMemo(
-    () => UNIDADES.filter((u) => u.ponto).map((u) => ({ id: u.id, nome: u.nome, lng: u.ponto![0], lat: u.ponto![1], n: (porUnidade.get(u.nome) ?? []).filter((r) => diasDesde(r.occurred_on) <= 30).length })),
-    [porUnidade],
-  );
-  const u = UNIDADES.find((x) => x.id === escolhida);
-  const recentes = (relatos ?? []).filter((r) => diasDesde(r.occurred_on) <= 30);
-  const comProblema = new Set(recentes.map((r) => r.detalhes.unidade).filter(Boolean)).size;
-  const noventa = (relatos ?? []).filter((r) => diasDesde(r.occurred_on) <= 90);
-
+  }, [busca, tipo, mesPorUnidade]);
   return (
-    <PaginaArea area="saude">
-      <CabecalhoArea
-        area="saude"
-        erro={erro}
-        titulo="Seu posto está funcionando?"
-        texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
-        aoVivo={relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
-      />
+    <>
+      <label htmlFor="busca-posto" className="sr-only">Buscar unidade</label>
+      <div className="relative">
+        <Icone d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.3-4.3" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
+        <input id="busca-posto" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do posto ou bairro" className="field !mt-0 !pl-10" />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {[['', 'Todas'], ...Object.entries(TIPOS_UNIDADE)].map(([id, rotulo]) => (
+          <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${tipo === id ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>{rotulo}</button>
+        ))}
+      </div>
+      <ul className="mt-4 max-h-[52dvh] space-y-1 overflow-y-auto overscroll-contain pr-1">
+        {lista.map((x) => {
+          const mes = mesPorUnidade.get(x.nome) ?? [];
+          return (
+            <li key={x.id}>
+              <button type="button" data-unidade={x.id} onClick={() => aoEscolher(x.id)} className="group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/[.05]">
+                <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${mes.length ? 'bg-(--area)' : 'border border-white/25'}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{x.nome}</span>
+                  <span className="block truncate text-xs text-ink-muted">{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
+                </span>
+                {mes.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-(--area-tinta)">{mes.length} no mês</span>}
+              </button>
+            </li>
+          );
+        })}
+        {!lista.length && <li className="px-3 py-4 text-sm text-ink-muted">Nenhuma unidade com esse nome.</li>}
+      </ul>
+    </>
+  );
+}
 
-      <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-          <div id="ficha-unidade" className="card min-w-0 scroll-mt-24 p-5">
-            {u ? (
-              <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} aoVer={ver} aoFechar={() => escolherUnidade('')} />
-            ) : (
-              <>
-                <label htmlFor="busca-posto" className="sr-only">Buscar unidade</label>
-                <div className="relative">
-                  <Icone d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.3-4.3" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-                  <input id="busca-posto" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do posto ou bairro" className="field !mt-0 !pl-10" />
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {[['', 'Todas'], ...Object.entries(TIPOS_UNIDADE)].map(([id, rotulo]) => (
-                    <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${tipo === id ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>{rotulo}</button>
-                  ))}
-                </div>
-                <ul className="mt-4 max-h-[52dvh] space-y-1 overflow-y-auto overscroll-contain pr-1">
-                  {lista.map((x) => {
-                    const rs = porUnidade.get(x.nome) ?? [];
-                    const mes = rs.filter((r) => diasDesde(r.occurred_on) <= 30);
-                    return (
-                      <li key={x.id}>
-                        <button type="button" onClick={() => escolherUnidade(x.id)} className="group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/[.05]">
-                          <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${mes.length ? 'bg-(--area)' : 'border border-white/25'}`} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{x.nome}</span>
-                            <span className="block truncate text-xs text-ink-muted">{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
-                          </span>
-                          {mes.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-(--area-tinta)">{mes.length} no mês</span>}
-                        </button>
-                      </li>
-                    );
-                  })}
-                  {!lista.length && <li className="px-3 py-4 text-sm text-ink-muted">Nenhuma unidade com esse nome.</li>}
-                </ul>
-              </>
-            )}
-          </div>
-          <div id="mapa-saude" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-            <MapaServico relatos={relatos} area="saude" foco={foco} unidades={pontos} aoEscolherUnidade={escolherUnidade} className="h-[52dvh] min-h-[380px] lg:h-[70dvh]" />
-          </div>
-        </div>
+// Tudo o que vem depois das unidades: só se refaz quando os relatos mudam (abrir uma unidade ou tocar
+// em "ver no mapa" não recalcula padrões, remédios e prazos)
+const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }: { relatos: Relato[] | null; erro: boolean; ver: (r: Relato) => void }) {
+  const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
+  // "Insulína" e "insulina" são uma barra só, com a primeira grafia escrita
+  const grafiaRemedio = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of noventa) { const n = nomeRemedio(r.detalhes.remedio); if (n && !m.has(semAcento(n))) m.set(semAcento(n), n); }
+    return m;
+  }, [noventa]);
+  return (
+    <>
+      <Secao rotulo="Seu bairro" titulo="Postos do seu bairro">
+        {relatos ? <NoSeuBairro erro={erro} relatos={relatos} aoVer={ver} vazio="Nenhum problema de saúde em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">
-        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nenhum padrão ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <div className="shimmer h-32 rounded-2xl" />}
+        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nenhum padrão ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Remédios" titulo="Remédio e vacina em falta, posto por posto" texto="Nos últimos 30 dias, pelo nome que quem relatou escreveu. Antes de sair de casa, veja se o seu posto aparece; o remédio pode estar em outra unidade.">
+        {relatos ? <RemediosEmFalta relatos={relatos} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Últimos 90 dias" titulo="O que mais falta" texto="Contado a partir das respostas de quem relatou. Remédio aparece pelo nome que a pessoa escreveu; nunca doença ou diagnóstico.">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {relatos ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[
             ['Tipo de problema', contar(noventa, (r) => r.subtype)],
             ['Especialidade', contar(noventa, (r) => r.detalhes.especialidade)],
-            ['Remédio ou vacina', contar(noventa, (r) => r.detalhes.remedio?.trim())],
+            ['Remédio ou vacina', contar(noventa, (r) => { const n = nomeRemedio(r.detalhes.remedio); return n && grafiaRemedio.get(semAcento(n)); })],
             ['No fim, foi atendido?', contar(noventa, (r) => r.detalhes.atendido)],
           ].map(([titulo, linhas]) => (
             <div key={titulo as string} className="card p-6">
@@ -235,7 +283,11 @@ export default function PaginaSaude() {
               <Barras linhas={linhas as { rotulo: string; n: number }[]} />
             </div>
           ))}
-        </div>
+        </div> : <Carregando erro={erro} className="h-56" />}
+      </Secao>
+
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até o problema ser resolvido, entre os casos já resolvidos. Remédio que falta costuma voltar mais rápido que médico que falta; é isso que o prazo mostra.">
+        {relatos ? <TempoDeResposta relatos={relatos} grupo={(r) => AREAS.saude.categorias[r.category as keyof typeof AREAS.saude.categorias]?.label} ordem={Object.values(AREAS.saude.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Saúde tem três donos. O posto é da Prefeitura." texto="O SUS é o sistema; quem cuida de cada unidade é uma das três esferas. Reclamar no lugar certo encurta o caminho.">
@@ -262,6 +314,95 @@ export default function PaginaSaude() {
           ]} />
         </div>
       </Secao>
+    </>
+  );
+});
+
+export default function PaginaSaude() {
+  const { relatos, erro } = useRelatos('saude');
+  const [escolhida, setEscolhida] = useState('');
+  const escolhidaRef = useRef('');
+  // tocar num relato leva até o mapa: no celular ele fica embaixo da lista; no computador ele só
+  // acompanha a rolagem dentro da seção das unidades, e das seções de baixo fica fora da tela.
+  // O foco do mapa vai por aviso (verNoMapa): não refaz a página.
+  const ver = useCallback((r: Relato) => {
+    verNoMapa(r.id);
+    const mapa = document.getElementById('mapa-saude');
+    const b = mapa?.getBoundingClientRect();
+    if (b && !mapa!.querySelector('[data-sem-mapa]') && (innerWidth < 1024 || b.top < 0 || b.bottom > innerHeight)) mapa!.scrollIntoView({ behavior: comportamento(), block: 'center' });
+  }, []);
+  // tocar numa unidade do mapa abre a ficha dela, que no celular fica acima do mapa
+  const escolherUnidade = useCallback((id: string) => {
+    // ao fechar, o foco volta para a unidade na lista (teclado e leitor de tela não se perdem)
+    if (!id) { const antes = escolhidaRef.current; requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-unidade="${antes}"]`) ?? document.getElementById('busca-posto'))?.focus()); }
+    escolhidaRef.current = id;
+    setEscolhida(id);
+    // abrir empurra um passo no histórico: o "voltar" do celular fecha a ficha (pelo hashchange) em vez de sair
+    if (id) history.pushState(history.state, '', `#${id}`);
+    else history.replaceState(history.state, '', location.pathname + location.search);
+    if (innerWidth < 1024) requestAnimationFrame(() => document.getElementById('ficha-unidade')?.scrollIntoView({ behavior: comportamento(), block: 'start' }));
+  }, []);
+
+  // /saude#id-da-unidade abre a ficha (é o link que "Mandar a ficha" manda)
+  useEffect(() => {
+    const abrir = (inicio: boolean) => {
+      let id = '';
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* link cortado no meio de um %: ignora */ }
+      // só abre ou fecha por link de unidade (ou sem âncora); "#quem-resolve" e afins não mexem na ficha
+      if (!id) { escolhidaRef.current = ''; setEscolhida(''); }
+      else if (UNIDADES.some((x) => x.id === id)) {
+        escolhidaRef.current = id;
+        setEscolhida(id);
+        // quem chega pelo link do WhatsApp vê a ficha, não o topo da página
+        if (inicio) requestAnimationFrame(() => document.getElementById('ficha-unidade')?.scrollIntoView({ block: 'start' }));
+      }
+    };
+    abrir(true);
+    const mudou = () => abrir(false);
+    addEventListener('hashchange', mudou);
+    addEventListener('popstate', mudou);
+    return () => { removeEventListener('hashchange', mudou); removeEventListener('popstate', mudou); };
+  }, []);
+
+  const porUnidade = useMemo(() => {
+    const m = new Map<string, Relato[]>();
+    for (const r of relatos ?? []) if (r.detalhes.unidade) { const l = m.get(r.detalhes.unidade); if (l) l.push(r); else m.set(r.detalhes.unidade, [r]); }
+    return m;
+  }, [relatos]);
+  // os relatos do último mês de cada unidade, calculados uma vez (lista, ordem e mapa usam os mesmos)
+  const mesPorUnidade = useMemo(() => new Map([...porUnidade].map(([k, rs]) => [k, rs.filter((r) => diasDesde(r.occurred_on) < 30)] as const)), [porUnidade]);
+  const pontos = useMemo(
+    () => UNIDADES.filter((u) => u.ponto).map((u) => ({ id: u.id, nome: u.nome, lng: u.ponto![0], lat: u.ponto![1], n: mesPorUnidade.get(u.nome)?.length ?? 0 })),
+    [mesPorUnidade],
+  );
+  const u = UNIDADES.find((x) => x.id === escolhida);
+  const comProblema = [...mesPorUnidade.values()].filter((rs) => rs.length).length;
+
+  return (
+    <PaginaArea area="saude">
+      <CabecalhoArea
+        area="saude"
+        erro={erro}
+        titulo={<>Seu posto está <span className="t-pulso">funcionando</span>?</>}
+        texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
+        aoVivo={relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
+      />
+
+      <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <div id="ficha-unidade" className="card min-w-0 scroll-mt-24 p-5">
+            {u
+              ? <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />
+              : <ListaUnidades mesPorUnidade={mesPorUnidade} aoEscolher={escolherUnidade} />}
+          </div>
+          <div id="mapa-saude" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+            {/* carregamento sob demanda e aviso no lugar do mapa que falhar (ver MapaDinamico) */}
+            <MapaDinamico relatos={relatos} area="saude" unidades={pontos} aoEscolherUnidade={escolherUnidade} className="h-[52dvh] min-h-[380px] lg:h-[70dvh]" />
+          </div>
+        </div>
+      </Secao>
+
+      <AbaixoDasUnidades relatos={relatos} erro={erro} ver={ver} />
     </PaginaArea>
   );
 }

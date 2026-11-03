@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server';
 import { sql, transacao } from '@/lib/db';
 import { ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
-import { BAIRROS } from '@/lib/bairros';
+import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { describeIssues, filterText, type Issue } from '@/lib/content-filter';
+import { describeIssues, filterText, filtrarNomeDeLugar, type Issue } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
+import { lerJson } from '@/lib/corpo';
 import { currentUser } from '@/lib/auth';
 import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
-import { norm } from '@/lib/geocode';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput, hojeNoCrato } from '@/lib/report-schema';
 
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Muitas tentativas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
 
-  const parsed = reportInput.safeParse(await req.json().catch(() => null));
+  const parsed = reportInput.safeParse(await lerJson(req));
   if (!parsed.success) {
     return NextResponse.json(
       { error: 'Dados inválidos', issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) },
@@ -64,8 +64,11 @@ export async function POST(req: Request) {
   let status: 'publicado' | 'retido' = f.severity === 'hold' ? 'retido' : 'publicado';
 
   // O bairro escolhido na lista é seguro; localidade digitada à mão passa pelo mesmo filtro.
-  const known = !!unidade?.ponto || BAIRROS.some((b) => norm(b.name) === norm(d.neighborhood));
-  const nb = known ? { severity: 'ok' as const, issues: [], sanitized: d.neighborhood } : filterText(d.neighborhood);
+  // bairro da lista: gravado com a grafia oficial, para "centro" e "Centro" serem o mesmo bairro
+  // nas páginas (o seu bairro, o calendário, os padrões comparam o texto)
+  const oficial = acharBairro(d.neighborhood)?.name;
+  const known = !!unidade?.ponto || !!oficial;
+  const nb = known ? { severity: 'ok' as const, issues: [], sanitized: oficial ?? d.neighborhood } : filterText(d.neighborhood);
   if (nb.severity === 'block') {
     return invalid('neighborhood', `Use só o nome do lugar. ${describeIssues(nb.issues)}`);
   }
@@ -78,7 +81,10 @@ export async function POST(req: Request) {
   for (const [k, v] of Object.entries(respostas)) {
     const t = v.trim();
     if (!t) continue;
-    const r = perguntasDe(d.area, d.subtype).find((p) => p.id === k)?.tipo === 'texto' ? filterText(t) : null;
+    const pergunta = perguntasDe(d.area, d.subtype).find((p) => p.id === k);
+    // formato fechado (já validado no schema) dispensa o filtro: ele mascarava a plaqueta como telefone
+    // nome de escola, repartição ou linha costuma homenagear alguém: nome de pessoa ali vai para a moderação
+    const r = pergunta?.tipo === 'texto' && !pergunta.formato ? (pergunta.lugar ? filtrarNomeDeLugar(t) : filterText(t)) : null;
     if (r?.severity === 'block') return invalid(`detalhes.${k}`, describeIssues(r.issues));
     if (r?.severity === 'hold') { status = 'retido'; extras.push(...r.issues); }
     detalhes[k] = r ? r.sanitized : t;
@@ -102,7 +108,7 @@ export async function POST(req: Request) {
   const aparelho = montarDispositivo(req, sinais);
   const suspeito = !sinais || exigeRevisao(sinais);
   if (suspeito) status = 'retido';
-  // Caso sensível (violência sexual, doméstica, feminicídio) sempre passa por revisão
+  // Caso sensível (violência sexual ou doméstica, feminicídio, perseguição, medida protetiva, cárcere privado, violência contra vulneráveis) sempre passa por revisão
   // humana. O mapa já arredonda o lugar e a data, mas o texto livre pode trazer o dia,
   // a hora e um ponto de referência; e publicar na hora deixava saber quando foi enviado.
   const sensivel = seg && ehSensivel(d.category, d.subtype);
@@ -138,7 +144,9 @@ export async function POST(req: Request) {
         sensitive_lock: sensivel,
         fotos_token: fotosToken ? await sha256(fotosToken) : null,
         fotos_token_ate: fotosToken ? new Date(Date.now() + 30 * 60 * 1000) : null,
-        user_id: vincular === false ? null : user?.id ?? null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
+        // caso sensível só entra no histórico da conta com o "sim" marcado: se o formulário não viu a sessão
+        // (falha momentânea, login em outra aba), ele disse "relato anônimo" e não mandou `vincular`
+        user_id: (vincular ?? !sensivel) ? user?.id ?? null : null, ip, ip_hash: hash, device: tx.json(aparelho), device_hash: await aparelhoHash(aparelho),
       })}
       returning id`;
     if (status === 'retido') {
@@ -201,7 +209,9 @@ export async function GET(req: Request) {
       and (case when sensitive
                then occurred_on between date_trunc('month', ${from}::date)::date and ${to}
                else occurred_on between ${from} and ${to} end
-           ${abertos ? sql`or (resolvido_em is null and occurred_on <= ${to})` : sql``})
+           -- abertos=1: os que seguem abertos, de qualquer data, e os antigos RESOLVIDOS dentro do período
+           -- (senão o conserto mais demorado sumia das contas de prazo e do "conserto que não durou")
+           ${abertos ? sql`or (occurred_on <= ${to} and (resolvido_em is null or resolvido_em >= ${from}::date))` : sql``})
       ${subtype ? sql`and subtype = ${subtype}` : sql``}
     order by occurred_on desc
     limit 5000`;

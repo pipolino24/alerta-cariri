@@ -34,8 +34,11 @@ function barrarEscritaDeFora(req: NextRequest) {
   }
   // Corpo só em JSON: text/plain e formulário são justamente o que escapa do CORS.
   // A única exceção é a foto do relato, que vai crua (image/*) e com teto próprio.
-  // a foto do relato e a versão corrigida pelo moderador (rosto borrado) vão como imagem crua
-  const foto = req.nextUrl.pathname === '/api/fotos' || /^\/api\/admin\/fotos\/[0-9a-f-]{36}$/.test(req.nextUrl.pathname);
+  // a foto do relato e a versão corrigida pelo moderador (rosto borrado, só no PUT) vão como
+  // imagem crua. Aprovar, recusar e quarentena na mesma rota (POST) seguem em JSON: a regra
+  // antiga pegava a rota toda e esses botões davam 415.
+  const caminho = req.nextUrl.pathname;
+  const foto = caminho === '/api/fotos' || (req.method === 'PUT' && /^\/api\/admin\/fotos\/[0-9a-f-]{36}$/.test(caminho));
   const tamanho = Number(req.headers.get('content-length') ?? 0);
   if (tamanho > (foto ? LIMITE_FOTO : LIMITE_CORPO)) return NextResponse.json({ error: 'Pedido grande demais.' }, { status: 413 });
   const tipo = (req.headers.get('content-type') ?? '').toLowerCase();

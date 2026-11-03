@@ -1,12 +1,14 @@
 'use client';
 
+import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
-import { AlertaRisco, Barras, CabecalhoArea, Categorias, ListaRelatos, PaginaArea, PontosQueVoltam, QuemResolve, Secao, contar } from './pecas';
-import { diasDesde, useRelatos, type Relato } from './useRelatos';
+import { PadroesDaArea } from './Padroes';
+import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, ListaRelatos, NoSeuBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
+import { aberto, diasDesde, haQuanto, hojeIso, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 
 // Queimada e fumaça mês a mês, num ano: no Cariri a seca (segundo semestre) aparece aqui.
 function FogoNoAno({ relatos }: { relatos: Relato[] }) {
-  const meses = Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (11 - i)); return d.toLocaleDateString('sv-SE').slice(0, 7); });
+  const meses = ultimosMeses(12);
   const fogo = relatos.filter((r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte');
   const n = meses.map((m) => fogo.filter((r) => r.occurred_on.startsWith(m)).length);
   const max = Math.max(1, ...n);
@@ -14,22 +16,46 @@ function FogoNoAno({ relatos }: { relatos: Relato[] }) {
   return (
     <div className="card p-5">
       <div role="img" aria-label={`Queimada e fumaça por mês: ${meses.map((m, i) => `${new Date(m + '-15').toLocaleDateString('pt-BR', { month: 'long' })}, ${n[i]}`).join('; ')}.`} className="flex h-36 items-end gap-1.5 border-b border-white/10">
-        {n.map((v, i) => <div key={meses[i]} className="coluna flex-1 rounded-t-md bg-[#FB923C]" style={{ height: v ? `${Math.max(6, (v / max) * 100)}%` : '2px', animationDelay: `${i * 40}ms` }} title={`${v}`} />)}
+        {n.map((v, i) => <div key={meses[i]} className="coluna flex-1 rounded-t-md" style={{ background: tinta('#FB923C'), height: v ? `${Math.max(6, (v / max) * 100)}%` : '2px', animationDelay: `${i * 40}ms` }} title={`${v}`} />)}
       </div>
       <div className="mt-2 flex gap-1.5">{meses.map((m) => <span key={m} className="flex-1 text-center text-xs text-ink-muted first-letter:uppercase">{nome(m)}</span>)}</div>
     </div>
   );
 }
 
+// Árvores que podem cair, cada uma com o voto de quem passa: a árvore relatada em outubro e já cortada não
+// pode seguir na lista quando a chuva chega (de janeiro a abril no Cariri, quando elas mais caem).
+function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhuma árvore com risco em aberto.</p>;
+  const chuva = Number(hojeIso().slice(5, 7)) <= 4;
+  return (
+    <>
+      {chuva && <p className="mb-4 text-sm"><span className="font-semibold">É época de chuva</span>, quando as árvores mais caem: o voto de quem passa mantém a lista em dia.</p>}
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {relatos.slice(0, 6).map((r) => (
+          <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
+            <span className="flex items-start justify-between gap-2"><span className="text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
+            <span className="text-xs text-ink-muted">{r.neighborhood} · relatada {haQuanto(r.occurred_on)}</span>
+            {r.detalhes.risco === 'Sim' && <span className="text-xs font-semibold text-(--area-tinta)">Ameaça casa, fiação ou gente</span>}
+            <VotoSituacao id={r.id} continua="Continua lá" resolveu="Já resolveram" className="mt-auto pt-3" />
+            <button type="button" onClick={() => aoVer(r)} className="self-start text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {r.subtype}, {r.neighborhood}</span></button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export default function PaginaAmbiente() {
   const { relatos, erro } = useRelatos('ambiente', 365);
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
+  // contas do ano: a lista também traz o que segue aberto de antes (useRelatos)
+  const ano = rs.filter((r) => diasDesde(r.occurred_on) < 365);
   // "acontecendo agora" só vale para hoje e ontem
-  const agora = rs.filter((r) => r.detalhes.agora === 'Sim' && diasDesde(r.occurred_on) <= 1 && !r.resolvido_em);
+  const agora = rs.filter((r) => r.detalhes.agora === 'Sim' && diasDesde(r.occurred_on) <= 1 && aberto(r));
   // árvore que pode cair: em aberto, as com risco declarado primeiro, depois as mais antigas
-  const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && !r.resolvido_em)
+  const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))
     .sort((a, b) => Number(b.detalhes.risco === 'Sim') - Number(a.detalhes.risco === 'Sim') || a.occurred_on.localeCompare(b.occurred_on));
 
   return (
@@ -37,7 +63,7 @@ export default function PaginaAmbiente() {
       <CabecalhoArea
         area="ambiente"
         erro={erro}
-        titulo="O verde do Crato também se relata."
+        titulo={<>O <span className="t-verde">verde</span> do Crato também se relata.</>}
         texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
         aoVivo={relatos ? (agora.length ? `${agora.length} acontecendo agora` : 'nada relatado como “acontecendo agora”') : 'carregando…'}
       />
@@ -52,28 +78,40 @@ export default function PaginaAmbiente() {
         </Secao>
       )}
 
-      <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Poda perto do fio é com a Enel; árvore na rua, com a Prefeitura.">
-        {relatos && <ListaRelatos relatos={arvores} aoVer={ver} max={6} vazio="Nenhuma árvore com risco em aberto." />}
+      <Secao rotulo="Seu bairro" titulo="No seu bairro">
+        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nada em aberto no seu bairro: nem árvore, nem queimada, nem animal." /> : <Carregando erro={erro} className="h-16" />}
+      </Secao>
+
+      <Secao rotulo="Perto de você" titulo="Perigo perto de você" texto="Árvore que pode cair, fio na poda, foco de mosquito, escorpião, animal solto na via: o que está em aberto a até 1 km de onde você está. Foco de mosquito perto de casa é o que mais pesa na época da dengue.">
+        {relatos ? <PertoDeVoce relatos={rs.filter((r) => ['Árvore com risco de cair', 'Árvore caída', 'Poda perto da fiação', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Animal solto na via', 'Queimada'].includes(r.subtype))} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
+      </Secao>
+
+      <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Passou por uma? Diga se continua lá. Poda perto do fio é com a Enel; árvore na rua, com a Prefeitura.">
+        {relatos ? <Arvores relatos={arvores} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Por tipo" titulo="Árvores, poluição e animais">
-        <Categorias area="ambiente" relatos={rs} />
+        {relatos ? <Categorias area="ambiente" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao rotulo="Fogo" titulo="Queimada e fumaça ao longo do ano" texto="Os últimos 12 meses. Fogo em terreno e na mata se concentra na seca; ver o padrão ajuda a cobrar fiscalização antes do pico.">
-        {relatos ? <FogoNoAno relatos={rs} /> : <div className="shimmer h-48 rounded-2xl" />}
+        {relatos ? <FogoNoAno relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
       </Secao>
 
       <Secao rotulo="Som alto" titulo="Quando o som alto incomoda">
-        {relatos && (
+        {relatos ? (
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="card p-6"><Barras linhas={contar(rs, (r) => r.detalhes.quando_som)} vazio="Nenhum relato de som alto com horário informado." /></div>
+            <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Nenhum relato de som alto com horário informado." /></div>
             <div>
               <p className="mb-3 text-sm font-semibold">Onde volta a acontecer</p>
               <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente')} aoVer={ver} vazio="Nenhum lugar com relatos repetidos de som alto." />
             </div>
           </div>
-        )}
+        ) : <Carregando erro={erro} className="h-40" />}
+      </Secao>
+
+      <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana ou na mesma hora, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
+        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nenhum padrão ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
@@ -81,7 +119,11 @@ export default function PaginaAmbiente() {
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
-        {relatos && <ListaRelatos relatos={rs} aoVer={ver} vazio="Nenhum relato ambiental no período." />}
+        {relatos ? <ListaRelatos relatos={rs} aoVer={ver} vazio="Nenhum relato ambiental no período." /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos: árvore retirada, foco de lixo limpo, animal recolhido.">
+        {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.ambiente.categorias[r.category as keyof typeof AREAS.ambiente.categorias]?.label} ordem={Object.values(AREAS.ambiente.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Cada problema, um caminho">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { AreaId } from '@/lib/areas';
+import { hojeNoCrato } from '@/lib/cities';
 
 // Um relato de serviço público como a API devolve (só dados públicos).
 export type Relato = {
@@ -29,7 +30,12 @@ type Fc = { features: { geometry: { coordinates: [number, number] }; properties:
 // GeoJSON da API → lista de relatos
 export const deFeatures = (fc: Fc): Relato[] => fc.features.map((f) => ({ ...f.properties, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
 
-const dia = (desloc: number) => new Date(Date.now() - desloc * 86400_000).toLocaleDateString('sv-SE');
+// Um relato mudou (voto "continua/resolveram", "eu também"): avisa quem mostra relatos.
+const MUDOU = 'ac-relato-mudou';
+export const avisarMudanca = (id: string, patch: Partial<Relato>) => dispatchEvent(new CustomEvent(MUDOU, { detail: { id, patch } }));
+
+// dias atrás, no calendário do Crato (não no do celular)
+const dia = (desloc: number) => hojeNoCrato(-desloc);
 
 // Relatos de uma área nos últimos `dias` (a API aceita até um ano), mais os que seguem
 // abertos, de qualquer data. Contas "dos últimos N dias" filtram pela data do relato.
@@ -51,55 +57,113 @@ export function useRelatos(area: AreaId, dias = 180) {
       });
       return () => { vivo = false; };
     }
-    const ctrl = new AbortController();
-    fetch(`/api/reports?${new URLSearchParams({ area, from: dia(dias), to: dia(0), abertos: '1' })}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((fc: Fc) => {
-        setRelatos(deFeatures(fc));
-        setErro(false);
-      })
-      // falhou: lista vazia (nada fica "carregando" para sempre) e o topo da página avisa
-      .catch((e: Error) => { if (e.name !== 'AbortError') { setErro(true); setRelatos((r) => r ?? []); } });
-    return () => ctrl.abort();
+    let ctrl = new AbortController();
+    let buscado = 0;
+    let falhou = false;
+    let emCurso = false;
+    const buscar = () => {
+      // uma busca por vez: voltar à aba várias vezes não empilha downloads
+      if (emCurso) return;
+      emCurso = true;
+      ctrl = new AbortController();
+      const c = ctrl;
+      // marcado só pelo tempo esgotado: o abort da limpeza (troca de página) não é falha
+      let esgotou = false;
+      const desistir = () => { esgotou = true; c.abort(); };
+      // 20 s sem a resposta começar (3G travado) ou 60 s no total (download que parou no meio): desiste e
+      // avisa, em vez de ficar "carregando" para sempre
+      let limite = setTimeout(desistir, 20_000);
+      fetch(`/api/reports?${new URLSearchParams({ area, from: dia(dias), to: dia(0), abertos: '1' })}`, { signal: c.signal })
+        .then((r) => { clearTimeout(limite); limite = setTimeout(desistir, 40_000); return r.ok ? r.json() : Promise.reject(new Error(String(r.status))); })
+        .then((fc: Fc) => {
+          buscado = Date.now();
+          falhou = false;
+          // a API manda todo relato nunca fechado, de qualquer data; o antigo que a regra já dá por encerrado
+          // (falha de um dia que passou, "não acontece mais") não é do período e inflava rotas e contagens
+          const desde = dia(dias);
+          setRelatos(deFeatures(fc).filter((r) => r.occurred_on >= desde || !!r.resolvido_em || aberto(r)));
+          setErro(false);
+        })
+        // falhou: sem relatos de antes, a lista fica "sem dados" (null), não vazia: vazia, cada seção diria
+        // "nada relatado", e isso não é verdade. O topo e os lugares de carregamento avisam do erro.
+        .catch((e: Error) => { if (esgotou || e.name !== 'AbortError') { falhou = true; setErro(true); } })
+        .finally(() => { clearTimeout(limite); emCurso = false; });
+    };
+    buscar();
+    // aba deixada aberta desde de manhã: ao voltar a ela depois de 5 minutos, os relatos são buscados de novo;
+    // a carga que falhou também tenta de novo ao voltar à aba e quando a internet volta
+    const voltou = () => { if (document.visibilityState === 'visible' && (falhou || (buscado && Date.now() - buscado > 5 * 60_000))) buscar(); };
+    const online = () => { if (falhou) buscar(); };
+    document.addEventListener('visibilitychange', voltou);
+    addEventListener('online', online);
+    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('online', online); ctrl.abort(); };
   }, [area, dias]);
-  return { relatos, erro };
+  // voto ou confirmação dados em qualquer parte da página atualizam o relato aqui também
+  useEffect(() => {
+    const mudou = (e: Event) => {
+      const { id, patch } = (e as CustomEvent<{ id: string; patch: Partial<Relato> }>).detail;
+      setRelatos((rs) => rs?.map((r) => (r.id === id ? { ...r, ...patch } : r)) ?? rs);
+    };
+    addEventListener(MUDOU, mudou);
+    return () => removeEventListener(MUDOU, mudou);
+  }, []);
+  // erro só quando não há relato nenhum para mostrar: uma atualização que falhou mantém os de antes na tela
+  return { relatos, erro: erro && relatos === null };
 }
 
 // Datas e prazos, sempre no dia local.
 export const hojeIso = () => dia(0);
+// Os últimos n meses (AAAA-MM), do mais antigo ao atual, pelo mês do Crato.
+export const ultimosMeses = (n: number) => {
+  const [a, m] = hojeIso().split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(a, m - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7));
+};
 export const diasDesde = (iso: string) => Math.max(0, Math.round((Date.parse(hojeIso()) - Date.parse(iso)) / 86400_000));
 export const haQuanto = (iso: string) => { const n = diasDesde(iso); return n === 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`; };
-export const aberto = (r: Relato) => !r.resolvido_em;
+// Aberto: não resolvido e não "já se resolveu" (dito por quem relatou), a menos que pelo menos
+// três pessoas (redes) votem que continua, à frente de quem votou que resolveu (um voto só não reabre).
+// Falhas de um dia (o ônibus não passou, a coleta não passou, fechado no horário) quase nunca
+// são "resolvidas" por alguém: depois de 7 dias deixam de contar como abertas, a menos que
+// votem que continua. Viram histórico (padrões, calendário), não pendência.
+const DE_UM_DIA = new Set(['Ônibus ou topic não passou', 'Coleta não passou', 'Transporte escolar não passou', 'Unidade fechada no horário', 'Repartição fechada no horário', 'Escola fechada sem aviso', 'Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Demora no atendimento', 'Não conseguiu ficha ou vaga', 'Transporte de paciente não veio', 'Demora ou descaso no atendimento', 'Falta de energia', 'Energia oscilando', 'Falta de merenda',
+  // ambiente: o fogo, a fumaça e o animal na pista são daquele dia; meses depois não são perigo perto de você
+  'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via']);
+// três votos (redes), como o fechamento no servidor: uma pessoa no Wi-Fi e no 4G conta como duas redes
+const continua = (r: Relato) => r.votos_aberto >= 3 && r.votos_aberto > r.votos_resolvido;
+// "Há quantos dias? Mais de uma semana": já não é falha de um dia, é problema que segue
+const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'].includes(r.detalhes.dias);
+// falha de um dia que já ficou para trás: histórico, nem aberta nem "resolvida"
+// crônico ("há mais de uma semana") dá mais prazo, não prazo infinito: 30 dias sem ninguém dizer que continua
+export const passou = (r: Relato) => DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7) && !continua(r);
+export const aberto = (r: Relato) =>
+  !r.resolvido_em && (r.ainda_acontece !== 'nao' || continua(r)) && !passou(r);
 
 // "Há quantos dias?" vale para o dia do relato: um "1 a 2 dias" relatado há um mês já passa
 // de um mês. Conta o mínimo de cada resposta mais os dias desde o relato (sem resposta: null).
 const MINIMO_DIAS: Record<string, number> = { 'Mais de um mês': 31, 'Mais de uma semana': 8, '3 a 7 dias': 3, '1 a 2 dias': 1 };
 export const diasAcumulados = (r: Relato) => (r.detalhes.dias in MINIMO_DIAS ? MINIMO_DIAS[r.detalhes.dias] + diasDesde(r.occurred_on) : null);
 
-// Nome de escola ou repartição escrito à mão: espaços, siglas e maiúsculas no lugar, para
-// "escola x", "ESCOLA X" e "Escola X " caírem juntas (na página e nos padrões).
-const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
-const SIGLA = /^(eef|emef|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
-export const nomeLugar = (t?: string) => {
-  const s = t?.trim().replace(/\s+/g, ' ');
-  if (!s) return undefined;
-  return s.split(' ').map((p, i) => {
-    const limpa = p.replace(/\./g, '');
-    if (SIGLA.test(limpa)) return limpa.toUpperCase();
-    const m = p.toLowerCase();
-    return i > 0 && MINUSCULAS.has(m) ? m : m[0].toUpperCase() + m.slice(1);
-  }).join(' ');
-};
+export { nomeLugar } from '@/lib/padroes';
 
 // Meu bairro: escolhido uma vez (na Água, na Limpeza…), fica guardado neste aparelho e vale
 // em todas as páginas. Nada vai para o servidor.
 const CHAVE_BAIRRO = 'ac-meu-bairro';
+// Cada componente que usa o bairro escuta a troca: escolher no cartão da Água já muda o
+// calendário da mesma página (evento próprio) e as outras abas abertas (evento storage).
+const TROCOU_BAIRRO = 'ac-meu-bairro';
 export function useMeuBairro() {
   const [bairro, setBairro] = useState('');
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- preferência guardada no aparelho, lida depois da montagem
-    try { setBairro(localStorage.getItem(CHAVE_BAIRRO) ?? ''); } catch { /* sem armazenamento */ }
+    const ler = () => { try { setBairro(localStorage.getItem(CHAVE_BAIRRO) ?? ''); } catch { /* sem armazenamento */ } };
+    ler();
+    addEventListener(TROCOU_BAIRRO, ler);
+    addEventListener('storage', ler);
+    return () => { removeEventListener(TROCOU_BAIRRO, ler); removeEventListener('storage', ler); };
   }, []);
-  const escolher = (b: string) => { setBairro(b); try { localStorage.setItem(CHAVE_BAIRRO, b); } catch { /* só nesta visita */ } };
+  const escolher = (b: string) => {
+    setBairro(b);
+    try { localStorage.setItem(CHAVE_BAIRRO, b); } catch { return; /* só nesta visita, só aqui */ }
+    dispatchEvent(new Event(TROCOU_BAIRRO));
+  };
   return [bairro, escolher] as const;
 }

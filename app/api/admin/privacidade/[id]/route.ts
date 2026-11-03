@@ -22,5 +22,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     where id = ${id} and answered_at is null
     returning id`;
   if (!rows.length) return NextResponse.json({ error: 'Pedido não encontrado ou já respondido' }, { status: 404 });
+  // quem respondeu fica no histórico (o pedido de LGPD é prova de atendimento)
+  await sql`insert into moderation_log ${sql({ action: 'privacidade_respondida', reason: `pedido ${id}`, admin_id: auth.admin.id })}`;
   return NextResponse.json({ ok: true });
 }

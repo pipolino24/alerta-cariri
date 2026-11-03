@@ -62,7 +62,7 @@ export const GRUPOS: Grupo[] = [
         id: 'o-que-acontece',
         pergunta: 'O que acontece com o meu relato depois que eu envio?',
         resposta: [
-          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar. Casos de violência sexual, violência doméstica e feminicídio **sempre** passam por revisão humana antes de aparecer.',
+          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar. Casos de violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado e violência contra idoso, criança ou pessoa com deficiência **sempre** passam por revisão humana antes de aparecer.',
           'Ele **não vai para a polícia** e ninguém vai procurar você. O relato serve para visibilidade pública e para os números do site, como a taxa de casos que nunca viraram boletim e o [boletim mensal](/boletim).',
           'Você acompanha tudo na [consulta do protocolo](/protocolo).',
         ],
@@ -161,7 +161,7 @@ export const GRUPOS: Grupo[] = [
         id: 'local-aproximado',
         pergunta: 'Por que o ponto no mapa não é no lugar exato?',
         resposta: [
-          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica e feminicídio, a área é de **1 km** e só aparece o mês.',
+          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado e violência contra idoso, criança ou pessoa com deficiência, a área é de **1 km** e só aparece o mês.',
         ],
         busca: 'exato aproximado localizacao endereco ponto errado',
       },
@@ -267,7 +267,7 @@ export const GRUPOS: Grupo[] = [
         id: 'resolvido',
         pergunta: 'Consertaram. Como aviso que foi resolvido?',
         resposta: [
-          'Quem relatou avisa pelo [protocolo](/protocolo): o ponto fica marcado como resolvido, com a data. Quem passa pelo lugar também pode tocar no ponto e escolher **Continua assim** ou **Já resolveram**; com dois votos a mais dizendo que resolveu, o ponto muda sozinho.',
+          'Quem relatou avisa pelo [protocolo](/protocolo): o ponto fica marcado como resolvido, com a data. Quem passa pelo lugar também pode tocar no ponto e escolher **Continua assim** ou **Já resolveram**; com pelo menos três votos dizendo que resolveu, dois a mais que os de quem diz que continua, o ponto muda sozinho.',
           'O ponto não some do mapa: resolvido também é informação, e mostra quanto tempo levou.',
         ],
         busca: 'resolvido consertaram arrumaram voltou terminou avisar marcar fechado continua',

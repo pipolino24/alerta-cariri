@@ -84,7 +84,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   }
 
   function tecla(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setAtivo((a) => Math.min(opcoes.length - 1, a + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAtivo((a) => Math.max(0, Math.min(opcoes.length - 1, a + 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setAtivo((a) => Math.max(0, a - 1)); }
     else if (e.key === 'Enter' && opcoes[ativo]) { e.preventDefault(); escolher(opcoes[ativo]); }
     else if (e.key === 'Escape') { setTexto(''); setMsg(''); if (compacta) setAberta(false); }

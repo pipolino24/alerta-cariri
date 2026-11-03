@@ -45,6 +45,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ protoc
   let rows;
   if ('police_report' in d.data) {
     rows = await sql`update reports set police_report = 'sim' where protocol = ${p} and area = 'seguranca' returning protocol`;
+  } else if ((await sql`select 1 from reports where protocol = ${p} and resolvido_por = 'moderacao'`).length) {
+    return NextResponse.json({ error: 'A moderação já marcou este relato como resolvido.' }, { status: 409 });
   } else if (d.data.situacao === 'resolvido') {
     const quando = d.data.resolvido_em ?? hojeNoCrato();
     if (!isIsoDate(quando) || quando > hojeNoCrato()) return NextResponse.json({ error: 'Data inválida' }, { status: 400 });

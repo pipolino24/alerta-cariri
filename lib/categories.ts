@@ -122,7 +122,13 @@ export const RELATION_IDS = Object.keys(RELATIONS) as RelationId[];
 // A proteção só pode ser ACRESCENTADA por reclassificação. Tirar exige ação
 // deliberada do admin, porque um clique errado expõe a vítima: num relato real,
 // o ponto saltaria de ~1,1 km para ~110 m e o dia exato apareceria.
-const SUBTIPOS_SENSIVEIS = new Set(['Feminicídio', 'Violência doméstica']);
+// Descumprimento de medida protetiva e perseguição (stalking) entram pelo mesmo motivo da violência
+// doméstica: o dia, o período e o ponto de ~110 m mostram onde a vítima mora e a rotina dela.
+// A lista vale também nas consultas SQL (SUBTIPOS_SENSIVEIS_SQL) e na view (migração 0019).
+// Cárcere privado e violência contra idoso, criança ou pessoa com deficiência acontecem quase sempre em casa:
+// o mesmo motivo (migração 0020).
+export const SUBTIPOS_SENSIVEIS_SQL = ['Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição', 'Cárcere privado', 'Violência contra vulneráveis'];
+const SUBTIPOS_SENSIVEIS = new Set(SUBTIPOS_SENSIVEIS_SQL);
 
 export const ehSensivel = (category: string, subtype: string) =>
   category === 'sexual' || SUBTIPOS_SENSIVEIS.has(subtype);

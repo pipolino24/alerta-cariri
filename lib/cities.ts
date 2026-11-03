@@ -26,3 +26,10 @@ export const CITY_IDS = Object.keys(CITIES) as CityId[];
 export const ACTIVE_CITY_IDS = CITY_IDS.filter((id) => CITIES[id].active);
 export const ACTIVE_CITY = 'crato' as const;
 export const CITY = CITIES[ACTIVE_CITY];
+
+// "Hoje" no Crato, AAAA-MM-DD. O servidor roda em UTC (das 21h à meia-noite daqui já estava no dia
+// seguinte) e o celular pode estar em outro fuso: as datas do site são sempre as daqui.
+// Um formatador só, criado uma vez: toLocaleDateString com fuso refazia o formatador a cada chamada,
+// e as páginas chamam isto uma vez por relato (~150 ms por tela num Android barato com 1.000 relatos).
+const DIA_NO_CRATO = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza' });
+export const hojeNoCrato = (deslocDias = 0) => DIA_NO_CRATO.format(Date.now() + deslocDias * 86400_000);

@@ -1,7 +1,6 @@
 // Verificação dos padrões: `node --experimental-strip-types scripts/check-padroes.ts`
 import assert from 'node:assert/strict';
-import { padroesPorDiaDaSemana, padroesPorHora } from '../lib/padroes.ts';
-import { nomeLugar } from '../components/servicos/useRelatos.ts';
+import { consertosQueVoltaram, metros, nomeLugar, padroesPorDiaDaSemana, padroesPorHora } from '../lib/padroes.ts';
 
 const r = (occurred_on: string, bairro: string, hora?: string) => ({ occurred_on, detalhes: { bairro, ...(hora ? { hora } : {}) } });
 const hoje = '2026-11-02'; // segunda-feira
@@ -38,10 +37,45 @@ assert.equal(s[0].de, 8);
 assert.deepEqual(s[0].marcas, [false, false, false, false, true, false, true, true]);
 // com só 2 dias, não é padrão
 assert.equal(padroesPorDiaDaSemana(saude.slice(0, 2), (x) => x.detalhes.bairro, hoje).length, 0);
+// falta de energia perto da meia-noite: 23h40, 0h10 e 23h50 são o mesmo horário (média 23h55)
+const noite = [r('2026-11-01', 'Barro Branco', '23:40'), r('2026-10-28', 'Barro Branco', '00:10'), r('2026-10-25', 'Barro Branco', '23:50')];
+const [meiaNoite] = padroesPorHora(noite, (x) => x.detalhes.bairro, hoje);
+assert.ok(meiaNoite, 'horário que atravessa a meia-noite forma padrão');
+assert.equal(meiaNoite.hora, '23h55');
+// fim de semana: "aos sábados", não "às sábados"
+const sabados = ['2026-10-31', '2026-10-24', '2026-10-17'].map((d) => r(d, 'Centro'));
+assert.equal(padroesPorDiaDaSemana(sabados, (x) => x.detalhes.bairro, hoje)[0]?.quando, 'aos sábados');
+// 12h, 13h30 e 14h59 não são "a mesma hora" (a janela é de 2 horas, não quase 3)
+const espalhado = [r('2026-11-01', 'Lobo', '12:00'), r('2026-10-29', 'Lobo', '13:30'), r('2026-10-26', 'Lobo', '14:59')];
+assert.equal(padroesPorHora(espalhado, (x) => x.detalhes.bairro, hoje).length, 0);
+// dia da semana com horário perto da meia-noite: a hora média é 0h, não meio-dia nem "24h"
+const sabNoite = [r('2026-10-31', 'Seminário', '23:50'), r('2026-10-24', 'Seminário', '00:10'), r('2026-10-17', 'Seminário', '23:55')];
+assert.equal(padroesPorDiaDaSemana(sabNoite, (x) => x.detalhes.bairro, hoje)[0]?.hora, '0h');
+// "São José" e "Sao Jose" são o mesmo lugar no padrão
+const acentos = [r('2026-10-26', 'São José'), r('2026-10-19', 'Sao Jose'), r('2026-10-12', 'são josé')];
+const [sj] = padroesPorDiaDaSemana(acentos, (x) => x.detalhes.bairro, hoje);
+assert.equal(sj?.chave, 'São José');
+assert.equal(sj?.vezes, 3);
+// coleta que falha às segundas E às quintas: os dois dias aparecem
+const doisDias = ['2026-11-02', '2026-10-26', '2026-10-19', '2026-10-29', '2026-10-22', '2026-10-15'].map((d) => r(d, 'Muriti'));
+assert.deepEqual(padroesPorDiaDaSemana(doisDias, (x) => x.detalhes.bairro, hoje).map((p) => p.quando).sort(), ['às quintas', 'às segundas']);
 // a mesma escola escrita de jeitos diferentes vira um nome só (é a chave do padrão)
 assert.equal(nomeLugar('escola  maria de jesus'), 'Escola Maria de Jesus');
 assert.equal(nomeLugar('ESCOLA MARIA DE JESUS'), 'Escola Maria de Jesus');
 assert.equal(nomeLugar('e.e.f. pedro ii'), 'EEF Pedro II');
 assert.equal(nomeLugar('Vivi'), 'Vivi');
 assert.equal(nomeLugar('  '), undefined);
+// conserto que não durou: pareia com o conserto mais recente antes do novo relato, a até 100 m,
+// uma vez por conserto; longe demais, ou consertado depois do novo relato, não conta
+const p = (id: string, occurred_on: string, resolvido_em: string | null, dLat = 0) => ({ id, occurred_on, resolvido_em, lat: -7.25 + dLat, lng: -39.41 });
+const c = consertosQueVoltaram([
+  p('a', '2026-08-01', '2026-08-10'),
+  p('b', '2026-09-01', null, 0.0003), // ~33 m de a: voltou 22 dias depois
+  p('b2', '2026-09-05', null, 0.0004), // a mesma reabertura, outra pessoa: não repete
+  p('x', '2026-07-01', '2026-07-03', 0.01), // ~1,1 km: longe
+  p('y', '2026-09-20', null, 0.0101),
+  p('z', '2026-09-02', '2026-10-01', 0.0002), // consertado depois de b: não é o "antes" de b
+]);
+assert.deepEqual(c.map((x) => [x.antes.id, x.novo.id, x.dias]), [['a', 'b', 22], ['x', 'y', 79]]);
+assert.ok(Math.abs(metros({ lat: -7.25, lng: -39.41 }, { lat: -7.2509, lng: -39.41 }) - 100) < 1);
 console.log('check-padroes: ok');

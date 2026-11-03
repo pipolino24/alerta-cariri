@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { AttributionControl, GeolocateControl, Map as MLMap, Marker, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapLayerMouseEvent } from 'maplibre-gl';
+import { AttributionControl, GeolocateControl, Map as MLMap, Marker, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { AREAS, CATEGORIAS, type AreaId } from '@/lib/areas';
 import { CITY } from '@/lib/cities';
@@ -11,13 +11,25 @@ import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
 import { useTema } from '../useTema';
 import BuscaMapa, { type Lugar } from '../BuscaMapa';
 import { abrirFotos, dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
-import type { Relato } from './useRelatos';
+import { avisarMudanca, type Relato } from './useRelatos';
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
 export type Foco = { id: string; vez: number };
+const novaMarca = (l: Lugar) => {
+  const el = document.createElement('div');
+  el.className = 'marca-busca';
+  el.title = l.rotulo;
+  return new Marker({ element: el }).setLngLat([l.lng, l.lat]);
+};
 export type PontoUnidade = { id: string; nome: string; lng: number; lat: number; n: number };
 const VAZIO = { type: 'FeatureCollection' as const, features: [] };
+// trocar o conteúdo de um balão aberto recria o botão de fechar sem nome para o leitor de tela
+const comHtml = (pop: Popup, html: string) => {
+  pop.setHTML(html);
+  pop.getElement()?.querySelector('.maplibregl-popup-close-button')?.setAttribute('aria-label', 'Fechar');
+  return pop;
+};
 
 const paraGeo = (relatos: Relato[]) => ({
   type: 'FeatureCollection' as const,
@@ -41,19 +53,34 @@ export default function MapaServico({
   const mapa = useRef<MLMap | null>(null);
   const pronto = useRef(false);
   const abrir = useRef<(r: Relato) => void>(() => {});
+  // relato pedido ("ver no mapa") que ainda não abriu: o mapa pode estar carregando ou ser recriado logo
+  // depois de montar (o tema lido do cookie troca o estilo); quem ficar pronto voa até ele e abre a ficha
+  const pendente = useRef<Relato | null>(null);
+  const voarAte = (m: MLMap, r: Relato) => {
+    const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // ouvinte antes do voo: sem animação (reduzir movimento), o moveend sai na hora, dentro do flyTo
+    m.once('moveend', () => { pendente.current = null; abrir.current(r); });
+    m.flyTo({ center: [r.lng, r.lat], zoom: Math.max(m.getZoom(), 15.5), duration: reduz ? 0 : 1400 });
+  };
   const ultimo = useRef({ relatos, unidades, aoEscolherUnidade });
   const cor = AREAS[area].cor;
   const noite = variante === 'noite';
   // a iluminação é noite nos dois temas
   const claro = useTema() === 'light' && !noite;
 
+  // o mapa é recriado ao trocar o tema: guarda onde a pessoa estava e o lugar buscado
+  const vista = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const marca = useRef<Marker | null>(null);
+  const lugar = useRef<Lugar | null>(null);
   useEffect(() => {
     const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const m = new MLMap({
-      container: el.current!, style: estiloMapa(claro), center: CITY.center, zoom: 12.6, minZoom: 10, maxBounds: CARIRI_BOUNDS,
+      container: el.current!, style: estiloMapa(claro), center: vista.current?.center ?? CITY.center, zoom: vista.current?.zoom ?? 12.6, minZoom: 10, maxBounds: CARIRI_BOUNDS,
       cooperativeGestures: !mouse, locale: MAP_LOCALE, attributionControl: false,
     });
+    m.on('moveend', () => { const c = m.getCenter(); vista.current = { center: [c.lng, c.lat], zoom: m.getZoom() }; });
+    if (lugar.current) marca.current = novaMarca(lugar.current).addTo(m);
     m.addControl(new AttributionControl({ compact: true }), 'bottom-left');
     m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
     m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 15 } }), 'bottom-right');
@@ -80,8 +107,10 @@ export default function MapaServico({
           }).catch(() => null);
           const j = await resp?.json().catch(() => null);
           if (resp?.ok && j) {
+            avisarMudanca(r.id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
             bts.forEach((b) => b.classList.toggle('popup-sit-feito', b === t));
             if (n) n.textContent = `Obrigado. ${votosTexto(j.votos_resolvido, j.votos_aberto)}${j.resolvido_em ? ` · resolvido em ${dataBr(j.resolvido_em)}` : ''}`;
+            if (j.resolvido_em) raiz?.querySelectorAll('.popup-conf, .popup-conf-n').forEach((e) => e.remove());
           } else if (n) n.textContent = j?.error ?? 'Não deu para registrar agora.';
           bts.forEach((b) => (b.disabled = false));
         }
@@ -91,17 +120,20 @@ export default function MapaServico({
           b.disabled = true;
           const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST' }).catch(() => null);
           const j = await resp?.json().catch(() => null);
-          if (resp?.ok) { b.textContent = 'Anotado'; b.classList.add('popup-conf-feito'); if (n) n.textContent = tambemTexto(j?.n ?? r.confirmacoes + 1); }
+          if (resp?.ok && typeof j?.n === 'number') avisarMudanca(r.id, { confirmacoes: j.n });
+          if (resp?.ok) { b.textContent = 'Anotado'; b.classList.add('popup-conf-feito'); if (n) n.textContent = j?.nova === false ? 'Esta conexão já tinha confirmado.' : tambemTexto(j?.n ?? r.confirmacoes + 1); }
           else { b.disabled = false; if (n) n.textContent = j?.error ?? 'Não deu para registrar agora.'; }
         }
         if (t.classList.contains('popup-flag')) {
-          pop.setHTML(
-            `<p class="popup-kicker" style="color:#FF5A3D">Reportar relato</p><form class="popup-form">` +
-              `<select name="reason" class="popup-select" required><option value="" disabled selected>Qual o problema?</option>` +
+          comHtml(pop, 
+            `<p class="popup-kicker" style="color:var(--color-accent)">Reportar relato</p><form class="popup-form">` +
+              `<select name="reason" class="popup-select" required aria-label="Motivo do reporte"><option value="" disabled selected>Qual o problema?</option>` +
               Object.entries(FLAG_REASONS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') +
-              `</select><textarea name="details" class="popup-textarea" maxlength="500" rows="3" placeholder="Detalhes (opcional)"></textarea>` +
+              `</select><textarea name="details" class="popup-textarea" maxlength="500" rows="3" placeholder="Detalhes (opcional)" aria-label="Detalhes do reporte (opcional)"></textarea>` +
               `<div class="popup-actions"><button type="submit" class="popup-btn popup-btn-primary">Enviar</button><button type="button" class="popup-btn popup-cancel">Cancelar</button></div></form>`,
           );
+          // o conteúdo do balão foi trocado: o foco vai para o primeiro campo, não cai no <body>
+          pop.getElement()?.querySelector<HTMLElement>('.popup-select')?.focus();
           pop.getElement()?.querySelector('.popup-form')?.addEventListener('submit', async (se) => {
             se.preventDefault();
             const fd = new FormData(se.target as HTMLFormElement);
@@ -109,13 +141,29 @@ export default function MapaServico({
               method: 'POST', headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details'), device: coletarDoNavegador() }),
             }).catch(() => null);
-            pop.setHTML(resp?.ok
+            comHtml(pop, resp?.ok
               ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-ok)">Obrigado</p><p>A administração vai revisar o relato.</p></div>`
-              : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Tente de novo em instantes.</p></div>`);
+              : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-accent)">Não deu certo</p><p>Tente de novo em instantes.</p></div>`);
             (pop.getElement()?.querySelector('[role="status"]') as HTMLElement | null)?.focus?.();
           });
         }
-        if (t.classList.contains('popup-cancel')) abrir.current(r);
+        if (t.classList.contains('popup-cancel')) abrir.current(ultimo.current.relatos?.find((x) => x.id === r.id) ?? r);
+      });
+    };
+
+    // Vários relatos no mesmo ponto (a unidade de saúde, o mesmo poste): lista para escolher
+    const abrirLista = (rs: Relato[], onde: [number, number]) => {
+      popup?.remove();
+      const lista = [...rs].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
+      const pop = new Popup({ maxWidth: '320px', offset: 12 }).setLngLat(onde).setHTML(
+        `<p class="popup-kicker">${lista.length} relatos neste ponto</p><ul class="popup-lista">` +
+          lista.map((r, i) => `<li><button type="button" class="popup-item" data-i="${i}"><span>${esc(r.subtype)}</span><span class="popup-item-data">${esc(dataBr(r.occurred_on))}</span></button></li>`).join('') +
+          '</ul>',
+      ).addTo(m);
+      popup = pop;
+      pop.getElement()?.addEventListener('click', (ev) => {
+        const b = (ev.target as HTMLElement).closest<HTMLElement>('.popup-item');
+        if (b) abrir.current(lista[Number(b.dataset.i)]);
       });
     };
 
@@ -124,6 +172,8 @@ export default function MapaServico({
       m.addSource('unidades', { type: 'geojson', data: VAZIO });
       m.addLayer({ id: 'u-halo', type: 'circle', source: 'unidades', paint: { 'circle-color': cor, 'circle-opacity': ['case', ['>', ['get', 'n'], 0], 0.25, 0.08], 'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 0, 11, 10, 24], 'circle-blur': 0.4 } });
       m.addLayer({ id: 'u-ponto', type: 'circle', source: 'unidades', paint: { 'circle-color': claro ? '#15191D' : '#F2F4F6', 'circle-radius': 5, 'circle-stroke-color': cor, 'circle-stroke-width': 2.5 } });
+      // alvo de toque invisível da unidade, do tamanho do halo: o ponto sozinho tinha ~15 px, menos que um dedo
+      m.addLayer({ id: 'u-toque', type: 'circle', source: 'unidades', paint: { 'circle-color': '#000', 'circle-opacity': 0, 'circle-radius': 18 } });
       m.addLayer({ id: 'u-nome', type: 'symbol', source: 'unidades', minzoom: 14.5, layout: { 'text-field': ['get', 'nome'], 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-max-width': 12, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': claro ? '#15191D' : '#F2F4F6', 'text-halo-color': claro ? '#FFFFFF' : '#0B0E12', 'text-halo-width': 1.4 } });
       m.addLayer({ id: 'c-halo', type: 'circle', source: 'relatos', filter: ['has', 'point_count'], paint: { 'circle-color': cor, 'circle-opacity': 0.14, 'circle-radius': ['step', ['get', 'point_count'], 20, 10, 25, 40, 31] } });
       m.addLayer({ id: 'c', type: 'circle', source: 'relatos', filter: ['has', 'point_count'], paint: { 'circle-color': claro ? '#FFFFFF' : '#1A2229', 'circle-stroke-color': cor, 'circle-stroke-width': 1.5, 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 40, 22] } });
@@ -149,28 +199,31 @@ export default function MapaServico({
       });
       m.addLayer({ id: 'toque', type: 'circle', source: 'relatos', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#000', 'circle-opacity': 0, 'circle-radius': 18 } });
 
-      m.on('click', 'c', (e: MapLayerMouseEvent) => {
-        const f = e.features?.[0];
-        if (!f) return;
-        const centro = (f.geometry as unknown as { coordinates: [number, number] }).coordinates;
-        (m.getSource('relatos') as GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id)
-          .then((zoom) => m.easeTo({ center: centro, zoom, duration: reduz ? 0 : 600 }));
+      // Um toque, uma ação. Com ouvintes por camada, tocar no posto também abria o relato
+      // (ou o grupo) que fica no mesmo ponto. Ordem: unidade, grupo, relato.
+      m.on('click', (e: MapMouseEvent) => {
+        const fs = m.queryRenderedFeatures(e.point, { layers: ['u-toque', 'c', 'toque'] });
+        const u = fs.find((f) => f.layer.id === 'u-toque');
+        if (u) return void ultimo.current.aoEscolherUnidade?.(u.properties.id);
+        const c = fs.find((f) => f.layer.id === 'c');
+        if (c) {
+          const centro = (c.geometry as unknown as { coordinates: [number, number] }).coordinates;
+          (m.getSource('relatos') as GeoJSONSource).getClusterExpansionZoom(c.properties.cluster_id)
+            .then((zoom) => m.easeTo({ center: centro, zoom, duration: reduz ? 0 : 600 }));
+          return;
+        }
+        const ids = new Set(fs.filter((f) => f.layer.id === 'toque').map((f) => f.properties.id));
+        const rs = (ultimo.current.relatos ?? []).filter((x) => ids.has(x.id));
+        if (rs.length === 1) abrir.current(rs[0]);
+        else if (rs.length > 1) abrirLista(rs, [e.lngLat.lng, e.lngLat.lat]);
       });
-      m.on('click', 'toque', (e: MapLayerMouseEvent) => {
-        const id = e.features?.[0]?.properties.id;
-        const r = ultimo.current.relatos?.find((x) => x.id === id);
-        if (r) abrir.current(r);
-      });
-      m.on('click', 'u-ponto', (e: MapLayerMouseEvent) => {
-        const id = e.features?.[0]?.properties.id;
-        if (id) ultimo.current.aoEscolherUnidade?.(id);
-      });
-      for (const l of ['c', 'toque', 'u-ponto']) {
+      for (const l of ['c', 'toque', 'u-toque']) {
         m.on('mouseenter', l, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', l, () => (m.getCanvas().style.cursor = ''));
       }
       pronto.current = true;
       aplicar();
+      if (pendente.current) voarAte(m, pendente.current);
     });
 
     const aplicar = () => {
@@ -193,28 +246,25 @@ export default function MapaServico({
   }, [relatos, unidades, aoEscolherUnidade]);
 
   // relato escolhido na lista: voa até ele e abre a ficha
+  const focoFeito = useRef(0);
   useEffect(() => {
-    if (!foco || !mapa.current) return;
+    if (!foco || !mapa.current || foco.vez === focoFeito.current) return;
     const r = relatos?.find((x) => x.id === foco.id);
-    if (!r) return;
-    const m = mapa.current;
-    const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // ouvinte antes do voo: sem animação (reduzir movimento), o moveend sai na hora, dentro do flyTo
-    m.once('moveend', () => abrir.current(r));
-    m.flyTo({ center: [r.lng, r.lat], zoom: Math.max(m.getZoom(), 15.5), duration: reduz ? 0 : 1400 });
+    if (!r) return; // a lista ainda não chegou: tenta de novo quando chegar
+    focoFeito.current = foco.vez;
+    pendente.current = r;
+    // mapa pronto voa já; senão, o load dele (deste mapa ou do recriado) atende o pedido
+    if (pronto.current) voarAte(mapa.current, r);
   }, [foco, relatos]);
 
   // busca de rua, bairro ou CEP (a mesma do mapa de segurança): voa até o lugar
   // e marca o lugar, senão não dá para saber qual das ruas na tela é a procurada
-  const marca = useRef<Marker | null>(null);
   const irPara = (l: Lugar) => {
     const m = mapa.current;
     if (!m) return;
     marca.current?.remove();
-    const el = document.createElement('div');
-    el.className = 'marca-busca';
-    el.title = l.rotulo;
-    marca.current = new Marker({ element: el }).setLngLat([l.lng, l.lat]).addTo(m);
+    lugar.current = l;
+    marca.current = novaMarca(l).addTo(m);
     m.flyTo({ center: [l.lng, l.lat], zoom: l.zoom, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
   };
 

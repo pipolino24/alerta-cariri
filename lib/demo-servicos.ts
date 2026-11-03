@@ -61,6 +61,8 @@ export function gerarDemo(hoje: string, quantidade = 280, semente = 7): RelatoDe
     let horaFixa: number | null = null;
     // rodízio: o mesmo bairro fica sem água quase sempre na mesma hora
     if (area === 'agua' && r() < 0.45) { bairro = um(rodizio); diasAtras = Math.floor(r() * 26); horaFixa = 12 + Math.floor(r() * 2); }
+    // um temporal: vários pontos alagados no mesmo dia
+    if (area === 'esgoto' && r() < 0.3) { cat = 'esgoto_drenagem'; subtype = 'Alagamento'; diasAtras = 41; }
     // turma sem professor é o relato mais comum da educação
     if (area === 'educacao' && r() < 0.4) { cat = 'educacao_ensino'; subtype = 'Turma sem professor'; }
     // um bairro onde a energia cai no começo da noite
@@ -102,6 +104,13 @@ export function gerarDemo(hoje: string, quantidade = 280, semente = 7): RelatoDe
       resolvido_por: resolvido ? um(['autor', 'comunidade']) : null,
       confirmacoes: Math.floor(Math.pow(r(), 3) * 9),
     });
+  }
+  // um conserto de buraco que não durou: o mesmo ponto abre de novo, a uns 30 m, semanas depois (Ruas)
+  const consertado = out.find((d) => d.category === 'ruas_pavimento' && d.resolvido_em);
+  if (consertado) {
+    const volta = new Date(Math.min(Date.parse(hoje), Date.parse(consertado.resolvido_em!) + 19 * 86400_000)).toISOString().slice(0, 10);
+    out.push({ ...consertado, protocol: 'AC-DEMOS' + String(quantidade + 1).padStart(4, '0'), subtype: 'Buraco', occurred_on: volta, lat: consertado.lat + 0.0003,
+      ainda_acontece: 'sim', resolvido_em: null, resolvido_por: null, description: 'Consertaram o buraco e ele abriu de novo no mesmo lugar.' });
   }
   return out;
 }

@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   return new Response(new Uint8Array(f.dados), {
     headers: {
       'Content-Type': 'image/jpeg',
-      'Cache-Control': 'public, max-age=300, s-maxage=600',
+      'Cache-Control': 'public, max-age=60, s-maxage=120', // retirada ou corrigida, some em até 2 minutos
       'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': 'inline',
     },

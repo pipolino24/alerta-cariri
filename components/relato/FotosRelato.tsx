@@ -26,7 +26,7 @@ async function preparar(arquivo: File): Promise<FotoPronta> {
   return { blob, url: URL.createObjectURL(blob) };
 }
 
-export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; aoMudar: (f: FotoPronta[]) => void }) {
+export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; aoMudar: React.Dispatch<React.SetStateAction<FotoPronta[]>> }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState('');
   const [preparando, setPreparando] = useState(false);
@@ -40,11 +40,12 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
       try { novas.push(await preparar(f)); } catch { setErro('Uma das imagens não abriu. Tente outra foto, em JPG ou PNG.'); }
     }
     if (lista.length > MAX - fotos.length) setErro(`No máximo ${MAX} fotos por relato.`);
-    aoMudar([...fotos, ...novas]);
+    // sobre a lista de agora, não a de quando o preparo começou: uma foto tirada no meio não volta
+    aoMudar((atual) => [...atual, ...novas].slice(0, MAX));
     setPreparando(false);
     if (entrada.current) entrada.current.value = '';
   }
-  const tirar = (i: number) => { URL.revokeObjectURL(fotos[i].url); aoMudar(fotos.filter((_, k) => k !== i)); };
+  const tirar = (i: number) => { const url = fotos[i].url; URL.revokeObjectURL(url); aoMudar((atual) => atual.filter((f) => f.url !== url)); };
 
   return (
     <div>

@@ -17,7 +17,7 @@ begin
     'coordenada pública com precisão acima de 3 casas';
   assert not exists (
     select 1 from public_reports
-    where (category = 'sexual' or subtype in ('Feminicídio','Violência doméstica'))
+    where (category = 'sexual' or subtype in ('Feminicídio','Violência doméstica','Descumprimento de medida protetiva','Perseguição'))
       and (lat::numeric <> round(lat::numeric, 2) or lng::numeric <> round(lng::numeric, 2)
            or extract(day from occurred_on) <> 1 or period is not null)),
     'relato sensível publicado com precisão indevida';

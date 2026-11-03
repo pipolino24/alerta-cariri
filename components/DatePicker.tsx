@@ -20,7 +20,8 @@ type Props = {
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// "hoje" no fuso do Crato, como o servidor confere: celular com relógio em outro fuso não escolhe amanhã
+const localToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
 const isoToText = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 const mask = (v: string) => v.replace(/\D/g, '').slice(0, 8).replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
 function textToIso(t: string) {

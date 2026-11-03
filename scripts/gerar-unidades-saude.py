@@ -33,6 +33,14 @@ def tipo(nome):
     if 'FARMÁCIA' in n or 'FARMACIA' in n: return 'farmacia'
     return 'especialidade'
 
+# bairro da planilha → nome oficial (lib/bairros.ts); sem isso o relato no posto não aparece em "seu bairro"
+BAIRRO_OFICIAL = {'Parque Grangeiro': 'Parque Granjeiro', 'Giselia Pinheiro': 'Gisélia Pinheiro', 'Alto da Penha e Mutirão': 'Alto da Penha',
+                  'Distrito Santa Rosa': 'Santa Rosa', 'Distrito Campo Alegre': 'Campo Alegre', 'Conjunto Novo Crato': 'Novo Crato',
+                  # distritos numa grafia só: "Bela Vista", "Distrito Bela Vista" e "Distrito de Bela Vista" viravam três lugares
+                  'Bela Vista': 'Distrito de Bela Vista', 'Distrito Bela Vista': 'Distrito de Bela Vista',
+                  'Ponta da Serra': 'Distrito de Ponta da Serra', 'Sítio Quebra · Ponta da Serra': 'Distrito de Ponta da Serra',
+                  'Distrito Monte Alverne': 'Distrito de Monte Alverne'}
+
 unidades = []
 for l in linhas:
     nome, _, bairro, lat, lng = l[:5]
@@ -44,7 +52,7 @@ for l in linhas:
     unidades.append({
         'id': unicodedata.normalize('NFKD', bonito(nome)).encode('ascii', 'ignore').decode().lower(),
         'nome': bonito(nome),
-        'bairro': bonito(bairro),
+        'bairro': BAIRRO_OFICIAL.get(bonito(bairro), bonito(bairro)),
         'tipo': tipo(nome),
         'esfera': 'municipal',
         'ponto': [round(ln, 5), round(la, 5)] if confiavel else None,

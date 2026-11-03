@@ -64,11 +64,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const aprovar = new URL(req.url).searchParams.get('aprovar') === '1';
   const [antes] = await sql`select hash, report_id, status from report_photos where id = ${id}`;
   if (!antes) return NextResponse.json({ error: 'Foto não encontrada' }, { status: 404 });
-  if (antes.status === 'quarentena') return NextResponse.json({ error: 'Foto em quarentena não é editada.' }, { status: 409 });
-  await sql`
+  // Só foto pendente ou aprovada é editada. A condição vai no próprio UPDATE: se outro moderador
+  // recusou ou pôs em quarentena enquanto este editava, nada muda (antes a recusada voltava ao ar).
+  const [feito] = await sql`
     update report_photos set dados = ${foto.dados}, largura = ${foto.largura}, altura = ${foto.altura}, bytes = ${foto.bytes}, hash = ${foto.hash},
       status = case when ${aprovar} then 'aprovada' else status end, moderado_em = now(), moderado_por = ${auth.admin.id}
-    where id = ${id} and status <> 'quarentena'`;
+    where id = ${id} and status in ('pendente', 'aprovada') returning id`;
+  if (!feito) return NextResponse.json({ error: 'Esta foto foi recusada ou posta em quarentena por outra pessoa enquanto você editava.' }, { status: 409 });
   if (antes.hash !== foto.hash) {
     await sql`insert into fotos_bloqueadas ${sql({ hash: antes.hash, motivo: 'substituída por versão editada' })} on conflict do nothing`;
   }

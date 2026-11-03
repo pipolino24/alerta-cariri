@@ -55,9 +55,16 @@ export type Pergunta = {
   tipos?: readonly string[]; // só aparece para estes tipos
   ajuda?: string;
   privado?: boolean;
+  // texto curto de formato conhecido (número de plaqueta): validado por este padrão e guardado
+  // como veio, sem passar pelo filtro de dados pessoais (que mascara 5+ dígitos como telefone)
+  formato?: { padrao: RegExp; erro: string };
+  // nome de lugar público (escola, repartição, linha): nome de pessoa nele segura para a moderação em vez de recusar
+  lugar?: boolean;
 };
 
-export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string }[] };
+// `orgao`: quando a categoria tem responsável próprio, diferente do primeiro da área (bueiro é da
+// Prefeitura, não da concessionária de esgoto; falta de energia é da Enel, não da Seinfra).
+export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string }[]; orgao?: OrgaoId };
 export type Aviso = { tipos: readonly string[]; texto: string; ligar: string };
 
 export type Area = {
@@ -75,6 +82,8 @@ export type Area = {
 };
 
 const SIM_NAO = ['Sim', 'Não', 'Não sei'] as const;
+// Ruas: o que fica num lugar da rua (o ônibus que não passou não tem tamanho, ponto nem idade)
+const NO_LUGAR = ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra intransitável', 'Asfalto ou calçamento mal refeito', 'Placa caída ou faltando', 'Placa irregular', 'Semáforo com defeito', 'Faixa de pedestre apagada', 'Lombada irregular ou sem pintura', 'Calçada quebrada', 'Calçada obstruída', 'Falta de rampa', 'Ponto sem abrigo ou danificado', 'Veículo abandonado'] as const;
 
 export const AREAS = {
   seguranca: {
@@ -108,7 +117,7 @@ export const AREAS = {
     fotos: true,
     categorias: {
       esgoto_esgoto: { label: 'Esgoto', color: '#B08968', subtypes: [{ label: 'Esgoto a céu aberto' }, { label: 'Esgoto transbordando ou voltando' }, { label: 'Mau cheiro' }, { label: 'Rua sem rede de esgoto' }, { label: 'Esgoto em rio ou riacho' }] },
-      esgoto_drenagem: { label: 'Chuva e drenagem', color: '#5EEAD4', subtypes: [{ label: 'Bueiro entupido' }, { label: 'Bueiro sem tampa' }, { label: 'Alagamento' }, { label: 'Cratera ou erosão depois da chuva' }] },
+      esgoto_drenagem: { label: 'Chuva e drenagem', color: '#5EEAD4', orgao: 'servicos', subtypes: [{ label: 'Bueiro entupido' }, { label: 'Bueiro sem tampa' }, { label: 'Alagamento' }, { label: 'Cratera ou erosão depois da chuva' }] },
     },
     perguntas: [
       { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO },
@@ -146,16 +155,18 @@ export const AREAS = {
     fotos: true,
     categorias: {
       ruas_pavimento: { label: 'Pavimento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
-      ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
+      ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', orgao: 'demutran', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
       ruas_calcada: { label: 'Calçada e acessibilidade', color: '#34D399', subtypes: [{ label: 'Calçada quebrada' }, { label: 'Calçada obstruída' }, { label: 'Falta de rampa' }] },
-      ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Veículo abandonado' }] },
+      ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', orgao: 'demutran', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Veículo abandonado' }] },
     },
     perguntas: [
       { id: 'tamanho', rotulo: 'Qual o tamanho?', tipo: 'opcao', opcoes: ['Cabe um pé', 'Cabe um pneu', 'Maior que um carro'], tipos: ['Buraco', 'Calçamento solto ou afundado', 'Asfalto ou calçamento mal refeito'] },
-      { id: 'onde', rotulo: 'Onde fica?', tipo: 'opcao', opcoes: ['No meio da pista', 'Na faixa de pedestre', 'Na calçada', 'No acostamento'] },
-      { id: 'acidente', rotulo: 'Já causou acidente ou queda?', tipo: 'opcao', opcoes: SIM_NAO },
+      { id: 'onde', rotulo: 'Onde fica?', tipo: 'opcao', opcoes: ['No meio da pista', 'Na faixa de pedestre', 'Na calçada', 'No acostamento'], tipos: NO_LUGAR },
+      { id: 'acidente', rotulo: 'Já causou acidente ou queda?', tipo: 'opcao', opcoes: SIM_NAO, tipos: NO_LUGAR },
+      // buraco que já vinha de meses conta desde então em "Abertos há mais tempo" (diasAcumulados)
+      { id: 'dias', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'], tipos: NO_LUGAR },
       { id: 'semaforo', rotulo: 'Como está o semáforo?', tipo: 'opcao', opcoes: ['Apagado', 'Piscando', 'Tempo errado', 'Danificado'], tipos: ['Semáforo com defeito'] },
-      { id: 'linha', rotulo: 'Qual linha ou rota?', tipo: 'texto', tipos: ['Ônibus ou topic não passou'] },
+      { id: 'linha', rotulo: 'Qual linha ou rota?', tipo: 'texto', lugar: true, tipos: ['Ônibus ou topic não passou'] },
       { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'] },
     ],
     orgaos: ['servicos', 'seinfra', 'demutran', 'ouvidoria', 'sop', 'dnit'],
@@ -167,11 +178,13 @@ export const AREAS = {
     fotos: true,
     categorias: {
       iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado' }] },
-      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }] },
+      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }] },
     },
     perguntas: [
       { id: 'postes', rotulo: 'Quantos postes?', tipo: 'opcao', opcoes: ['1', '2 a 5', 'A rua toda'], tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Rua sem iluminação', 'Luminária ou poste danificado'] },
-      { id: 'plaqueta', rotulo: 'Número da plaqueta do poste (se tiver)', tipo: 'texto', ajuda: 'Fica numa placa presa ao poste. Ajuda a equipe a achar o lugar.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'] },
+      // até 7 dígitos no total: plaqueta de poste cabe; telefone (8 ou mais) não
+      { id: 'plaqueta', rotulo: 'Número da plaqueta do poste', tipo: 'texto', ajuda: 'Fica numa placa presa ao poste. Ajuda a equipe a achar o lugar.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'],
+        formato: { padrao: /^(?=(?:\D*\d){1,7}\D*$)(?=(?:[^A-Za-z]*[A-Za-z]){0,4}[^A-Za-z]*$)[A-Za-z0-9 .\-/]{1,15}$/, erro: 'Use só o número da plaqueta: até 7 números e até 4 letras (ponto e traço podem).' } },
       { id: 'alcance', rotulo: 'Quem está sem energia?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: ['Falta de energia', 'Energia oscilando'] },
     ],
     orgaos: ['seinfra', 'ouvidoria', 'enel', 'arce'],
@@ -205,7 +218,8 @@ export const AREAS = {
     },
     perguntas: [
       { id: 'obra', rotulo: 'Que obra é?', tipo: 'opcao', opcoes: ['Escola ou creche', 'Posto de saúde', 'Praça ou quadra', 'Pavimentação', 'Saneamento', 'Ponte ou passagem', 'Prédio público', 'Outra'] },
-      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Se puder, fotografe a placa.' },
+      // "Obra sem placa" já responde: perguntar deixava "sem placa, tem placa: Sim" contar como obra com placa
+      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento', 'Defeito logo depois de entregue'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Se puder, fotografe a placa.' },
       { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
       { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO },
     ],
@@ -223,11 +237,11 @@ export const AREAS = {
       educacao_estrutura: { label: 'Estrutura', color: '#38BDF8', subtypes: [{ label: 'Estrutura precária' }, { label: 'Falta de material ou fardamento' }, { label: 'Falta de acessibilidade' }] },
     },
     perguntas: [
-      { id: 'escola', rotulo: 'Qual escola ou creche?', tipo: 'texto', ajuda: 'O nome da escola. Nunca o nome de aluno, professor ou funcionário.' },
+      { id: 'escola', rotulo: 'Qual escola ou creche?', tipo: 'texto', lugar: true, ajuda: 'O nome da escola. Nunca o nome de aluno, professor ou funcionário.' },
       { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Não sei'] },
       { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'] },
       { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
-      { id: 'rota', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
+      { id: 'rota', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
     ],
     orgaos: ['educacao', 'crede', 'ouvidoria', 'mpce'],
   },
@@ -239,14 +253,16 @@ export const AREAS = {
     categorias: {
       ambiente_vegetacao: { label: 'Árvores e vegetação', color: '#2DD4BF', subtypes: [{ label: 'Árvore caída' }, { label: 'Árvore com risco de cair' }, { label: 'Poda perto da fiação' }, { label: 'Corte de árvore irregular' }, { label: 'Queimada' }] },
       ambiente_poluicao: { label: 'Poluição', color: '#94A3B8', subtypes: [{ label: 'Som alto recorrente' }, { label: 'Lixo em rio, riacho ou encosta' }, { label: 'Fumaça ou cheiro forte' }, { label: 'Ocupação de área protegida' }] },
-      ambiente_animais: { label: 'Animais e pragas', color: '#FB923C', subtypes: [{ label: 'Animal abandonado' }, { label: 'Animal solto na via' }, { label: 'Escorpião ou animal peçonhento' }, { label: 'Foco de mosquito' }] },
+      ambiente_animais: { label: 'Animais e pragas', color: '#FB923C', orgao: 'zoonoses', subtypes: [{ label: 'Animal abandonado' }, { label: 'Animal solto na via' }, { label: 'Escorpião ou animal peçonhento' }, { label: 'Foco de mosquito' }] },
     },
     perguntas: [
       { id: 'agora', rotulo: 'Está acontecendo agora?', tipo: 'opcao', opcoes: SIM_NAO },
       { id: 'risco', rotulo: 'Há risco para casas, fiação ou pessoas?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Árvore caída', 'Árvore com risco de cair', 'Poda perto da fiação', 'Queimada'] },
       { id: 'quando_som', rotulo: 'Quando acontece?', tipo: 'opcao', opcoes: ['Dias de semana', 'Fins de semana', 'Todos os dias', 'De madrugada'], tipos: ['Som alto recorrente'] },
     ],
-    orgaos: ['meioAmbiente', 'zoonoses', 'bombeiros', 'ouvidoria', 'mpce'],
+    // Enel: a poda perto da fiação é dela (e quem ligou para ela pode dizer isso no relato). No fim: o
+    // "próximo passo" depois do relato mostra os 4 primeiros, e a Enel só vale para a poda
+    orgaos: ['meioAmbiente', 'zoonoses', 'bombeiros', 'ouvidoria', 'mpce', 'enel'],
     avisos: [
       { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
       { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, ligue para a Defesa Civil.', ligar: '153' },
@@ -262,7 +278,7 @@ export const AREAS = {
       outros_outro: { label: 'Outro', color: '#CBD5E1', subtypes: [{ label: 'Outro serviço público' }] },
     },
     perguntas: [
-      { id: 'reparticao', rotulo: 'Qual repartição ou serviço?', tipo: 'texto', ajuda: 'O nome do órgão ou do prédio (CRAS, INSS, cartório, Detran…). Nunca o nome de servidor.' },
+      { id: 'reparticao', rotulo: 'Qual repartição ou serviço?', tipo: 'texto', lugar: true, ajuda: 'O nome do órgão ou do prédio (CRAS, INSS, cartório, Detran…). Nunca o nome de servidor.' },
       { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Voltei outro dia'], tipos: ['Demora ou descaso no atendimento'] },
     ],
     orgaos: ['ouvidoria', 'ceara155', 'mpce', 'defensoria'],
@@ -288,6 +304,8 @@ export const CATEGORIAS = Object.fromEntries(
 export const areaDaCategoria = (cat: string): AreaId | undefined => CATEGORIAS[cat]?.area;
 export const categoriaDoTipo = (area: AreaId, tipo: string) =>
   Object.keys(AREAS[area].categorias).find((id) => (AREAS[area].categorias as Record<string, Categoria>)[id].subtypes.some((s) => s.label === tipo));
+// Quem resolve um relato: o responsável da categoria, se ela tiver um, ou o primeiro da área.
+export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIAS[cat ?? '']?.orgao ?? AREAS[area].orgaos[0];
 export const corDaCategoria = (cat: string) => CATEGORIAS[cat]?.color ?? '#C9D1D9';
 
 // Perguntas que valem para um tipo.
@@ -307,6 +325,8 @@ export const RESPOSTAS_ORGAO = ['Ainda não', 'Sim, mas não resolveu', 'Sim, de
 export const MOTIVOS_NAO = ['Não sabia onde comunicar', 'Acho que não adianta', 'Já comuniquei antes e nada mudou', 'Medo de represália', 'Dá muito trabalho', 'Outro motivo'] as const;
 
 // Relação com o fato, nas palavras de cada caso (os valores no banco são os mesmos).
+// relato de serviço: até quantos dias atrás (Segurança aceita desde 2020)
+export const DIAS_SERVICO = 60;
 export const RELACAO_SERVICO = { vitima: 'Me afeta', testemunha: 'Vi ou presenciei', terceiro: 'Soube por outras pessoas' } as const;
 
 // Período do dia a partir da hora (o banco guarda o período em todas as áreas).

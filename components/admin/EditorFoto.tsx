@@ -12,8 +12,9 @@ function mosaico(ctx: CanvasRenderingContext2D, r: Ret) {
   const x = Math.max(0, Math.round(r.x)), y = Math.max(0, Math.round(r.y));
   const w = Math.min(ctx.canvas.width - x, Math.round(r.w)), h = Math.min(ctx.canvas.height - y, Math.round(r.h));
   if (w < 2 || h < 2) return;
-  // uns 4 blocos no lado menor: olho, boca e letra de placa somem
-  const bloco = Math.max(12, Math.round(Math.min(w, h) / 4));
+  // uns 5 blocos no lado MAIOR: numa área fina (placa, linha de texto) o lado menor dava blocos
+  // do tamanho de uma letra, e os caracteres podiam ser reconstruídos
+  const bloco = Math.max(16, Math.round(Math.max(w, h) / 5));
   const img = ctx.getImageData(x, y, w, h);
   const d = img.data;
   for (let by = 0; by < h; by += bloco) {
@@ -44,9 +45,15 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
   const inicio = useRef<{ x: number; y: number } | null>(null);
   const historico = useRef<ImageData[]>([]);
   const [passos, setPassos] = useState(0);
-  const [st, setSt] = useState('Carregando…');
+  const [carregada, setCarregada] = useState(false);
+  const [st, setSt] = useState('Carregando…'); // aviso: não trava o editor (só carregar e salvar travam)
   const [ocupado, setOcupado] = useState(false);
+  const dialogo = useRef<HTMLDialogElement>(null);
 
+  // Diálogo nativo em modo modal: o foco fica dentro e a página de trás fica inerte (um clique
+  // atrás re-renderizava a fila e o editor recarregava a original por cima do mosaico).
+  useEffect(() => { dialogo.current?.showModal(); }, []);
+  // carrega UMA vez por foto: depender de aoFechar (função nova a cada render) recarregava
   useEffect(() => {
     let url = '';
     let vivo = true;
@@ -55,12 +62,11 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
       url = URL.createObjectURL(b);
       setOriginal(url);
       await desenhar(canvas.current, b);
+      setCarregada(true);
       setSt('');
     }).catch(() => setSt('Não deu para abrir a foto.'));
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
-    document.addEventListener('keydown', tecla);
-    return () => { vivo = false; if (url) URL.revokeObjectURL(url); document.removeEventListener('keydown', tecla); };
-  }, [id, aoFechar]);
+    return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
+  }, [id]);
 
   // posição do ponteiro em pixels do canvas (ele aparece reduzido na tela)
   const ponto = (e: React.PointerEvent) => {
@@ -69,7 +75,8 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
   };
   const tela = useRef<{ x: number; y: number } | null>(null);
   function baixo(e: React.PointerEvent) {
-    if (st || ocupado) return;
+    if (!carregada || ocupado) return;
+    setSt('');
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const p = ponto(e);
     inicio.current = { x: p.x, y: p.y };
@@ -91,6 +98,13 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
     setPassos(historico.current.length);
     mosaico(ctx, { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) });
   }
+  // Sem mouse ou toque, o arraste não funciona: borra a foto toda em blocos grandes
+  function borrarTudo() {
+    const ctx = canvas.current!.getContext('2d', { willReadFrequently: true })!;
+    historico.current = [...historico.current.slice(-5), ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)];
+    setPassos(historico.current.length);
+    mosaico(ctx, { x: 0, y: 0, w: ctx.canvas.width, h: ctx.canvas.height });
+  }
   function desfazer() {
     const ultimo = historico.current.pop();
     if (ultimo) canvas.current!.getContext('2d')!.putImageData(ultimo, 0, 0);
@@ -98,9 +112,10 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
   }
   async function trocarArquivo(f: File | undefined) {
     if (!f || !canvas.current) return;
-    try { await desenhar(canvas.current, f); historico.current = []; setPassos(0); } catch { setSt('Esse arquivo não abriu. Use JPG ou PNG.'); }
+    try { await desenhar(canvas.current, f); historico.current = []; setPassos(0); setSt(''); setCarregada(true); } catch { setSt('Esse arquivo não abriu. Use JPG ou PNG.'); }
   }
   async function salvar(aprovar: boolean) {
+    setSt('');
     setOcupado(true);
     const blob = await new Promise<Blob | null>((ok) => canvas.current!.toBlob(ok, 'image/jpeg', 0.9));
     const r = blob && await fetch(`/api/admin/fotos/${id}${aprovar ? '?aprovar=1' : ''}`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob }).catch(() => null);
@@ -111,7 +126,7 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
   }
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Corrigir foto" className="fixed inset-0 z-[90] flex flex-col bg-night/95 p-4 backdrop-blur-sm">
+    <dialog ref={dialogo} aria-label="Corrigir foto" onCancel={(e) => { e.preventDefault(); aoFechar(); }} className="m-0 h-dvh max-h-none w-screen max-w-none flex-col border-0 bg-night/95 p-4 text-ink backdrop:bg-black/60 open:flex">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm"><span className="font-semibold">Arraste sobre rostos, placas e documentos.</span> <span className="text-ink-muted">A área vira mosaico e não volta depois de salva.</span></p>
         <button type="button" onClick={aoFechar} className="btn-secondary !px-4 !py-2 text-xs">Fechar</button>
@@ -127,19 +142,20 @@ export default function EditorFoto({ id, aoFechar, aoSalvar }: { id: string; aoF
           />
           {sel && <span aria-hidden="true" className="pointer-events-none absolute border-2 border-dashed border-accent bg-accent/15" style={{ left: sel.x, top: sel.y, width: sel.w, height: sel.h }} />}
         </div>
-        {st && <p role="status" className="absolute text-sm text-ink-muted">{st}</p>}
+        {st && <p role="status" className="absolute rounded-full bg-night/80 px-3 py-1 text-sm text-ink-muted">{st}</p>}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
         <button type="button" onClick={desfazer} disabled={!passos} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-40">Desfazer</button>
+        <button type="button" onClick={borrarTudo} disabled={!carregada || ocupado} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-40">Borrar a foto inteira</button>
         {original && <a href={original} download={`foto-${id.slice(0, 8)}.jpg`} className="btn-secondary !px-4 !py-2 text-xs">Baixar original</a>}
         <label className="btn-secondary cursor-pointer !px-4 !py-2 text-xs">
           Enviar arquivo corrigido
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => trocarArquivo(e.target.files?.[0])} />
         </label>
-        <button type="button" onClick={() => salvar(false)} disabled={ocupado || !!st} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-40">Salvar sem aprovar</button>
-        <button type="button" onClick={() => salvar(true)} disabled={ocupado || !!st} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-40">{ocupado ? 'Salvando…' : 'Salvar e aprovar'}</button>
+        <button type="button" onClick={() => salvar(false)} disabled={ocupado || !carregada} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-40">Salvar sem aprovar</button>
+        <button type="button" onClick={() => salvar(true)} disabled={ocupado || !carregada} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-40">{ocupado ? 'Salvando…' : 'Salvar e aprovar'}</button>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

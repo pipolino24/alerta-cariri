@@ -98,9 +98,18 @@ function ehParteDeBairro(plano: string, inicio: number, fim: number) {
 
 const placeContext = (text: string, index: number) => PLACE_BEFORE.test(norm(text.slice(Math.max(0, index - 40), index)));
 
-// Tratamentos ("seu João") e apelidos ("vulgo Galego"), com ou sem maiúscula.
-const HONORIFIC =
-  /\b(?:sr|sra|srta|dr|dra|seu|dona|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor)\.?\s+([A-Za-zÀ-ÿ]{3,})/gi;
+// Tratamentos ("seu João", "dona maria"): o que vem depois é quase sempre nome, com ou sem maiúscula.
+// "Zé" tem duas letras: com maiúscula também conta.
+// (bordas de palavra com acento: \b do JS não vê "é" como letra, e "Sítio" virava "tio")
+const HONORIFIC = /(?<![A-Za-zÀ-ÿ])(?:sr|sra|srta|seu|dona)\.?\s+([A-Za-zÀ-ÿ]{3,}|[A-ZÀ-Ú][a-zà-ÿ])(?![A-Za-zÀ-ÿ])/gi;
+// Cargos ("professora", "policial", "tia" da escola, "motorista"): o que vem depois muitas vezes é verbo
+// ("a professora faltou", "o policial chegou"), então só conta como nome com maiúscula ou se for um
+// nome conhecido. Antes, qualquer palavra depois do cargo recusava o relato.
+const CARGO =
+  /(?<![A-Za-zÀ-ÿ])(?:dr|dra|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora)\.?\s+([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
+const pareceNome = (w: string) => /^[A-ZÀ-Ú]/.test(w) || FIRST_NAMES.has(norm(w));
+// Turma ou sala pelo nome de quem dá aula: "turma do Kleber", "sala da Zefinha" (com maiúscula).
+const TURMA_DE = /(?<![A-Za-zÀ-ÿ])(?:turma|sala|classe)\s+d[aeo]s?\s+([A-ZÀ-Ú][a-zà-ÿ]+)/g;
 const NICKNAME = /\b(?:vulgo|apelidad[oa]\s+de|conhecid[oa]\s+como|de\s+nome|chamad[oa])\s+([A-Za-zÀ-ÿ]{3,})/gi;
 // Marcador pessoal antes do nome: pega "o joão", "do cicero", "com a maria".
 const PERSONAL_MARKER = /\b(?:o|a|os|as|do|da|dos|das|no|na|pelo|pela|ao|aos|com|pro|pra|para|de)\s+([A-Za-zÀ-ÿ]{3,})\b/gi;
@@ -233,10 +242,11 @@ export function filterText(input: string): FilterResult {
   }
 
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
-  for (const m of text.matchAll(HONORIFIC)) {
+  for (const m of [...text.matchAll(HONORIFIC), ...[...text.matchAll(CARGO)].filter((c) => pareceNome(c[1]))]) {
     if (naoEhPessoa(m[1])) continue;
     if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
   }
+  for (const m of text.matchAll(TURMA_DE)) if (!naoEhPessoa(m[1]) && !isPlaceName(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'hold');
   for (const m of text.matchAll(NICKNAME)) {
     if (!isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'apelido de pessoa', m[0].trim(), 'block');
   }
@@ -329,6 +339,36 @@ export function filterText(input: string): FilterResult {
     .trim();
 
   return { severity, issues, sanitized };
+}
+
+// Nome de lugar público escrito à mão (escola, repartição, linha ou rota). Escola costuma homenagear
+// alguém ("EEF Pedro Felício"), e quem relata não tem como tirar o nome dela: aqui, nome de pessoa
+// não recusa, segura para a moderação, que vê se é o nome da escola ou o da professora. O começo
+// que é nome de instituição ("Escola…", "EEF…", "Creche…") passa direto. Telefone, CPF e palavrão
+// continuam recusando.
+// O prefixo de instituição ("Escola", "EEF", "Creche"…) e, depois dele, só palavras com MAIÚSCULA (e os
+// conectivos "de/da/do/e"): "EEF Pedro Felício", "Escola Municipal Tia Zélia". A primeira palavra minúscula,
+// número ou vírgula encerra o nome: "EEF Pedro Felício meu filho Davi" isenta só "EEF Pedro Felício", e
+// "Davi" continua indo para a moderação. Antes o trecho isento ia até o fim do texto.
+const INSTITUICAO = /^\s*(?:escola|e\.?\s?e\.?\s?f\.?|eef|emef|eem|eemti|eeep|eeief|emeief|emei|cei|creche|col[eé]gio|centro\s+de\s+educa[cç][aã]o(?:\s+infantil)?|liceu|instituto|cras|creas|caps|upa)\b/i;
+const NOME_PROPRIO = /^(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*))*/; // sem /i: a maiúscula é o que conta
+const nomeDaInstituicao = (t: string) => {
+  const p = t.match(INSTITUICAO);
+  return p ? p[0] + (t.slice(p[0].length).match(NOME_PROPRIO)?.[0] ?? '') : '';
+};
+export function filtrarNomeDeLugar(input: string): FilterResult {
+  const r = filterText(input);
+  // isento só o nome que é palavra inteira do nome da escola e não volta no resto do texto: "Escola
+  // Santana, filha da Ana" (ana dentro de santana) e "EEF Maria José, a Maria saiu" vão para a moderação
+  const bruto = nomeDaInstituicao(input);
+  const palavras = (t: string) => ` ${norm(t).replace(/[^a-z0-9]+/g, ' ')} `;
+  const inst = palavras(bruto), resto = palavras(input.slice(bruto.length));
+  const isento = (m: string) => bruto && inst.includes(palavras(m)) && !resto.includes(palavras(m));
+  const issues = r.issues
+    .filter((i) => !(i.kind.startsWith('nome') && isento(i.match)))
+    .map((i): Issue => (i.kind.startsWith('nome') ? { ...i, severity: 'hold' } : i));
+  const severity: FilterResult['severity'] = issues.some((i) => i.severity === 'block') ? 'block' : issues.length ? 'hold' : 'ok';
+  return { severity, issues, sanitized: r.sanitized };
 }
 
 // Mensagem amigável para o formulário.

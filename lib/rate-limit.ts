@@ -43,8 +43,12 @@ export function redeIp(ip: string) {
   return k.split(':').slice(0, 3).join(':') + '::/48';
 }
 
-// Hash curto da REDE do IP: um voto por casa, não por endereço (IPv4 e IPv6 do mesmo
-// celular, ou o modo avião, não viram duas pessoas).
+// Hash curto da REDE do IP: um voto por casa, não por endereço (trocar de IP no 4G ou ligar o modo
+// avião dentro da mesma operadora não vira outra pessoa). Limite: o IPv4 e o IPv6 do mesmo celular,
+// ou o Wi-Fi de casa e o 4G, ainda contam como duas redes. Por isso os limiares que mudam o estado
+// de um relato pedem 3 redes (votos, denúncias) e não 2.
+// Fora do Brasil (VPN, servidor) não conta para votar nem confirmar: ver foraDoBrasil.
+export const foraDoBrasil = (req: Request) => { const p = req.headers.get('x-vercel-ip-country'); return !!p && p !== 'BR'; };
 export async function redeHash(ip: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rede:' + redeIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');

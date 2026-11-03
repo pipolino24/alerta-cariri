@@ -4,10 +4,26 @@ import CaminhoDoRelato from '@/components/CaminhoDoRelato';
 import { CITY } from '@/lib/cities';
 import { AREAS, AREA_IDS, rotaDaArea } from '@/lib/areas';
 import IconeArea from '@/components/IconeArea';
+import Emblema from '@/components/servicos/Emblema';
 
 export default function Page() {
   return (
     <>
+      {/* Antes do mapa, uma explicação curta (como nas outras áreas): o que é, o que não é */}
+      <header style={{ '--area': AREAS.seguranca.cor } as React.CSSProperties} className="entrada-cabecalho mx-auto max-w-6xl px-5 pb-6 pt-8 md:pt-10 print:hidden">
+        <Emblema area="seguranca" className="size-16 text-(--area-tinta)" />
+        <div className="mt-3 min-w-0">
+          <h1 className="text-3xl font-bold tracking-[-0.03em] md:text-5xl">O que acontece nas ruas do {CITY.label}.</h1>
+          <p className="mt-2 max-w-2xl leading-relaxed text-ink-muted md:text-lg">
+            Assalto, furto, golpe e violência contados por quem mora aqui, no mapa abaixo. Não é boletim de ocorrência nem dado oficial:
+            em emergência, ligue <span className="font-semibold text-ink">190</span>. Casos sensíveis aparecem só com o mês e um ponto aproximado.
+          </p>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
+            <Link href="/relatar?area=seguranca" className="text-ink underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar o que aconteceu</Link>
+            <a href="#como-funciona" className="text-ink-muted underline decoration-white/15 underline-offset-4 hover:text-ink">Como funciona</a>
+          </p>
+        </div>
+      </header>
       <Explorer />
 
       <section id="como-funciona" className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">

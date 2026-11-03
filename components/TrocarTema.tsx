@@ -19,14 +19,18 @@ export default function TrocarTema({ className = '' }: { className?: string }) {
     document.cookie = `${CHAVE_TEMA}=${prox}; Path=/; Max-Age=31536000; SameSite=Lax`;
     const html = document.documentElement;
     const aplicar = () => { html.dataset.theme = prox; };
-    const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
+    const doc = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void>; finished: Promise<void> } };
     if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return aplicar();
     // o tema novo se abre num círculo que nasce no botão
     const r = botao.current!.getBoundingClientRect();
     html.style.setProperty('--vt-x', `${r.left + r.width / 2}px`);
     html.style.setProperty('--vt-y', `${r.top + r.height / 2}px`);
     html.classList.add('trocando-tema');
-    doc.startViewTransition(aplicar).finished.finally(() => html.classList.remove('trocando-tema'));
+    const t = doc.startViewTransition(aplicar);
+    // sem condição de animar (aba em segundo plano, outra transição no meio), o navegador pula a
+    // animação e rejeita `ready`; o tema muda do mesmo jeito, então o erro não precisa vazar
+    t.ready.catch(() => {});
+    t.finished.finally(() => html.classList.remove('trocando-tema'));
   }
 
   const claro = tema === 'light';

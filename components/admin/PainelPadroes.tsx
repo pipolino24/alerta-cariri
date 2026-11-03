@@ -27,7 +27,7 @@ export default function PainelPadroes() {
       <h3 className="text-sm font-semibold">O que se repete <span className="text-ink-muted">· serviços públicos, 60 dias</span></h3>
       <p className="mt-1 text-xs text-ink-muted">Mesmo problema, mesmo lugar, mesmo horário ou dia da semana, em pelo menos 3 dias diferentes.</p>
       {lista === null ? <div className="shimmer mt-4 h-24 rounded-xl" /> : lista.length ? (
-        <ul className="mt-2 divide-y divide-white/8">{lista.map((p) => <LinhaPadrao key={`${p.area}${p.tipo}${p.chave}${p.quando}`} p={p} mostrarArea />)}</ul>
+        <ul className="mt-2 divide-y divide-white/8">{lista.map((p) => <LinhaPadrao key={`${p.area}${p.tipo}${p.chave}${p.quando}${p.frase}`} p={p} mostrarArea />)}</ul>
       ) : <p className="mt-4 text-sm text-ink-muted">Nenhum padrão por enquanto.</p>}
     </div>
   );

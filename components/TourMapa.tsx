@@ -49,7 +49,8 @@ export default function TourMapa() {
 
   const comecar = useCallback(() => {
     anterior.current = document.activeElement as HTMLElement | null;
-    window.scrollTo({ top: 0 });
+    // o tour fala do mapa: rola até ele (há uma explicação acima, e no topo os passos ficavam fora da tela)
+    document.getElementById('mapa')?.scrollIntoView({ block: 'start' });
     // espera um quadro: a apresentação de boas-vindas pode estar fechando
     requestAnimationFrame(() => {
       const disponiveis = PASSOS.filter((p) => visivel(p.alvo));

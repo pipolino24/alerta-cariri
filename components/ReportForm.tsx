@@ -5,17 +5,17 @@ import CarregandoMapa from './CarregandoMapa';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehSensivel, legalOf } from '@/lib/categories';
-import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
-import { BAIRROS, BAIRRO_OUTRO } from '@/lib/bairros';
+import { ACTIVE_CITY, CITIES, CITY_IDS, hojeNoCrato, type CityId } from '@/lib/cities';
+import { BAIRROS, BAIRRO_OUTRO, acharBairro } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
-import { norm, type Geocode } from '@/lib/geocode';
+import type { Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
 import { useTema } from './useTema';
 import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { AREAS, RELACAO_SERVICO, ehAreaId, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
@@ -24,6 +24,7 @@ import PerguntasArea from './relato/PerguntasArea';
 import Comunicacao from './relato/Comunicacao';
 import FotosRelato, { type FotoPronta } from './relato/FotosRelato';
 import OrgaoCartao from './relato/OrgaoCartao';
+import { comportamento } from '@/lib/movimento';
 
 const PickMap = dynamic(() => import('./PickMap'), {
   ssr: false,
@@ -104,21 +105,32 @@ export default function ReportForm() {
   const buscaCep = useRef(0); // número de ordem da busca de CEP; só a última vale
   const sessionUser = useSessionUser();
   const tema = useTema();
-  // Área do relato: vem do endereço (/relatar?area=agua, ?unidade=…) ou da primeira tela
+  // Área do relato: vem do endereço (/relatar?area=agua, ?unidade=…, ?bairro=…) ou da primeira tela
   const [area, setArea] = useState<AreaId | null>(null);
   const [unidade, setUnidade] = useState('');
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [fotos, setFotos] = useState<FotoPronta[]>([]);
   const [semHora, setSemHora] = useState(false);
   const [cat, setCat] = useState<string>('patrimonio');
+  const [subtype, setSubtype] = useState('');
   // Lido depois da montagem: o HTML do servidor não sabe da URL (mesmo motivo do mapa).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    const b = BAIRROS.find((x) => x.name === q.get('bairro'));
+    if (b) setBairro(b.name);
     const a = q.get('area');
     if (!ehAreaId(a)) return;
     setArea(a);
-    setCat(Object.keys(AREAS[a].categorias)[0]);
+    // ?tipo=Coleta não passou (link "a coleta não passou aqui"): já chega com categoria e tipo
+    const tipo = q.get('tipo') ?? '';
+    const c = categoriaDoTipo(a, tipo);
+    setCat(c ?? Object.keys(AREAS[a].categorias)[0]);
+    if (c) setSubtype(tipo);
+    // ?plaqueta=10432 (busca de poste), ?reparticao=… ("encontrei fechada" em Outros): a resposta de texto já
+    // vem preenchida. Antes só a plaqueta: o relato da repartição saía sem o nome e não somava a ela
+    const pre = Object.fromEntries(perguntasDe(a, tipo).filter((p) => p.tipo === 'texto' && q.get(p.id)?.trim()).map((p) => [p.id, q.get(p.id)!.trim().slice(0, 80)]));
+    if (Object.keys(pre).length) setRespostas(pre);
     const u = q.get('unidade');
     if (a === 'saude' && u && unidadePorId(u)) setUnidade(u);
   }, []);
@@ -134,11 +146,11 @@ export default function ReportForm() {
     setSubtype('');
     setRespostas({});
     setUnidade('');
+    setAparencia(null);
     setErrors({});
     setStep(0);
-    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: comportamento() }));
   }
-  const [subtype, setSubtype] = useState('');
   // Com sessão aberta, o relato pode ficar fora da conta. Nos casos sensíveis já vem
   // desmarcado: num celular dividido, a conta aberta pode ser a de outra pessoa.
   const [vincularEscolha, setVincular] = useState<boolean | null>(null);
@@ -205,9 +217,10 @@ export default function ReportForm() {
     if (!g.cityId) return setCepSt({ kind: 'error', msg: `Este CEP é de ${g.city}/${g.state}, fora da área coberta.` });
     if (!CITIES[g.cityId].active) return setCepSt({ kind: 'error', msg: `Este CEP é de ${g.city}, que ainda não está ativa. Nesta fase, só ${CITIES[city].label}.` });
     if (g.cityId !== city) setCity(g.cityId);
-    const b = BAIRROS.find((x) => norm(x.name) === norm(g.neighborhood));
+    const b = acharBairro(g.neighborhood);
     if (b) setBairro(b.name);
     else if (g.neighborhood) { setBairro(BAIRRO_OUTRO); setOtherName(g.neighborhood); }
+    else setBairro(''); // CEP geral da cidade: a pessoa escolhe o bairro (não fica o do CEP anterior)
     clearErr('bairro');
     // Marca o ponto sempre que vier coordenada, não só na precisão de rua: o ponto é
     // obrigatório para continuar, e antes quem recebia precisão de bairro ficava preso
@@ -236,7 +249,7 @@ export default function ReportForm() {
     const first = Object.keys(e)[0];
     requestAnimationFrame(() => {
       const target = first === 'location' ? mapBox.current : steps.current[i]?.querySelector<HTMLElement>(`[name="${first}"]`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.scrollIntoView({ behavior: comportamento(), block: 'center' });
       if (target && first !== 'location') target.focus({ preventScroll: true });
     });
   }
@@ -245,7 +258,10 @@ export default function ReportForm() {
     setErrors({});
     setEntrada(i > step ? 'entra-dir' : 'entra-esq');
     setStep(i);
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: comportamento(), block: 'start' });
+      steps.current[i]?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+    });
   }
 
   function next() {
@@ -293,7 +309,7 @@ export default function ReportForm() {
       ...(sessionUser ? { vincular } : {}),
       website: fd.get('website') ?? '',
       device: await coletarDoNavegadorCompleto({
-        tempoNoFormulario: abertoEm.current ? Date.now() - abertoEm.current : undefined,
+        tempoNoFormulario: abertoEm.current ? Math.min(Date.now() - abertoEm.current, 86_400_000) : undefined, // o servidor aceita até 24 h
         pontoPor: pontoPor.current,
         gps: gpsLido.current,
       }),
@@ -321,7 +337,7 @@ export default function ReportForm() {
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
         area: area!, fotos: enviadas, fotosFalhas: fotos.length - enviadas, orgaos,
       });
-      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: comportamento() }));
       return;
     }
     enviando.current = false;
@@ -452,7 +468,7 @@ export default function ReportForm() {
 
       {/* Passo 1 · Onde */}
       <div ref={(n) => { steps.current[0] = n; }} hidden={step !== 0} className={`mt-2 space-y-6 ${step === 0 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'Onde aconteceu?' : area === 'saude' ? 'Em que unidade, ou onde?' : 'Onde é o problema?'}</h2>
+        <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">{seg ? 'Onde aconteceu?' : area === 'saude' ? 'Em que unidade, ou onde?' : 'Onde é o problema?'}</h2>
 
         {area === 'saude' && (
           <div>
@@ -475,6 +491,7 @@ export default function ReportForm() {
               onChange={(e) => {
                 const v = maskCep(e.target.value);
                 setCep(v);
+                buscaCep.current++; // resposta de uma busca antiga não vale mais
                 setCepSt({ kind: 'idle' });
                 if (v.replace(/\D/g, '').length === 8) lookupCep(v);
               }}
@@ -551,15 +568,15 @@ export default function ReportForm() {
 
       {/* Passo 2 · O que aconteceu */}
       <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className={`mt-2 space-y-6 ${step === 1 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'O que aconteceu?' : 'Qual é o problema?'}</h2>
+        <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">{seg ? 'O que aconteceu?' : 'Qual é o problema?'}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="category" label="Categoria" error={errors.category}>
-            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value); setSubtype(''); setRespostas({}); }} {...a11y('category')}>
+            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value); setSubtype(''); }} {...a11y('category')}>
               {Object.entries(A!.categorias as Record<string, { label: string }>).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
             </select>
           </Field>
           <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : seg ? 'Classificação preliminar; a administração pode reclassificar.' : 'Escolha o mais parecido; a administração pode ajustar.'}>
-            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => { setSubtype(e.target.value); setRespostas({}); }} {...a11y('subtype', 'subtype-dica')}>
+            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => setSubtype(e.target.value)} {...a11y('subtype', 'subtype-dica')}>
               <option value="" disabled>Selecione</option>
               {((A!.categorias as Record<string, { subtypes: readonly { label: string }[] }>)[cat]?.subtypes ?? []).map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
             </select>
@@ -599,10 +616,10 @@ export default function ReportForm() {
 
       {/* Passo 3 · Quando */}
       <div ref={(n) => { steps.current[2] = n; }} hidden={step !== 2} className={`mt-2 space-y-6 ${step === 2 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">Quando foi?</h2>
+        <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">Quando foi?</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field id="occurred_on" label="Data" error={errors.occurred_on} hint="Digite ou escolha no calendário.">
-            <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={setOccurredOn} min="2020-01-01" maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
+          <Field id="occurred_on" label="Data" error={errors.occurred_on} hint={seg ? 'Digite ou escolha no calendário.' : `Digite ou escolha no calendário. Até ${DIAS_SERVICO} dias atrás.`}>
+            <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={setOccurredOn} min={seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)} maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
           </Field>
           {seg || semHora ? (
             <Field id="period" label="Período do dia" error={errors.period}>
@@ -624,9 +641,9 @@ export default function ReportForm() {
               Não sei a hora, só o período do dia
             </label>
             <fieldset>
-              <legend className="text-sm font-medium">Ainda está acontecendo? <span className="font-normal text-ink-muted">(opcional)</span></legend>
+              <legend className="text-sm font-medium">O problema continua? <span className="font-normal text-ink-muted">(opcional)</span></legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {([['sim', 'Sim, continua'], ['nao', 'Não, já parou'], ['nao_sei', 'Não sei']] as const).map(([v, r]) => (
+                {([['sim', 'Sim, continua'], ['nao', 'Não, já se resolveu'], ['nao_sei', 'Não sei']] as const).map(([v, r]) => (
                   <label key={v} className="cursor-pointer rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-ink-muted transition-[background-color,color,border-color,transform] duration-200 active:scale-95 has-[:checked]:border-(--area) has-[:checked]:bg-(--area) has-[:checked]:font-semibold has-[:checked]:text-on-vivid has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--area)">
                     <input type="radio" name="ainda_acontece" value={v} className="sr-only" /> {r}
                   </label>
@@ -639,7 +656,7 @@ export default function ReportForm() {
 
       {/* Passo 4 · Você */}
       <div ref={(n) => { steps.current[3] = n; }} hidden={step !== 3} className={`mt-2 space-y-6 ${step === 3 ? entrada : ''}`}>
-        <h2 className="text-2xl font-bold tracking-[-0.02em]">{seg ? 'Sobre você' : 'Você e o órgão'}</h2>
+        <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">{seg ? 'Sobre você' : 'Você e o órgão'}</h2>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-ink-muted">
           {sessionUser
             ? vincular

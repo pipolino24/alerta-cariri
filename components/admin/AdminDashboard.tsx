@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, type BoletimId, type PeriodId } from '@/lib/categories';
+import { BOLETIM, CATEGORIES, CATEGORY_IDS, PERIODS, RELATIONS, ehSensivel, type BoletimId, type PeriodId } from '@/lib/categories';
 import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import Contagem from '@/components/Contagem';
@@ -10,6 +10,7 @@ import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
 import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO, ORGAOS, ehAreaId, perguntasDe, type AreaId } from '@/lib/areas';
 import FilaFotos from './FilaFotos';
 import PainelPadroes from './PainelPadroes';
+import { comportamento } from '@/lib/movimento';
 
 export type Report = {
   id: string; protocol: string; cep?: string | null; category: string; subtype: string; neighborhood: string; status: string;
@@ -48,6 +49,7 @@ const ACOES_LOG: Record<string, string> = {
   censurado: 'Trecho censurado', censura_removida: 'Censura desfeita',
   foto_aprovar: 'Foto aprovada', foto_recusar: 'Foto recusada', foto_quarentena: 'Foto em quarentena',
   foto_editada: 'Foto corrigida (rosto ou placa borrados)', foto_editada_aprovada: 'Foto corrigida e aprovada',
+  exportar_pessoal: 'Exportação com dados pessoais', privacidade_respondida: 'Pedido de privacidade respondido',
 };
 const vazio = <T,>(): Lista<T> => ({ itens: [], total: 0, carregando: false });
 // fmt: data pura vinda do banco ("2026-10-29"), lida como dia local, sem fuso no meio.
@@ -128,7 +130,8 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
     setErro('');
     const res = await fetch(`/api/admin/reports/${r.id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, public_summary: resumo, desproteger }),
+      // o texto só vai se mudou (com o que o admin viu, para o servidor recusar se outro mexeu)
+      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, desproteger, antes: { category: r.category, subtype: r.subtype, neighborhood: r.neighborhood }, ...(resumo.trim() !== (r.public_summary ?? '').trim() ? { public_summary: resumo, resumo_antes: r.public_summary } : {}) }),
     }).catch(() => null);
     setBusy(false);
     if (res?.ok) return onDone();
@@ -173,7 +176,8 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
           </p>
         )}
       </div>
-      {r.sensitive_lock && (
+      {/* também quando a trava foi desligada mas o tipo segue sensível: sem o aviso, a próxima troca de tipo revelava o ponto */}
+      {(r.sensitive_lock || ehSensivel(r.category, r.subtype)) && (
         <div className="rounded-2xl border border-amber/30 bg-amber/[0.07] p-4 sm:col-span-2">
           <p className="text-xs font-semibold text-amber">Proteção reforçada ativa</p>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
@@ -213,7 +217,9 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
   const [selecao, setSelecao] = useState('');
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
-  const texto = r.public_summary ?? r.description;
+  // sem texto público, nada vai ao mapa: mostrar a descrição privada como "texto no mapa" levava
+  // a censurar (e publicar) o resto dela
+  const texto = r.public_summary ?? '';
   const censuras = comoCensuras(r.redactions);
   const original = resolver(texto, censuras);
 
@@ -255,6 +261,7 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
     enviar({ action: 'censurar', trecho: t });
   }
 
+  if (r.public_summary == null) return <p className="mt-3 text-xs text-ink-muted">Sem texto público: o mapa não mostra texto deste relato.</p>;
   return (
     <div className="mt-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
@@ -359,7 +366,7 @@ function Cartao({
             {r.confirmacoes} confirma{r.confirmacoes === 1 ? 'ção' : 'ções'}
           </span>
         )}
-        {r.sensitive_lock && (
+        {(r.sensitive_lock || ehSensivel(r.category, r.subtype)) && (
           <span title="O mapa mostra este caso com ~1,1 km de imprecisão e só o mês do fato" className="rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber">
             Proteção reforçada
           </span>
@@ -396,8 +403,9 @@ function Cartao({
         {r.period ? `${PERIODS[r.period as PeriodId] ?? r.period} · ` : ''}
         {r.lat != null && r.lng != null && (
           <>
-            {/* 4 casas (~10 m): basta para conferir o lugar, sem mandar o ponto exato para fora */}
-            <a href={`https://www.openstreetmap.org/?mlat=${(+r.lat).toFixed(4)}&mlon=${(+r.lng!).toFixed(4)}#map=17/${(+r.lat).toFixed(4)}/${(+r.lng!).toFixed(4)}`} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
+            {/* 4 casas (~10 m): basta para conferir o lugar, sem mandar o ponto exato para fora;
+                caso sensível vai com 3 (~110 m), a mesma precisão que o mapa público nunca passa disso */}
+            <a href={(() => { const k = r.sensitive_lock || ehSensivel(r.category, r.subtype) ? 3 : 4; const la = (+r.lat).toFixed(k), lo = (+r.lng!).toFixed(k); return `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=${k === 3 ? 15 : 17}/${la}/${lo}`; })()} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
             {' · '}
           </>
         )}
@@ -543,6 +551,9 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
   const [status, setStatus] = useState('');
   const [categoria, setCategoria] = useState('');
   const [areaFiltro, setAreaFiltro] = useState('');
+  // filtros da última busca: "Carregar mais" e a exportação seguem estes, não o que está digitado
+  // e ainda não foi buscado (a página 2 e o CSV saíam de outro recorte)
+  const [aplicados, setAplicados] = useState<Record<string, string>>({});
   const [usuario, setUsuario] = useState('');
   const [pq, setPq] = useState('');
 
@@ -585,12 +596,13 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
   const carregarRelatos = useCallback(async (mais = false, filtros?: { q?: string; status?: string; category?: string; user?: string; area?: string }) => {
     setRelatos((s) => ({ ...s, carregando: true }));
-    const f = filtros ?? { q, status, category: categoria, user: usuario, area: areaFiltro };
+    const f = filtros ?? (mais ? aplicados : { q, status, category: categoria, user: usuario, area: areaFiltro });
+    if (!mais) setAplicados(Object.fromEntries(Object.entries(f).filter(([, v]) => v)) as Record<string, string>);
     const off = mais ? relatos.itens.length : 0;
     const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: String(PAGINA), offset: String(off) });
     const d = await pegar(`/api/admin/reports?${params}`);
     setRelatos((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
-  }, [pegar, q, status, categoria, usuario, areaFiltro, relatos.itens.length]);
+  }, [pegar, q, status, categoria, usuario, areaFiltro, aplicados, relatos.itens.length]);
 
   const carregarPessoas = useCallback(async (mais = false, texto?: string) => {
     setPessoas((s) => ({ ...s, carregando: true }));
@@ -659,7 +671,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
       if (!reason.trim() && !window.confirm('Sem motivo o registro fica sem explicação. Remover assim mesmo?')) return;
     }
     // Restaurar um relato que a própria pessoa tirou do ar é desfazer a vontade dela.
-    if (action === 'restaurar' && r?.removed_reason === 'retirado pelo autor'
+    if (action === 'restaurar' && (r?.removed_reason === 'retirado pelo autor' || r?.removed_reason === 'conta excluída pelo autor')
       && !window.confirm('Este relato foi retirado pela própria pessoa que relatou. Colocar de volta no mapa mesmo assim?')) return;
     if (action === 'excluir' && !window.confirm(`Excluir ${r?.protocol ?? 'este relato'} definitivamente? Isso apaga também as denúncias sobre ele e não pode ser desfeito.`)) return;
     return acao(`/api/admin/reports/${id}`, { action, reason });
@@ -668,13 +680,12 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
 
   // "ver todos do mesmo aparelho": troca para a busca já filtrada pelo identificador
   const buscarPor = (termo: string) => {
-    setQ(termo); setStatus(''); setCategoria(''); setUsuario(''); setAba('relatos');
+    setQ(termo); setStatus(''); setCategoria(''); setUsuario(''); setAreaFiltro(''); setAba('relatos');
     carregarRelatos(false, { q: termo });
   };
   const responderPedido = (id: string, note: string) => acao(`/api/admin/privacidade/${id}`, { note });
   // mesmos filtros da busca, para a exportação sair igual ao que está na tela
-  const filtrosAtuais = () =>
-    new URLSearchParams(Object.entries({ q, status, category: categoria, user: usuario, area: areaFiltro }).filter(([, v]) => v) as [string, string][]).toString();
+  const filtrosAtuais = () => new URLSearchParams(aplicados).toString();
   async function acaoLote(action: 'publicar' | 'remover') {
     const ids = [...selecao];
     if (!ids.length) return;
@@ -702,7 +713,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         e.preventDefault();
         const novo = Math.max(0, Math.min(ids.length - 1, i + n));
         setCursor(novo);
-        requestAnimationFrame(() => document.querySelector('[data-ativo]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+        requestAnimationFrame(() => document.querySelector('[data-ativo]')?.scrollIntoView({ block: 'center', behavior: comportamento() }));
       };
       if (k === 'j' || k === 'arrowdown') return mover(1);
       if (k === 'k' || k === 'arrowup') return mover(-1);
@@ -717,7 +728,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         else return;
       } else {
         if (k === 'm') acaoDenuncia(id, 'mantido');
-        else if (k === 'a') acaoDenuncia(id, 'removido');
+        else if (k === 'a') { if (window.confirm('Acatar a denúncia e tirar o relato do ar?')) acaoDenuncia(id, 'removido'); }
         else return;
       }
       e.preventDefault();
@@ -824,7 +835,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         <section role="tabpanel" id="painel-denuncias" aria-labelledby="aba-denuncias" tabIndex={-1} className="entra-dir mt-6">
           <p className="text-sm text-ink-muted">
             Um item por relato, com todas as denúncias abertas sobre ele. Decidir resolve todas de uma vez.
-            Com 3 denunciantes distintos o relato sai do ar sozinho até você decidir.
+            Com denúncias de 3 redes e 3 aparelhos diferentes, de conexões do Brasil, o relato sai do ar sozinho até você decidir (no máximo 5 retiradas automáticas por hora no site todo).
           </p>
           <p className="rotulo mt-3 hidden md:flex">teclado · J/K anda · M mantém no ar · A acata e tira do ar</p>
           {flags.itens.length === 0 && !flags.carregando ? <Vazio falhou={falhou} recarregar={() => carregarFlags()} texto="Nenhuma denúncia pendente." /> : (
@@ -842,7 +853,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                         </div>
                       ))}
                     </div>
-                    <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.report_id, 'removido')} className="btn-secondary !px-3 !py-1.5 text-xs">
+                    <button type="button" disabled={busy} onClick={() => window.confirm('Acatar a denúncia e tirar o relato do ar?') && acaoDenuncia(f.report_id, 'removido')} className="btn-secondary !px-3 !py-1.5 text-xs">
                       Acatar e tirar do ar
                     </button>
                     <button type="button" disabled={busy} onClick={() => acaoDenuncia(f.report_id, 'mantido')} className="btn-secondary !px-3 !py-1.5 text-xs">
@@ -916,7 +927,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
               {Object.entries(CATEGORIAS).filter(([, c]) => !areaFiltro || c.area === areaFiltro).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
             </select>
             <button type="submit" className="btn-primary !py-2.5 text-xs">Buscar</button>
-            {usuario && <button type="button" onClick={() => { setUsuario(''); carregarRelatos(false, { q, status, category: categoria, user: '' }); }} className="btn-secondary !py-2.5 text-xs">Limpar autor</button>}
+            {usuario && <button type="button" onClick={() => { setUsuario(''); carregarRelatos(false, { q, status, category: categoria, user: '', area: areaFiltro }); }} className="btn-secondary !py-2.5 text-xs">Limpar autor</button>}
           </form>
           {/* Exportar o recorte da busca: sem isto, atender portabilidade da LGPD
               ou mandar os números do mês para fora só abrindo o banco. */}
@@ -964,7 +975,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                       </p>
                       <p className="text-xs text-ink-muted">Nascimento {fmt(p.birth_date)} · telefone {p.phone || '—'} · cadastro em {fmtDia(p.created_at)} · {p.reports} relato(s)</p>
                     </div>
-                    <button type="button" onClick={() => { setAba('relatos'); setUsuario(p.user_id); setQ(''); setStatus(''); setCategoria(''); carregarRelatos(false, { user: p.user_id }); }}
+                    <button type="button" onClick={() => { setAba('relatos'); setUsuario(p.user_id); setQ(''); setStatus(''); setCategoria(''); setAreaFiltro(''); carregarRelatos(false, { user: p.user_id }); }}
                       className="btn-secondary !px-3 !py-1.5 text-xs">Ver relatos</button>
                   </li>
                 ))}

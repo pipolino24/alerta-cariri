@@ -22,30 +22,50 @@ const SEMANA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas
 const menosDias = (iso: string, n: number) => new Date(Date.parse(iso) - n * DIA).toISOString().slice(0, 10);
 const diaDaSemana = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
 const minutos = (hora: string) => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+// distância em minutos no relógio: 23h50 e 0h10 estão a 20 minutos, não a 23h40
+const distMin = (a: number, b: number) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
+// hora média no relógio (média circular): 23h50 e 0h10 dão 0h, não meio-dia; arredonda a 5 min
+const mediaCircular = (mins: number[]) => {
+  const ang = (m: number) => (m / 1440) * 2 * Math.PI;
+  const a = Math.atan2(mins.reduce((s, m) => s + Math.sin(ang(m)), 0), mins.reduce((s, m) => s + Math.cos(ang(m)), 0));
+  return (Math.round(((((a / (2 * Math.PI)) * 1440) % 1440 + 1440) % 1440) / 5) * 5) % 1440;
+};
+// "por volta da 1h", "por volta das 13h"
+export const porVolta = (hora: string) => `por volta ${parseInt(hora, 10) <= 1 ? 'da' : 'das'} ${hora}`;
 const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
 
+// Agrupa sem diferença de acento e maiúscula ("São José" e "sao jose" são o mesmo lugar) e
+// devolve o grupo com o primeiro nome escrito.
+export const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined) {
-  const m = new Map<string, R[]>();
-  for (const r of relatos) { const k = chave(r)?.trim(); if (k) m.set(k, [...(m.get(k) ?? []), r]); }
-  return m;
+  const m = new Map<string, { nome: string; rs: R[] }>();
+  for (const r of relatos) {
+    const k = chave(r)?.trim();
+    if (!k) continue;
+    const g = m.get(semAcento(k)) ?? { nome: k, rs: [] };
+    g.rs.push(r);
+    m.set(semAcento(k), g);
+  }
+  return new Map([...m.values()].map((g) => [g.nome, g.rs] as const));
 }
 
-// Mesmo horário (±1 hora) em dias diferentes, nos últimos `dias` dias.
+// Mesmo horário (até 1 hora antes ou depois) em dias diferentes, nos últimos `dias` dias.
 export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { dias = 30, minimo = 3 } = {}): Padrao[] {
   const desde = menosDias(hoje, dias - 1);
   const out: Padrao[] = [];
   for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje && /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? '')), chave)) {
-    let melhor: { h: number; grupo: R[]; dias: Set<string> } | null = null;
-    for (let h = 0; h < 24; h++) {
-      const grupo = rs.filter((r) => Math.abs(Number(r.detalhes.hora.slice(0, 2)) - h) <= 1);
+    // janelas de 2 horas (centro ±1h, em minutos), a cada meia hora: 12h e 14h59 não são "a mesma hora"
+    let melhor: { grupo: R[]; dias: Set<string> } | null = null;
+    for (let c = 0; c < 1440; c += 30) {
+      const grupo = rs.filter((r) => distMin(minutos(r.detalhes.hora), c) <= 60);
       const d = new Set(grupo.map((r) => r.occurred_on));
-      if (!melhor || d.size > melhor.dias.size || (d.size === melhor.dias.size && grupo.length > melhor.grupo.length)) melhor = { h, grupo, dias: d };
+      if (!melhor || d.size > melhor.dias.size || (d.size === melhor.dias.size && grupo.length > melhor.grupo.length)) melhor = { grupo, dias: d };
     }
     if (!melhor || melhor.dias.size < minimo) continue;
-    const media = Math.round(melhor.grupo.reduce((s, r) => s + minutos(r.detalhes.hora), 0) / melhor.grupo.length / 5) * 5;
+    const media = mediaCircular(melhor.grupo.map((r) => minutos(r.detalhes.hora)));
     const lista = Array.from({ length: dias }, (_, i) => menosDias(hoje, dias - 1 - i));
     out.push({
-      chave: k, tipo: 'hora', quando: `por volta das ${hhmm(media)}`, hora: hhmm(media),
+      chave: k, tipo: 'hora', quando: porVolta(hhmm(media)), hora: hhmm(media),
       vezes: melhor.dias.size, de: dias, ultimo: [...melhor.dias].sort().at(-1)!, marcas: lista.map((d) => melhor!.dias.has(d)), dias: [...melhor.dias].sort(),
     });
   }
@@ -57,22 +77,69 @@ export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chav
   const desde = menosDias(hoje, semanas * 7 - 1);
   const out: Padrao[] = [];
   for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje), chave)) {
-    let melhor: { w: number; dias: Set<string>; grupo: R[] } | null = null;
+    // cada dia da semana que passa do mínimo é um padrão (coleta falha às segundas E às quintas)
     for (let w = 0; w < 7; w++) {
       const grupo = rs.filter((r) => diaDaSemana(r.occurred_on) === w);
-      const d = new Set(grupo.map((r) => r.occurred_on));
-      if (!melhor || d.size > melhor.dias.size) melhor = { w, dias: d, grupo };
+      const dias = new Set(grupo.map((r) => r.occurred_on));
+      if (dias.size < minimo) continue;
+      // as últimas `semanas` ocorrências daquele dia da semana, da mais antiga à mais recente
+      const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== w) d = menosDias(d, 1); return d; })();
+      const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7));
+      const comHora = grupo.filter((r) => /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? ''));
+      const hora = comHora.length >= minimo ? hhmm(mediaCircular(comHora.map((r) => minutos(r.detalhes.hora)))) : undefined;
+      out.push({
+        chave: k, tipo: 'semana', quando: `${w === 0 || w === 6 ? 'aos' : 'às'} ${SEMANA[w]}`, hora,
+        vezes: dias.size, de: semanas, ultimo: [...dias].sort().at(-1)!, marcas: lista.map((d) => dias.has(d)), dias: [...dias].sort(),
+      });
     }
-    if (!melhor || melhor.dias.size < minimo) continue;
-    // as últimas `semanas` ocorrências daquele dia da semana, da mais antiga à mais recente
-    const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== melhor!.w) d = menosDias(d, 1); return d; })();
-    const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7));
-    const comHora = melhor.grupo.filter((r) => /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? ''));
-    const hora = comHora.length >= minimo ? hhmm(Math.round(comHora.reduce((s, r) => s + minutos(r.detalhes.hora), 0) / comHora.length / 5) * 5) : undefined;
-    out.push({
-      chave: k, tipo: 'semana', quando: `às ${SEMANA[melhor.w]}`, hora,
-      vezes: melhor.dias.size, de: semanas, ultimo: [...melhor.dias].sort().at(-1)!, marcas: lista.map((d) => melhor!.dias.has(d)), dias: [...melhor.dias].sort(),
-    });
   }
   return out.sort((a, b) => b.vezes - a.vezes || b.ultimo.localeCompare(a.ultimo));
 }
+
+// Distância em metros entre dois pontos próximos (aproximação plana; serve para algumas centenas de metros).
+export const metros = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180));
+
+// Conserto que não durou: um relato novo a até `raio` metros de um relato já resolvido antes dele.
+// Pareia cada conserto uma vez só, com a primeira vez que voltou (várias pessoas relatando o mesmo
+// buraco reaberto não viram várias linhas). Mais curto primeiro.
+type RelatoConserto = { id: string; occurred_on: string; resolvido_em: string | null; lat: number; lng: number };
+// raio 160 m: o mapa público arredonda o ponto a 3 casas (uma grade de ~110 m); com 100 m, dois relatos
+// do mesmo buraco em lados opostos de uma linha da grade nunca se encontravam (a diagonal tem ~157 m)
+export const RAIO_MESMO_LUGAR = 160;
+export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR) {
+  const ordem = [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
+  // só os consertados podem ser o "antes": comparar cada relato com eles, não com todos (era n² por voto)
+  const consertados = ordem.filter((v) => v.resolvido_em);
+  const vistos = new Set<string>();
+  return ordem.flatMap((novo) => {
+    const antes = consertados.filter((v) => v.id !== novo.id && v.resolvido_em! <= novo.occurred_on && metros(v, novo) <= raio)
+      .sort((a, b) => b.resolvido_em!.localeCompare(a.resolvido_em!))[0];
+    if (!antes || vistos.has(antes.id)) return [];
+    vistos.add(antes.id);
+    return [{ novo, antes, dias: Math.round((Date.parse(novo.occurred_on) - Date.parse(antes.resolvido_em!)) / DIA), m: Math.round(metros(antes, novo)) }];
+  }).sort((a, b) => a.dias - b.dias);
+}
+
+// Nome de escola ou repartição escrito à mão: espaços, siglas e maiúsculas no lugar, para
+// "escola x", "ESCOLA X" e "Escola X " caírem juntas (na página e nos padrões).
+const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+const SIGLA = /^(eef|emef|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
+export const nomeLugar = (t?: string) => {
+  const s = t?.trim().replace(/\s+/g, ' ');
+  if (!s) return undefined;
+  return s.split(' ').map((p, i) => {
+    const limpa = p.replace(/\./g, '');
+    if (SIGLA.test(limpa)) return limpa.toUpperCase();
+    const m = p.toLowerCase();
+    return i > 0 && MINUSCULAS.has(m) ? m : m[0].toUpperCase() + m.slice(1);
+  }).join(' ');
+};
+
+// Nome de remédio ou vacina escrito à mão: só os espaços e a primeira letra maiúscula; o resto fica como
+// veio (sigla como HPV, BCG, NPH não vira "Hpv", "Vitamina E" não vira "Vitamina e", como em nomeLugar).
+// Para agrupar, compare com semAcento.
+export const nomeRemedio = (t?: string) => {
+  const s = t?.trim().replace(/\s+/g, ' ');
+  return s ? s[0].toUpperCase() + s.slice(1) : undefined;
+};

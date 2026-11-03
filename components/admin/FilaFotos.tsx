@@ -34,7 +34,9 @@ export default function FilaFotos({ aoMudar }: { aoMudar: () => void }) {
       if (!confirm('Quarentena é para material ilegal (abuso, exploração). A foto some de tudo e fica guardada sob sigilo por 6 meses para comunicar às autoridades. Confirmar?')) return;
       motivo = 'material ilegal';
     } else if (acao === 'recusar') {
-      motivo = prompt('Motivo da recusa (opcional): rosto, placa, fora do assunto…') ?? undefined;
+      const m = prompt('Motivo da recusa (opcional): rosto, placa, fora do assunto…');
+      if (m === null) return; // Cancelar não recusa: a recusa apaga a foto para sempre
+      motivo = m || undefined;
     }
     setBusy(f.id);
     const r = await fetch(`/api/admin/fotos/${f.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, motivo }) }).catch(() => null);
@@ -42,12 +44,14 @@ export default function FilaFotos({ aoMudar }: { aoMudar: () => void }) {
     if (!r?.ok) { const d = await r?.json().catch(() => null); setMsg(d?.error ?? 'Não deu certo.'); return; }
     setItens((l) => l?.filter((x) => x.id !== f.id) ?? null);
     aoMudar();
+    // a fila vem de 100 em 100: quando esta acaba, busca a próxima leva (senão dizia "nenhuma" com fotos esperando)
+    if (itens?.length === 1) void carregar();
   }
 
   if (!itens) return <div className="shimmer mt-6 h-40 rounded-2xl" />;
   const salvo = (f: Foto, aprovada: boolean) => {
     setEditando(null);
-    if (aprovada) { setItens((l) => l?.filter((x) => x.id !== f.id) ?? null); aoMudar(); setMsg('Foto corrigida e publicada. O arquivo original ficou bloqueado.'); }
+    if (aprovada) { setItens((l) => l?.filter((x) => x.id !== f.id) ?? null); aoMudar(); setMsg('Foto corrigida e publicada. O arquivo original ficou bloqueado.'); if (itens?.length === 1) void carregar(); }
     else { setVersao((v) => ({ ...v, [f.id]: (v[f.id] ?? 0) + 1 })); setMsg('Foto corrigida. Ela segue na fila até você aprovar.'); }
   };
   return (

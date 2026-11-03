@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId, type PeriodId } from '@/lib/categories';
-import { CITY } from '@/lib/cities';
+import { CITY, hojeNoCrato } from '@/lib/cities';
 import { BAIRROS } from '@/lib/bairros';
 import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
@@ -15,6 +15,7 @@ import TourMapa from './TourMapa';
 import Contagem from './Contagem';
 import CarregandoMapa from './CarregandoMapa';
 import { useTema } from './useTema';
+import { comportamento } from '@/lib/movimento';
 
 const MapView = dynamic(() => import('./MapView'), {
   ssr: false,
@@ -24,8 +25,9 @@ const MapView = dynamic(() => import('./MapView'), {
 const MIN_AGGREGATE = 5; // limiar mínimo para exibir agregados (mapa de calor)
 const DAYS = [7, 30, 90, 365] as const;
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
-// data local (AAAA-MM-DD): toISOString daria o dia em UTC, um dia à frente depois das 21h
-const iso = (d: Date) => d.toLocaleDateString('sv-SE');
+// dia no Crato (AAAA-MM-DD), como a API confere: toISOString daria UTC (um dia à frente
+// depois das 21h) e o relógio do aparelho pode estar noutro fuso
+const iso = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
 const fmt = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
 // Compartilha o recorte do mapa: o link já carrega período, categorias, tipo e modo.
@@ -40,11 +42,13 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
     }
     await navigator.clipboard?.writeText(url).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2200); }).catch(() => {});
   }
+  // o aviso fora do botão: dentro dele, o conteúdo é só apresentação e o "copiado" não era lido
   return (
+    <>
     <button
       type="button"
       onClick={compartilhar}
-      aria-label={copiado ? 'Link copiado' : 'Compartilhar este recorte do mapa'}
+      aria-label="Compartilhar este recorte do mapa"
       title={copiado ? 'Link copiado' : 'Compartilhar este recorte'}
       data-tour="compartilhar"
       className={`glass grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-white/10 pointer-coarse:size-10 ${className}`}
@@ -56,8 +60,9 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
           <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
         </svg>
       )}
-      <span role="status" className="sr-only">{copiado ? 'Link copiado' : ''}</span>
     </button>
+    <span role="status" className="sr-only">{copiado ? 'Link copiado' : ''}</span>
+    </>
   );
 }
 
@@ -65,8 +70,8 @@ const normaliza = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 // "hoje", "ontem", "há 5 dias" a partir da data do fato (AAAA-MM-DD, dia local).
 function haQuanto(dia: string) {
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
+  // o "hoje" é o do Crato, não o do relógio do celular (que pode estar em outro fuso)
+  const hoje = new Date(hojeNoCrato() + 'T00:00:00');
   const n = Math.round((hoje.getTime() - new Date(dia + 'T00:00:00').getTime()) / 86400000);
   return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`;
 }
@@ -136,8 +141,7 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
   // a API devolve de hoje − days até hoje, extremos incluídos: days + 1 dias
   const n = Math.floor(days / passo) + 1;
   const { hoje, cols, fora } = useMemo(() => {
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+    const hoje = new Date(hojeNoCrato() + 'T00:00:00');
     const cols = new Array<number>(n).fill(0);
     let fora = 0;
     for (const f of features) {
@@ -160,7 +164,7 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
     <div>
       <div
         role="img"
-        aria-label={total ? `Linha do tempo: ${total} relatos de ${curto(diaDe(0))} até hoje, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}.` : 'Nenhum relato no recorte.'}
+        aria-label={total ? `Linha do tempo: ${total} ${total === 1 ? 'relato' : 'relatos'} de ${curto(diaDe(0))} até hoje, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}.` : 'Nenhum relato no recorte.'}
         className="relative mt-6 flex h-36 items-end gap-[2px] border-b border-white/10"
       >
         {/* linhas de referência a cada quarto do máximo */}
@@ -364,7 +368,8 @@ export default function Explorer() {
         setLoadedKey(key);
         setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
       })
-      .catch((e: Error) => { if (e.name !== 'AbortError') { setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
+      // falhou: sem dados (os números mostram "—"), nunca os do filtro anterior com o rótulo do novo
+      .catch((e: Error) => { if (e.name !== 'AbortError') { setData(null); setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
     return () => ctrl.abort();
   }, [cats, days, activeSubtype, key]);
 
@@ -427,8 +432,9 @@ export default function Explorer() {
     setMode('pontos');
     // "vez" muda a cada toque: tocar no mesmo relato de novo volta a voar até ele
     setFoco((ant) => ({ id: f.properties.id ?? '', lng, lat, vez: (ant?.vez ?? 0) + 1 }));
-    // o mapa é o topo da página; rolar até o elemento deixava a barra de filtros sob o cabeçalho fixo
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // até o mapa (agora há uma explicação acima dele); o scroll-margin do #mapa desconta o
+    // cabeçalho fixo, para a barra de filtros não ficar escondida embaixo dele
+    document.getElementById('mapa')?.scrollIntoView({ behavior: comportamento(), block: 'start' });
   }
   const perCat = useMemo(() => {
     const m = new Map<CategoryId, number>();
@@ -458,7 +464,8 @@ export default function Explorer() {
   const maxSub = Math.max(1, ...perSub.map(([, n]) => n));
   const canHeat = total >= MIN_AGGREGATE;
   const effectiveMode: Mode = canHeat ? mode : 'pontos';
-  const latest = shown?.features[0]?.properties.occurred_on;
+  // o mais recente com data exata: caso sensível tem só o mês (dia 1º) e ficaria parecendo a data real
+  const latest = shown?.features.find((f) => f.properties.period)?.properties.occurred_on;
   const allOn = cats.size === CATEGORY_IDS.length;
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // o que está restringindo o mapa agora, para o selo no botão do celular
@@ -547,7 +554,7 @@ export default function Explorer() {
       <BoasVindas />
       <TourMapa />
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
-      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col baixo:min-h-[240px]">
+      <section id="mapa" aria-label="Mapa de relatos" style={{ scrollMarginTop: 'var(--chrome)' }} className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col baixo:min-h-[240px]">
         {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
             em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
         <div data-tour="filtros" className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
@@ -639,12 +646,12 @@ export default function Explorer() {
               {bairro || CITY.label}, últimos {days} dias{atualizado && ` (atualizado às ${atualizado})`}
             </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
-              {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">relatos</span>
+              {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'}</span>
             </p>
             <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
           <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-11rem)]">
-            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">relatos · {bairro ? `${bairro} · ` : ''}{days} dias</span>
+            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias</span>
           </p>
 
           {/* tela estreita: sobe acima da linha de créditos do mapa, que ocupa a largura toda */}
@@ -723,7 +730,7 @@ export default function Explorer() {
       {/* Números abaixo da dobra */}
       <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
         <div className="max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no ${bairro}` : ''}.</h2>
+          <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
@@ -770,7 +777,7 @@ export default function Explorer() {
           ) : (
             <Stat label="Bairros com relato" value={shown ? (impressao.quando ? bairros : <Contagem valor={numerosVis ? bairros : 0} ms={1100} />) : '—'} />
           )}
-          <Stat compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} relatos` : undefined} />
+          <Stat compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} ${perSub[0][1] === 1 ? 'relato' : 'relatos'}` : undefined} />
           <Stat label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
 
@@ -863,6 +870,24 @@ export default function Explorer() {
               })}
             </ul>
           </div>
+        )}
+
+        {/* Todos os relatos do recorte, em lista: os pontos do mapa só abrem com o mouse ou o dedo; quem usa
+            teclado ou leitor de tela chega a qualquer relato por aqui. Caso sensível aparece só com o mês. */}
+        {(shown?.features.length ?? 0) > 0 && (
+          <details className="card mt-4 p-7">
+            <summary className="cursor-pointer text-sm font-semibold">Ver todos os relatos do recorte em lista ({shown!.features.length > 300 ? 'os 300 mais recentes' : shown!.features.length})</summary>
+            <ul className="mt-4 divide-y divide-white/8">
+              {[...shown!.features].sort((a, b) => (b.properties.occurred_on ?? '').localeCompare(a.properties.occurred_on ?? '')).slice(0, 300).map((f, i) => (
+                <li key={f.properties.id ?? i}>
+                  <button type="button" onClick={() => verNoMapa(f)} className="flex w-full items-baseline justify-between gap-3 py-2 text-left text-sm hover:text-accent">
+                    <span className="min-w-0 truncate">{f.properties.subtype} <span className="text-ink-muted">· {f.properties.neighborhood}</span></span>
+                    <span className="shrink-0 text-xs text-ink-muted">{f.properties.period ? haQuanto(f.properties.occurred_on ?? '') : `em ${new Date((f.properties.occurred_on ?? '') + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">

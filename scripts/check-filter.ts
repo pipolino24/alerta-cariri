@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { filterText } from '../lib/content-filter.ts';
+import { filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -122,5 +122,26 @@ const s = filterText('Assalto na avenida, o ladrão fugiu. Protocolo 123456789 n
 assert.ok(s.sanitized.includes('•••••••••'), 'sanitiza sequências longas de dígitos');
 const h = filterText('Assalto no centro <img src=x onerror=alert(1)> dois homens levaram o celular.');
 assert.ok(!h.sanitized.includes('<') && !h.sanitized.includes('>'), 'remove marcação HTML do texto público');
+
+// cargo seguido de verbo não é nome ("a professora faltou"); com nome, é
+ok('A professora faltou a semana toda e a turma ficou sem aula.');
+ok('O policial chegou e foi embora sem fazer nada.');
+ok('O cabo de energia caiu na calçada.');
+ok('Sítio Baixio das Palmeiras sem coleta.');
+block('A tia Zefinha deixou as crianças sozinhas.', 'nome');
+block('O prof Dé faltou de novo.', 'nome');
+block('O motorista Tonho não passou hoje.', 'nome');
+block('Seu Zé da bodega viu tudo.', 'nome');
+// escola, repartição e rota: o nome da instituição passa; pessoa segura para a moderação
+const lugar = (s: string) => filtrarNomeDeLugar(s).severity;
+for (const s of ['EEF Pedro Felício', 'EEMTI Governador Adauto Bezerra', 'Escola Municipal Tia Zélia', 'Creche Maria José', 'CRAS do Seminário']) assert.equal(lugar(s), 'ok', s);
+for (const s of ['Escola Pedro Felício, turma do Kleber', 'sala da tia Zefinha', 'motorista Tonho', 'turma da Prof. Lu']) assert.equal(lugar(s), 'hold', s);
+assert.equal(lugar('Escola X, liga 88 99999-1234'), 'block');
+// o nome da escola isenta só o próprio nome: aluno, filho ou tia depois dele vão para a moderação
+for (const s of ['EEF Pedro Felício meu filho Davi', 'Escola Pedro Felício aluno João Silva', 'Escola Pedro Felício tia Ana', 'Escola Teodorico Teles 5º ano da Joana']) assert.equal(lugar(s), 'hold', s);
+for (const s of ['Escola do Seminário', 'EEF Pedro Felício', 'Escola Municipal Tia Zélia']) assert.equal(lugar(s), 'ok', s);
+// o nome isento é palavra inteira do nome da escola e não se repete depois dele
+for (const s of ['Escola Santana, filha da Ana', 'Escola Mariana Gomes, a Maria faltou', 'EEF Maria José, a Maria saiu', 'EEF Antonio Pereira, filho do Antonio']) assert.equal(lugar(s), 'hold', s);
+for (const s of ['Creche Tia Ana', 'Creche Maria José']) assert.equal(lugar(s), 'ok', s);
 
 console.log('check-filter: ok');

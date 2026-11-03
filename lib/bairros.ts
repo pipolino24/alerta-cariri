@@ -37,3 +37,8 @@ export const BAIRROS: readonly { name: string; center: [number, number] }[] = [
   { name: 'Zacarias Gonçalves', center: [-39.419, -7.245] },
 ];
 export const BAIRRO_OUTRO = 'outro';
+
+// O bairro da lista com a grafia oficial: "centro", "CENTRO" e "parque  granjeiro" (espaço a mais,
+// sem acento) caem no mesmo. Sem isso o relato ficava fora do "seu bairro", do calendário e dos padrões.
+const chave = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const acharBairro = (nome: string) => BAIRROS.find((b) => chave(b.name) === chave(nome));

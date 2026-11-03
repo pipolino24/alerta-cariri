@@ -15,8 +15,9 @@ import {
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { CATEGORIES, PERIODS, legalOf } from '@/lib/categories';
-import { CITY } from '@/lib/cities';
+import { CATEGORIES, PERIODS, ehSensivel, legalOf } from '@/lib/categories';
+import { situacaoDo } from '@/lib/ajuda';
+import { CITY, hojeNoCrato } from '@/lib/cities';
 import { coletarDoNavegador } from '@/lib/device';
 import { TARJA } from '@/lib/tarja';
 import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
@@ -50,7 +51,7 @@ const SURGE: [string, Opacidade, number][] = [
   ['clusters-halo', 'circle-opacity', 0.12],
 ];
 const SEM_TRANSICAO = { duration: 0, delay: 0 };
-const diasAtras = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); };
+const diasAtras = (n: number) => hojeNoCrato(-n);
 const colorByCategory = [
   'match',
   ['get', 'category'],
@@ -74,6 +75,13 @@ export type Foco = { id: string; lng: number; lat: number; vez: number };
 export type Caixa = [[number, number], [number, number]];
 // Ir até um lugar buscado (bairro ou CEP): voa e marca o ponto com um alvo que pulsa.
 export type Destino = { lng: number; lat: number; zoom: number; rotulo: string; vez: number };
+
+// trocar o conteúdo de um balão aberto recria o botão de fechar sem nome para o leitor de tela
+const comHtml = (pop: Popup, html: string) => {
+  pop.setHTML(html);
+  pop.getElement()?.querySelector('.maplibregl-popup-close-button')?.setAttribute('aria-label', 'Fechar');
+  return pop;
+};
 
 export default function MapView({ data, mode, foco, caixa, destino }: { data: ReportFC | null; mode: Mode; foco?: Foco | null; caixa?: Caixa | null; destino?: Destino | null }) {
   const el = useRef<HTMLDivElement>(null);
@@ -302,6 +310,9 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
           // confirmação anônima: só nos casos com dia e período (os sensíveis ficam de fora)
           (p.period ? `<div class="popup-confirma"><button type="button" class="popup-conf">Eu também vi ou soube disso</button><span class="popup-conf-n" role="status">${confirmaTexto(Number(p.confirmacoes) || 0)}</span></div>` : '') +
+          // quem abre a ficha de uma violência doméstica pode estar passando por ela: o caminho da ajuda
+          // fica ali, sem precisar procurar (a seção certa da página /ajuda)
+          (ehSensivel(p.category ?? '', p.subtype ?? '') ? `<p class="popup-ajuda">Você ou alguém perto passa por isso? <a href="/ajuda#${situacaoDo(p.category ?? '', p.subtype ?? '').id}">Onde buscar ajuda</a></p>` : '') +
           `<p class="popup-note">Relato da comunidade, não verificado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Reportar</button></p>` +
           `</div>`;
         const pop = new Popup({ maxWidth: '300px', offset: 10 })
@@ -313,16 +324,17 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         pop.getElement()?.addEventListener('click', async (ev) => {
           const t = ev.target as HTMLElement;
           if (t.classList.contains('popup-flag')) {
-            pop.setHTML(
-              `<p class="popup-kicker" style="color:#FF5A3D">Reportar relato</p>` +
+            comHtml(pop, 
+              `<p class="popup-kicker" style="color:var(--color-accent)">Reportar relato</p>` +
                 `<form class="popup-form">` +
-                `<select name="reason" class="popup-select" required><option value="" disabled selected>Qual o problema?</option>` +
+                `<select name="reason" class="popup-select" required aria-label="Qual o problema do relato"><option value="" disabled selected>Qual o problema?</option>` +
                 Object.entries(FLAG_REASONS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') +
                 `</select>` +
-                `<textarea name="details" class="popup-textarea" maxlength="500" rows="3" placeholder="Detalhes (opcional)"></textarea>` +
+                `<textarea name="details" class="popup-textarea" maxlength="500" rows="3" placeholder="Detalhes (opcional)" aria-label="Detalhes (opcional)"></textarea>` +
                 `<div class="popup-actions"><button type="submit" class="popup-btn popup-btn-primary">Enviar</button><button type="button" class="popup-btn popup-cancel">Cancelar</button></div>` +
                 `</form>`,
             );
+            pop.getElement()?.querySelector<HTMLElement>('.popup-select')?.focus();
             pop.getElement()?.querySelector('.popup-form')?.addEventListener('submit', async (se) => {
               se.preventDefault();
               const form = se.target as HTMLFormElement;
@@ -335,10 +347,10 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               }).catch(() => null);
               // role="status" para o leitor de tela anunciar o resultado: o botão que
               // tinha o foco some com o setHTML e, sem isso, nada é dito sobre o envio.
-              pop.setHTML(
+              comHtml(pop, 
                 r?.ok
                   ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-ok)">Obrigado</p><p>Sua denúncia foi registrada. A administração vai revisar o relato.</p></div>`
-                  : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:#FF5A3D">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
+                  : `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-accent)">Não deu certo</p><p>Não foi possível registrar agora. Tente de novo em instantes.</p></div>`,
               );
               // devolve o foco para dentro do popup, que foi reescrito por baixo da pessoa
               (pop.getElement()?.querySelector('[role="status"]') as HTMLElement | null)?.focus?.();
@@ -354,14 +366,14 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
             if (r?.ok) {
               b.textContent = 'Você confirmou';
               b.classList.add('popup-conf-feito');
-              if (n) n.textContent = confirmaTexto(j?.n ?? 1);
+              if (n) n.textContent = j?.nova === false ? 'Esta conexão já tinha confirmado.' : confirmaTexto(j?.n ?? 1);
             } else {
               b.textContent = 'Eu também vi ou soube disso';
               b.disabled = false;
               if (n) n.textContent = j?.error ?? 'Não deu para confirmar agora.';
             }
           }
-          if (t.classList.contains('popup-cancel')) pop.setHTML(detail);
+          if (t.classList.contains('popup-cancel')) comHtml(pop, detail);
         });
       };
       m.on('click', 'pontos-toque', (e: MapLayerMouseEvent) => {
@@ -544,14 +556,18 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
     enquadrar.current(caixa);
   }, [caixa]);
 
+  // o mapa nasce de novo ao trocar o tema: foco e destino que já existiam não são repetidos
+  const vistos = useRef({ foco: foco?.vez, destino: destino?.vez });
   useEffect(() => {
-    if (!foco) return;
+    if (!foco || foco.vez === vistos.current.foco) return;
+    vistos.current.foco = foco.vez;
     focoPendente.current = foco;
     focar.current(foco);
   }, [foco]);
 
   useEffect(() => {
-    if (!destino) return;
+    if (!destino || destino.vez === vistos.current.destino) return;
+    vistos.current.destino = destino.vez;
     destinoPendente.current = destino;
     irPara.current(destino);
   }, [destino]);

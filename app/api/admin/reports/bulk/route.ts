@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
+import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
 
 const input = z.object({
   ids: z.array(z.string().uuid()).min(1).max(100),
@@ -24,7 +25,10 @@ export async function PATCH(req: Request) {
   let tocados: { id: string }[];
   if (action === 'publicar') {
     tocados = await sql`update reports set status = 'publicado', removed_reason = null, removed_at = null, removed_by = null, moderated_at = now()
-      where id in ${sql(ids)} and status = 'retido' returning id`; // só retidos: removido não volta por lote
+      where id in ${sql(ids)} and status = 'retido'
+        -- caso sensível fica retido para alguém LER o texto: não sai por lote, só um a um
+        and not (sensitive_lock or category = 'sexual' or subtype = any(${SUBTIPOS_SENSIVEIS_SQL}))
+      returning id`; // só retidos: removido não volta por lote
     // publicar é decidir a favor: fecha as denúncias abertas, senão a fila nunca zera
     if (tocados.length) {
       await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'mantido'
@@ -32,7 +36,7 @@ export async function PATCH(req: Request) {
     }
   } else {
     tocados = await sql`update reports set status = 'removido', removed_reason = ${motivo ?? 'ação em lote'}, removed_at = now(), removed_by = ${admin}
-      where id in ${sql(ids)} and status <> 'removido' returning id`;
+      where id in ${sql(ids)} and status = 'retido' returning id`; // o lote é da fila de retidos: o que outro admin publicou no meio tempo não sai junto
     if (tocados.length) {
       await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'removido'
         where report_id in ${sql(tocados.map((t) => t.id))} and resolved_at is null`;

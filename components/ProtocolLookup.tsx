@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { hojeNoCrato } from '@/lib/cities';
 
 type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; area?: string; resolvido_em?: string | null; resolvido_por?: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
@@ -80,8 +81,8 @@ export default function ProtocolLookup() {
           <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
           <p className="mt-4 text-xs text-ink-muted">
-            Enviado em {new Date(st.r.created_at).toLocaleDateString('pt-BR')}
-            {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR')}` : ''}
+            Enviado em {new Date(st.r.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' })}
+            {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' })}` : ''}
           </p>
           {/* key: trocar de protocolo começa a caixa do zero */}
           {!st.r.area || st.r.area === 'seguranca'
@@ -141,7 +142,7 @@ function Resolvido({ r }: { r: Result }) {
   const [quando, setQuando] = useState(r.resolvido_em ?? '');
   const [resolvido, setResolvido] = useState(!!r.resolvido_em);
   const [st, setSt] = useState<'' | 'enviando' | 'erro'>('');
-  const hoje = new Date().toLocaleDateString('sv-SE');
+  const hoje = hojeNoCrato();
   async function enviar(situacao: 'resolvido' | 'aberto') {
     setSt('enviando');
     const resp = await fetch(`/api/reports/${r.protocol}`, {

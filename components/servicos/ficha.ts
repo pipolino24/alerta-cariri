@@ -1,8 +1,9 @@
 // Ficha de um relato de serviço público no mapa (HTML do popup do MapLibre) e a foto
 // em tela cheia. Só no navegador.
 import { PERIODS } from '@/lib/categories';
-import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, perguntasDe } from '@/lib/areas';
+import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDe, perguntasDe } from '@/lib/areas';
 import { TARJA } from '@/lib/tarja';
+import { aberto, passou, type Relato } from './useRelatos';
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -28,14 +29,18 @@ export function fichaServico(p: Record<string, string | null>) {
   const fotos = lerJson<string[]>(p.fotos, []);
   const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && det[q.id]);
   const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : '');
+  // a mesma regra das listas (aberto/passou): três votos de "continua" reabrem o "já se resolveu"
+  const votos = { aberto: Number(p.votos_aberto) || 0, resolvido: Number(p.votos_resolvido) || 0 };
+  const rel = { subtype: p.subtype ?? '', detalhes: det, occurred_on: p.occurred_on ?? '', resolvido_em: p.resolvido_em, ainda_acontece: p.ainda_acontece, votos_aberto: votos.aberto, votos_resolvido: votos.resolvido } as Relato;
   const estado = p.resolvido_em
     ? `<p class="popup-estado popup-estado-ok">Resolvido em ${esc(dataBr(p.resolvido_em))}</p>`
-    : p.ainda_acontece === 'sim' ? `<p class="popup-estado">Ainda acontece</p>`
-    : p.ainda_acontece === 'nao' ? `<p class="popup-estado popup-estado-calmo">Parou de acontecer</p>` : '';
+    : passou(rel) ? ''
+    : !aberto(rel) ? `<p class="popup-estado popup-estado-calmo">Já se resolveu, diz quem relatou</p>`
+    : p.ainda_acontece === 'sim' || votos.aberto > votos.resolvido ? `<p class="popup-estado">Ainda acontece</p>` : '';
   const canal = det.canal ? (det.canal in ORGAOS ? ORGAOS[det.canal as keyof typeof ORGAOS].nome : 'outro órgão') : '';
   const comunicado = p.comunicado === 'sim' ? `Sim${canal ? `, ${esc(canal)}` : ''}${det.resposta ? ` · ${esc(det.resposta.toLowerCase())}` : ''}`
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';
-  const quem = ORGAOS[a.orgaos[0]];
+  const quem = ORGAOS[orgaoDe(area, p.category)];
   return (
     `<div class="popup-ficha" style="--cat:${cat?.color ?? a.cor}">` +
     `<p class="popup-kicker">${esc(a.curto)} · ${esc(cat?.label)}</p>` +
@@ -62,7 +67,8 @@ export function abrirFotos(ids: string[], inicio: number) {
   const volta = document.activeElement as HTMLElement | null;
   let i = inicio;
   const o = document.createElement('div');
-  o.className = 'foto-luz';
+  // aberto da página da noite (Iluminação), fica escuro também no tema claro, como a página
+  o.className = volta?.closest('.noite') ? 'foto-luz noite' : 'foto-luz';
   o.setAttribute('role', 'dialog');
   o.setAttribute('aria-modal', 'true');
   o.setAttribute('aria-label', 'Fotos do relato');
@@ -77,10 +83,14 @@ export function abrirFotos(ids: string[], inicio: number) {
     img.alt = `Foto ${i + 1} de ${ids.length} enviada com o relato`;
     o.querySelector('.foto-luz-n')!.textContent = `${i + 1} / ${ids.length} · foto enviada por morador e aprovada pela moderação`;
   };
-  const fechar = () => { o.remove(); document.removeEventListener('keydown', tecla); volta?.focus?.(); };
+  const fechar = () => { o.remove(); document.removeEventListener('keydown', tecla); removeEventListener('popstate', fechar); volta?.focus?.(); };
+  // O "voltar" do Android fecha a foto, não sai da página: abrir empurra um passo no histórico (o mesmo
+  // endereço, com o estado do Next) e fechar pelo × ou Esc volta esse passo; o popstate fecha.
+  let empurrou = false;
+  const pedirFechar = () => (empurrou ? history.back() : fechar());
   const andar = (d: number) => { i = (i + d + ids.length) % ids.length; mostrar(); };
   const tecla = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') fechar();
+    if (e.key === 'Escape') pedirFechar();
     else if (e.key === 'ArrowRight') andar(1);
     else if (e.key === 'ArrowLeft') andar(-1);
     else if (e.key === 'Tab') {
@@ -95,9 +105,11 @@ export function abrirFotos(ids: string[], inicio: number) {
     const t = e.target as HTMLElement;
     if (t.classList.contains('foto-luz-ant')) andar(-1);
     else if (t.classList.contains('foto-luz-prox')) andar(1);
-    else if (t !== img) fechar();
+    else if (t !== img) pedirFechar();
   });
   document.addEventListener('keydown', tecla);
+  try { history.pushState(history.state, ''); empurrou = true; } catch { /* sem histórico: fecha direto */ }
+  addEventListener('popstate', fechar);
   mostrar();
   document.body.append(o);
   (o.querySelector('.foto-luz-fechar') as HTMLElement).focus();

@@ -107,7 +107,7 @@ from (
   select r.*,
          (r.sensitive_lock
           or r.category = 'sexual'
-          or r.subtype in ('Feminicídio', 'Violência doméstica')) as sensitive
+          or r.subtype in ('Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição')) as sensitive
   from reports r
   where r.status = 'publicado'
 ) s;

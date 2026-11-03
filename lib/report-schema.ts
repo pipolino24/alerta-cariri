@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { BOLETIM_IDS, PERIOD_IDS, RELATION_IDS } from './categories';
-import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO_IDS, MOTIVOS_NAO, RESPOSTAS_ORGAO, perguntasDe } from './areas';
+import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO_IDS, DIAS_SERVICO, MOTIVOS_NAO, RESPOSTAS_ORGAO, perguntasDe } from './areas';
 import { unidadePorId } from './unidades-saude';
-import { ACTIVE_CITY_IDS, CITIES } from './cities';
+import { ACTIVE_CITY_IDS, CITIES, hojeNoCrato } from './cities';
 import { clientSignals } from './device-schema';
 
 z.config(z.locales.ptBR());
@@ -81,6 +81,7 @@ export const reportInput = z
         if (!p) erro(`detalhes.${k}`, 'Pergunta inválida');
         else if (p.tipo === 'opcao' && !p.opcoes?.includes(v)) erro(`detalhes.${k}`, 'Resposta inválida');
         else if (p.tipo === 'texto' && v.trim().length > 80) erro(`detalhes.${k}`, 'Resposta longa demais');
+        else if (p.formato && v.trim() && !p.formato.padrao.test(v.trim())) erro(`detalhes.${k}`, p.formato.erro);
       }
       if (d.comunicacao.canal && !(AREAS[d.area].orgaos as readonly string[]).includes(d.comunicacao.canal) && d.comunicacao.canal !== 'outro') {
         erro('comunicacao.canal', 'Canal inválido');
@@ -88,14 +89,16 @@ export const reportInput = z
     }
     const b = CITIES[d.city].bbox;
     if (!(d.lat >= b.minLat && d.lat <= b.maxLat && d.lng >= b.minLng && d.lng <= b.maxLng)) erro('lat', 'O ponto marcado fica fora da cidade escolhida');
-    if (!(d.occurred_on >= '2020-01-01' && d.occurred_on <= hojeNoCrato())) erro('occurred_on', 'Data fora do intervalo aceito');
+    // serviço: até 60 dias atrás. "Há quanto tempo está assim" soma a partir da data do relato; com a data
+    // recuada até quando o problema começou, o tempo contava duas vezes (e a turma de 2025 ficava no topo)
+    if (!(d.occurred_on >= (seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)) && d.occurred_on <= hojeNoCrato())) {
+      erro('occurred_on', seg ? 'Data fora do intervalo aceito' : `Relate o que aconteceu nos últimos ${DIAS_SERVICO} dias`);
+    }
   });
 
 export type ReportInput = z.infer<typeof reportInput>;
 
-// "Hoje" no Crato. O servidor roda em UTC: das 21h à meia-noite daqui ele já estava no dia seguinte.
-export const hojeNoCrato = (deslocDias = 0) =>
-  new Date(Date.now() + deslocDias * 86400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
+export { hojeNoCrato };
 
 export const isIsoDate = (s: string | null): s is string => !!s && dataReal(s);
 

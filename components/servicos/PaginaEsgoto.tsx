@@ -1,8 +1,9 @@
 'use client';
 
 import MapaServico, { useVer } from './MapaDinamico';
-import { AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, Numero, PaginaArea, PontosQueVoltam, QuemResolve, Secao } from './pecas';
-import { useRelatos, type Relato } from './useRelatos';
+import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, metros, tinta } from './pecas';
+import { aberto, diasDesde, haQuanto, ultimosMeses, useRelatos, type Relato } from './useRelatos';
+import { RAIO_MESMO_LUGAR } from '@/lib/padroes';
 
 // Porcentagem de "Sim" entre quem respondeu Sim ou Não (quem não respondeu ou não sabe fica fora).
 function pct(rs: Relato[], campo: string) {
@@ -13,7 +14,7 @@ const respondeu = (rs: Relato[], campo: string) => rs.filter((r) => r.detalhes[c
 
 // Mês a mês: o que só aparece com chuva (drenagem) e o que corre sempre (rede de esgoto).
 function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
-  const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i)); return d.toLocaleDateString('sv-SE').slice(0, 7); });
+  const meses = ultimosMeses(6);
   const dados = meses.map((m) => {
     const rs = relatos.filter((r) => r.occurred_on.startsWith(m));
     // quem não respondeu (ou não sabe) não vira "sempre": fica numa faixa própria
@@ -27,51 +28,151 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
         {dados.map((d, i) => (
           <div key={d.m} className="flex h-full flex-1 flex-col justify-end">
             <div className="coluna rounded-t-md bg-white/15" style={{ height: `${(d.semResposta / max) * 100}%`, animationDelay: `${i * 70}ms` }} />
-            <div className="coluna bg-[#5EEAD4]" style={{ height: `${(d.chuva / max) * 100}%`, animationDelay: `${i * 70 + 30}ms` }} />
-            <div className="coluna bg-[#B08968]" style={{ height: `${(d.sempre / max) * 100}%`, animationDelay: `${i * 70 + 60}ms` }} />
+            <div className="coluna" style={{ background: tinta('#5EEAD4'), height: `${(d.chuva / max) * 100}%`, animationDelay: `${i * 70 + 30}ms` }} />
+            <div className="coluna" style={{ background: tinta('#B08968'), height: `${(d.sempre / max) * 100}%`, animationDelay: `${i * 70 + 60}ms` }} />
           </div>
         ))}
       </div>
       <div className="mt-2 flex gap-3">{dados.map((d) => <span key={d.m} className="flex-1 text-center text-xs capitalize text-ink-muted">{nome(d.m)}</span>)}</div>
       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-muted">
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-[#B08968]" />corre sempre (rede de esgoto)</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-[#5EEAD4]" />só quando chove (drenagem)</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#B08968') }} />corre sempre (rede de esgoto)</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#5EEAD4') }} />só quando chove (drenagem)</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-white/15" />não respondeu</span>
       </p>
     </div>
   );
 }
 
+// Dias de chuva que alagaram: dias em que a drenagem falhou em vários pontos ao mesmo tempo.
+// Cada linha é um temporal; os bairros mostram até onde a água chegou.
+// Só alagamento ou relato ligado à chuva (bueiro sem tampa num dia seco não é temporal), e
+// conta LUGARES: duas pessoas relatando o mesmo ponto (a menos de 200 m) são um ponto só.
+function pontos(rs: Relato[]) {
+  const ancoras: Relato[] = [];
+  for (const r of rs) if (!ancoras.some((a) => metros(a, r) <= 200)) ancoras.push(r);
+  return ancoras.length;
+}
+function DiasDeAlagamento({ relatos }: { relatos: Relato[] }) {
+  const m = new Map<string, Relato[]>();
+  for (const r of relatos) {
+    const chuva = (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não';
+    if (chuva) { const g = m.get(r.occurred_on); if (g) g.push(r); else m.set(r.occurred_on, [r]); }
+  }
+  const dias = [...m.entries()].map(([d, rs]) => [d, rs, pontos(rs)] as const).filter(([, , n]) => n >= 2)
+    .sort((a, b) => b[2] - a[2] || b[0].localeCompare(a[0])).slice(0, 5);
+  if (!dias.length) return <p className="text-sm text-ink-muted">Nenhum dia com vários pontos alagados ao mesmo tempo nos últimos 6 meses.</p>;
+  const max = dias[0][2];
+  return (
+    <ul className="divide-y divide-white/8 border-y border-white/8">
+      {dias.map(([d, rs, n]) => {
+        const bairros = [...new Set(rs.map((r) => r.neighborhood))];
+        return (
+          <li key={d} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 py-3.5">
+            <span className="text-sm font-bold tabular-nums">{d.split('-').reverse().slice(0, 2).join('/')}</span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-3">
+                <span aria-hidden="true" className="h-2 rounded-full" style={{ background: tinta('#5EEAD4'), width: `${(n / max) * 100}%`, maxWidth: '12rem', minWidth: '1rem' }} />
+                <span className="shrink-0 text-sm font-semibold">{n} pontos</span>
+              </span>
+              <span className="mt-1 block truncate text-xs text-ink-muted">{bairros.slice(0, 4).join(', ')}{bairros.length > 4 ? ` e mais ${bairros.length - 4}` : ''}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Onde alaga a cada chuva: o mesmo ponto (até 160 m, ver RAIO_MESMO_LUGAR) relatado alagado em dias de
+// chuva diferentes. Uma gota por temporal. É o trecho a evitar quando o céu fecha, e o que se cobra
+// da Prefeitura (drenagem) antes da quadra chuvosa.
+const GOTA = 'M12 2.5c-.4 0-.7.2-.9.5C8.6 6.6 5 11.3 5 15a7 7 0 0 0 14 0c0-3.7-3.6-8.4-6.1-12-.2-.3-.5-.5-.9-.5Z';
+function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  const chuva = relatos.filter((r) => (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não');
+  const grupos: Relato[][] = [];
+  for (const r of chuva) { const g = grupos.find((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR); if (g) g.push(r); else grupos.push([r]); }
+  const lugares = grupos.map((g) => {
+    const dias = [...new Set(g.map((r) => r.occurred_on))].sort();
+    return { r: g.reduce((a, b) => (b.occurred_on > a.occurred_on ? b : a)), dias };
+  // a chuva mais recente primeiro (ordem de tempo, não ranking de bairro)
+  }).filter((l) => l.dias.length >= 2).sort((a, b) => b.dias.at(-1)!.localeCompare(a.dias.at(-1)!)).slice(0, 6);
+  if (!lugares.length) return <p className="text-sm text-ink-muted">Nenhum ponto alagado em mais de uma chuva nos últimos 6 meses.</p>;
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {lugares.map(({ r, dias }) => (
+        <li key={r.id} className="min-w-0">
+          <button type="button" onClick={() => aoVer(r)} className="flex h-full w-full flex-col gap-2 rounded-3xl border border-white/8 bg-white/[.03] p-4 text-left transition-colors hover:bg-white/[.06]">
+            <span className="flex items-center gap-1" aria-hidden="true">
+              {dias.slice(-8).map((d, i) => (
+                <svg key={d} viewBox="0 0 24 24" className="gota size-4" style={{ color: tinta('#5EEAD4'), animationDelay: `${i * 90}ms` }} fill="currentColor"><title>{d.split('-').reverse().join('/')}</title><path d={GOTA} /></svg>
+              ))}
+            </span>
+            <span className="text-sm font-semibold">{r.neighborhood}</span>
+            <span className="text-xs text-ink-muted">Alagou em {dias.length} chuvas diferentes, a última {haQuanto(dias.at(-1)!)}. Ver no mapa</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const RESPONSAVEL: Record<string, string> = { esgoto_esgoto: 'Rede de esgoto (concessionária)', esgoto_drenagem: 'Bueiro e drenagem (Prefeitura)' };
+
 export default function PaginaEsgoto() {
-  const { relatos, erro } = useRelatos('esgoto');
+  // 190 dias: o gráfico de 6 meses começa no dia 1º do mês mais antigo (até 184 dias atrás)
+  const { relatos, erro } = useRelatos('esgoto', 190);
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
+  // contas "dos últimos 6 meses": a lista também traz o que segue aberto de antes
+  const seis = rs.filter((r) => diasDesde(r.occurred_on) < 180);
+  const abertos = rs.filter((r) => aberto(r)).length;
 
   return (
     <PaginaArea area="esgoto">
       <CabecalhoArea
         area="esgoto"
         erro={erro}
-        titulo="Esgoto na rua não é normal."
+        titulo={<><span className="t-esgoto" data-texto="Esgoto">Esgoto<span aria-hidden="true"><i className="bolha" /><i className="bolha" /><i className="bolha" /></span></span> na rua não é normal.</>}
         texto="Esgoto a céu aberto, rede que transborda, bueiro entupido, alagamento. O Crato tem concessão de esgoto: existe uma empresa contratada para isso, e ela pode ser cobrada."
-        aoVivo={relatos ? `${rs.filter((r) => !r.resolvido_em).length} problemas em aberto nos últimos 6 meses` : 'carregando…'}
+        aoVivo={relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} de esgoto e drenagem em aberto` : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Alagamento com risco ou água entrando em casa?', numero: '153', quem: 'a Defesa Civil' },
         { texto: 'Alguém caiu num bueiro ou cratera?', numero: '193', quem: 'os Bombeiros' },
       ]} />
 
+      <Secao rotulo="Seu bairro" titulo="No seu bairro">
+        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nenhum problema de esgoto ou drenagem em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+      </Secao>
+
+      <Secao rotulo="Perto de você" titulo="Perto de você" texto="Esgoto a céu aberto, bueiro sem tampa, cratera depois da chuva: o que está em aberto a até 1 km de onde você está. Com criança na rua, é o que vale olhar primeiro.">
+        {relatos ? <PertoDeVoce relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
+      </Secao>
+
       <Secao rotulo="Em números" titulo="Como é o problema">
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Numero rotulo="Relatos em 6 meses" valor={rs.length} />
-          <Numero rotulo="Só quando chove" valor={pct(rs, 'chuva')} nota={`entre ${respondeu(rs, 'chuva')} que responderam`} />
-          <Numero rotulo="Entra nas casas" valor={pct(rs, 'dentro')} nota={`entre ${respondeu(rs, 'dentro')} que responderam`} />
-          <Numero rotulo="Risco de queda" valor={pct(rs, 'risco')} nota={`entre ${respondeu(rs, 'risco')} que responderam`} />
-        </dl>
+        {/* carregando, "0 relatos" pareceria resposta: as caixas só aparecem com os relatos na mão */}
+        {!relatos ? <Carregando erro={erro} className="h-24" /> : erro ? <p className="text-sm text-ink-muted">Não deu para carregar os relatos agora.</p> : <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Numero rotulo="Relatos em 6 meses" valor={seis.length} />
+          <Numero rotulo="Só quando chove" valor={pct(seis, 'chuva')} nota={`entre ${respondeu(seis, 'chuva')} que responderam`} />
+          <Numero rotulo="Entra nas casas" valor={pct(seis, 'dentro')} nota={`entre ${respondeu(seis, 'dentro')} que responderam`} />
+          <Numero rotulo="Risco de queda" valor={pct(seis, 'risco')} nota={`entre ${respondeu(seis, 'risco')} que responderam`} />
+        </dl>}
       </Secao>
 
       <Secao rotulo="Chuva ou sempre" titulo="Esgoto ou água da chuva?" texto="Quando o problema só aparece com chuva, a falha costuma ser da drenagem (Prefeitura). Quando corre todo dia, é rede de esgoto (concessionária).">
-        {relatos ? <ChuvaOuSempre relatos={rs} /> : <div className="shimmer h-56 rounded-2xl" />}
+        {relatos ? <ChuvaOuSempre relatos={rs} /> : <Carregando erro={erro} className="h-56" />}
+      </Secao>
+
+      <Secao rotulo="Prazo" titulo="Quem resolve mais rápido" texto="Do relato até o conserto, entre os casos já resolvidos: a rede de esgoto é da concessionária; bueiro e drenagem, da Prefeitura. É o número para levar à ARCE e à Ouvidoria.">
+        {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
+      </Secao>
+
+      <Secao rotulo="Temporais" titulo="Dias de chuva que alagaram" texto="Dias em que a drenagem falhou em vários pontos ao mesmo tempo. A lista mostra onde a cidade não aguenta uma chuva forte, que é o que se cobra da Prefeitura antes da próxima quadra chuvosa.">
+        {relatos ? <DiasDeAlagamento relatos={seis} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Alaga sempre" titulo="Onde alaga a cada chuva" texto="O mesmo ponto, até uns 150 metros, relatado alagado em temporais diferentes. Cada gota é uma chuva. Evite esses trechos quando o céu fechar e cobre da Prefeitura a drenagem deles antes da próxima quadra chuvosa.">
+        {relatos ? <AlagaSempre relatos={seis} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde corre esgoto">
@@ -79,11 +180,11 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Urgente" titulo="Esgoto entrando em casa" texto="Problemas em aberto em que quem relatou disse que o esgoto chega dentro das casas. É o que mais pesa num pedido à concessionária e à ARCE.">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && !r.resolvido_em)} aoVer={ver} max={6} vazio="Nenhum caso em aberto de esgoto entrando em casa." />}
+        {relatos && <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum caso em aberto de esgoto entrando em casa." />}
       </Secao>
 
       <Secao rotulo="Risco de queda" titulo="Bueiro sem tampa e cratera" texto="Buraco aberto em rua ou calçada, em aberto. Com risco para alguém agora, ligue 153.">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && !r.resolvido_em)} aoVer={ver} max={6} vazio="Nenhum bueiro sem tampa ou cratera em aberto." />}
+        {relatos && <ListaRelatos relatos={rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum bueiro sem tampa ou cratera em aberto." />}
       </Secao>
 
       <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto costuma ser rede subdimensionada ou ligação irregular.">

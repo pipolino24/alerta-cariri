@@ -126,7 +126,7 @@ export async function mesesComRelato(): Promise<{ mes: string; n: number }[]> {
   cacheLife('hours');
   const rows = await sql`
     select to_char(occurred_on, 'YYYY-MM') as mes, count(*)::int as n
-    from public_reports where city = ${ACTIVE_CITY}
+    from public_reports where city = ${ACTIVE_CITY} and area = 'seguranca'
     group by 1 order by 1 desc`;
   return rows.map((r) => ({ mes: r.mes, n: r.n }));
 }

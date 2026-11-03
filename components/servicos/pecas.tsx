@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, COMUNICADO, type AreaId, type OrgaoId } from '@/lib/areas';
+import { BAIRROS } from '@/lib/bairros';
+import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
+import Emblema, { Brisa } from './Emblema';
 import { abrirFotos } from './ficha';
-import { haQuanto, type Relato } from './useRelatos';
+import { aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
   return (
@@ -28,8 +31,9 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
   area: AreaId; titulo: React.ReactNode; texto: React.ReactNode; aoVivo?: React.ReactNode; erro?: boolean; children?: React.ReactNode;
 }) {
   return (
-    <header className="entrada-cabecalho mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
-      <IconeArea area={area} anima className="size-10 text-(--area-tinta)" />
+    <header className="entrada-cabecalho relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
+      {area === 'ambiente' && <Brisa />}
+      <Emblema area={area} className="size-16 text-(--area-tinta)" />
       <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>
       {erro ? (
@@ -75,6 +79,8 @@ export function Secao({ id, rotulo, titulo, texto, children, className = '' }: {
 
 export function Estado({ r }: { r: Relato }) {
   if (r.resolvido_em) return <span className="chip chip-ok">Resolvido</span>;
+  if (passou(r)) return null; // falha de um dia já antiga: ninguém disse que resolveu, só ficou no histórico
+  if (!aberto(r)) return <span className="chip">Já se resolveu</span>;
   if (r.ainda_acontece === 'sim' || r.votos_aberto > r.votos_resolvido) return <span className="chip chip-area">Continua</span>;
   return <span className="chip">Em aberto</span>;
 }
@@ -148,7 +154,7 @@ export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React
         <li key={id} className="mb-2 break-inside-avoid">
           <button type="button" onClick={() => abrirFotos(r.fotos, i)} className="group relative block w-full overflow-hidden rounded-2xl">
             {/* eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor */}
-            <img src={`/api/fotos/${id}`} alt={`${r.subtype}, ${r.neighborhood}`} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-105" />
+            <img src={`/api/fotos/${id}`} alt={`${r.subtype}, ${r.neighborhood}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-night/90 to-transparent p-2.5 pt-8 text-left">
               <span className="block truncate text-xs font-semibold">{r.subtype}</span>
               <span className="block truncate text-[11px] text-ink-muted">{r.neighborhood} · {haQuanto(r.occurred_on)}</span>
@@ -246,33 +252,39 @@ export function Barras({ linhas, vazio = 'Sem dados no período.' }: { linhas: {
 }
 
 // Conta respostas de uma pergunta (ou de um campo) nos relatos, das mais citadas para as menos.
-export function contar(relatos: Relato[], chave: (r: Relato) => string | undefined, max = 8) {
+export function contar<T = Relato>(itens: T[], chave: (x: T) => string | undefined, max = 8) {
   const m = new Map<string, number>();
-  for (const r of relatos) { const k = chave(r); if (k) m.set(k, (m.get(k) ?? 0) + 1); }
+  for (const x of itens) { const k = chave(x); if (k) m.set(k, (m.get(k) ?? 0) + 1); }
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([rotulo, n]) => ({ rotulo, n }));
 }
 
 // Pontos que voltam: relatos a menos de ~200 m um do outro. Problema que se repete no
 // mesmo lugar é o argumento mais forte para cobrar o órgão. Abrir um ponto mostra a
 // história dele, relato por relato.
+// metros entre dois relatos (aproximação plana, boa para distâncias de bairro)
+export { metros } from '@/lib/padroes';
+
 export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string }) {
-  const [aberto, setAberto] = useState('');
-  const grupos = new Map<string, Relato[]>();
-  for (const r of relatos) {
-    const k = `${Math.round(r.lat / 0.002)}:${Math.round(r.lng / 0.002)}`;
-    grupos.set(k, [...(grupos.get(k) ?? []), r]);
+  const [expandido, setExpandido] = useState('');
+  // distância de verdade (uma grade fixa separava vizinhos a 111 m e juntava pontos a 157 m):
+  // cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
+  const grupos: Relato[][] = [];
+  for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
+    const g = grupos.find((g) => metros(g[0], r) <= 200);
+    if (g) g.push(r);
+    else grupos.push([r]);
   }
-  const lista = [...grupos.values()].filter((g) => g.length > 1).sort((a, b) => b[0].occurred_on.localeCompare(a[0].occurred_on)).slice(0, 8);
+  const lista = grupos.filter((g) => g.length > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
   if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
       {lista.map((g) => {
         const ordem = [...g].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
         const chave = g[0].id;
-        const abre = aberto === chave;
+        const abre = expandido === chave;
         return (
           <li key={chave}>
-            <button type="button" onClick={() => setAberto(abre ? '' : chave)} aria-expanded={abre} className="flex w-full items-center gap-4 py-4 text-left">
+            <button type="button" onClick={() => setExpandido(abre ? '' : chave)} aria-expanded={abre} className="flex w-full items-center gap-4 py-4 text-left">
               <span className="w-10 shrink-0 text-center text-3xl font-bold leading-none tabular-nums text-(--area-tinta)">{g.length}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{g[0].neighborhood}: {contar(g, (r) => r.subtype, 1)[0]?.rotulo.toLowerCase()}</span>
@@ -344,11 +356,14 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
   const [st, setSt] = useState<{ msg: string; voto?: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   async function votar(voto: 'aberto' | 'resolvido') {
+    if (ocupado) return;
     setOcupado(true);
     const r = await fetch(`/api/situacao/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setOcupado(false);
-    setSt(r?.ok && j ? { voto, msg: j.resolvido_em ? 'Anotado. Com os outros votos, ficou como resolvido.' : 'Anotado. Obrigado por atualizar.' } : { msg: j?.error ?? 'Não deu para registrar agora.' });
+    if (r?.ok && j) avisarMudanca(id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
+    // se o voto novo falhou, o anterior continua valendo no servidor: o botão dele segue marcado
+    setSt((s) => (r?.ok && j ? { voto, msg: j.resolvido_em ? 'Anotado. Com os outros votos, ficou como resolvido.' : 'Anotado. Obrigado por atualizar.' } : { voto: s?.voto, msg: j?.error ?? 'Não deu para registrar agora.' }));
   }
   return (
     <div className={className}>
@@ -357,10 +372,10 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
           <button
             key={v}
             type="button"
-            disabled={ocupado}
+            aria-disabled={ocupado}
             onClick={() => votar(v)}
             aria-pressed={st?.voto === v}
-            className={`flex-1 rounded-full border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${st?.voto === v ? 'border-(--area) bg-(--area) text-on-vivid' : 'border-white/12 bg-white/5 hover:bg-white/10'}`}
+            className={`flex-1 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${ocupado ? 'opacity-60' : ''} ${st?.voto === v ? 'border-(--area) bg-(--area) text-on-vivid' : 'border-white/12 bg-white/5 hover:bg-white/10'}`}
           >
             {rotulo}
           </button>
@@ -372,16 +387,190 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
 }
 
 // "Avisar no grupo": no celular abre o compartilhar do aparelho; no computador copia texto e link.
-export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo' }: { texto: string; caminho: string; rotulo?: string }) {
+// sobre: o que está sendo compartilhado, para o leitor de tela (doze botões "Compartilhar" iguais não dizem nada)
+export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo', sobre }: { texto: string; caminho: string; rotulo?: string; sobre?: string }) {
   const [feito, setFeito] = useState(false);
   async function enviar() {
     const url = `${location.origin}${caminho}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ text: texto, url }).catch(() => {});
-    await navigator.clipboard?.writeText(`${texto} ${url}`).then(() => { setFeito(true); setTimeout(() => setFeito(false), 2400); }).catch(() => {});
+    const tudo = `${texto} ${url}`;
+    const ok = await navigator.clipboard?.writeText(tudo).then(() => true, () => false);
+    if (ok) { setFeito(true); setTimeout(() => setFeito(false), 2400); }
+    else prompt('Copie o texto abaixo:', tudo); // sem permissão de copiar: a pessoa copia à mão
   }
   return (
-    <button type="button" onClick={enviar} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">
-      {feito ? 'Copiado' : rotulo}<span role="status" className="sr-only">{feito ? 'Texto copiado' : ''}</span>
-    </button>
+    <>
+      <button type="button" onClick={enviar} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">
+        {feito ? 'Copiado' : rotulo}{sobre && <span className="sr-only">: {sobre}</span>}
+      </button>
+      {/* o aviso fica fora do botão: dentro, ele mudava o nome do botão para "Copiado Texto copiado" */}
+      <span role="status" className="sr-only">{feito ? 'Texto copiado' : ''}</span>
+    </>
+  );
+}
+
+// Perto de você: com a permissão do aparelho, o que está em aberto a até 1 km, do mais perto para o mais
+// longe. A posição fica só no aparelho (nada vai ao servidor) e não é guardada. O ponto público é
+// arredondado (~100 m), então a distância é aproximada: "uns 250 m".
+const distancia = (m: number) => (m < 150 ? 'menos de 150 m' : m < 1000 ? `uns ${Math.round(m / 50) * 50} m` : `uns ${(m / 1000).toFixed(1).replace('.', ',')} km`);
+export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]; aoVer: (r: Relato) => void; raio?: number }) {
+  type Estado = { fase: 'lendo' } | { fase: 'ok'; lat: number; lng: number } | { fase: 'erro'; msg: string };
+  const [st, setSt] = useState<Estado | null>(null);
+  function localizar() {
+    if (!('geolocation' in navigator) || !window.isSecureContext) return setSt({ fase: 'erro', msg: 'Este navegador não oferece localização aqui.' });
+    setSt({ fase: 'lendo' });
+    navigator.geolocation.getCurrentPosition(
+      (p) => setSt({ fase: 'ok', lat: p.coords.latitude, lng: p.coords.longitude }),
+      (e) => setSt({ fase: 'erro', msg: e.code === e.PERMISSION_DENIED ? 'Permissão negada. Libere a localização no navegador para ver o que está perto.' : 'Não deu para saber onde você está agora. Tente de novo.' }),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
+  const todos = st?.fase === 'ok' ? relatos.filter(aberto).map((r) => ({ r, m: metros(st, r) })).filter((x) => x.m <= raio).sort((a, b) => a.m - b.m) : [];
+  const perto = todos.slice(0, 9);
+  const aviso = st?.fase === 'lendo' ? 'Procurando onde você está…' : st?.fase === 'erro' ? st.msg
+    : st?.fase === 'ok' ? (todos.length ? `${todos.length} em aberto a até 1 km${todos.length > perto.length ? `; os ${perto.length} mais perto abaixo` : ', do mais perto para o mais longe'}` : 'Nada em aberto a até 1 km de você.')
+    : 'Sua localização fica só neste aparelho.';
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" onClick={localizar} disabled={st?.fase === 'lendo'} className="btn-secondary text-sm disabled:opacity-60">
+          <Icone d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" className="size-4" />
+          {st?.fase === 'ok' ? 'Atualizar' : 'Usar minha localização'}
+        </button>
+        <p role="status" className="text-sm text-ink-muted">{aviso}</p>
+      </div>
+      {perto.length > 0 && (
+        <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {perto.map(({ r, m }) => <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">A {distancia(m)} de você</span>} /></li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Opções de bairro: a lista oficial e, à parte, distritos e sítios que aparecem nos relatos (posto
+// da zona rural, lugar digitado). O bairro guardado em outra página também fica valendo aqui.
+export function OpcoesBairro({ relatos, atual }: { relatos: Relato[]; atual: string }) {
+  const outros = [...new Set(relatos.map((r) => r.neighborhood))].filter((n) => n && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return (
+    <>
+      {BAIRROS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+      {outros.length > 0 && <optgroup label="Distritos e outros lugares">{outros.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
+      {atual && !BAIRROS.some((b) => b.name === atual) && !outros.includes(atual) && <option value={atual}>{atual}</option>}
+    </>
+  );
+}
+
+// "No seu bairro": o bairro guardado no aparelho (o mesmo da Água e da Limpeza) e o que segue
+// aberto nele, do mais antigo para o mais recente.
+// erro: a carga falhou; a lista vazia diria "nada em aberto", e isso não é verdade
+export function NoSeuBairro({ relatos, aoVer, vazio, erro = false }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string; erro?: boolean }) {
+  const [bairro, escolher] = useMeuBairro();
+  const id = useId();
+  const abertos = relatos.filter((r) => r.neighborhood === bairro && aberto(r)).sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label htmlFor={id} className="text-sm font-semibold">Seu bairro</label>
+        <select id={id} value={bairro} onChange={(e) => escolher(e.target.value)} className="field !mt-0 !w-auto max-w-full min-w-0 !py-1.5 text-sm">
+          <option value="">Escolha</option>
+          <OpcoesBairro relatos={relatos} atual={bairro} />
+        </select>
+        {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
+        <p role="status" className="text-sm text-ink-muted">{bairro ? (erro ? 'Não deu para carregar os relatos agora. Tente de novo em instantes.' : abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
+        {abertos.length > 0 && <LinkCobrar area={abertos[0].area} bairro={bairro} />}
+      </div>
+      {bairro && abertos.length > 0 && <div className="mt-4"><ListaRelatos relatos={abertos} aoVer={aoVer} max={6} /></div>}
+    </div>
+  );
+}
+
+// "Eu também passo por isso" fora do mapa: a mesma confirmação anônima do balão (uma por rede).
+export function EuTambem({ r, rotulo = 'Eu também passo por isso', className = '' }: { r: Relato; rotulo?: string; className?: string }) {
+  const [st, setSt] = useState<{ fase: 'enviando' | 'feito' | 'erro'; msg?: string } | null>(null);
+  const travado = st?.fase === 'enviando' || st?.fase === 'feito';
+  async function confirmar() {
+    if (travado) return;
+    setSt({ fase: 'enviando' });
+    const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST' }).catch(() => null);
+    const j = await resp?.json().catch(() => null);
+    if (resp?.ok && typeof j?.n === 'number') {
+      avisarMudanca(r.id, { confirmacoes: j.n });
+      setSt({ fase: 'feito', msg: j.nova === false ? 'Esta conexão já tinha confirmado este relato.' : 'Obrigado. Isso soma ao relato.' });
+    } else setSt({ fase: 'erro', msg: j?.error ?? 'Não deu para registrar agora. Tente de novo em instantes.' });
+  }
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
+      {/* aria-disabled, não disabled: desabilitar o botão com o foco nele jogava o foco do teclado para o <body> */}
+      <button type="button" onClick={confirmar} aria-disabled={travado} className={`btn-area !py-2 text-sm ${travado ? 'opacity-70' : ''}`}>
+        {st?.fase === 'feito' ? 'Anotado' : rotulo}
+      </button>
+      <span role="status" className="text-xs text-ink-muted">{st?.msg ?? ''}</span>
+    </span>
+  );
+}
+
+// Lugar de uma seção enquanto os relatos chegam. Se a carga falhou, diz isso: a seção vazia diria
+// "nada relatado" (até "nada em aberto perto de você", que serve para escolher o caminho à noite).
+export function Carregando({ erro, className = 'h-24' }: { erro: boolean; className?: string }) {
+  return erro
+    ? <p className="text-sm text-ink-muted">Não deu para carregar os relatos agora. Tente de novo em instantes.</p>
+    : <div className={`shimmer rounded-2xl ${className}`} />;
+}
+
+// Abre o documento para cobrar (/cobrar) com os problemas em aberto do bairro (ou da unidade de saúde, ou da escola).
+// lugar: a escola (Educação) ou a repartição (Outros), pelo nome
+export function LinkCobrar({ area, bairro, unidade, lugar, rotulo = 'Documento para cobrar' }: { area: AreaId; bairro?: string; unidade?: string; lugar?: string; rotulo?: string }) {
+  const q = new URLSearchParams({ area, ...(unidade ? { unidade } : lugar ? { lugar } : { bairro: bairro ?? '' }) });
+  return <Link href={`/cobrar?${q}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{rotulo}</Link>;
+}
+
+// Quanto tempo leva para resolver, por grupo (bairro, responsável…). Entre os resolvidos, a
+// MEDIANA de dias entre o relato e a solução: "metade resolvida em até N dias". A média
+// enganaria (um caso de 200 dias puxa tudo). Junto, quantos seguem abertos e há quanto tempo.
+// Sem ranking: a ordem é a dada (ou alfabética), com o seu bairro primeiro.
+const mediana = (xs: number[]) => { const o = [...xs].sort((a, b) => a - b); const m = o.length >> 1; return o.length % 2 ? o[m] : Math.round((o[m - 1] + o[m]) / 2); };
+const prazo = (d: number) => (d === 0 ? 'no mesmo dia' : d === 1 ? 'em até 1 dia' : `em até ${d} dias`);
+export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Relato[]; grupo: (r: Relato) => string | undefined; ordem?: string[]; vazio: string }) {
+  const [meu] = useMeuBairro();
+  const m = new Map<string, { dias: number[]; abertos: number; antigo: number }>();
+  for (const r of relatos) {
+    const k = grupo(r);
+    if (!k) continue;
+    const g = m.get(k) ?? { dias: [], abertos: 0, antigo: 0 };
+    if (r.resolvido_em) g.dias.push(Math.max(0, Math.round((Date.parse(r.resolvido_em) - Date.parse(r.occurred_on)) / 86400_000)));
+    // a mesma idade das placas de "abertos há mais tempo": conta o tempo de antes do relato, se foi informado
+    else if (aberto(r)) { g.abertos++; g.antigo = Math.max(g.antigo, diasAcumulados(r) ?? diasDesde(r.occurred_on)); }
+    m.set(k, g);
+  }
+  const linhas = [...m.entries()].filter(([, g]) => g.dias.length || g.abertos)
+    .sort(([a], [b]) => Number(b === meu) - Number(a === meu) || (ordem ? ordem.indexOf(a) - ordem.indexOf(b) : a.localeCompare(b, 'pt-BR')));
+  if (!linhas.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
+  const max = Math.max(1, ...linhas.map(([, g]) => (g.dias.length ? mediana(g.dias) : 0)));
+  return (
+    <ul className="divide-y divide-white/8 border-y border-white/8">
+      {linhas.map(([k, g]) => {
+        const md = g.dias.length ? mediana(g.dias) : null;
+        return (
+          <li key={k} className="grid gap-x-4 gap-y-1 py-3.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center">
+            <span className={`truncate text-sm ${k === meu ? 'font-bold text-(--area-tinta)' : 'font-semibold'}`}>{k}{k === meu && <span className="sr-only"> (seu bairro)</span>}</span>
+            <span className="min-w-0">
+              {md !== null ? (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {/* trilho de largura fixa: a barra mede o prazo, não o que sobrou do texto (no celular, 26 px
+                      para 9 dias e 114 px para 5 dias) */}
+                  <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
+                    <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
+                  </span>
+                  <span className="min-w-0 text-sm">{g.dias.length > 1 ? 'Metade resolvida ' : 'Resolvido '}<span className="font-semibold">{g.dias.length > 1 ? prazo(md) : md === 0 ? 'no mesmo dia' : `em ${md} ${md === 1 ? 'dia' : 'dias'}`}</span> <span className="text-ink-muted">({g.dias.length} {g.dias.length === 1 ? 'caso' : 'casos'})</span></span>
+                </span>
+              ) : <span className="text-sm text-ink-muted">Nenhum caso resolvido ainda</span>}
+              {g.abertos > 0 && <span className="mt-0.5 block text-xs text-ink-muted">{g.abertos} {g.abertos === 1 ? 'segue aberto' : 'seguem abertos'}, o mais antigo {g.antigo ? `há ${g.antigo} ${g.antigo === 1 ? 'dia' : 'dias'}` : 'de hoje'}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

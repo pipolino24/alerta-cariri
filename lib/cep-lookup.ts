@@ -1,4 +1,4 @@
-import { BAIRROS } from './bairros';
+import { acharBairro } from './bairros';
 import { CITIES, CITY_IDS } from './cities';
 import { norm, type Geocode } from './geocode';
 
@@ -98,7 +98,7 @@ export async function lookupCep(raw: string): Promise<Geocode | CepError> {
     }
   }
   if (precision === null && cityId === 'crato') {
-    const b = BAIRROS.find((b) => norm(b.name) === norm(d.neighborhood ?? ''));
+    const b = acharBairro(d.neighborhood ?? '');
     if (b) {
       [lng, lat] = b.center;
       precision = 'bairro';

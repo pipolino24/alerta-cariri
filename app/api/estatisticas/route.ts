@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { ACTIVE_CITY } from '@/lib/cities';
+import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
 import { clientKey, limited } from '@/lib/rate-limit';
 import { hojeNoCrato } from '@/lib/report-schema';
 import { cacheLife } from 'next/cache';
@@ -38,7 +39,7 @@ async function subnotificacao(dias: number, hoje: string) {
     where r.status = 'publicado' and r.city = ${ACTIVE_CITY} and r.area = 'seguranca'
       and r.created_at < (${hoje}::date)::timestamp at time zone 'America/Fortaleza'
       and case
-        when (r.sensitive_lock or r.category = 'sexual' or r.subtype in ('Feminicídio', 'Violência doméstica'))
+        when (r.sensitive_lock or r.category = 'sexual' or r.subtype = any(${SUBTIPOS_SENSIVEIS_SQL}))
           then date_trunc('month', r.occurred_on)::date between date_trunc('month', j.de)::date and j.ate
         else r.occurred_on between j.de and j.ate
       end`;

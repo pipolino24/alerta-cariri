@@ -45,8 +45,8 @@ export default function Comunicacao({ area, erros }: { area: AreaId; erros: Reco
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="comunicacao.protocolo" className="block text-sm font-medium">Número de protocolo do órgão <span className="font-normal text-ink-muted">(opcional, não é publicado)</span></label>
-            <input id="comunicacao.protocolo" name="comunicacao.protocolo" maxLength={40} inputMode="text" autoComplete="off" className="field" placeholder="Ex.: 2026/004521" />
-            {erros['comunicacao.protocolo'] && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{erros['comunicacao.protocolo']}</p>}
+            <input id="comunicacao.protocolo" name="comunicacao.protocolo" maxLength={40} inputMode="text" autoComplete="off" className="field" placeholder="Ex.: 2026/004521" aria-invalid={erros['comunicacao.protocolo'] ? true : undefined} aria-describedby={erros['comunicacao.protocolo'] ? 'comunicacao-protocolo-erro' : undefined} />
+            {erros['comunicacao.protocolo'] && <p id="comunicacao-protocolo-erro" role="alert" className="mt-1.5 text-xs font-medium text-accent">{erros['comunicacao.protocolo']}</p>}
           </div>
         </div>
       )}
