@@ -183,7 +183,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                   <h2 className="text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
                   <p className="text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}`}</p>
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
-                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} />)}
+                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} />)}
                   </ol>
                   {reparticao
                     ? <p className="mt-3 text-xs text-ink-muted">Sem resposta: se a repartição é da Prefeitura, {ORGAOS.ouvidoria.nome}, {ORGAOS.ouvidoria.contato}; do Estado, {ORGAOS.ceara155.nome}, {ORGAOS.ceara155.contato}; federal (INSS, Receita, Correios), Fala.BR, falabr.cgu.gov.br.</p>
@@ -204,6 +204,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           Cada item é um relato público, feito sem identificação por quem mora ou passa no lugar, e não foi conferido pelo órgão. Em aberto quer
           dizer que ninguém (quem relatou, os vizinhos ou a moderação) disse que se resolveu. Pela Lei 13.460/2017, a ouvidoria do serviço público
           responde em até 30 dias, prorrogáveis uma vez.
+          {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º).'}
           {area === 'agua' && ' Interrupção programada precisa ser avisada antes ao regulador e aos moradores (Lei 11.445/2007, art. 40, § 1º).'}
           {area === 'esgoto' && ' Nos indicadores da concessão, a desobstrução de rede ou ramal de esgoto tem prazo de 72 horas (Resolução ARCE 16/2025).'}
           {' '}Mapa e relatos atualizados: {ENDERECO}/{area}.
@@ -214,14 +215,14 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 }
 
 // comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
-function Item({ r, n, area, comUnidade }: { r: Relato; n: number; area: AreaId; comUnidade: boolean }) {
+function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean }) {
   const acumulado = diasAcumulados(r);
   const dias = acumulado ?? diasDesde(r.occurred_on);
   // "não sei" não ajuda a cobrar: fica de fora da folha
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta
   // "está acontecendo agora? Sim" valia na hora do relato; semanas depois, na folha, parece de hoje
-  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
+  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-3.5 text-sm break-inside-avoid">

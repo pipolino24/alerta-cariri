@@ -41,9 +41,26 @@ BAIRRO_OFICIAL = {'Parque Grangeiro': 'Parque Granjeiro', 'Giselia Pinheiro': 'G
                   'Ponta da Serra': 'Distrito de Ponta da Serra', 'Sítio Quebra · Ponta da Serra': 'Distrito de Ponta da Serra',
                   'Distrito Monte Alverne': 'Distrito de Monte Alverne'}
 
+# Celular de 8 dígitos na planilha ganha o 9 da frente (regra da Anatel): do jeito que veio, não completa a ligação.
+def fone(t):
+    d = re.sub(r'\D', '', t)
+    if len(d) == 10 and d[2] in '6789': d = d[:2] + '9' + d[2:]
+    return f'({d[:2]}) {d[2:-4]}-{d[-4:]}' if len(d) in (10, 11) else ''
+
+def hora(t):
+    t = re.sub(r'\s+', ' ', t.strip().lower()).replace('terca', 'terça')
+    t = re.sub(r'\bás\b', 'às', t)
+    t = re.sub(r'(\d{1,2})\s*[:h]\s*(\d{2})(?:\s*hs?\b)?', lambda m: f"{int(m[1])}h{'' if m[2] == '00' else m[2]}", t)
+    t = re.sub(r'\. ([a-zà-ú])', lambda m: '. ' + m[1].upper(), t)
+    t = t.replace(' - ', ' e ').replace(' / ', '; ').rstrip('.')
+    return t[:1].upper() + t[1:]
+
+def endereco(t):
+    return re.sub(r'\s+,', ',', bonito(t)).replace('S/n', 's/n')
+
 unidades = []
 for l in linhas:
-    nome, _, bairro, lat, lng = l[:5]
+    nome, rua, bairro, lat, lng, horario, telefone = l[:7]
     try:
         la, ln = float(lat), float(lng)
         confiavel = -7.6 < la < -6.9 and -39.8 < ln < -39.1 and pontos[(lat, lng)] == 1
@@ -56,16 +73,19 @@ for l in linhas:
         'tipo': tipo(nome),
         'esfera': 'municipal',
         'ponto': [round(ln, 5), round(la, 5)] if confiavel else None,
+        **({'endereco': endereco(rua)} if rua.strip() else {}),
+        **({'horario': hora(horario)} if horario.strip() else {}),
+        **({'telefone': fone(telefone)} if fone(telefone) else {}),
     })
 
 # Hospitais e policlínica (CNES 230420). Sem coordenada conferida: quem relata marca o ponto.
+# Fora da lista, desativados: Hospital Regional Manuel de Abreu (2014, Secult) e Casa de Saúde Santa Teresa (2016).
+# A Policlínica Aderson Tavares Bezerra é do Consórcio da microrregião; o nome fica o de sempre: os relatos são guardados por ele.
 for nome, bairro, esfera in [
     ('Hospital e Maternidade São Francisco de Assis', 'Pimenta', 'hospital'),
     ('Hospital São Raimundo', 'Centro', 'hospital'),
-    ('Hospital Regional Manuel de Abreu', 'Recreio', 'hospital'),
-    ('Casa de Saúde Santa Tereza', 'Vila Alta', 'hospital'),
     ('Hospital Santé Cariri', 'São Miguel', 'hospital'),
-    ('Policlínica Regional do Crato', 'Mirandão', 'estadual'),
+    ('Policlínica Regional do Crato', 'Mirandão', 'consorcio'),
 ]:
     unidades.append({'id': unicodedata.normalize('NFKD', nome).encode('ascii', 'ignore').decode().lower(),
                      'nome': nome, 'bairro': bairro, 'tipo': 'hospital' if esfera == 'hospital' else 'especialidade',

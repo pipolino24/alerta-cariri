@@ -28,7 +28,7 @@ export function fichaServico(p: Record<string, string | null>) {
   const cat = CATEGORIAS[p.category ?? ''];
   const det = lerJson<Record<string, string>>(p.detalhes, {});
   const fotos = lerJson<string[]>(p.fotos, []);
-  const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && det[q.id]);
+  const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && !q.discreto && det[q.id]);
   const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : '');
   // a mesma regra das listas (aberto/passou): três votos de "continua" reabrem o "já se resolveu"
   const votos = { aberto: Number(p.votos_aberto) || 0, resolvido: Number(p.votos_resolvido) || 0 };

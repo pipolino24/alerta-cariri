@@ -39,8 +39,8 @@ const SECOES: Secao[] = [
           itens={[
             <><strong>Prefeitura do Crato</strong>: posto de saúde, escola municipal, rua, iluminação, coleta de lixo, obras do município. A Ouvidoria recebe tudo e tem 30 dias para responder.</>,
             <><strong>Empresa que presta o serviço ao município</strong>: a SAAEC (água e conta) e a Ambiental Crato (rede de esgoto, empresa privada com concessão do município).</>,
-            <><strong>Governo do Ceará</strong>: Policlínica, escolas de ensino médio, rodovias CE.</>,
-            <><strong>Governo Federal</strong>: o SUS é federal; a Ouvidoria 136 recebe e encaminha ao município, que cuida do posto. Rodovias BR são do DNIT.</>,
+            <><strong>Governo do Ceará</strong>: escolas de ensino médio, rodovias CE. A Policlínica é do Consórcio de Saúde da microrregião.</>,
+            <><strong>Governo Federal</strong>: o SUS é nacional; a Ouvidoria 136 recebe e encaminha ao município, que cuida do posto. Rodovias BR são do DNIT.</>,
           ]}
         />
       </>

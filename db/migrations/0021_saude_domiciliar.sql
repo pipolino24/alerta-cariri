@@ -26,7 +26,8 @@ select
   round(lng::numeric, case when sensitive then 2 else 3 end)::double precision as lng,
   sensitive,
   area,
-  case when area = 'seguranca' then '{}'::jsonb when sensitive then detalhes - 'hora' else detalhes end as detalhes,
+  -- na saúde a hora nunca sai: com o posto e o dia, a equipe sabe quem reclamou (ver reports/route.ts)
+  case when area = 'seguranca' then '{}'::jsonb when sensitive or area = 'saude' then detalhes - 'hora' else detalhes end as detalhes,
   case when area = 'seguranca' then null else comunicado end as comunicado,
   case when area = 'seguranca' then null else ainda_acontece end as ainda_acontece,
   case when area = 'seguranca' then null when sensitive then date_trunc('month', resolvido_em)::date else resolvido_em end as resolvido_em,

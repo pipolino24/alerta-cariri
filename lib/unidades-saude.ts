@@ -4,7 +4,7 @@ import { semAcento } from './padroes';
 
 // Unidades de saúde do Crato (lista da Prefeitura de 01/06/2026 + hospitais do CNES),
 // gerada por scripts/gerar-unidades-saude.py. `ponto` só quando a coordenada é confiável.
-export type Unidade = { id: string; nome: string; bairro: string; tipo: string; esfera: string; ponto: [number, number] | null };
+export type Unidade = { id: string; nome: string; bairro: string; tipo: string; esfera: string; ponto: [number, number] | null; endereco?: string; horario?: string; telefone?: string };
 export const UNIDADES = lista as Unidade[];
 export const unidadePorId = (id: string) => UNIDADES.find((u) => u.id === id);
 // o relato guarda o nome da unidade (detalhes.unidade), não o id
@@ -20,7 +20,7 @@ export const buscaUnidade = (texto: string) => {
 // Quem responde por cada tipo de unidade (a pessoa não precisa saber a estrutura do SUS). Hospital: quem
 // administra cada um ainda não foi conferido no CNES, então o primeiro é o 136, que encaminha ao responsável.
 export const responsavelDaUnidade = (u: Unidade): OrgaoId[] =>
-  u.esfera === 'estadual' ? ['sesa', 'ceara155'] : u.tipo === 'hospital' ? ['sus136', 'saudeMunicipal'] : ['saudeMunicipal', 'ouvidoria'];
+  u.esfera === 'consorcio' ? ['consorcio', 'sesa'] : u.tipo === 'hospital' ? ['sus136', 'saudeMunicipal'] : ['saudeMunicipal', 'ouvidoria'];
 export const TIPOS_UNIDADE: Record<string, string> = {
   usf: 'Postos de saúde (USF)', especialidade: 'Centros e especialidades', caps: 'Saúde mental (CAPS)',
   hospital: 'Hospitais', vigilancia: 'Zoonoses e endemias', farmacia: 'Farmácia',

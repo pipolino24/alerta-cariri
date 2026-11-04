@@ -604,13 +604,14 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {/* trilho de largura fixa: a barra mede o prazo, não o que sobrou do texto (no celular, 26 px
                       para 9 dias e 114 px para 5 dias) */}
-                  <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
+                  {/* com um grupo só, a barra enchia sempre, até para 1 dia */}
+                  {linhas.length > 1 && <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
                     <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area-tinta)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
-                  </span>
-                  <span className="min-w-0 text-sm">{g.dias.length > 1 ? 'Metade resolvida ' : 'Resolvido '}<span className="font-semibold">{g.dias.length > 1 ? prazo(md) : md === 0 ? 'no mesmo dia' : `em ${md} ${md === 1 ? 'dia' : 'dias'}`}</span> <span className="text-ink-muted">({g.dias.length} {g.dias.length === 1 ? 'caso' : 'casos'})</span></span>
+                  </span>}
+                  <span className="min-w-0 text-sm">{g.dias.length >= 5 ? 'Metade resolvida ' : g.dias.length > 1 ? `${g.dias.length} resolvidos, o do meio ` : 'Resolvido '}<span className="font-semibold">{g.dias.length > 1 ? prazo(md) : md === 0 ? 'no mesmo dia' : `em ${md} ${md === 1 ? 'dia' : 'dias'}`}</span> <span className="text-ink-muted">({g.dias.length} {g.dias.length === 1 ? 'caso' : 'casos'})</span></span>
                 </span>
               ) : <span className="text-sm text-ink-muted">Nenhum caso resolvido ainda</span>}
-              {g.abertos > 0 && <span className="mt-0.5 block text-xs text-ink-muted">{g.abertos} {g.abertos === 1 ? 'segue aberto' : 'seguem abertos'}, o mais antigo {g.antigo ? `há ${g.antigo} ${g.antigo === 1 ? 'dia' : 'dias'}` : 'de hoje'}</span>}
+              {g.abertos > 0 && <span className="mt-0.5 block text-xs text-ink-muted">{g.abertos} {g.abertos === 1 ? 'segue aberto,' : 'seguem abertos, o mais antigo'} {g.antigo ? `há ${g.antigo} ${g.antigo === 1 ? 'dia' : 'dias'}` : 'de hoje'}</span>}
             </span>
           </li>
         );

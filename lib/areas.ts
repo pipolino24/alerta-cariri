@@ -4,10 +4,11 @@
 // daqui (no espírito do Open311: área → tipo → perguntas).
 import { CATEGORIES } from './categories.ts';
 
-export type Esfera = 'municipal' | 'concessionaria' | 'estadual' | 'federal' | 'regulador' | 'controle';
+export type Esfera = 'municipal' | 'concessionaria' | 'consorcio' | 'estadual' | 'federal' | 'regulador' | 'controle';
 export const ESFERAS: Record<Esfera, string> = {
   municipal: 'Prefeitura do Crato',
   concessionaria: 'Empresa que presta o serviço ao município',
+  consorcio: 'Consórcio de saúde da região',
   estadual: 'Governo do Ceará',
   federal: 'Governo Federal',
   regulador: 'Agência reguladora',
@@ -19,28 +20,29 @@ export const ESFERAS: Record<Esfera, string> = {
 export type Orgao = { id: string; nome: string; esfera: Esfera; contato: string; href?: string; extra?: { rotulo: string; href: string }; nota?: string };
 
 const O = {
-  ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal, também sem se identificar. Por lei, não pode recusar a manifestação e tem 30 dias para responder (Lei 13.460/2017).' },
+  ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal, também sem se identificar. Por lei, não pode recusar a manifestação e tem 30 dias, prorrogáveis uma vez, para responder (Lei 13.460/2017).' },
   saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. A conta de água e esgoto, a segunda via e o hidrômetro também são com ela (Lei municipal 4.217/2024). Ouvidoria em saaeccrato.com.br.' },
   ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida da rede de esgoto por concessão do município, na sede e nos distritos de Dom Quintino e Ponta da Serra. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
-  arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula a água e o esgoto do Crato.' },
+  arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula a água e o esgoto do Crato e recebe reclamação do transporte entre cidades.' },
   arceEnergia: { id: 'arceEnergia', nome: 'ARCE · energia elétrica', esfera: 'regulador', contato: '0800 727 0167', href: 'tel:08007270167', nota: 'Quando a Enel não resolve. A ANEEL regula a energia; no Ceará, a ARCE fiscaliza a distribuidora, e a energia tem este número próprio.' },
   seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
-  servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
+  servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos e Conservação', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
   demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Departamento de trânsito do município. O 153 também atende Guarda Municipal e Defesa Civil.' },
   defesaCivil: { id: 'defesaCivil', nome: 'Defesa Civil do Crato', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Alagamento, desabamento, risco. Gratuito, 24 horas.' },
   saudeMunicipal: { id: 'saudeMunicipal', nome: 'Secretaria Municipal de Saúde', esfera: 'municipal', contato: '(88) 3586-8000', href: 'tel:+558835868000', extra: { rotulo: 'saude@crato.ce.gov.br', href: 'mailto:saude@crato.ce.gov.br' }, nota: 'Responsável pelos postos de saúde (USF), CAPS, centros de especialidades e Zoonoses do Crato.' },
-  sesa: { id: 'sesa', nome: 'Ouvidoria da Saúde do Ceará (SESA)', esfera: 'estadual', contato: '0800 085 0025', href: 'tel:08000850025', nota: 'Unidades do Estado, como a Policlínica Regional.' },
-  sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal).' },
+  sesa: { id: 'sesa', nome: 'Ouvidoria da Saúde do Ceará (SESA)', esfera: 'estadual', contato: '0800 085 0025', href: 'tel:08000850025', nota: 'Ouvidoria da Secretaria da Saúde do Estado.' },
+  consorcio: { id: 'consorcio', nome: 'Ouvidoria da Policlínica do Crato', esfera: 'consorcio', contato: '(88) 2018-1892', href: 'tel:+558820181892', extra: { rotulo: 'ouvidoriapolicrato@saude.ce.gov.br', href: 'mailto:ouvidoriapolicrato@saude.ce.gov.br' }, nota: 'A Policlínica Aderson Tavares Bezerra é administrada pelo Consórcio Público de Saúde da Microrregião do Crato.' },
+  sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal). Seg a sex, 8h às 20h; sáb, 8h às 18h.' },
   educacao: { id: 'educacao', nome: 'Secretaria Municipal de Educação', esfera: 'municipal', contato: '(88) 3523-1050', href: 'tel:+558835231050', extra: { rotulo: 'gabinete@sme.crato.ce.gov.br', href: 'mailto:gabinete@sme.crato.ce.gov.br' }, nota: 'Escolas e creches municipais, merenda e transporte escolar do município.' },
   crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Escolas de ensino médio do Estado. Pelo 155 (Ceará Transparente) ou na CREDE, Rua André Cartaxo, 07, Centro.' },
   meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
   zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Escorpião, animais peçonhentos, foco de mosquito, animais (ligado à Secretaria de Saúde).' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
   bombeiros: { id: 'bombeiros', nome: 'Corpo de Bombeiros', esfera: 'estadual', contato: '193', href: 'tel:193', nota: 'Incêndio, queimada, árvore caída com risco, resgate.' },
-  sop: { id: 'sop', nome: 'SOP · rodovias estaduais (CE)', esfera: 'estadual', contato: '(85) 3108-2847', href: 'tel:+558531082847', nota: 'Estrada com placa "CE" (ex.: CE-292, Crato–Juazeiro).' },
+  sop: { id: 'sop', nome: 'SOP · rodovias estaduais (CE)', esfera: 'estadual', contato: '(85) 3108-2894', href: 'tel:+558531082894', nota: 'Distrito Operacional do Crato. Estrada com placa "CE" (ex.: CE-292, Crato–Juazeiro). Ouvidoria da SOP: (85) 3108-2847.' },
   dnit: { id: 'dnit', nome: 'DNIT · rodovias federais (BR)', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Estrada com placa "BR".' },
   ceara155: { id: 'ceara155', nome: 'Ceará Transparente', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Ouvidoria de qualquer órgão do Governo do Estado.' },
-  mpce: { id: 'mpce', nome: 'Ministério Público · Promotorias do Crato', esfera: 'controle', contato: '(88) 3523-8268', href: 'tel:+558835238268', extra: { rotulo: 'Ouvidoria MPCE 127', href: 'tel:127' }, nota: 'Quando o poder público não resolve um problema que afeta muita gente (omissão).' },
+  mpce: { id: 'mpce', nome: 'Ministério Público · Promotorias do Crato', esfera: 'controle', contato: '(88) 3523-8268', href: 'tel:+558835238268', nota: 'Quando o poder público não resolve um problema que afeta muita gente (omissão).' },
   defensoria: { id: 'defensoria', nome: 'Defensoria Pública do Crato', esfera: 'controle', contato: '129', href: 'tel:129', nota: 'Orientação jurídica gratuita para cobrar um direito (ex.: tratamento de saúde negado).' },
   policia190: { id: 'policia190', nome: 'Polícia Militar', esfera: 'estadual', contato: '190', href: 'tel:190', nota: 'Emergência.' },
 } satisfies Record<string, Orgao>;
@@ -56,6 +58,8 @@ export type Pergunta = {
   tipos?: readonly string[]; // só aparece para estes tipos
   ajuda?: string;
   privado?: boolean;
+  // conta nos totais, mas não sai na ficha do mapa nem na folha com poucos relatos: num posto pequeno, com o dia, diz quem foi
+  discreto?: boolean;
   // texto curto de formato conhecido (número de plaqueta): validado por este padrão e guardado
   // como veio, sem passar pelo filtro de dados pessoais (que mascara 5+ dígitos como telefone)
   formato?: { padrao: RegExp; erro: string };
@@ -141,16 +145,16 @@ export const AREAS = {
       saude_estrutura: { label: 'Estrutura', color: '#FB7185', subtypes: [{ label: 'Estrutura precária' }, { label: 'Falta de acessibilidade' }, { label: 'Transporte de paciente não veio' }] },
     },
     perguntas: [
-      { id: 'remedio', rotulo: 'Qual remédio ou vacina faltou?', tipo: 'texto', ajuda: 'Só o nome do remédio ou da vacina. Nada sobre doença ou diagnóstico.', tipos: ['Falta de remédio', 'Falta de vacina'] },
+      { id: 'remedio', rotulo: 'Qual remédio ou vacina faltou?', tipo: 'texto', ajuda: 'Só o nome do remédio ou da vacina. Nada sobre doença ou diagnóstico.', discreto: true, tipos: ['Falta de remédio', 'Falta de vacina'] },
       // só onde a pergunta faz sentido: "tinha consulta agendada?" antes de "qual remédio faltou?" cansava à toa
-      { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'], tipos: NO_ATENDIMENTO },
-      { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
-      { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', opcoes: SIM_NAO, tipos: NO_ATENDIMENTO },
+      { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', discreto: true, opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'], tipos: NO_ATENDIMENTO },
+      { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', discreto: true, opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
+      { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: NO_ATENDIMENTO },
       { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
       { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'], tipos: [...NO_ATENDIMENTO, 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Transporte de paciente não veio'] },
       { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
     ],
-    orgaos: ['saudeMunicipal', 'ouvidoria', 'sesa', 'sus136', 'defensoria', 'mpce'],
+    orgaos: ['saudeMunicipal', 'ouvidoria', 'consorcio', 'sesa', 'sus136', 'defensoria', 'mpce'],
     avisos: [{ tipos: ['Transporte de paciente não veio'], texto: 'Se é urgência, não espere o relato: ligue para o SAMU.', ligar: '192' }],
   },
   ruas: {
@@ -172,6 +176,7 @@ export const AREAS = {
       { id: 'dias', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'], tipos: NO_LUGAR },
       { id: 'semaforo', rotulo: 'Como está o semáforo?', tipo: 'opcao', opcoes: ['Apagado', 'Piscando', 'Tempo errado', 'Danificado'], tipos: ['Semáforo com defeito'] },
       { id: 'linha', rotulo: 'Qual linha ou rota?', tipo: 'texto', lugar: true, tipos: ['Ônibus ou topic não passou'] },
+      { id: 'abrangencia', rotulo: 'A linha fica onde?', tipo: 'opcao', opcoes: ['Dentro do Crato', 'Entre cidades (Juazeiro, Barbalha…)', 'Não sei'], tipos: ['Ônibus ou topic não passou'] },
       { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'], tipos: NO_LUGAR },
     ],
     orgaos: ['servicos', 'seinfra', 'demutran', 'ouvidoria', 'sop', 'dnit'],
@@ -318,6 +323,8 @@ export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), 
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // o pedido da Operação Carro-Pipa só pode ser feito pela Defesa Civil municipal (MIDR); a folha ia para a SAAEC
   if (area === 'agua' && r.subtype === 'Carro-pipa não veio') return 'defesaCivil';
+  // linha entre cidades é do Estado: a ouvidoria da ARCE recebe (a do Demutran é a de dentro do Crato)
+  if (area === 'ruas' && r.subtype === 'Ônibus ou topic não passou' && r.detalhes.abrangencia?.startsWith('Entre')) return 'arce';
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
   // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação

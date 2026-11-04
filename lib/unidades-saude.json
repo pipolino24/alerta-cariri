@@ -5,7 +5,10 @@
 "bairro": "Baixio do Muquem",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Baixio do Muquem, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99307-6008"
 },
 {
 "id": "ponto-de-apoio-raimunda-bezerra-teles-vinculado-a-equipe-de-saude-da-familia-baixio-das-palmeiras",
@@ -13,7 +16,9 @@
 "bairro": "Baixio das Palmeiras",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99307-6008"
 },
 {
 "id": "ponto-de-apoio-riacho-fundo-vinculado-a-equipe-de-saude-da-familia-riacho-vermelho",
@@ -24,7 +29,9 @@
 "ponto": [
 -39.43909,
 -7.21094
-]
+],
+"horario": "Nas quartas-feira das 8h às 14h",
+"telefone": "(88) 99308-5064"
 },
 {
 "id": "usf-alcides-peixoto-grangeiro-i",
@@ -35,7 +42,10 @@
 "ponto": [
 -39.42223,
 -7.25291
-]
+],
+"endereco": "Rua José Macário de Brito, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-8561"
 },
 {
 "id": "usf-amelia-pinheiro-teles",
@@ -46,7 +56,10 @@
 "ponto": [
 -39.42897,
 -7.22346
-]
+],
+"endereco": "Rua Elisio Figueiredo, 155",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-8655"
 },
 {
 "id": "usf-augusto-de-araujo-lima-vila-lobo-i-e-ii",
@@ -57,7 +70,10 @@
 "ponto": [
 -39.4249,
 -7.24438
-]
+],
+"endereco": "Rua Antonio Moraes de Brito, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 98877-7175"
 },
 {
 "id": "usf-centro-de-nutricao-de-crato-alto-da-penha-e-mutirao",
@@ -68,7 +84,10 @@
 "ponto": [
 -39.41192,
 -7.24465
-]
+],
+"endereco": "Rua Imperador D Pedro I, s/n Mutirão, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-5183"
 },
 {
 "id": "usf-dr-ailton-esmeraldo-centro",
@@ -79,7 +98,10 @@
 "ponto": [
 -39.41605,
 -7.23798
-]
+],
+"endereco": "Rua Cel. Antonio Luiz · Faculdade de Medicina- Urca, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99642-1416"
 },
 {
 "id": "usf-dr-eligio-figueiredo-abath-santa-rosa",
@@ -87,7 +109,10 @@
 "bairro": "Santa Rosa",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Sitio Santa Rosa, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99930-9101"
 },
 {
 "id": "usf-dr-jose-ribeiro-da-cruz-recreio",
@@ -98,7 +123,10 @@
 "ponto": [
 -39.41405,
 -7.22717
-]
+],
+"endereco": "Rua Vicente Leite, 17",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h; terça-feira (atendimento noturno): 17h às 21h",
+"telefone": "(88) 99307-8611"
 },
 {
 "id": "usf-dr-raimundo-bezerra-de-farias-vila-alta-i-ii-e-iii",
@@ -109,7 +137,10 @@
 "ponto": [
 -39.41336,
 -7.22607
-]
+],
+"endereco": "Rua Nº08 · Conjunto Dr. Antônio Antenor, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h; segunda e quarta-feira (atendimento noturno): 17h às 21h",
+"telefone": "(88) 99309-0744"
 },
 {
 "id": "usf-edite-mariano-zacarias-goncalves",
@@ -120,7 +151,10 @@
 "ponto": [
 -39.42877,
 -7.24026
-]
+],
+"endereco": "Rua Bom Jesus, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99309-5838"
 },
 {
 "id": "usf-francisco-das-chagas-lobo-soares-muriti-i",
@@ -131,7 +165,10 @@
 "ponto": [
 -39.37298,
 -7.22128
-]
+],
+"endereco": "Rua Pedro Orlando Bezerra, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99610-5883"
 },
 {
 "id": "usf-fabio-pinheiro-esmeraldo-seminario-i-iii-e-misericordia",
@@ -142,7 +179,10 @@
 "ponto": [
 -39.42177,
 -7.23155
-]
+],
+"endereco": "Travessa Barbalha, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h; segunda-feira (atendimento noturno): 17h às 21h",
+"telefone": "(88) 99146-9583"
 },
 {
 "id": "usf-gizelia-pinheiro-giselia-pinheiro-i-caic",
@@ -153,7 +193,10 @@
 "ponto": [
 -39.42255,
 -7.22433
-]
+],
+"endereco": "Avenida Joaquim Pinheiro Bezerra de Menezes, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99310-4688"
 },
 {
 "id": "usf-joaquim-ferreira-leite-ponta-da-serra-ii-e-iv",
@@ -164,7 +207,10 @@
 "ponto": [
 -39.42608,
 -7.1186
-]
+],
+"endereco": "Rua Inacio Ferreira Leite, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99309-0853"
 },
 {
 "id": "usf-jose-augusto-siebra-malhada-ponta-da-serra-i",
@@ -172,7 +218,10 @@
 "bairro": "Distrito de Ponta da Serra",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Sítio Malhada, s/n, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99304-8119"
 },
 {
 "id": "usf-jose-pinheiro-esmeraldo-muriti-iii",
@@ -183,7 +232,10 @@
 "ponto": [
 -39.36602,
 -7.233
-]
+],
+"endereco": "Rua Denizard Macêdo, 300",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99931-0685"
 },
 {
 "id": "usf-jose-wellington-luiz-de-sousa-dom-quintino",
@@ -194,7 +246,10 @@
 "ponto": [
 -39.3827,
 -7.22859
-]
+],
+"endereco": "Travessa José Bezerra Filho, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99310-3785"
 },
 {
 "id": "usf-madre-feitosa",
@@ -205,7 +260,10 @@
 "ponto": [
 -39.31672,
 -7.2921
-]
+],
+"endereco": "Rua Projetada 6, 160",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 98198-9132"
 },
 {
 "id": "usf-maria-duarte-guaribas",
@@ -216,7 +274,10 @@
 "ponto": [
 -39.46559,
 -7.21858
-]
+],
+"endereco": "Sítio Guaribas, s/n, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99308-0643"
 },
 {
 "id": "usf-maria-menino-de-sousa-cemic-seminario-ii",
@@ -227,7 +288,10 @@
 "ponto": [
 -39.41853,
 -7.22836
-]
+],
+"endereco": "Rua Aurora, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h; quarta-feira (atendimento noturno): 17h às 21h",
+"telefone": "(88) 99308-1078"
 },
 {
 "id": "usf-marinila-calderaro-munguba-macedo-palmeiral",
@@ -238,7 +302,10 @@
 "ponto": [
 -39.39829,
 -7.22066
-]
+],
+"endereco": "Rua Marta Regina Pereira, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99306-3898"
 },
 {
 "id": "usf-marta-nascimento-da-silva-pantanal",
@@ -246,7 +313,10 @@
 "bairro": "Pantanal",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua Sisnando Ferreira Lima, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99308-9126"
 },
 {
 "id": "usf-parque-grangeiro-ii",
@@ -257,7 +327,9 @@
 "ponto": [
 -39.43352,
 -7.26044
-]
+],
+"endereco": "Rua Joaquim Chevalier de Aquino, 270",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h"
 },
 {
 "id": "usf-paulo-nertand-cartaxo-esmeraldo-nossa-senhora-de-fatima-i-e-ii",
@@ -268,7 +340,10 @@
 "ponto": [
 -39.40958,
 -7.23822
-]
+],
+"endereco": "Rua Projetada, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99306-9631"
 },
 {
 "id": "usf-pedro-simao-do-nascimento-santa-fe-ii",
@@ -276,7 +351,10 @@
 "bairro": "Santa Fé",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Sitio Baixa do Maracujá, Sn",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99608-0461"
 },
 {
 "id": "usf-santa-fe-santa-fe-i",
@@ -287,7 +365,10 @@
 "ponto": [
 -39.52929,
 -7.16454
-]
+],
+"endereco": "Distrito de Santa Fé, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99309-3573"
 },
 {
 "id": "usf-sinobilina-peixoto-de-carvalho-ossian-araripe",
@@ -298,7 +379,10 @@
 "ponto": [
 -39.42024,
 -7.24396
-]
+],
+"endereco": "Rua Gerson Zabulon, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-1618"
 },
 {
 "id": "usf-sao-francisco-ponta-da-serra-iii",
@@ -309,7 +393,10 @@
 "ponto": [
 -39.42715,
 -7.11907
-]
+],
+"endereco": "Vila São Francisco, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99309-1469"
 },
 {
 "id": "usf-tarciso-pinheiro-sao-miguel-e-santa-luzia",
@@ -320,7 +407,10 @@
 "ponto": [
 -39.39439,
 -7.22832
-]
+],
+"endereco": "Rua Job Lobo, s/n, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99310-1328"
 },
 {
 "id": "usf-veronica-maria-couto-belmonte-i-e-ii",
@@ -331,7 +421,10 @@
 "ponto": [
 -39.44059,
 -7.2484
-]
+],
+"endereco": "Av. José Horácio Pequeno, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99610-5853"
 },
 {
 "id": "usf-vicencia-garrido-muriti-ii",
@@ -342,7 +435,10 @@
 "ponto": [
 -39.38285,
 -7.23068
-]
+],
+"endereco": "Rua Maria Clotildes da Conceição, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99308-0857"
 },
 {
 "id": "usf-da-cohab-parque-sao-jose-ii",
@@ -350,7 +446,10 @@
 "bairro": "Novo Crato",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua 108, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h; terças-feiras (atendimento noturno): 17h às 21h",
+"telefone": "(88) 99309-6770"
 },
 {
 "id": "usf-da-vila-padre-cicero",
@@ -358,7 +457,10 @@
 "bairro": "Distrito de Bela Vista",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Vila Padre Cícero, Sn",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-9598"
 },
 {
 "id": "usf-da-vila-sao-bento",
@@ -366,7 +468,10 @@
 "bairro": "Distrito de Bela Vista",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Vila São Bento, Sn",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99307-6063"
 },
 {
 "id": "usf-do-baixio-das-palmeiras",
@@ -374,7 +479,10 @@
 "bairro": "Zona Rural",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Distrito Baixio das Palmeiras, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99307-6008"
 },
 {
 "id": "usf-do-monte-alverne",
@@ -385,7 +493,10 @@
 "ponto": [
 -39.4588,
 -7.19233
-]
+],
+"endereco": "Sítio Monte Alverne, s/n, s/n",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99307-5898"
 },
 {
 "id": "usf-do-riacho-vermelho",
@@ -393,7 +504,10 @@
 "bairro": "Santa Fé",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Sítio Riacho Vermelho, Sn",
+"horario": "De segunda a sexta das 8h às 14h",
+"telefone": "(88) 99308-5064"
 },
 {
 "id": "usf-do-sertaozinho",
@@ -401,7 +515,10 @@
 "bairro": "Novo Crato",
 "tipo": "usf",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Av. Antonio Alencar Araripe, 1127",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99276-4235"
 },
 {
 "id": "caps-ad",
@@ -409,7 +526,10 @@
 "bairro": "Zacarias Gonçalves",
 "tipo": "caps",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Avenida José Horácio Pequeno, 581",
+"horario": "De segunda a sexta-feira, das 7h30 às 16h30",
+"telefone": "(88) 99309-3889"
 },
 {
 "id": "caps-iii",
@@ -420,15 +540,10 @@
 "ponto": [
 -39.41719,
 -7.23899
-]
-},
-{
-"id": "casa-de-saude-santa-tereza",
-"nome": "Casa de Saúde Santa Tereza",
-"bairro": "Vila Alta",
-"tipo": "hospital",
-"esfera": "hospital",
-"ponto": null
+],
+"endereco": "Avenida José Horácio Pequeno, 581",
+"horario": "24 horas",
+"telefone": "(88) 99309-3889"
 },
 {
 "id": "centro-municipal-de-infectologia",
@@ -439,7 +554,10 @@
 "ponto": [
 -39.40397,
 -7.22918
-]
+],
+"endereco": "Rua André Cartaxo, 478",
+"horario": "De segunda a sexta das 7h30 às 17h",
+"telefone": "(88) 3586-8000"
 },
 {
 "id": "centro-de-especialidades-odontologicas-do-crato",
@@ -447,7 +565,10 @@
 "bairro": "Pinto Madeira",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua José Marrocos, 570",
+"horario": "De segunda a sexta das 7h às 21h. Aos sábados e domingos das 7h às 19h",
+"telefone": "(88) 99307-6418"
 },
 {
 "id": "centro-de-especialidades-do-crato",
@@ -455,7 +576,10 @@
 "bairro": "Pinto Madeira",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua José Marrocos, 570",
+"horario": "De segunda a sexta das 7h às 21h. Aos sábados e domingos das 7h às 19h",
+"telefone": "(88) 99307-8398"
 },
 {
 "id": "centro-de-saude-da-mulher-gilbertina-das-neves-carvalho",
@@ -463,7 +587,10 @@
 "bairro": "Pimenta",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua 21 de Junho, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 99304-9960"
 },
 {
 "id": "centro-de-zoonoses",
@@ -471,7 +598,10 @@
 "bairro": "São Miguel",
 "tipo": "vigilancia",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Av Thomaz Osternes de Alencar, 01",
+"horario": "De segunda a sexta das 7h às 16h30",
+"telefone": "(88) 3521-2698"
 },
 {
 "id": "equipe-assistencial-de-cuidados-paliativos-centro-de-especialidades",
@@ -479,7 +609,10 @@
 "bairro": "Pinto Madeira",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua José Marrocos, 570",
+"horario": "De segunda a sexta das 7h30 às 17h",
+"telefone": "(88) 99307-8398"
 },
 {
 "id": "equipe-multiprofissional-de-atencao-domiciliar-i",
@@ -487,7 +620,10 @@
 "bairro": "Pinto Madeira",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Rua José Marrocos, 570",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 3586-8000"
 },
 {
 "id": "equipe-multiprofissional-na-atencao-primaria-a-saude-belmonte",
@@ -495,7 +631,10 @@
 "bairro": "Belmonte",
 "tipo": "especialidade",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Av. José Horácio Pequeno, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 3586-8000"
 },
 {
 "id": "equipe-multiprofissional-na-atencao-primaria-a-saude-santa-luzia",
@@ -506,7 +645,10 @@
 "ponto": [
 -39.39452,
 -7.22492
-]
+],
+"endereco": "Rua Job Lobo, s/n, s/n",
+"horario": "De segunda a sexta das 7h30 às 11h30 e 13h às 17h",
+"telefone": "(88) 3586-8000"
 },
 {
 "id": "farmacia-central",
@@ -517,15 +659,10 @@
 "ponto": [
 -39.40316,
 -7.23287
-]
-},
-{
-"id": "hospital-regional-manuel-de-abreu",
-"nome": "Hospital Regional Manuel de Abreu",
-"bairro": "Recreio",
-"tipo": "hospital",
-"esfera": "hospital",
-"ponto": null
+],
+"endereco": "Rua Sete de Setembro, 150",
+"horario": "De segunda a sexta das 8h às 17h",
+"telefone": "(88) 3586-8000"
 },
 {
 "id": "hospital-sante-cariri",
@@ -557,14 +694,17 @@
 "bairro": "São Miguel",
 "tipo": "vigilancia",
 "esfera": "municipal",
-"ponto": null
+"ponto": null,
+"endereco": "Av Thomaz Osternes de Alencar, 01",
+"horario": "De segunda a sexta das 7h às 16h30",
+"telefone": "(88) 3521-2698"
 },
 {
 "id": "policlinica-regional-do-crato",
 "nome": "Policlínica Regional do Crato",
 "bairro": "Mirandão",
 "tipo": "especialidade",
-"esfera": "estadual",
+"esfera": "consorcio",
 "ponto": null
 }
 ]

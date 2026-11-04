@@ -129,7 +129,8 @@ export async function POST(req: Request) {
   const domiciliar = ehDomiciliar(d.area, d.subtype, unidade?.nome);
   const sensivel = (seg && ehSensivel(d.category, d.subtype)) || domiciliar;
   if (sensivel) status = 'retido';
-  if (domiciliar) delete detalhes.hora;
+  // Na saúde, a hora com o posto e o dia diz à equipe quem reclamou, e "medo de represália" é motivo real. O período basta.
+  if (d.area === 'saude') delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

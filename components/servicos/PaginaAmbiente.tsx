@@ -148,7 +148,7 @@ export default function PaginaAmbiente() {
           opcoes={[
             { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'bombeiros'], nota: 'Poda perto da fiação energizada é com a Enel. Corte de árvore sem autorização é infração ambiental.' },
             { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto de madrugada também pode ser perturbação do sossego: aí é caso de polícia (190).' },
-            { rotulo: 'Escorpião, mosquito ou animal', orgaos: ['zoonoses', 'meioAmbiente'], nota: 'O Centro de Zoonoses é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde: procure logo a UPA ou o hospital, ou ligue 192.' },
+            { rotulo: 'Escorpião, mosquito ou animal', orgaos: ['zoonoses', 'meioAmbiente'], nota: 'O Centro de Zoonoses é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde: ligue 192, que orienta para onde ir, ou procure logo um hospital.' },
           ]}
         />
       </Secao>

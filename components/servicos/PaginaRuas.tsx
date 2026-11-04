@@ -3,7 +3,7 @@
 import { Fragment, useMemo } from 'react';
 import Link from 'next/link';
 import { acharBairro } from '@/lib/bairros';
-import { AREAS } from '@/lib/areas';
+import { AREAS, ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { consertosQueVoltaram } from '@/lib/padroes';
@@ -52,6 +52,9 @@ export default function PaginaRuas() {
   const antigos = rs.filter((r) => aberto(r) && r.subtype !== 'Ônibus ou topic não passou').sort((a, b) => idade(b) - idade(a)).slice(0, 6);
   const abertos = rs.filter((r) => aberto(r)).length;
   const acidentes = rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r)).length;
+  // Com poucos relatos, um buraco aparecia em até seis seções e o resto dizia "nenhum": sem relato nenhum, isso soava como
+  // afirmação sobre a cidade. Até 4 relatos, uma lista e o mapa; as contas voltam quando há o que contar.
+  const poucos = !!relatos && rs.length < 5;
 
   return (
     <PaginaArea area="ruas">
@@ -66,9 +69,15 @@ export default function PaginaRuas() {
           </Fragment>
         ))}</span></span> não é paisagem.</>}
         texto="Buraco, calçamento solto, calçada quebrada, placa caída ou irregular, semáforo apagado. Com foto e lugar, fica difícil dizer que ninguém avisou."
-        aoVivo={relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda` : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda` : 'carregando…'}
       />
 
+      {poucos ? (rs.length ? (
+        <>
+          <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={rs} aoVer={ver} /></Secao>
+          <Secao id="mapa-area" rotulo="Mapa" titulo="Rua por rua"><MapaServico relatos={relatos} erro={erro} area="ruas" foco={foco} /></Secao>
+        </>
+      ) : null) : <>
       <Secao rotulo="Seu bairro" titulo="O que está aberto no seu bairro">
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada de rua em aberto relatado no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
@@ -121,7 +130,7 @@ export default function PaginaRuas() {
         ) : <Vazio area="ruas" texto="Nada em aberto por aqui. Viu um buraco? Uma foto e o lugar bastam." />)}
       </Secao>
 
-      <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo a até uns 150 metros de um ponto que já tinha sido consertado. Conserto que precisa ser refeito em poucas semanas é dinheiro público gasto duas vezes: leve à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
+      <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo a até uns 150 metros de um ponto que já tinha sido consertado. Conserto que precisa ser refeito em poucas semanas é dinheiro público gasto duas vezes: leve à Secretaria de Serviços Públicos ou à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
         {relatos ? <ConsertoQueNaoDurou relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -156,17 +165,31 @@ export default function PaginaRuas() {
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.ruas.categorias[r.category as keyof typeof AREAS.ruas.categorias]?.label} ordem={Object.values(AREAS.ruas.categorias).map((c) => c.label)} vazio="Ainda não há consertos registrados para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
+      </>}
+
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Depende de onde fica">
         <QuemResolve
           pergunta="Onde é o problema?"
           opcoes={[
             { rotulo: 'Rua ou calçada da cidade', orgaos: ['servicos', 'seinfra', 'ouvidoria'], nota: 'Conservação de rua e calçamento é da Prefeitura. Calçada em frente a imóvel costuma ser do dono, mas a fiscalização é municipal.' },
             { rotulo: 'Placa, faixa ou semáforo', orgaos: ['demutran', 'ouvidoria'], nota: 'Sinalização de trânsito dentro da cidade é do Demutran. Placa irregular (posta sem autorização, que confunde ou esconde outra) também é com ele.' },
-            { rotulo: 'Ônibus ou topic', orgaos: ['demutran', 'ouvidoria'] },
+            { rotulo: 'Ônibus ou topic', orgaos: ['demutran', 'arce'], nota: 'Linha dentro do Crato: Demutran. Linha entre cidades, como Crato–Juazeiro, é do Estado, e a ouvidoria da ARCE recebe a reclamação.' },
             { rotulo: 'Rodovia CE', orgaos: ['sop', 'ceara155'], nota: 'Estrada com placa CE (como a CE-292) é do Governo do Ceará.' },
             { rotulo: 'Rodovia BR', orgaos: ['dnit'], nota: 'Estrada com placa BR é do Governo Federal (DNIT).' },
           ]}
         />
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">Caiu ou bateu por causa do buraco?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">O órgão responsável pela via responde por dano causado por falha na manutenção e pela falta de sinalização. Você pode pedir reparação: guarde fotos, notas e o boletim, se houver. A Defensoria orienta de graça ({ORGAOS.defensoria.contato}), e o Juizado da Fazenda Pública julga causas de até 60 salários mínimos.</p>
+            <a href="https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º</a>
+          </div>
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">Direitos de quem pega ônibus</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Os pontos devem informar de graça itinerário, horário e tarifa (Lei 12.587/2012, art. 14). Quem tem 65 anos ou mais não paga no transporte coletivo urbano e semiurbano (Estatuto da Pessoa Idosa, art. 39). Na linha entre cidades, confirme na ARCE.</p>
+            <a href="https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12587.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei da mobilidade urbana</a>
+          </div>
+        </div>
       </Secao>
     </PaginaArea>
   );
