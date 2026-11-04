@@ -4,7 +4,7 @@ import { ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { describeIssues, filterText, filtrarNomeDeLugar, type Issue } from '@/lib/content-filter';
+import { describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -53,10 +53,9 @@ export async function POST(req: Request) {
     }
     cep = g.cep;
   }
-  if (unidade?.ponto) {
-    [d.lng, d.lat] = unidade.ponto;
-    d.neighborhood = unidade.bairro;
-  }
+  if (unidade?.ponto) [d.lng, d.lat] = unidade.ponto;
+  // o relato é da unidade: sem ponto conferido, o CEP diz onde marcar, não muda o bairro dela
+  if (unidade) d.neighborhood = unidade.bairro;
 
   // Publicação sem revisão prévia: o filtro bloqueia dados pessoais e ofensas; casos em dúvida ficam retidos.
   const f = filterText(d.description);
@@ -67,7 +66,7 @@ export async function POST(req: Request) {
   // bairro da lista: gravado com a grafia oficial, para "centro" e "Centro" serem o mesmo bairro
   // nas páginas (o seu bairro, o calendário, os padrões comparam o texto)
   const oficial = acharBairro(d.neighborhood)?.name;
-  const known = !!unidade?.ponto || !!oficial;
+  const known = !!unidade || !!oficial;
   const nb = known ? { severity: 'ok' as const, issues: [], sanitized: oficial ?? d.neighborhood } : filterText(d.neighborhood);
   if (nb.severity === 'block') {
     return invalid('neighborhood', `Use só o nome do lugar. ${describeIssues(nb.issues)}`);
@@ -88,6 +87,11 @@ export async function POST(req: Request) {
     if (r?.severity === 'block') return invalid(`detalhes.${k}`, describeIssues(r.issues));
     if (r?.severity === 'hold') { status = 'retido'; extras.push(...r.issues); }
     detalhes[k] = r ? r.sanitized : t;
+  }
+  // "Coquetel de HIV da minha irmã" no campo do remédio vira título de cartão: aqui, só o nome do remédio
+  if (d.area === 'saude') {
+    if (condicaoDeSaude(detalhes.remedio ?? '')) return invalid('detalhes.remedio', 'Escreva só o nome do remédio ou da vacina, sem doença nem diagnóstico.');
+    if (condicaoDeSaude(d.description)) { status = 'retido'; extras.push({ kind: 'saude', label: 'doença ou diagnóstico', match: '', severity: 'hold' }); }
   }
   if (unidade) detalhes.unidade = unidade.nome;
   if (hora) detalhes.hora = hora;
@@ -113,8 +117,11 @@ export async function POST(req: Request) {
   // Caso sensível (violência sexual ou doméstica, feminicídio, perseguição, medida protetiva, cárcere privado, violência contra vulneráveis) sempre passa por revisão
   // humana. O mapa já arredonda o lugar e a data, mas o texto livre pode trazer o dia,
   // a hora e um ponto de referência; e publicar na hora deixava saber quando foi enviado.
-  const sensivel = seg && ehSensivel(d.category, d.subtype);
+  // Transporte de paciente e atendimento em casa: o ponto, o dia e a hora são os da casa de quem está doente.
+  const domiciliar = d.area === 'saude' && (d.subtype === 'Transporte de paciente não veio' || /domiciliar|paliativ/i.test(unidade?.nome ?? ''));
+  const sensivel = (seg && ehSensivel(d.category, d.subtype)) || domiciliar;
   if (sensivel) status = 'retido';
+  if (domiciliar) delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

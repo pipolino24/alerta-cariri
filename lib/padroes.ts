@@ -109,17 +109,23 @@ type RelatoConserto = { id: string; occurred_on: string; resolvido_em: string | 
 // raio 160 m: o mapa público arredonda o ponto a 3 casas (uma grade de ~110 m); com 100 m, dois relatos
 // do mesmo buraco em lados opostos de uma linha da grade nunca se encontravam (a diagonal tem ~157 m)
 export const RAIO_MESMO_LUGAR = 160;
-export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR) {
+// jaVinha: quantos dias, no mínimo, quem relatou disse que o problema já tinha. "Mais de um mês", dois dias depois
+// do conserto, não é conserto que durou 2 dias: é outro buraco, ou o conserto nunca chegou àquele ponto.
+export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR, jaVinha?: (r: R) => number) {
   const ordem = [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
   // só os consertados podem ser o "antes": comparar cada relato com eles, não com todos (era n² por voto)
+  // depois do dia do conserto, nunca no mesmo: resolvido_em é só a data, e o relato da manhã pode ser de antes do
+  // voto da noite que fechou. "Durou 0 dias" era uma acusação sem prova
   const consertados = ordem.filter((v) => v.resolvido_em);
   const vistos = new Set<string>();
   return ordem.flatMap((novo) => {
-    const antes = consertados.filter((v) => v.id !== novo.id && v.resolvido_em! <= novo.occurred_on && metros(v, novo) <= raio)
+    const antes = consertados.filter((v) => v.id !== novo.id && v.resolvido_em! < novo.occurred_on && metros(v, novo) <= raio)
       .sort((a, b) => b.resolvido_em!.localeCompare(a.resolvido_em!))[0];
     if (!antes || vistos.has(antes.id)) return [];
+    const dias = Math.round((Date.parse(novo.occurred_on) - Date.parse(antes.resolvido_em!)) / DIA);
+    if (jaVinha && jaVinha(novo) > dias) return [];
     vistos.add(antes.id);
-    return [{ novo, antes, dias: Math.round((Date.parse(novo.occurred_on) - Date.parse(antes.resolvido_em!)) / DIA), m: Math.round(metros(antes, novo)) }];
+    return [{ novo, antes, dias, m: Math.round(metros(antes, novo)) }];
   }).sort((a, b) => a.dias - b.dias);
 }
 
@@ -145,3 +151,24 @@ export const nomeRemedio = (t?: string) => {
   const s = t?.trim().replace(/\s+/g, ' ');
   return s ? s[0].toUpperCase() + s.slice(1) : undefined;
 };
+
+// Para agrupar: "Losartana", "Losartana 50mg" e "Losartana 50 mg." são o mesmo remédio; "HPV" e "Vacina HPV", a
+// mesma vacina. A dose e o "vacina da…" saem da chave, nunca do nome mostrado. Marca e genérico não se juntam:
+// isso pediria um dicionário.
+export const chaveRemedio = (t?: string) => {
+  const s = t && semAcento(t.trim().replace(/\s+/g, ' ')).replace(/[.,;:!]+$/, '');
+  if (!s) return undefined;
+  return s.replace(/^vacinas? (?:(?:d[aeo]s?|contra) )?/, '').replace(/ ?\d+([.,]\d+)? ?(?:mg|mcg|g|ml|ui)\b.*$/, '') || s;
+};
+
+// A linha de ônibus escrita à mão: "3", "03", "Linha 03", "Ônibus 3" e "nº 3." são a mesma; "3A", "03a" e "Linha 3A"
+// também. O que não diz linha nenhuma ("Topic", "não sei") vira nada, e o padrão fica pelo bairro: quatro relatos
+// de quatro bairros com "Topic" não são uma linha que falha.
+const LINHA_GENERICA = /^(?:n[aã]o sei|sei l[aá]|n[aã]o lembro|qualquer|todas?|topic|[oô]nibus|transporte|linha|rota|van|alternativo)$/i;
+export const nomeLinha = (t?: string) => {
+  const s = t?.trim().replace(/\s+/g, ' ').replace(/[.,;:!]+$/, '');
+  if (!s || LINHA_GENERICA.test(s)) return undefined;
+  const n = /^(?:(?:linha|[oô]nibus|n[º°o]\.?)[\s-]*)?0*(\d+)[\s-]*([a-z])?$/i.exec(s);
+  return n ? `Linha ${n[1]}${n[2]?.toUpperCase() ?? ''}` : s[0].toUpperCase() + s.slice(1);
+};
+

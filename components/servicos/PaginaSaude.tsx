@@ -4,14 +4,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { comportamento } from '@/lib/movimento';
 import OrgaoCartao from '../relato/OrgaoCartao';
-import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
+import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, buscaUnidade, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
 import { AREAS } from '@/lib/areas';
-import { Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, contar } from './pecas';
+import { Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
 import { PadroesDaArea, REGRAS } from './Padroes';
-import { nomeRemedio, semAcento } from '@/lib/padroes';
+import { chaveRemedio, nomeRemedio } from '@/lib/padroes';
 import MapaDinamico, { verNoMapa } from './MapaDinamico';
-const normaliza = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -166,14 +165,16 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
 // Remédio ou vacina que faltou nos últimos 30 dias, e em quais unidades (a mais recente primeiro).
 // Quem precisa de insulina quer saber onde faltou, não só quantas vezes.
 function RemediosEmFalta({ relatos }: { relatos: Relato[] }) {
-  const m = new Map<string, { nome: string; onde: Map<string, string> }>();
+  const m = new Map<string, { nome: string; onde: Map<string, string>; alvo: Relato }>();
   for (const r of relatos) {
-    const nome = (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina') && diasDesde(r.occurred_on) < 30 ? nomeRemedio(r.detalhes.remedio) : undefined;
-    if (!nome) continue;
-    const k = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const g = m.get(k) ?? { nome, onde: new Map<string, string>() };
+    // só o que segue em falta: votado como resolvido, sai daqui (a ficha já dizia "em aberto 0")
+    const nome = (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina') && diasDesde(r.occurred_on) < 30 && aberto(r) ? nomeRemedio(r.detalhes.remedio) : undefined;
+    const k = chaveRemedio(nome);
+    if (!nome || !k) continue;
+    const g = m.get(k) ?? { nome, onde: new Map<string, string>(), alvo: r };
     const lugar = r.detalhes.unidade ?? r.neighborhood;
     if ((g.onde.get(lugar) ?? '') < r.occurred_on) g.onde.set(lugar, r.occurred_on);
+    if (r.occurred_on > g.alvo.occurred_on) g.alvo = r;
     m.set(k, g);
   }
   const lista = [...m.values()].sort((a, b) => b.onde.size - a.onde.size || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 8);
@@ -192,6 +193,9 @@ function RemediosEmFalta({ relatos }: { relatos: Relato[] }) {
               ))}
               {onde.length > 4 && <li className="text-ink-muted">e mais {onde.length - 4}</li>}
             </ul>
+            {/* o voto vale para o relato mais recente, e o cartão diz de onde: quem foi buscar sabe se chegou */}
+            <p className="mt-4 text-xs font-semibold">{g.alvo.detalhes.unidade ?? g.alvo.neighborhood}:</p>
+            <VotoSituacao key={g.alvo.id} id={g.alvo.id} continua="Ainda falta" resolveu="Já chegou" className="mt-1.5" />
           </li>
         );
       })}
@@ -206,8 +210,8 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
   const [tipo, setTipo] = useState('');
   // unidades com mais relatos no último mês primeiro (o que está acontecendo agora), o resto em ordem alfabética
   const lista = useMemo(() => {
-    const q = normaliza(busca.trim());
-    return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && (!q || normaliza(`${u.nome} ${u.bairro}`).includes(q)))
+    const achou = buscaUnidade(busca);
+    return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && achou(u))
       .map((u) => ({ u, n: mesPorUnidade.get(u.nome)?.length ?? 0 }))
       .sort((a, b) => b.n - a.n || a.u.nome.localeCompare(b.u.nome, 'pt-BR'))
       .map(({ u }) => u);
@@ -250,10 +254,10 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
 // em "ver no mapa" não recalcula padrões, remédios e prazos)
 const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }: { relatos: Relato[] | null; erro: boolean; ver: (r: Relato) => void }) {
   const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
-  // "Insulína" e "insulina" são uma barra só, com a primeira grafia escrita
+  // "Insulína", "insulina" e "Losartana 50mg" e "Losartana" são uma barra só, com a primeira grafia escrita
   const grafiaRemedio = useMemo(() => {
     const m = new Map<string, string>();
-    for (const r of noventa) { const n = nomeRemedio(r.detalhes.remedio); if (n && !m.has(semAcento(n))) m.set(semAcento(n), n); }
+    for (const r of noventa) { const n = nomeRemedio(r.detalhes.remedio), k = chaveRemedio(n); if (n && k && !m.has(k)) m.set(k, n); }
     return m;
   }, [noventa]);
   return (
@@ -275,7 +279,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
           {[
             ['Tipo de problema', contar(noventa, (r) => r.subtype)],
             ['Especialidade', contar(noventa, (r) => r.detalhes.especialidade)],
-            ['Remédio ou vacina', contar(noventa, (r) => { const n = nomeRemedio(r.detalhes.remedio); return n && grafiaRemedio.get(semAcento(n)); })],
+            ['Remédio ou vacina', contar(noventa, (r) => grafiaRemedio.get(chaveRemedio(r.detalhes.remedio) ?? ''))],
             ['No fim, foi atendido?', contar(noventa, (r) => r.detalhes.atendido)],
           ].map(([titulo, linhas]) => (
             <div key={titulo as string} className="card p-6">
@@ -286,7 +290,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
         </div> : <Carregando erro={erro} className="h-56" />}
       </Secao>
 
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até o problema ser resolvido, entre os casos já resolvidos. Remédio que falta costuma voltar mais rápido que médico que falta; é isso que o prazo mostra.">
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até o problema ser resolvido, entre os casos já resolvidos.">
         {relatos ? <TempoDeResposta relatos={relatos} grupo={(r) => AREAS.saude.categorias[r.category as keyof typeof AREAS.saude.categorias]?.label} ordem={Object.values(AREAS.saude.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
@@ -294,7 +298,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
         <div className="grid gap-4 md:grid-cols-3">
           {[
             { esfera: 'Município', quem: 'Secretaria Municipal de Saúde', o: 'Postos (USF), CAPS, centros de especialidades, Zoonoses, farmácia do posto. É quem responde pela falta de médico no posto.', orgao: 'saudeMunicipal' as const },
-            { esfera: 'Estado', quem: 'Secretaria da Saúde do Ceará', o: 'Policlínica Regional e hospitais do Estado. Exames e consultas especializadas da região passam por aqui.', orgao: 'sesa' as const },
+            { esfera: 'Estado', quem: 'Secretaria da Saúde do Ceará', o: 'Policlínica Regional. Exames e consultas especializadas da região passam por aqui.', orgao: 'sesa' as const },
             { esfera: 'União', quem: 'Ministério da Saúde', o: 'Financia e define regras do SUS. A Ouvidoria 136 recebe a reclamação e encaminha para quem cuida da unidade.', orgao: 'sus136' as const },
           ].map((x) => (
             <div key={x.esfera} className="card flex flex-col p-6">
@@ -331,17 +335,35 @@ export default function PaginaSaude() {
     const b = mapa?.getBoundingClientRect();
     if (b && !mapa!.querySelector('[data-sem-mapa]') && (innerWidth < 1024 || b.top < 0 || b.bottom > innerHeight)) mapa!.scrollIntoView({ behavior: comportamento(), block: 'center' });
   }, []);
+  // ao fechar, o foco volta para a unidade na lista (teclado e leitor de tela não se perdem), também pelo "voltar"
+  const empurrou = useRef(false);
+  const fechar = useCallback(() => {
+    const antes = escolhidaRef.current;
+    if (!antes) return;
+    escolhidaRef.current = '';
+    setEscolhida('');
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-unidade="${antes}"]`) ?? document.getElementById('busca-posto'))?.focus());
+  }, []);
   // tocar numa unidade do mapa abre a ficha dela, que no celular fica acima do mapa
   const escolherUnidade = useCallback((id: string) => {
-    // ao fechar, o foco volta para a unidade na lista (teclado e leitor de tela não se perdem)
-    if (!id) { const antes = escolhidaRef.current; requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-unidade="${antes}"]`) ?? document.getElementById('busca-posto'))?.focus()); }
+    const antes = escolhidaRef.current;
+    if (id === antes) return; // o mesmo marcador de novo: nem um passo a mais no histórico
+    if (!id) {
+      // fechar desfaz o passo que abrir empurrou: senão cada ficha aberta deixava um "voltar" que não faz nada.
+      // O popstate fecha a ficha e devolve o foco. Chegou pelo link (sem passo nosso): só tira a âncora.
+      if (empurrou.current && location.hash === `#${antes}`) { empurrou.current = false; history.back(); return; }
+      history.replaceState(history.state, '', location.pathname + location.search);
+      fechar();
+      return;
+    }
     escolhidaRef.current = id;
     setEscolhida(id);
-    // abrir empurra um passo no histórico: o "voltar" do celular fecha a ficha (pelo hashchange) em vez de sair
-    if (id) history.pushState(history.state, '', `#${id}`);
-    else history.replaceState(history.state, '', location.pathname + location.search);
+    // abrir empurra um passo: o "voltar" do celular fecha a ficha (pelo hashchange) em vez de sair da página.
+    // Com uma ficha já aberta (outro marcador), troca o passo em vez de empilhar
+    if (antes) history.replaceState(history.state, '', `#${id}`);
+    else { history.pushState(history.state, '', `#${id}`); empurrou.current = true; }
     if (innerWidth < 1024) requestAnimationFrame(() => document.getElementById('ficha-unidade')?.scrollIntoView({ behavior: comportamento(), block: 'start' }));
-  }, []);
+  }, [fechar]);
 
   // /saude#id-da-unidade abre a ficha (é o link que "Mandar a ficha" manda)
   useEffect(() => {
@@ -349,7 +371,7 @@ export default function PaginaSaude() {
       let id = '';
       try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* link cortado no meio de um %: ignora */ }
       // só abre ou fecha por link de unidade (ou sem âncora); "#quem-resolve" e afins não mexem na ficha
-      if (!id) { escolhidaRef.current = ''; setEscolhida(''); }
+      if (!id) { empurrou.current = false; fechar(); }
       else if (UNIDADES.some((x) => x.id === id)) {
         escolhidaRef.current = id;
         setEscolhida(id);
@@ -362,11 +384,11 @@ export default function PaginaSaude() {
     addEventListener('hashchange', mudou);
     addEventListener('popstate', mudou);
     return () => { removeEventListener('hashchange', mudou); removeEventListener('popstate', mudou); };
-  }, []);
+  }, [fechar]);
 
   const porUnidade = useMemo(() => {
     const m = new Map<string, Relato[]>();
-    for (const r of relatos ?? []) if (r.detalhes.unidade) { const l = m.get(r.detalhes.unidade); if (l) l.push(r); else m.set(r.detalhes.unidade, [r]); }
+    for (const r of relatos ?? []) if (r.detalhes.unidade) { const k = unidadePorNome(r.detalhes.unidade)?.nome ?? r.detalhes.unidade; const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); }
     return m;
   }, [relatos]);
   // os relatos do último mês de cada unidade, calculados uma vez (lista, ordem e mapa usam os mesmos)
@@ -376,7 +398,7 @@ export default function PaginaSaude() {
     [mesPorUnidade],
   );
   const u = UNIDADES.find((x) => x.id === escolhida);
-  const comProblema = [...mesPorUnidade.values()].filter((rs) => rs.length).length;
+  const comProblema = UNIDADES.filter((x) => mesPorUnidade.get(x.nome)?.length).length;
 
   return (
     <PaginaArea area="saude">
@@ -391,9 +413,9 @@ export default function PaginaSaude() {
       <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div id="ficha-unidade" className="card min-w-0 scroll-mt-24 p-5">
-            {u
-              ? <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />
-              : <ListaUnidades mesPorUnidade={mesPorUnidade} aoEscolher={escolherUnidade} />}
+            {u && <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />}
+            {/* a lista segue montada debaixo da ficha: ao fechar, a busca e o filtro continuam como estavam */}
+            <div hidden={!!u}><ListaUnidades mesPorUnidade={mesPorUnidade} aoEscolher={escolherUnidade} /></div>
           </div>
           <div id="mapa-saude" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             {/* carregamento sob demanda e aviso no lugar do mapa que falhar (ver MapaDinamico) */}

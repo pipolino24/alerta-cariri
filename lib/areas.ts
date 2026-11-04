@@ -168,7 +168,7 @@ export const AREAS = {
       { id: 'dias', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'], tipos: NO_LUGAR },
       { id: 'semaforo', rotulo: 'Como está o semáforo?', tipo: 'opcao', opcoes: ['Apagado', 'Piscando', 'Tempo errado', 'Danificado'], tipos: ['Semáforo com defeito'] },
       { id: 'linha', rotulo: 'Qual linha ou rota?', tipo: 'texto', lugar: true, tipos: ['Ônibus ou topic não passou'] },
-      { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'] },
+      { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'], tipos: NO_LUGAR },
     ],
     orgaos: ['servicos', 'seinfra', 'demutran', 'ouvidoria', 'sop', 'dnit'],
   },
@@ -307,6 +307,16 @@ export const categoriaDoTipo = (area: AreaId, tipo: string) =>
   Object.keys(AREAS[area].categorias).find((id) => (AREAS[area].categorias as Record<string, Categoria>)[id].subtypes.some((s) => s.label === tipo));
 // Quem resolve um relato: o responsável da categoria, se ela tiver um, ou o primeiro da área.
 export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIAS[cat ?? '']?.orgao ?? AREAS[area].orgaos[0];
+// Quem responde por um relato, pelo que ele diz: a mesma resposta na folha de cobrança e na tela do "relato enviado".
+export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
+  // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
+  if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
+  // (a pergunta da rodovia é só de quem aponta um lugar: ônibus que não passou numa CE segue com o Demutran)
+  const noLugar = area === 'ruas' && (NO_LUGAR as readonly string[]).includes(r.subtype);
+  if (noLugar && r.detalhes.rodovia === 'Rodovia CE') return 'sop';
+  if (noLugar && r.detalhes.rodovia === 'Rodovia BR') return 'dnit';
+  return orgaoDe(area, r.category);
+};
 export const corDaCategoria = (cat: string) => CATEGORIAS[cat]?.color ?? '#C9D1D9';
 
 // Perguntas que valem para um tipo.

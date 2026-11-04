@@ -1,6 +1,8 @@
 'use client';
 
 import { Fragment, useMemo } from 'react';
+import Link from 'next/link';
+import { acharBairro } from '@/lib/bairros';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
@@ -16,7 +18,7 @@ const idade = (r: Relato) => diasAcumulados(r) ?? diasDesde(r.occurred_on);
 // Conserto que não durou: buraco ou calçamento relatado de novo perto (até 160 m) de um ponto já
 // consertado. A linha vai do conserto ao novo relato; quanto mais curta, menos durou o serviço.
 function ConsertoQueNaoDurou({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
-  const pares = useMemo(() => consertosQueVoltaram(relatos.filter((r) => r.category === 'ruas_pavimento')).slice(0, 6), [relatos]);
+  const pares = useMemo(() => consertosQueVoltaram(relatos.filter((r) => r.category === 'ruas_pavimento'), undefined, (r) => idade(r) - diasDesde(r.occurred_on)).slice(0, 6), [relatos]);
   if (!pares.length) return <p className="text-sm text-ink-muted">Nenhum buraco voltou perto de um conserto nos últimos 6 meses. Quando consertarem, diga no mapa: é assim que esta conta aparece.</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
@@ -25,7 +27,7 @@ function ConsertoQueNaoDurou({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r:
           <button type="button" onClick={() => aoVer(novo)} className="grid w-full gap-2 py-3.5 text-left">
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-sm font-semibold">{novo.subtype} <span className="font-normal text-ink-muted">· {novo.neighborhood}</span></span>
-              <span className="shrink-0 text-sm font-bold tabular-nums">{dias === 0 ? 'no mesmo dia' : `durou ${dias} ${dias === 1 ? 'dia' : 'dias'}`}</span>
+              <span className="shrink-0 text-sm font-bold tabular-nums">durou {dias} {dias === 1 ? 'dia' : 'dias'}</span>
             </span>
             {/* do conserto (verde) ao buraco de novo (cor da área), na escala de 6 meses */}
             <span aria-hidden="true" className="relative block h-2 rounded-full bg-white/[.06]">
@@ -79,7 +81,7 @@ export default function PaginaRuas() {
         {relatos ? <MuralFotos relatos={rs} vazio="Ainda sem fotos aprovadas. Ao relatar um buraco, mande até 4 fotos: elas valem mais que qualquer descrição." /> : <Carregando erro={erro} className="h-40" />}
       </Secao>
 
-      <Secao rotulo="Por tipo" titulo="O que mais aparece">
+      <Secao rotulo="Por tipo" titulo="O que mais aparece" texto="Todos os relatos dos últimos 6 meses, inclusive os já consertados.">
         {/* carregando, as categorias diriam "0" */}
         {relatos ? <Categorias area="ruas" relatos={rs} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
@@ -89,7 +91,7 @@ export default function PaginaRuas() {
       </Secao>
 
       <Secao rotulo="Há mais tempo" titulo="Abertos há mais tempo" texto="Dias desde o relato (ou desde antes, quando quem relatou disse que já vinha de semanas), enquanto ninguém disser que consertaram. Se já resolveram, diga no mapa: o contador para.">
-        {relatos && (antigos.length ? (
+        {!relatos ? <Carregando erro={erro} className="h-32" /> : (antigos.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {antigos.map((r, i) => {
               const n = idade(r);
@@ -120,7 +122,7 @@ export default function PaginaRuas() {
       </Secao>
 
       <Secao rotulo="Mais sentidos" titulo="O que mais gente enfrenta" texto="Problemas em aberto com mais pessoas dizendo “eu também passo por isso” ou “continua assim”.">
-        {relatos && (sentidos.length ? (
+        {!relatos ? <Carregando erro={erro} className="h-32" /> : (sentidos.length ? (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {sentidos.map((r) => (
               <li key={r.id} className="min-w-0">
@@ -132,15 +134,18 @@ export default function PaginaRuas() {
       </Secao>
 
       <Secao rotulo="Transporte" titulo="Ônibus e topic que falham no mesmo horário" texto="Linhas (ou bairros) em que o transporte não passou por volta da mesma hora em pelo menos 3 dias.">
-        {relatos ? <PadroesDaArea area="ruas" relatos={rs} vazio="Nenhum padrão de transporte ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="ruas" relatos={rs} vazio="Nenhum padrão de transporte ainda." acao={(p) => (
+          // de quem espera no ponto: o dia de hoje entra na conta em dois toques, com a linha ou o bairro já preenchidos
+          <Link href={`/relatar?${new URLSearchParams({ area: 'ruas', tipo: 'Ônibus ou topic não passou', ...(acharBairro(p.chave) ? { bairro: p.chave } : { linha: p.chave }) })}`} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Não passou hoje</Link>
+        )} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Acessibilidade" titulo="Calçada e acessibilidade" texto="Calçada quebrada ou tomada, falta de rampa, faixa de pedestre apagada: o que impede quem anda a pé, empurra carrinho de bebê ou usa cadeira de rodas. Calçada e travessia acessíveis são exigência de lei (Lei 10.098/2000 e Lei Brasileira de Inclusão).">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => (r.category === 'ruas_calcada' || r.subtype === 'Faixa de pedestre apagada') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum problema de calçada ou travessia em aberto." />}
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => (r.category === 'ruas_calcada' || r.subtype === 'Faixa de pedestre apagada') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum problema de calçada ou travessia em aberto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Risco" titulo="Já causaram acidente ou queda" texto="Quem relatou disse que alguém já caiu ou bateu ali. É o que mais pesa num pedido de conserto urgente.">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum problema em aberto com acidente relatado." />}
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum problema em aberto com acidente relatado." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Prazo" titulo="Quanto tempo leva o conserto" texto="Do relato até o conserto, entre os casos já resolvidos. Buraco e calçamento são da Prefeitura; placa, semáforo e ônibus, do Demutran.">

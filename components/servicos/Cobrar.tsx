@@ -1,10 +1,11 @@
 'use client';
 
+import { padroesDaArea } from './Padroes';
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Imprimir from '../Imprimir';
-import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDe, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
+import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
 import { aHora, semAcento } from '@/lib/padroes';
 import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
@@ -68,14 +69,10 @@ const destino = (area: AreaId, r: Relato, rede?: string): Destino => {
     const qual = rede ?? r.detalhes.rede;
     return qual?.startsWith('Estadual') || (!qual?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
   }
-  // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
-  if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
-  if (area === 'ruas' && r.detalhes.rodovia === 'Rodovia CE') return 'sop';
-  if (area === 'ruas' && r.detalhes.rodovia === 'Rodovia BR') return 'dnit';
   const rep = area === 'outros' ? nomeLugar(r.detalhes.reparticao) : undefined;
   if (rep) return `rep:${semAcento(rep)}`;
   const u = area === 'saude' ? unidadePorNome(r.detalhes.unidade) : undefined;
-  return u ? responsavelDaUnidade(u)[0] : orgaoDe(area, r.category);
+  return u ? responsavelDaUnidade(u)[0] : orgaoDoRelato(area, r);
 };
 
 function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUrl: string | null; unidade?: Unidade; local?: string }) {
@@ -84,13 +81,14 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const { relatos, erro } = useRelatos(area);
   // bairro do endereço: na grafia oficial ("centro" → "Centro") ou como aparece nos relatos (distrito,
   // sítio); qualquer outro texto não vai para o título da folha
-  const bairro = bairroUrl ? acharBairro(bairroUrl)?.name ?? ((relatos ?? []).some((r) => r.neighborhood === bairroUrl) ? bairroUrl : '') : meu;
+  const bairro = bairroUrl ? acharBairro(bairroUrl)?.name ?? (relatos ?? []).find((r) => semAcento(r.neighborhood) === semAcento(bairroUrl))?.neighborhood ?? '' : meu;
   // o lugar do documento: a unidade de saúde, a escola ou a repartição, se veio uma, ou o bairro
   const lugar = unidade?.nome ?? local ?? bairro;
   const especial = !!(unidade || local);
   const A = AREAS[area];
-  const doLugar = (r: Relato) => (unidade ? r.detalhes.unidade === unidade.nome : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
+  const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
   const abertos = (relatos ?? []).filter((r) => doLugar(r) && aberto(r)).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
+  const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => semAcento(p.chave) === semAcento(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
   const lugarExiste = !local || (relatos ?? []).some(doLugar);
   // a rede de cada escola é a da escola inteira (a primeira resposta que não é "não sei"), também na folha
@@ -162,6 +160,16 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               {comunicados > 0 && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
             </p>
+
+            {/* o histórico é o que mais pesa: "falta de médico às segundas, 4 de 8" não é um caso, é um padrão */}
+            {repetem.length > 0 && (
+              <section className="mt-6 break-inside-avoid-page">
+                <h2 className="text-base font-bold">O que se repete</h2>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                  {repetem.map((p) => <li key={`${p.tipo}${p.quando}${p.frase}`}>{p.frase[0].toUpperCase() + p.frase.slice(1)} {p.quando}, em {p.vezes} {p.tipo === 'hora' ? `dos últimos ${p.de} dias` : `das últimas ${p.de} semanas`}; a última em {dataBr(p.ultimo)}.</li>)}
+                </ul>
+              </section>
+            )}
 
             {[...grupos.entries()].map(([k, rs]) => {
               // repartição escrita à mão (Outros): pode ser da Prefeitura, do Estado ou da União (CRAS, Detran,

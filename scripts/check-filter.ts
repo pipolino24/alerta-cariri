@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -144,4 +144,12 @@ for (const s of ['Escola do Seminário', 'EEF Pedro Felício', 'Escola Municipal
 for (const s of ['Escola Santana, filha da Ana', 'Escola Mariana Gomes, a Maria faltou', 'EEF Maria José, a Maria saiu', 'EEF Antonio Pereira, filho do Antonio']) assert.equal(lugar(s), 'hold', s);
 for (const s of ['Creche Tia Ana', 'Creche Maria José']) assert.equal(lugar(s), 'ok', s);
 
+// profissional de saúde e paciente pelo nome não vão ao ar; o cargo sozinho, a rua e o posto com nome de gente, sim
+for (const t of ['O doutor Carlos não atendeu ninguém hoje', 'O médico Josenildo faltou de novo', 'A enfermeira Zefinha destratou a gente', 'A paciente Creuza passou mal na fila']) assert.notEqual(filterText(t).severity, 'ok', t);
+for (const t of ['O médico faltou hoje no posto', 'A enfermeira não veio de manhã', 'Falta médico pediatra no posto', 'O posto fica na Rua Doutor Carlos Cruz']) assert.equal(filterText(t).severity, 'ok', t);
+assert.notEqual(filterText('USF Maria Menino de Sousa fechada no horário').severity, 'block');
+assert.equal(filterText('O dr Wilame não veio').severity, 'block');
+// doença ou diagnóstico (só a área de saúde usa)
+for (const t of ['Minha mãe tem câncer e HIV', 'Coquetel de HIV da minha irmã', 'Rivotril pra depressão do meu pai']) assert.ok(condicaoDeSaude(t), t);
+for (const t of ['Insulina NPH', 'Losartana 50mg', 'Vacina HPV', 'Falta remédio de pressão']) assert.ok(!condicaoDeSaude(t), t);
 console.log('check-filter: ok');

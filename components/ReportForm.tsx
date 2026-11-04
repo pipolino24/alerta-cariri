@@ -15,8 +15,8 @@ import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
-import { unidadePorId } from '@/lib/unidades-saude';
+import { AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
 import UnidadeSaude from './relato/UnidadeSaude';
@@ -331,7 +331,9 @@ export default function ReportForm() {
           if (rf?.ok) enviadas++;
         }
       }
-      const orgaos = (unidadeSel?.esfera === 'estadual' ? ['sesa', 'ceara155'] : A?.orgaos ?? []) as OrgaoId[];
+      // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
+      const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
+      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : [primeiro, ...((A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),

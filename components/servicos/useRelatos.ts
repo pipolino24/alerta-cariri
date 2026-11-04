@@ -83,7 +83,9 @@ export function useRelatos(area: AreaId, dias = 180) {
           // (falha de um dia que passou, "não acontece mais") não é do período e inflava rotas e contagens
           const desde = dia(dias);
           // "Sítio Fulano" e "sitio fulano" são o mesmo lugar em todas as contas: fica a grafia do mais recente
+          // (o bairro guardado neste aparelho vale primeiro: senão "seu bairro" não achava os relatos dele)
           const grafia = new Map<string, string>();
+          try { const meu = localStorage.getItem(CHAVE_BAIRRO); if (meu) grafia.set(semAcento(meu.trim()), meu); } catch { /* sem armazenamento */ }
           setRelatos(deFeatures(fc).filter((r) => r.occurred_on >= desde || !!r.resolvido_em || aberto(r)).map((r) => {
             const k = semAcento(r.neighborhood.trim());
             if (!grafia.has(k)) grafia.set(k, r.neighborhood);
@@ -144,7 +146,10 @@ const continua = (r: Relato) => r.votos_aberto >= 3 && r.votos_aberto > r.votos_
 const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'].includes(r.detalhes.dias);
 // falha de um dia que já ficou para trás: histórico, nem aberta nem "resolvida"
 // crônico ("há mais de uma semana") dá mais prazo, não prazo infinito: 30 dias sem ninguém dizer que continua
-export const passou = (r: Relato) => DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7) && !continua(r);
+// falta de remédio, vacina ou material dura mais que um dia, mas também não é para sempre: 170 dias depois, sem
+// ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
+const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material']);
+export const passou = (r: Relato) => !continua(r) && (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7));
 export const aberto = (r: Relato) =>
   !r.resolvido_em && (r.ainda_acontece !== 'nao' || continua(r)) && !passou(r);
 

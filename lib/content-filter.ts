@@ -42,8 +42,8 @@ const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'co
 // Sem a lista cheia, "Banco do Brasil" e "Padaria Pao Dourado" retinham o relato,
 // e citar um ponto de referência é justamente como se diz onde o crime foi.
 const PLACE_WORDS = new Set(
-  ('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador doutor coronel capitao presidente governador prefeito deputado '
-    + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
+  ('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador coronel capitao presidente governador prefeito deputado '
+    + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs usf psf caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
 );
 // "casa da Maria", "bar do Ze", "sitio do Antonio" apontam uma PESSOA, não um lugar:
 // essas palavras valem como nome de estabelecimento ("Casa Loterica"), mas não podem
@@ -53,7 +53,7 @@ const PLACE_BEFORE_SKIP = new Set(
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
-  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.|tv\\.|nossa senhora)\\s+(?:d[aeo]s?\\s+)?)$`,
+  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.|tv\\.|nossa senhora)\\s+(?:(?:doutora?|dra?\\.?)\\s+)?(?:d[aeo]s?\\s+)?)$`,
   'i',
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
@@ -68,7 +68,8 @@ brasil nordeste ceara cariri honda yamaha suzuki kawasaki shineray dafra fiat ch
 jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser gol uno palio celta onix strada hilux saveiro
 corsa fox sandero kwid argo mobi ranger pix whatsapp instagram facebook mercado livre shopee olx nubank iphone samsung
 motorola xiaomi segunda terca quarta quinta sexta sabado domingo feira janeiro fevereiro abril maio junho julho agosto
-setembro outubro novembro dezembro natal carnaval semana santa pascoa`.split(/\s+/),
+setembro outubro novembro dezembro natal carnaval semana santa pascoa pediatra cardiologista clinico geral obstetra
+ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe`.split(/\s+/),
 );
 const naoEhPessoa = (w: string) => NAO_PESSOA.has(norm(w));
 
@@ -106,7 +107,7 @@ const HONORIFIC = /(?<![A-Za-zÀ-ÿ])(?:sr|sra|srta|seu|dona)\.?\s+([A-Za-zÀ-ÿ
 // ("a professora faltou", "o policial chegou"), então só conta como nome com maiúscula ou se for um
 // nome conhecido. Antes, qualquer palavra depois do cargo recusava o relato.
 const CARGO =
-  /(?<![A-Za-zÀ-ÿ])(?:dr|dra|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora)\.?\s+([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
+  /(?<![A-Za-zÀ-ÿ])(?:dr|dra|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\.?\s+([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
 const pareceNome = (w: string) => /^[A-ZÀ-Ú]/.test(w) || FIRST_NAMES.has(norm(w));
 // Turma ou sala pelo nome de quem dá aula: "turma do Kleber", "sala da Zefinha" (com maiúscula).
 const TURMA_DE = /(?<![A-Za-zÀ-ÿ])(?:turma|sala|classe)\s+d[aeo]s?\s+([A-ZÀ-Ú][a-zà-ÿ]+)/g;
@@ -370,6 +371,12 @@ export function filtrarNomeDeLugar(input: string): FilterResult {
   const severity: FilterResult['severity'] = issues.some((i) => i.severity === 'block') ? 'block' : issues.length ? 'hold' : 'ok';
   return { severity, issues, sanitized: r.sanitized };
 }
+
+// Doença ou diagnóstico no relato de saúde: dado sensível de alguém (LGPD), e a página promete que nunca
+// aparece. Só na área de saúde: "depressão" na rua é outra coisa. Diabetes e pressão ficam de fora:
+// "falta remédio de pressão" é o relato comum, e não diz quem é.
+const CONDICAO = /\b(?:hiv|aids|soropositiv\w*|cancer|tumor|quimioterapia|radioterapia|tuberculose|hanseniase|lepra|depress\w*|esquizofreni\w*|bipolar|autis\w*|demencia|alzheimer|parkinson|epilep\w*|sifilis|gonorreia|aborto|dependente quimic\w*)\b/;
+export const condicaoDeSaude = (t: string) => CONDICAO.test(norm(t));
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

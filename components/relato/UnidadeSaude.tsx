@@ -1,9 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { TIPOS_UNIDADE, UNIDADES, unidadePorId } from '@/lib/unidades-saude';
-
-const normaliza = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+import { TIPOS_UNIDADE, UNIDADES, buscaUnidade, unidadePorId } from '@/lib/unidades-saude';
 
 // Qual posto, hospital ou centro? A lista é a da Prefeitura (mais os hospitais do CNES).
 // Unidade com local conferido dispensa o CEP e o mapa: o ponto é o próprio prédio.
@@ -11,8 +9,7 @@ export default function UnidadeSaude({ valor, aoEscolher, erro }: { valor: strin
   const [busca, setBusca] = useState('');
   const escolhida = valor ? unidadePorId(valor) : undefined;
   const grupos = useMemo(() => {
-    const q = normaliza(busca.trim());
-    const lista = q ? UNIDADES.filter((u) => normaliza(`${u.nome} ${u.bairro}`).includes(q)) : UNIDADES;
+    const lista = UNIDADES.filter(buscaUnidade(busca));
     return Object.keys(TIPOS_UNIDADE).map((t) => [t, lista.filter((u) => u.tipo === t)] as const).filter(([, us]) => us.length);
   }, [busca]);
 
@@ -47,8 +44,9 @@ export default function UnidadeSaude({ valor, aoEscolher, erro }: { valor: strin
         aria-describedby={erro ? 'unidade-erro' : undefined}
         aria-invalid={erro ? true : undefined}
       />
+      <p role="status" className="sr-only">{busca.trim() ? `${grupos.reduce((n, [, us]) => n + us.length, 0)} unidades encontradas` : ''}</p>
       <div className="mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-white/[0.02] p-1.5" role="group" aria-label="Unidades de saúde">
-        {grupos.length === 0 && <p className="px-3 py-4 text-sm text-ink-muted">Nenhuma unidade com esse nome. Use “não está na lista”.</p>}
+        {grupos.length === 0 && <p className="px-3 py-4 text-sm text-ink-muted">Nenhuma unidade com esse nome. Se não estiver na lista, informe o CEP abaixo.</p>}
         {grupos.map(([t, us]) => (
           <div key={t}>
             <p className="px-3 pb-1 pt-3 text-xs font-semibold text-ink-muted">{TIPOS_UNIDADE[t]}</p>

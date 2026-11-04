@@ -1,6 +1,6 @@
 // Verificação dos padrões: `node --experimental-strip-types scripts/check-padroes.ts`
 import assert from 'node:assert/strict';
-import { consertosQueVoltaram, metros, nomeLugar, padroesPorDiaDaSemana, padroesPorHora } from '../lib/padroes.ts';
+import { chaveRemedio, consertosQueVoltaram, metros, nomeLinha, nomeLugar, padroesPorDiaDaSemana, padroesPorHora } from '../lib/padroes.ts';
 
 const r = (occurred_on: string, bairro: string, hora?: string) => ({ occurred_on, detalhes: { bairro, ...(hora ? { hora } : {}) } });
 const hoje = '2026-11-02'; // segunda-feira
@@ -78,4 +78,19 @@ const c = consertosQueVoltaram([
 ]);
 assert.deepEqual(c.map((x) => [x.antes.id, x.novo.id, x.dias]), [['a', 'b', 22], ['x', 'y', 79]]);
 assert.ok(Math.abs(metros({ lat: -7.25, lng: -39.41 }, { lat: -7.2509, lng: -39.41 }) - 100) < 1);
+// conserto: relato no mesmo dia do conserto não é "durou 0 dias"; "já vinha de um mês", 2 dias depois, também não conta
+assert.equal(consertosQueVoltaram([p('a', '2026-08-01', '2026-08-10'), p('b', '2026-08-10', null)]).length, 0);
+const velho = p('b', '2026-08-12', null);
+assert.equal(consertosQueVoltaram([p('a', '2026-08-01', '2026-08-10'), velho], undefined, (r) => (r === velho ? 30 : 0)).length, 0);
+assert.equal(consertosQueVoltaram([p('a', '2026-08-01', '2026-08-10'), velho], undefined, () => 1).length, 1);
+// remédio: dose, "vacina da…" e pontuação não separam; NPH e Regular seguem separadas
+for (const t of ['Losartana', 'Losartana 50mg', 'losartana 50 mg.', 'LOSARTANA 100 MG']) assert.equal(chaveRemedio(t), 'losartana', t);
+for (const t of ['HPV', 'Vacina HPV', 'Vacina do HPV', 'vacina contra HPV']) assert.equal(chaveRemedio(t), 'hpv', t);
+assert.notEqual(chaveRemedio('Insulina NPH'), chaveRemedio('Insulina Regular'));
+assert.equal(chaveRemedio('  '), undefined);
+// linha de ônibus: a mesma escrita de vários jeitos; o que não diz linha nenhuma fica pelo bairro
+for (const t of ['3', '03', 'Linha 03', 'linha 3', 'Ônibus 3', 'Linha-3', 'nº 3', 'Linha 3.']) assert.equal(nomeLinha(t), 'Linha 3', t);
+for (const t of ['3A', '03a', 'Linha 3A']) assert.equal(nomeLinha(t), 'Linha 3A', t);
+for (const t of ['Topic', 'não sei', 'Não Sei', 'ônibus', '  ', undefined]) assert.equal(nomeLinha(t), undefined, String(t));
+assert.equal(nomeLinha('topic Ponta da Serra'), 'Topic Ponta da Serra');
 console.log('check-padroes: ok');
