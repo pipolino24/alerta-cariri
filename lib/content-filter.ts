@@ -408,6 +408,13 @@ export function filtrarNomeDeLugar(input: string): FilterResult {
 const CONDICAO = /\b(?:hiv|aids|soropositiv\w*|cancer|tumor|quimioterapia|radioterapia|tuberculose|hanseniase|lepra|depress\w*|esquizofreni\w*|bipolar|autis\w*|demencia|alzheimer|parkinson|epilep\w*|sifilis|gonorreia|aborto|dependente quimic\w*)\b/;
 export const condicaoDeSaude = (t: string) => CONDICAO.test(norm(t));
 
+// Numa escola pequena, "minha filha do 3º ano" ou "a professora de licença" já diz quem é: fica para a moderação ler.
+const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]?\s*(?:ano|serie)\b|\bturma\s+[a-z]\b|\blicenca\b|\bafastad[oa]\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
+export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t));
+// Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
+const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|fiscal|empreiteir[oa])\b.{0,60}\b(?:desvi\w*|roub\w*|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
+export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
+
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {
   const blocks = issues.filter((i) => i.severity === 'block');

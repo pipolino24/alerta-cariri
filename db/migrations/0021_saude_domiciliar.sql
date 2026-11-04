@@ -22,13 +22,14 @@ select
   regexp_replace(public_summary, '⟦[0-9]+⟧', '█████', 'g') as public_summary,
   case when sensitive then date_trunc('month', occurred_on)::date else occurred_on end as occurred_on,
   case when sensitive then null else period end as period,
-  round(lat::numeric, case when sensitive then 2 else 3 end)::double precision as lat,
-  round(lng::numeric, case when sensitive then 2 else 3 end)::double precision as lng,
+  -- transporte escolar e falta de vaga: o ponto pode ser a parada da criança ou a casa da família
+  round(lat::numeric, case when sensitive or category = 'educacao_transporte' or subtype = 'Falta de vaga em creche ou escola' then 2 else 3 end)::double precision as lat,
+  round(lng::numeric, case when sensitive or category = 'educacao_transporte' or subtype = 'Falta de vaga em creche ou escola' then 2 else 3 end)::double precision as lng,
   sensitive,
   area,
   -- a hora não sai na saúde (a equipe do posto sabe quem reclamou), no lixo (o vizinho denunciado sabe quem olhava) nem
-  -- em "só a minha casa" (a hora em que a pessoa estava em casa). Ver reports/route.ts
-  case when area = 'seguranca' then '{}'::jsonb when sensitive or area in ('saude', 'limpeza') or detalhes->>'alcance' = 'Só a minha casa' then detalhes - 'hora' else detalhes end as detalhes,
+  -- em "só a minha casa" (a hora em que a pessoa estava em casa), nem na escola (a hora em que a criança espera). Ver reports/route.ts
+  case when area = 'seguranca' then '{}'::jsonb when sensitive or area in ('saude', 'limpeza', 'educacao') or detalhes->>'alcance' = 'Só a minha casa' then detalhes - 'hora' else detalhes end as detalhes,
   case when area = 'seguranca' then null else comunicado end as comunicado,
   case when area = 'seguranca' then null else ainda_acontece end as ainda_acontece,
   case when area = 'seguranca' then null when sensitive then date_trunc('month', resolvido_em)::date else resolvido_em end as resolvido_em,

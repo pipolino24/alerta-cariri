@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaPessoaNaEscola, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -166,4 +166,9 @@ assert.equal(filterText('O dr Wilame não veio').severity, 'block');
 // doença ou diagnóstico (só a área de saúde usa)
 for (const t of ['Minha mãe tem câncer e HIV', 'Coquetel de HIV da minha irmã', 'Rivotril pra depressão do meu pai']) assert.ok(condicaoDeSaude(t), t);
 for (const t of ['Insulina NPH', 'Losartana 50mg', 'Vacina HPV', 'Falta remédio de pressão']) assert.ok(!condicaoDeSaude(t), t);
+// escola: o que aponta criança, turma ou professor vai para a moderação
+for (const t of ['Minha filha de 7 anos é a única cadeirante da escola', 'Meu filho desce no ponto às 6h', 'A professora do 4º ano está de licença', 'Escola do Coqueiro, 3º ano B', 'turma B sem aula']) assert.ok(apontaPessoaNaEscola(t), t);
+for (const t of ['A escola está sem professor de matemática há 2 anos', 'Falta merenda desde segunda', 'Telhado da sala caindo', 'EEF Pedro Felício']) assert.ok(!apontaPessoaNaEscola(t), t);
+assert.ok(acusaCargo('O prefeito desviou o dinheiro dessa obra'));
+assert.ok(!acusaCargo('A prefeitura parou a obra há meses'));
 console.log('check-filter: ok');

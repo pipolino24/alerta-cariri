@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaPessoaNaEscola, describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -99,6 +99,12 @@ export async function POST(req: Request) {
     if (condicaoDeSaude(detalhes.remedio ?? '')) return invalid('detalhes.remedio', 'Escreva só o nome do remédio ou da vacina, sem doença nem diagnóstico.');
     if (condicaoDeSaude(d.description)) { status = 'retido'; extras.push({ kind: 'saude', label: 'doença ou diagnóstico', match: '', severity: 'hold' }); }
   }
+  // "minha filha do 3º ano" ou "a professora de licença", na descrição ou no nome da escola, aponta alguém
+  if (d.area === 'educacao' && (condicaoDeSaude(d.description) || apontaPessoaNaEscola(`${d.description} ${detalhes.escola ?? ''} ${detalhes.rota ?? ''}`))) {
+    status = 'retido';
+    extras.push({ kind: 'crianca', label: 'criança, turma ou professor que dá para reconhecer', match: '', severity: 'hold' });
+  }
+  if (acusaCargo(d.description)) { status = 'retido'; extras.push({ kind: 'acusacao', label: 'crime atribuído a um cargo', match: '', severity: 'hold' }); }
   if (semConferir) { status = 'retido'; extras.push({ kind: 'cep', label: 'lugar sem CEP conferido', match: '', severity: 'hold' }); }
   if (unidade) detalhes.unidade = unidade.nome;
   if (hora) detalhes.hora = hora;
@@ -130,8 +136,9 @@ export async function POST(req: Request) {
   const sensivel = (seg && ehSensivel(d.category, d.subtype)) || domiciliar;
   if (sensivel) status = 'retido';
   // Na saúde, a hora com o posto e o dia diz à equipe quem reclamou, e "medo de represália" é motivo real. No lixo, o vizinho
-  // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. O período basta.
-  if (d.area === 'saude' || d.area === 'limpeza' || detalhes.alcance === 'Só a minha casa') delete detalhes.hora;
+  // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. Na escola, é
+  // a hora em que a criança espera o transporte, ou a da turma. O período basta.
+  if (d.area === 'saude' || d.area === 'limpeza' || d.area === 'educacao' || detalhes.alcance === 'Só a minha casa') delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

@@ -51,15 +51,23 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
   const dias = diasSemProfessor;
   // um cartão por escola e etapa: três pais da mesma turma são uma turma (fica a conta maior)
   const vistas = new Set<string>();
-  const lista = relatos.filter((r) => r.subtype === 'Turma sem professor' && aberto(r)).sort((a, b) => dias(b) - dias(a))
-    .filter((r) => { const e = nomeLugar(r.detalhes.escola); if (!e) return true; const k = `${semAcento(e)}|${r.detalhes.etapa ?? ''}`; if (vistas.has(k)) return false; vistas.add(k); return true; })
+  const chaveTurma = (r: Relato) => `${semAcento(nomeLugar(r.detalhes.escola) ?? '')}|${r.detalhes.etapa ?? ''}`;
+  const abertas = relatos.filter((r) => r.subtype === 'Turma sem professor' && aberto(r));
+  const quantos = new Map<string, number>();
+  for (const r of abertas) quantos.set(chaveTurma(r), (quantos.get(chaveTurma(r)) ?? 0) + 1);
+  // a ordem é do relato mais recente: por dias sem professor seria ranking de escola
+  const lista = abertas.sort((a, b) => dias(b) - dias(a))
+    .filter((r) => { const e = nomeLugar(r.detalhes.escola); if (!e) return true; const k = chaveTurma(r); if (vistas.has(k)) return false; vistas.add(k); return true; })
+    .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
     .slice(0, 6);
-  if (!lista.length) return <Vazio area="educacao" texto="Nenhuma turma sem professor em aberto. Se a da sua escola está, relate com o nome da escola e há quantos dias." />;
+  if (!lista.length) return <Vazio area="educacao" texto="Ninguém relatou turma sem professor em aberto. Se a da sua escola está, relate com o nome da escola e há quantos dias." />;
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => {
         const n = dias(r);
         const nome = nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`;
+        // um relato só: numa escola com uma turma por etapa, a etapa e o dia já são um professor, e a falta pode ser licença
+        const sozinho = quantos.get(chaveTurma(r)) === 1;
         return (
           <li key={r.id} className="min-w-0">
             {/* a conta só cresce até alguém dizer que o professor chegou: o voto fica no próprio cartão */}
@@ -67,7 +75,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
               <span className="flex items-start justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{nome}</span>
-                  <span className="block truncate text-xs text-ink-muted">{[r.detalhes.etapa, r.neighborhood].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-xs text-ink-muted">{[!sozinho && r.detalhes.etapa, r.neighborhood].filter(Boolean).join(' · ')}</span>
                 </span>
                 <Estado r={r} />
               </span>
@@ -83,7 +91,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
                 <button type="button" onClick={() => aoVer(r)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
                 {/* o grupo dos pais é onde está quem pode dizer se o professor chegou. Sem nome de aluno nem de professor */}
                 {nomeLugar(r.detalhes.escola) && <LinkCobrar area="educacao" lugar={nome} />}
-                <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n ? ` há pelo menos ${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />
+                {!sozinho && <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n ? ` há pelo menos ${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />}
               </span>
             </article>
           </li>
@@ -101,8 +109,9 @@ function Rotas({ relatos }: { relatos: Relato[] }) {
   // dias, não relatos: quatro pais da mesma manhã são uma falha só, não quatro
   const vistos = new Set<string>();
   const porDia = rs.filter((r) => { const n = nomeLugar(r.detalhes.rota); const k = n && `${semAcento(n)}|${r.occurred_on}`; if (!k || vistos.has(k)) return false; vistos.add(k); return true; });
-  const linhas = contar(porDia, (r) => { const n = nomeLugar(r.detalhes.rota); return n && grafia.get(semAcento(n)); }, 8);
-  return <Barras linhas={linhas} vazio="Nenhuma rota informada nos relatos de transporte escolar." />;
+  // a partir de 3 dias e em ordem alfabética: com 1 dia, é a manhã de uma criança numa comunidade; por quantidade, é ranking
+  const linhas = contar(porDia, (r) => { const n = nomeLugar(r.detalhes.rota); return n && grafia.get(semAcento(n)); }, 999).filter((l) => l.n >= 3).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')).slice(0, 12);
+  return <Barras linhas={linhas} vazio="Nenhuma rota com falha relatada em 3 dias ou mais." />;
 }
 
 export default function PaginaEducacao() {
@@ -116,6 +125,8 @@ export default function PaginaEducacao() {
     const chave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const m = new Map<string, { nome: string; rs: Relato[] }>();
     for (const r of relatos ?? []) {
+      // sem escola, o cartão seria "transporte não passou hoje, Sítio Tal" ou "falta vaga, nesta rua": a criança, não a escola
+      if (!nomeLugar(r.detalhes.escola) && (r.category === 'educacao_transporte' || r.subtype === 'Falta de vaga em creche ou escola')) continue;
       const nome = nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`;
       const k = chave(nome);
       const g = m.get(k) ?? { nome, rs: [] };
@@ -125,50 +136,11 @@ export default function PaginaEducacao() {
     return [...m.values()].map((g) => [g.nome, g.rs] as const).sort((a, b) => b[1][0].occurred_on.localeCompare(a[1][0].occurred_on));
   }, [relatos]);
 
+  // até 4 relatos, os cartões das escolas e o mapa: "nenhuma turma sem professor" soaria como notícia sobre a cidade
+  const poucos = !!relatos && rs.length < 5;
   const citadas = escolas.filter(([nome, lista]) => !nome.startsWith('Escola não informada') && lista.some((r) => diasDesde(r.occurred_on) <= 180)).length;
 
-  return (
-    <PaginaArea area="educacao">
-      <CabecalhoArea
-        area="educacao"
-        erro={erro}
-        titulo={<>Escola é direito. <span className="t-giz">Falta<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8C18 4 34 9 50 6s34-3 48 1" pathLength={1} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span> não é rotina.</>}
-        texto="Turma sem professor, merenda que não chegou, transporte escolar que não passou, escola caindo aos pedaços. Nunca escreva o nome de aluno, professor ou funcionário: só o da escola."
-        aoVivo={relatos ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses` : 'carregando…'}
-      />
-
-      <Secao id="quem-resolve" rotulo="Primeiro, de quem é a escola" titulo="Municipal ou estadual?" texto="Creche e ensino fundamental costumam ser do município. Ensino médio, do Estado. Cada um tem um caminho.">
-        <QuemResolve
-          pergunta="Qual é a rede da escola?"
-          opcoes={[
-            { rotulo: 'Municipal (creche e fundamental)', orgaos: ['educacao', 'ouvidoria'], nota: 'Merenda e transporte escolar da rede municipal também são da Secretaria Municipal de Educação.' },
-            { rotulo: 'Estadual (ensino médio)', orgaos: ['crede', 'ceara155'], nota: 'A CREDE 18 coordena as escolas estaduais da região do Crato.' },
-            { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: 'Vaga em creche e pré-escola é direito da criança, e o município tem o dever de oferecer (STF, 2022). Com a negativa por escrito, a Defensoria cobra na Justiça, de graça.' },
-            { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: 'A Ouvidoria encaminha para a rede certa.' },
-          ]}
-        />
-      </Secao>
-
-      <Secao rotulo="Sem professor" titulo="Turmas sem professor" texto="Cada marca é um dia corrido sem professor (as marcas vão até 30); fim de semana e férias entram na conta. Ela parte do que quem relatou informou e segue até alguém dizer, no cartão ou no mapa, que o professor chegou.">
-        {relatos ? <SemProfessor relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
-      <Secao rotulo="Seu bairro" titulo="Escolas do seu bairro">
-        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nenhum problema de escola em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
-      </Secao>
-
-      <Secao rotulo="Por tipo" titulo="O que falta nas escolas">
-        {relatos ? <Categorias area="educacao" relatos={rs} /> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
-
-      <Secao rotulo="Padrões" titulo="O que se repete na escola" texto="A mesma falta, na mesma escola, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="educacao" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
-      <Secao rotulo="Transporte escolar" titulo="Rotas em que o transporte falhou" texto="Dias com falha, pelo que quem relatou escreveu como rota ou comunidade (vários pais no mesmo dia contam uma vez). Rota que se repete é falha de contrato, não de um dia.">
-        {relatos ? <Rotas relatos={rs} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
+  const secaoEscolas = (
       <Secao rotulo="Por escola" titulo="Escola por escola">
         {relatos && (escolas.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -204,14 +176,83 @@ export default function PaginaEducacao() {
         {escolas.length > 9 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${escolas.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-48" />}
       </Secao>
+  );
+  const secaoMapa = (
+      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
+        <MapaServico relatos={relatos} erro={erro} area="educacao" foco={foco} />
+      </Secao>
+  );
+
+  return (
+    <PaginaArea area="educacao">
+      <CabecalhoArea
+        area="educacao"
+        erro={erro}
+        titulo={<>Escola é direito. <span className="t-giz">Falta<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8C18 4 34 9 50 6s34-3 48 1" pathLength={1} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span> não é rotina.</>}
+        texto="Turma sem professor, merenda que não chegou, transporte escolar que não passou, escola caindo aos pedaços. Nunca escreva o nome de aluno, professor ou funcionário: só o da escola."
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones logo abaixo já valem.' : relatos ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses` : 'carregando…'}
+      />
+
+      <Secao id="quem-resolve" rotulo="Primeiro, de quem é a escola" titulo="Municipal ou estadual?" texto="Creche e ensino fundamental costumam ser do município. Ensino médio, do Estado. Cada um tem um caminho.">
+        <QuemResolve
+          pergunta="Qual é a rede da escola?"
+          opcoes={[
+            { rotulo: 'Municipal (creche e fundamental)', orgaos: ['educacao', 'ouvidoria'], nota: 'Merenda e transporte escolar da rede municipal também são da Secretaria Municipal de Educação.' },
+            { rotulo: 'Estadual (ensino médio)', orgaos: ['crede', 'ceara155'], nota: 'A CREDE 18 coordena as escolas estaduais da região do Crato.' },
+            { rotulo: 'Federal (IFCE)', orgaos: ['falabr'], nota: 'O IFCE é federal: a reclamação vai pelo Fala.BR.' },
+            { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: 'Vaga em creche e pré-escola é direito da criança, e o município tem o dever de oferecer (STF, 2022). Leve a negativa, o protocolo ou o número na lista de espera à Defensoria, que cobra na Justiça, de graça.' },
+            { rotulo: 'Criança fora da escola', orgaos: ['conselhoTutelar', 'defensoria'], nota: 'O Conselho Tutelar atende a criança e pode acionar a família e o poder público. Não escreva o nome dela no relato.' },
+            { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: 'As listas estão em crato.ce.gov.br/unidadeeducacao.php (municipais) e crede18.seduc.ce.gov.br/crato (estaduais). Na dúvida, a Ouvidoria da Prefeitura recebe a reclamação.' },
+          ]}
+        />
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">Vaga perto de casa</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">A criança tem direito a escola pública perto de casa, com vaga na mesma escola para irmãos na mesma etapa (ECA, art. 53). Desde o dia em que faz 4 anos, a vaga é na escola mais próxima (LDB, art. 4º).</p>
+            <a href="https://www.planalto.gov.br/ccivil_03/leis/l8069.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Estatuto da Criança e do Adolescente</a>
+          </div>
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">O que olhar no transporte</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Autorização afixada dentro do veículo, com a lotação. Faixa escrita ESCOLAR, cinto em todos os assentos e inspeção a cada seis meses. Motorista com mais de 21 anos, categoria D e curso próprio.</p>
+            <a href="https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Código de Trânsito, arts. 136 a 138</a>
+          </div>
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">Merenda</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Cada município tem um Conselho de Alimentação Escolar, que fiscaliza a merenda e recebe denúncia. O FNDE também atende: 0800 616161, de segunda a sexta, das 8h às 20h.</p>
+            <a href="tel:0800616161" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ligar para o FNDE</a>
+          </div>
+        </div>
+      </Secao>
+
+      {poucos ? (rs.length ? <>{secaoEscolas}{secaoMapa}</> : null) : <>
+      <Secao rotulo="Sem professor" titulo="Turmas sem professor" texto="Cada marca é um dia corrido sem professor (as marcas vão até 30); fim de semana e férias entram na conta. Ela parte do que quem relatou informou e segue até alguém dizer, no cartão ou no mapa, que o professor chegou.">
+        {relatos ? <SemProfessor relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Seu bairro" titulo="Escolas do seu bairro">
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou problema de escola em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+      </Secao>
+
+      <Secao rotulo="Por tipo" titulo="O que falta nas escolas">
+        {relatos ? <Categorias area="educacao" relatos={rs} /> : <Carregando erro={erro} className="h-24" />}
+      </Secao>
+
+      <Secao rotulo="Padrões" titulo="O que se repete na escola" texto="A mesma falta, na mesma escola, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
+        {relatos ? <PadroesDaArea area="educacao" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Transporte escolar" titulo="Rotas em que o transporte falhou" texto="Dias com falha, pelo que quem relatou escreveu como rota ou comunidade (vários pais no mesmo dia contam uma vez). Aparece a partir de 3 dias. Rota que se repete não é acaso: cobre a Secretaria.">
+        {relatos ? <Rotas relatos={rs} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      {secaoEscolas}
 
       <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até o problema ser resolvido, entre os casos já resolvidos: professor que chegou, merenda que voltou, transporte que voltou a passar.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.educacao.categorias[r.category as keyof typeof AREAS.educacao.categorias]?.label} ordem={Object.values(AREAS.educacao.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
-      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} erro={erro} area="educacao" foco={foco} />
-      </Secao>
+      {secaoMapa}
+      </>}
     </PaginaArea>
   );
 }

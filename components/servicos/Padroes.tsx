@@ -25,7 +25,8 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
-  educacao: [{ tipo: 'semana', filtro: (r) => r.category !== 'educacao_estrutura', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
+  // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
+  educacao: [{ tipo: 'semana', filtro: (r) => r.category !== 'educacao_estrutura' && r.subtype !== 'Turma sem professor', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou', chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana ou na mesma hora; queimada de lixo costuma ter hora (fim de tarde)
   ambiente: [

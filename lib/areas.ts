@@ -35,7 +35,7 @@ const O = {
   consorcio: { id: 'consorcio', nome: 'Ouvidoria da Policlínica do Crato', esfera: 'consorcio', contato: '(88) 2018-1892', href: 'tel:+558820181892', extra: { rotulo: 'ouvidoriapolicrato@saude.ce.gov.br', href: 'mailto:ouvidoriapolicrato@saude.ce.gov.br' }, nota: 'A Policlínica Aderson Tavares Bezerra é administrada pelo Consórcio Público de Saúde da Microrregião do Crato.' },
   sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal). Seg a sex, 8h às 20h; sáb, 8h às 18h.' },
   educacao: { id: 'educacao', nome: 'Secretaria Municipal de Educação', esfera: 'municipal', contato: '(88) 3523-1050', href: 'tel:+558835231050', extra: { rotulo: 'gabinete@sme.crato.ce.gov.br', href: 'mailto:gabinete@sme.crato.ce.gov.br' }, nota: 'Escolas e creches municipais, merenda e transporte escolar do município.' },
-  crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Escolas de ensino médio do Estado. Pelo 155 (Ceará Transparente) ou na CREDE, Rua André Cartaxo, 07, Centro.' },
+  crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '(88) 3102-1243', href: 'tel:+558831021243', nota: 'Escolas de ensino médio do Estado. Rua André Cartaxo, 07, Centro; das 8h às 12h e das 13h às 17h.' },
   meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente e Mudança do Clima', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
   zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Escorpião, animais peçonhentos, foco de mosquito, animais (ligado à Secretaria de Saúde).' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
@@ -44,6 +44,9 @@ const O = {
   sop: { id: 'sop', nome: 'SOP · rodovias estaduais (CE)', esfera: 'estadual', contato: '(85) 3108-2894', href: 'tel:+558531082894', nota: 'Distrito Operacional do Crato. Estrada com placa "CE" (ex.: CE-292, Crato–Juazeiro). Ouvidoria da SOP: (85) 3108-2847.' },
   dnit: { id: 'dnit', nome: 'DNIT · rodovias federais (BR)', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Estrada com placa "BR".' },
   ceara155: { id: 'ceara155', nome: 'Ceará Transparente', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Ouvidoria de qualquer órgão do Governo do Estado.' },
+  tce: { id: 'tce', nome: 'Tribunal de Contas do Ceará · Ouvidoria', esfera: 'controle', contato: '0800 079 6660', href: 'tel:08000796660', extra: { rotulo: '(85) 3125-8335', href: 'tel:+558531258335' }, nota: 'Fiscaliza o uso do dinheiro público. Responde em até 20 dias corridos.' },
+  conselhoTutelar: { id: 'conselhoTutelar', nome: 'Conselho Tutelar do Crato', esfera: 'municipal', contato: '(88) 3521-6425', href: 'tel:+558835216425', nota: 'Criança fora da escola ou com direito ameaçado.' },
+  falabr: { id: 'falabr', nome: 'Fala.BR · ouvidoria federal', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Órgãos e obras do Governo Federal, como o IFCE.' },
   mpce: { id: 'mpce', nome: 'Ministério Público · Promotorias do Crato', esfera: 'controle', contato: '(88) 3523-8268', href: 'tel:+558835238268', nota: 'Quando o poder público não resolve um problema que afeta muita gente (omissão).' },
   defensoria: { id: 'defensoria', nome: 'Defensoria Pública do Crato', esfera: 'controle', contato: '129', href: 'tel:129', nota: 'Orientação jurídica gratuita para cobrar um direito (ex.: tratamento de saúde negado).' },
   policia190: { id: 'policia190', nome: 'Polícia Militar', esfera: 'estadual', contato: '190', href: 'tel:190', nota: 'Emergência.' },
@@ -235,7 +238,7 @@ export const AREAS = {
       { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
       { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO },
     ],
-    orgaos: ['seinfra', 'ouvidoria', 'mpce'],
+    orgaos: ['seinfra', 'ouvidoria', 'tce', 'mpce'],
   },
   educacao: {
     rotulo: 'Educação', curto: 'Educação', cor: '#A78BFA',
@@ -250,12 +253,12 @@ export const AREAS = {
     },
     perguntas: [
       { id: 'escola', rotulo: 'Qual escola ou creche?', tipo: 'texto', lugar: true, ajuda: 'O nome da escola. Nunca o nome de aluno, professor ou funcionário.' },
-      { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Não sei'] },
-      { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'] },
+      { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Federal (IFCE)', 'Não sei'] },
+      { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', discreto: true, opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'] },
       { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
-      { id: 'rota', ajuda: 'O nome da rota ou da comunidade. Nunca o nome do motorista.', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
+      { id: 'rota', discreto: true, ajuda: 'O nome da rota ou da comunidade. Nunca o nome do motorista.', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
     ],
-    orgaos: ['educacao', 'crede', 'ouvidoria', 'mpce'],
+    orgaos: ['educacao', 'crede', 'ouvidoria', 'mpce', 'conselhoTutelar', 'falabr'],
   },
   ambiente: {
     rotulo: 'Meio ambiente e animais', curto: 'Ambiente', cor: '#2DD4BF',
@@ -330,6 +333,7 @@ export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: str
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
   // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação
+  if (area === 'educacao' && r.detalhes.rede?.startsWith('Federal')) return 'falabr';
   if (area === 'educacao') return r.detalhes.rede?.startsWith('Estadual') || (!r.detalhes.rede?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
   // (a pergunta da rodovia é só de quem aponta um lugar: ônibus que não passou numa CE segue com o Demutran)
   const noLugar = area === 'ruas' && (NO_LUGAR as readonly string[]).includes(r.subtype);
