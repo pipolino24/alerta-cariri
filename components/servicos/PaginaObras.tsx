@@ -235,7 +235,7 @@ export default function PaginaObras() {
       />
 
       <Secao rotulo="Seu bairro" titulo="Obras com problema no seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Nenhuma obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Nenhuma obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, diga se viu trabalhadores: é o que mostra se a obra andou.">

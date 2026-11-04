@@ -155,7 +155,7 @@ export default function PaginaLimpeza() {
       </Secao>
 
       <Secao rotulo="Seu bairro" titulo="O que está aberto no seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nada de lixo, entulho ou mato em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada de lixo, entulho ou mato em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Semana da coleta" titulo="Em que dia o caminhão falha" texto="Cada linha é um bairro; cada coluna, um dia da semana. Coluna cheia num bairro é rota com problema, não azar.">

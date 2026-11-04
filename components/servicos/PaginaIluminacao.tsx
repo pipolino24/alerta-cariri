@@ -278,7 +278,7 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="Seu bairro" titulo="Apagou no seu bairro?">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nenhum ponto de iluminação ou energia em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nenhum ponto de iluminação ou energia em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Postes que voltam" titulo="Postes que apagam de novo" texto="Primeiro, o mesmo poste relatado mais de uma vez (pelo número da plaqueta); depois, lugares com mais de um relato a menos de 200 metros. Lâmpada trocada que volta a queimar costuma ser problema na fiação ou no reator, não na lâmpada.">

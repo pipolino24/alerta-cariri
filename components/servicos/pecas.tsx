@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, COMUNICADO, type AreaId, type OrgaoId } from '@/lib/areas';
 import { BAIRROS } from '@/lib/bairros';
@@ -59,6 +59,8 @@ export function PaginaArea({ area, children, className = '' }: { area: AreaId; c
     <div style={{ '--area': AREAS[area].cor } as React.CSSProperties} className={`relative isolate pb-24 ${className}`}>
       {/* fio da cor da área no topo: a única marca de cor fora dos dados */}
       <div aria-hidden="true" className="h-1 bg-(--area)" />
+      {/* aviso do voto que tirou o próprio controle da tela (VotoSituacao) */}
+      <p id="aviso-voto" role="status" className="sr-only" />
       {children}
     </div>
   );
@@ -295,7 +297,7 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
             {abre && (
               <ol className="entrada-cabecalho mb-4 ml-14 border-l border-white/12 pl-4">
                 {ordem.map((r) => (
-                  <li key={r.id} className="relative pb-3 text-sm before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-(--area)">
+                  <li key={r.id} className="relative pb-3 text-sm before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-(--area-tinta)">
                     <span className="font-semibold">{r.occurred_on.split('-').reverse().join('/')}</span> · {r.subtype}
                     {r.resolvido_em && <span className="text-xs text-ok"> · resolvido em {r.resolvido_em.split('-').reverse().join('/')}</span>}
                     <button type="button" onClick={() => aoVer(r)} className="ml-2 text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">no mapa</button>
@@ -353,20 +355,38 @@ export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), 
 
 // "Continua / já resolveu" para um relato, direto na página (sem abrir o mapa).
 export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolveram', className = '' }: { id: string; continua?: string; resolveu?: string; className?: string }) {
-  const [st, setSt] = useState<{ msg: string; voto?: string } | null>(null);
+  const [st, setSt] = useState<{ msg: string; voto?: string; id: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  // o voto vale para um relato: se o bairro passa a falar por outro (o terceiro voto fechou o mais novo), o
+  // botão não fica marcado num relato em que a pessoa não votou
+  const outro = !!st && st.id !== id;
   async function votar(voto: 'aberto' | 'resolvido') {
     if (ocupado) return;
     setOcupado(true);
+    const secao = raiz.current?.closest('section');
     const r = await fetch(`/api/situacao/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setOcupado(false);
     if (r?.ok && j) avisarMudanca(id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
+    const msg: string = r?.ok && j ? (j.resolvido_em ? 'Anotado. Com os outros votos, ficou como resolvido.' : 'Anotado. Obrigado por atualizar.') : j?.error ?? 'Não deu para registrar agora.';
     // se o voto novo falhou, o anterior continua valendo no servidor: o botão dele segue marcado
-    setSt((s) => (r?.ok && j ? { voto, msg: j.resolvido_em ? 'Anotado. Com os outros votos, ficou como resolvido.' : 'Anotado. Obrigado por atualizar.' } : { voto: s?.voto, msg: j?.error ?? 'Não deu para registrar agora.' }));
+    setSt((s) => (r?.ok && j ? { voto, msg, id } : { voto: s?.id === id ? s.voto : undefined, msg, id }));
+    // o voto que fecha o último relato tira este controle da tela, com o aviso e o foco dentro dele: o aviso
+    // vai para a região da página e o foco para o título da seção, em vez de cair no início da página
+    if (r?.ok && j?.resolvido_em) requestAnimationFrame(() => {
+      if (raiz.current) return;
+      const aviso = document.getElementById('aviso-voto');
+      if (aviso) aviso.textContent = msg;
+      if (document.activeElement !== document.body) return;
+      const titulo = secao?.querySelector('h2');
+      titulo?.setAttribute('tabindex', '-1');
+      titulo?.focus({ preventScroll: true });
+    });
   }
+  const marcado = (v: string) => !outro && st?.voto === v;
   return (
-    <div className={className}>
+    <div ref={raiz} className={className}>
       <div className="flex gap-2">
         {([['aberto', continua], ['resolvido', resolveu]] as const).map(([v, rotulo]) => (
           <button
@@ -374,14 +394,14 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
             type="button"
             aria-disabled={ocupado}
             onClick={() => votar(v)}
-            aria-pressed={st?.voto === v}
-            className={`flex-1 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${ocupado ? 'opacity-60' : ''} ${st?.voto === v ? 'border-(--area) bg-(--area) text-on-vivid' : 'border-white/12 bg-white/5 hover:bg-white/10'}`}
+            aria-pressed={marcado(v)}
+            className={`flex-1 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${ocupado ? 'opacity-60' : ''} ${marcado(v) ? 'border-(--area) bg-(--area) text-on-vivid' : 'border-white/12 bg-white/5 hover:bg-white/10'}`}
           >
             {rotulo}
           </button>
         ))}
       </div>
-      <p role="status" className="mt-1.5 min-h-4 text-[11px] text-ink-muted">{st?.msg ?? ''}</p>
+      <p role="status" className="mt-1.5 min-h-4 text-[11px] text-ink-muted">{outro ? 'Anotado. Há outro relato em aberto aqui: diga se ele também segue.' : st?.msg ?? ''}</p>
     </div>
   );
 }
@@ -428,7 +448,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
   const todos = st?.fase === 'ok' ? relatos.filter(aberto).map((r) => ({ r, m: metros(st, r) })).filter((x) => x.m <= raio).sort((a, b) => a.m - b.m) : [];
   const perto = todos.slice(0, 9);
   const aviso = st?.fase === 'lendo' ? 'Procurando onde você está…' : st?.fase === 'erro' ? st.msg
-    : st?.fase === 'ok' ? (todos.length ? `${todos.length} em aberto a até 1 km${todos.length > perto.length ? `; os ${perto.length} mais perto abaixo` : ', do mais perto para o mais longe'}` : 'Nada em aberto a até 1 km de você.')
+    : st?.fase === 'ok' ? (todos.length ? `${todos.length} em aberto a até 1 km${todos.length > perto.length ? `; os ${perto.length} mais perto abaixo` : todos.length > 1 ? ', do mais perto para o mais longe' : ''}` : 'Nada em aberto a até 1 km de você.')
     : 'Sua localização fica só neste aparelho.';
   return (
     <div>
@@ -464,7 +484,7 @@ export function OpcoesBairro({ relatos, atual }: { relatos: Relato[]; atual: str
 // "No seu bairro": o bairro guardado no aparelho (o mesmo da Água e da Limpeza) e o que segue
 // aberto nele, do mais antigo para o mais recente.
 // erro: a carga falhou; a lista vazia diria "nada em aberto", e isso não é verdade
-export function NoSeuBairro({ relatos, aoVer, vazio, erro = false }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string; erro?: boolean }) {
+export function NoSeuBairro({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string }) {
   const [bairro, escolher] = useMeuBairro();
   const id = useId();
   const abertos = relatos.filter((r) => r.neighborhood === bairro && aberto(r)).sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
@@ -478,7 +498,7 @@ export function NoSeuBairro({ relatos, aoVer, vazio, erro = false }: { relatos: 
           <OpcoesBairro relatos={relatos} atual={bairro} />
         </select>
         {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
-        <p role="status" className="text-sm text-ink-muted">{bairro ? (erro ? 'Não deu para carregar os relatos agora. Tente de novo em instantes.' : abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
+        <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
         {abertos.length > 0 && <LinkCobrar area={abertos[0].area} bairro={bairro} />}
       </div>
       {bairro && abertos.length > 0 && <div className="mt-4"><ListaRelatos relatos={abertos} aoVer={aoVer} max={6} /></div>}
@@ -561,7 +581,7 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
                   {/* trilho de largura fixa: a barra mede o prazo, não o que sobrou do texto (no celular, 26 px
                       para 9 dias e 114 px para 5 dias) */}
                   <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
-                    <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
+                    <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area-tinta)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
                   </span>
                   <span className="min-w-0 text-sm">{g.dias.length > 1 ? 'Metade resolvida ' : 'Resolvido '}<span className="font-semibold">{g.dias.length > 1 ? prazo(md) : md === 0 ? 'no mesmo dia' : `em ${md} ${md === 1 ? 'dia' : 'dias'}`}</span> <span className="text-ink-muted">({g.dias.length} {g.dias.length === 1 ? 'caso' : 'casos'})</span></span>
                 </span>

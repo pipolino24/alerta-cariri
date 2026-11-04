@@ -1,9 +1,11 @@
 'use client';
 
 import MapaServico, { useVer } from './MapaDinamico';
+import { PadroesDaArea } from './Padroes';
 import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, metros, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 import { RAIO_MESMO_LUGAR } from '@/lib/padroes';
+import { perguntasDe } from '@/lib/areas';
 
 // Porcentagem de "Sim" entre quem respondeu Sim ou Não (quem não respondeu ou não sabe fica fora).
 function pct(rs: Relato[], campo: string) {
@@ -11,14 +13,21 @@ function pct(rs: Relato[], campo: string) {
   return base.length ? `${Math.round((base.filter((r) => r.detalhes[campo] === 'Sim').length / base.length) * 100)}%` : '—';
 }
 const respondeu = (rs: Relato[], campo: string) => rs.filter((r) => r.detalhes[campo] === 'Sim' || r.detalhes[campo] === 'Não').length;
+const quemRespondeu = (rs: Relato[], campo: string) => {
+  const n = respondeu(rs, campo);
+  return n === 0 ? 'ninguém respondeu ainda' : n === 1 ? '1 pessoa respondeu' : `entre ${n} que responderam`;
+};
+// relatos antigos guardam respostas de perguntas que o tipo já não faz: ficam fora da conta
+const comPergunta = (rs: Relato[], campo: string) => rs.filter((r) => perguntasDe('esgoto', r.subtype).some((q) => q.id === campo));
 
 // Mês a mês: o que só aparece com chuva (drenagem) e o que corre sempre (rede de esgoto).
 function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
   const meses = ultimosMeses(6);
   const dados = meses.map((m) => {
     const rs = relatos.filter((r) => r.occurred_on.startsWith(m));
-    // quem não respondeu (ou não sabe) não vira "sempre": fica numa faixa própria
-    return { m, chuva: rs.filter((r) => r.detalhes.chuva === 'Sim').length, sempre: rs.filter((r) => r.detalhes.chuva === 'Não').length, semResposta: rs.filter((r) => r.detalhes.chuva !== 'Sim' && r.detalhes.chuva !== 'Não').length };
+    // quem não respondeu (ou não sabe) não vira "sempre": fica numa faixa própria. Bueiro entupido sem
+    // relação com a chuva também não: é da Prefeitura, e "corre sempre" aqui quer dizer rede de esgoto
+    return { m, chuva: rs.filter((r) => r.detalhes.chuva === 'Sim').length, sempre: rs.filter((r) => r.detalhes.chuva === 'Não' && r.category === 'esgoto_esgoto').length, semResposta: rs.filter((r) => r.detalhes.chuva !== 'Sim' && r.detalhes.chuva !== 'Não').length };
   });
   const max = Math.max(1, ...dados.map((d) => d.chuva + d.sempre + d.semResposta));
   const nome = (m: string) => new Date(m + '-15').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
@@ -118,13 +127,48 @@ function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato)
 
 const RESPONSAVEL: Record<string, string> = { esgoto_esgoto: 'Rede de esgoto (concessionária)', esgoto_drenagem: 'Bueiro e drenagem (Prefeitura)' };
 
+// Já avisaram? O que está em aberto, por responsável: quantos casos já foram comunicados a ele, há quanto
+// tempo o mais antigo espera e o que ouviram de volta. É o que a ARCE e a Ouvidoria pedem primeiro: mostra
+// que o problema não é falta de aviso.
+const vezes = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+function JaAvisaram({ relatos }: { relatos: Relato[] }) {
+  const abertos = relatos.filter(aberto);
+  const grupos = Object.entries(RESPONSAVEL).map(([cat, nome]) => {
+    const rs = abertos.filter((r) => r.category === cat);
+    const avisados = rs.filter((r) => r.comunicado === 'sim');
+    const com = (...respostas: (string | undefined)[]) => avisados.filter((r) => respostas.includes(r.detalhes.resposta)).length;
+    return { nome, n: rs.length, avisados: avisados.length, mais: Math.max(0, ...avisados.map((r) => diasDesde(r.occurred_on))), semResposta: com('Ainda não', undefined), semSolucao: com('Sim, mas não resolveu'), prazo: com('Sim, deram prazo') };
+  }).filter((g) => g.n);
+  if (!grupos.length) return <p className="text-sm text-ink-muted">Nenhum problema de esgoto ou drenagem em aberto.</p>;
+  return (
+    <ul className="grid gap-3 md:grid-cols-2">
+      {grupos.map((g) => (
+        <li key={g.nome} className="card p-5">
+          <h3 className="text-sm font-semibold">{g.nome}</h3>
+          <p className="mt-3 flex items-baseline gap-2"><span className="text-3xl font-extrabold leading-none tabular-nums">{g.avisados}</span><span className="text-sm text-ink-muted">de {vezes(g.n, 'caso em aberto', 'casos em aberto')} {g.avisados === 1 ? 'já foi avisado' : 'já foram avisados'}</span></p>
+          {g.avisados > 0 && (
+            <ul className="mt-3 space-y-1 text-sm">
+              {g.mais > 0 && <li>O mais antigo espera há <span className="font-semibold">{vezes(g.mais, 'dia', 'dias')}</span></li>}
+              {g.semResposta > 0 && <li>{g.semResposta} sem resposta</li>}
+              {g.semSolucao > 0 && <li>{g.semSolucao} {g.semSolucao === 1 ? 'teve resposta' : 'tiveram resposta'}, mas não {g.semSolucao === 1 ? 'foi resolvido' : 'foram resolvidos'}</li>}
+              {g.prazo > 0 && <li>{g.prazo} com prazo prometido</li>}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function PaginaEsgoto() {
   // 190 dias: o gráfico de 6 meses começa no dia 1º do mês mais antigo (até 184 dias atrás)
   const { relatos, erro } = useRelatos('esgoto', 190);
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
-  // contas "dos últimos 6 meses": a lista também traz o que segue aberto de antes
-  const seis = rs.filter((r) => diasDesde(r.occurred_on) < 180);
+  // contas "dos últimos 6 meses": a lista também traz o que segue aberto de antes. O mesmo começo do gráfico
+  // mês a mês (dia 1º do mês mais antigo): com 180 dias, o fim de maio entrava nas caixas e não nas barras
+  const desde = ultimosMeses(6)[0] + '-01';
+  const seis = rs.filter((r) => r.occurred_on >= desde);
   const abertos = rs.filter((r) => aberto(r)).length;
 
   return (
@@ -142,7 +186,7 @@ export default function PaginaEsgoto() {
       ]} />
 
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nenhum problema de esgoto ou drenagem em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nenhum problema de esgoto ou drenagem em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Perto de você" texto="Esgoto a céu aberto, bueiro sem tampa, cratera depois da chuva: o que está em aberto a até 1 km de onde você está. Com criança na rua, é o que vale olhar primeiro.">
@@ -151,11 +195,11 @@ export default function PaginaEsgoto() {
 
       <Secao rotulo="Em números" titulo="Como é o problema">
         {/* carregando, "0 relatos" pareceria resposta: as caixas só aparecem com os relatos na mão */}
-        {!relatos ? <Carregando erro={erro} className="h-24" /> : erro ? <p className="text-sm text-ink-muted">Não deu para carregar os relatos agora.</p> : <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {!relatos ? <Carregando erro={erro} className="h-24" /> : <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Numero rotulo="Relatos em 6 meses" valor={seis.length} />
-          <Numero rotulo="Só quando chove" valor={pct(seis, 'chuva')} nota={`entre ${respondeu(seis, 'chuva')} que responderam`} />
-          <Numero rotulo="Entra nas casas" valor={pct(seis, 'dentro')} nota={`entre ${respondeu(seis, 'dentro')} que responderam`} />
-          <Numero rotulo="Risco de queda" valor={pct(seis, 'risco')} nota={`entre ${respondeu(seis, 'risco')} que responderam`} />
+          <Numero rotulo="Só quando chove" valor={pct(comPergunta(seis, 'chuva'), 'chuva')} nota={quemRespondeu(comPergunta(seis, 'chuva'), 'chuva')} />
+          <Numero rotulo="Entra nas casas" valor={pct(comPergunta(seis, 'dentro'), 'dentro')} nota={quemRespondeu(comPergunta(seis, 'dentro'), 'dentro')} />
+          <Numero rotulo="Risco de queda" valor={pct(comPergunta(seis, 'risco'), 'risco')} nota={quemRespondeu(comPergunta(seis, 'risco'), 'risco')} />
         </dl>}
       </Secao>
 
@@ -165,6 +209,14 @@ export default function PaginaEsgoto() {
 
       <Secao rotulo="Prazo" titulo="Quem resolve mais rápido" texto="Do relato até o conserto, entre os casos já resolvidos: a rede de esgoto é da concessionária; bueiro e drenagem, da Prefeitura. É o número para levar à ARCE e à Ouvidoria.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
+      </Secao>
+
+      <Secao rotulo="Já avisaram" titulo="Já avisaram quem resolve?" texto="Casos em aberto que quem relatou já comunicou ao responsável, e o que ouviu de volta. Mostra que não é falta de aviso: é o que a ARCE e a Ouvidoria pedem primeiro.">
+        {relatos ? <JaAvisaram relatos={rs} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Costuma apontar para bomba ou extravasor, não para um vazamento solto.">
+        {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="Nenhum padrão ainda: é preciso mau cheiro na mesma hora em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao rotulo="Temporais" titulo="Dias de chuva que alagaram" texto="Dias em que a drenagem falhou em vários pontos ao mesmo tempo. A lista mostra onde a cidade não aguenta uma chuva forte, que é o que se cobra da Prefeitura antes da próxima quadra chuvosa.">
@@ -180,19 +232,19 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Urgente" titulo="Esgoto entrando em casa" texto="Problemas em aberto em que quem relatou disse que o esgoto chega dentro das casas. É o que mais pesa num pedido à concessionária e à ARCE.">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum caso em aberto de esgoto entrando em casa." />}
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum caso em aberto de esgoto entrando em casa." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Risco de queda" titulo="Bueiro sem tampa e cratera" texto="Buraco aberto em rua ou calçada, em aberto. Com risco para alguém agora, ligue 153.">
-        {relatos && <ListaRelatos relatos={rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum bueiro sem tampa ou cratera em aberto." />}
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum bueiro sem tampa ou cratera em aberto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto costuma ser rede subdimensionada ou ligação irregular.">
-        {relatos && <PontosQueVoltam relatos={rs} aoVer={ver} vazio="Nenhum ponto com relatos repetidos ainda." />}
+        {relatos ? <PontosQueVoltam relatos={rs} aoVer={ver} vazio="Nenhum ponto com relatos repetidos ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
-        {relatos && <ListaRelatos relatos={rs} aoVer={ver} vazio="Nenhum relato de esgoto ou drenagem no período." />}
+        {relatos ? <ListaRelatos relatos={rs} aoVer={ver} vazio="Nenhum relato de esgoto ou drenagem no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Esgoto ou água da chuva?">

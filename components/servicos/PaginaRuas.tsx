@@ -68,7 +68,7 @@ export default function PaginaRuas() {
       />
 
       <Secao rotulo="Seu bairro" titulo="O que está aberto no seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nada de rua em aberto relatado no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada de rua em aberto relatado no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="No caminho, perto de você" texto="Buraco, calçada quebrada, semáforo apagado: o que está em aberto a até 1 km de onde você está agora. Bom para escolher por onde ir a pé, de moto ou de bicicleta.">

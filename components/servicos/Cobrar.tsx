@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Imprimir from '../Imprimir';
 import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDe, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
-import { semAcento } from '@/lib/padroes';
+import { aHora, semAcento } from '@/lib/padroes';
 import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
 import { OpcoesBairro } from './pecas';
@@ -218,7 +218,7 @@ function Item({ r, n, area, comUnidade }: { r: Relato; n: number; area: AreaId; 
       <div className="min-w-0">
         <p><span className="font-bold">{r.subtype}</span> <span className="text-ink-muted">· {(comUnidade && (r.detalhes.unidade ?? nomeLugar(r.detalhes[CAMPO_LUGAR[area] ?? '']))) || CATEGORIAS[r.category]?.label}</span></p>
         <p className="mt-0.5">
-          Relatado em {dataBr(r.occurred_on)}{r.detalhes.hora ? `, às ${r.detalhes.hora}` : ''}
+          Relatado em {dataBr(r.occurred_on)}{r.detalhes.hora ? `, ${aHora(r.detalhes.hora)}` : ''}
           {dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
         </p>
         {respostas.length > 0 && <p className="mt-1 text-ink-muted">{respostas.map((q) => `${q.rotulo.replace(/\?$/, '')}: ${r.detalhes[q.id]}`).join('. ')}.</p>}

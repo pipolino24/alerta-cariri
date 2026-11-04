@@ -1,5 +1,6 @@
 'use client';
 
+import { semAcento } from '@/lib/padroes';
 import { useEffect, useState } from 'react';
 import type { AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
@@ -81,7 +82,13 @@ export function useRelatos(area: AreaId, dias = 180) {
           // a API manda todo relato nunca fechado, de qualquer data; o antigo que a regra já dá por encerrado
           // (falha de um dia que passou, "não acontece mais") não é do período e inflava rotas e contagens
           const desde = dia(dias);
-          setRelatos(deFeatures(fc).filter((r) => r.occurred_on >= desde || !!r.resolvido_em || aberto(r)));
+          // "Sítio Fulano" e "sitio fulano" são o mesmo lugar em todas as contas: fica a grafia do mais recente
+          const grafia = new Map<string, string>();
+          setRelatos(deFeatures(fc).filter((r) => r.occurred_on >= desde || !!r.resolvido_em || aberto(r)).map((r) => {
+            const k = semAcento(r.neighborhood.trim());
+            if (!grafia.has(k)) grafia.set(k, r.neighborhood);
+            return { ...r, neighborhood: grafia.get(k)! };
+          }));
           setErro(false);
         })
         // falhou: sem relatos de antes, a lista fica "sem dados" (null), não vazia: vazia, cada seção diria
@@ -127,7 +134,10 @@ export const haQuanto = (iso: string) => { const n = diasDesde(iso); return n ==
 // votem que continua. Viram histórico (padrões, calendário), não pendência.
 const DE_UM_DIA = new Set(['Ônibus ou topic não passou', 'Coleta não passou', 'Transporte escolar não passou', 'Unidade fechada no horário', 'Repartição fechada no horário', 'Escola fechada sem aviso', 'Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Demora no atendimento', 'Não conseguiu ficha ou vaga', 'Transporte de paciente não veio', 'Demora ou descaso no atendimento', 'Falta de energia', 'Energia oscilando', 'Falta de merenda',
   // ambiente: o fogo, a fumaça e o animal na pista são daquele dia; meses depois não são perigo perto de você
-  'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via']);
+  'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via',
+  // falta d'água de meses atrás, sem voto, não é "segue aberto há 120 dias": o quadro já dizia que voltou, e
+  // a folha de cobrança mandava esse número à SAAEC. Falta que segue tem relato novo ou voto de quem está lá
+  'Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 // três votos (redes), como o fechamento no servidor: uma pessoa no Wi-Fi e no 4G conta como duas redes
 const continua = (r: Relato) => r.votos_aberto >= 3 && r.votos_aberto > r.votos_resolvido;
 // "Há quantos dias? Mais de uma semana": já não é falha de um dia, é problema que segue

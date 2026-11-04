@@ -146,7 +146,7 @@ export default function PaginaEducacao() {
       </Secao>
 
       <Secao rotulo="Seu bairro" titulo="Escolas do seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nenhum problema de escola em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nenhum problema de escola em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Por tipo" titulo="O que falta nas escolas">

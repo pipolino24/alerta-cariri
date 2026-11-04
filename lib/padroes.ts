@@ -31,6 +31,8 @@ const mediaCircular = (mins: number[]) => {
   return (Math.round(((((a / (2 * Math.PI)) * 1440) % 1440 + 1440) % 1440) / 5) * 5) % 1440;
 };
 // "por volta da 1h", "por volta das 13h"
+// "à 01:30" e "às 14:00": 0h e 1h pedem o singular
+export const aHora = (hora: string) => `${parseInt(hora, 10) <= 1 ? 'à' : 'às'} ${hora}`;
 export const porVolta = (hora: string) => `por volta ${parseInt(hora, 10) <= 1 ? 'da' : 'das'} ${hora}`;
 const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
 

@@ -100,7 +100,9 @@ export async function POST(req: Request) {
   if (!seg && d.comunicado === 'sim' && comunicacao.protocolo) privados.protocolo = comunicacao.protocolo;
   if (!seg && d.comunicado === 'nao' && comunicacao.motivo) privados.motivo = comunicacao.motivo;
 
-  const [dup] = await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1`;
+  // texto repetido só pesa quando é longo: "Estamos sem água" de dois vizinhos na mesma falta é o esperado, e
+  // retido o relato ficava fora do quadro justo durante a falta
+  const [dup] = d.description.length >= 40 ? await sql`select 1 from reports where description = ${d.description} and created_at > now() - interval '24 hours' limit 1` : [];
   if (dup) status = 'retido';
 
   // Aparelho: sinais do navegador + cabeçalhos, com os alertas de fraude calculados.

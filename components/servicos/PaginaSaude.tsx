@@ -259,7 +259,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
   return (
     <>
       <Secao rotulo="Seu bairro" titulo="Postos do seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={relatos} aoVer={ver} vazio="Nenhum problema de saúde em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Nenhum problema de saúde em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">

@@ -120,9 +120,10 @@ export const AREAS = {
       esgoto_drenagem: { label: 'Chuva e drenagem', color: '#5EEAD4', orgao: 'servicos', subtypes: [{ label: 'Bueiro entupido' }, { label: 'Bueiro sem tampa' }, { label: 'Alagamento' }, { label: 'Cratera ou erosão depois da chuva' }] },
     },
     perguntas: [
-      { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO },
-      { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', opcoes: SIM_NAO },
-      { id: 'risco', rotulo: 'Tem risco de queda ou acidente?', tipo: 'opcao', opcoes: SIM_NAO },
+      // cada pergunta só onde faz sentido: "mau cheiro, risco de queda: não" diluía as porcentagens
+      { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Mau cheiro', 'Bueiro entupido', 'Alagamento'] },
+      { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Bueiro entupido', 'Alagamento'] },
+      { id: 'risco', rotulo: 'Tem risco de queda ou acidente?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Bueiro entupido', 'Bueiro sem tampa', 'Alagamento', 'Cratera ou erosão depois da chuva'] },
     ],
     orgaos: ['ambiental', 'servicos', 'defesaCivil', 'ouvidoria', 'arce'],
     avisos: [{ tipos: ['Alagamento', 'Bueiro sem tampa', 'Cratera ou erosão depois da chuva'], texto: 'Se há risco para alguém agora, ligue para a Defesa Civil.', ligar: '153' }],

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { BOLETIM_IDS, PERIOD_IDS, RELATION_IDS } from './categories';
 import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO_IDS, DIAS_SERVICO, MOTIVOS_NAO, RESPOSTAS_ORGAO, perguntasDe } from './areas';
 import { unidadePorId } from './unidades-saude';
-import { ACTIVE_CITY_IDS, CITIES, hojeNoCrato } from './cities';
+import { ACTIVE_CITY_IDS, CITIES, hojeNoCrato, horaNoCrato } from './cities';
 import { clientSignals } from './device-schema';
 
 z.config(z.locales.ptBR());
@@ -94,6 +94,8 @@ export const reportInput = z
     if (!(d.occurred_on >= (seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)) && d.occurred_on <= hojeNoCrato())) {
       erro('occurred_on', seg ? 'Data fora do intervalo aceito' : `Relate o que aconteceu nos últimos ${DIAS_SERVICO} dias`);
     }
+    // às 00:10, a falta das 23:50 de ontem com a data de hoje aparecia como "hoje, às 23:50", 23 horas antes
+    if (d.hora && d.occurred_on === hojeNoCrato() && d.hora > horaNoCrato()) erro('hora', 'Essa hora ainda não chegou. Se foi ontem, mude a data.');
   });
 
 export type ReportInput = z.infer<typeof reportInput>;

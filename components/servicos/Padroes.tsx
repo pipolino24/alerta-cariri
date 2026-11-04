@@ -22,6 +22,8 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
     { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
     { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
   ],
+  // mau cheiro na mesma hora, em dias diferentes, costuma ser bomba ou extravasor, não um vazamento solto
+  esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: (r) => r.neighborhood, frase: 'tem mau cheiro' }],
   saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando', chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou', chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
@@ -78,7 +80,7 @@ export function LinhaPadrao({ p, mostrarArea = false }: { p: PadraoDescrito; mos
       <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}; a última em {data(p.ultimo)}.</p>
       <div role="img" aria-label={`${p.vezes} de ${p.de}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>
         {p.marcas.map((m, i) => (
-          <span key={i} className={`celula h-2.5 rounded-[2px] ${m ? 'bg-(--area)' : 'bg-white/8'}`} style={{ animationDelay: `${i * 15}ms`, ...(mostrarArea ? { '--area': AREAS[p.area].cor } : {}) } as React.CSSProperties} />
+          <span key={i} className={`celula h-2.5 rounded-[2px] ${m ? 'bg-(--area-tinta)' : 'bg-white/8'}`} style={{ animationDelay: `${i * 15}ms`, ...(mostrarArea ? { '--area': AREAS[p.area].cor } : {}) } as React.CSSProperties} />
         ))}
       </div>
     </li>

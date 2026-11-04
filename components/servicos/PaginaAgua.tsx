@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
-import { porVolta } from '@/lib/padroes';
+import { aHora, porVolta } from '@/lib/padroes';
 import { Carregando, CabecalhoArea, Compartilhar, EscadaReclamacao, LinkCobrar, ListaRelatos, OpcoesBairro, PertoDeVoce, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
@@ -55,7 +55,7 @@ function Tanque({ b, aoVer }: { b: Bairro; aoVer: (r: Relato) => void }) {
         <p className="mt-1 text-xs leading-snug text-ink-muted">
           {b.pior}{b.alcance && `, ${b.alcance.toLowerCase()}`}
           <span className="block first-letter:uppercase">
-            {haQuanto(b.ultimo.occurred_on)}{b.ultimo.detalhes.hora ? `, às ${b.ultimo.detalhes.hora}` : ''}{b.n > 1 ? `. ${b.n} relatos` : ''}
+            {haQuanto(b.ultimo.occurred_on)}{b.ultimo.detalhes.hora ? `, ${aHora(b.ultimo.detalhes.hora)}` : ''}{b.n > 1 ? `. ${b.n} relatos` : ''}
           </span>
         </p>
       </div>
@@ -143,7 +143,7 @@ function HorasDaFalta({ relatos }: { relatos: Relato[] }) {
   const lista = picos.map((h) => `${h}h`).join(', ').replace(/, ([^,]*)$/, ' e $1');
   return (
     <div className="card p-5">
-      <div role="img" aria-label={`Relatos de falta por hora do dia; mais relatos às ${lista} (${max}${picos.length > 1 ? ' cada' : ''}).`} className="flex h-32 items-end gap-[3px] border-b border-white/10">
+      <div role="img" aria-label={`Relatos de falta por hora do dia; mais relatos ${picos.length === 1 && picos[0] <= 1 ? 'à' : 'às'} ${lista} (${max}${picos.length > 1 ? ' cada' : ''}).`} className="flex h-32 items-end gap-[3px] border-b border-white/10">
         {horas.map((n, h) => (
           <div key={h} title={`${String(h).padStart(2, '0')}h: ${n} relato${n === 1 ? '' : 's'}`} className="coluna flex-1 rounded-t-[3px]" style={{ background: n === max ? tinta('#38BDF8') : `color-mix(in srgb, ${tinta('#38BDF8')} 55%, transparent)`, height: n ? `${Math.max(5, (n / max) * 100)}%` : '2px', animationDelay: `${h * 18}ms` }} />
         ))}
@@ -157,24 +157,28 @@ function HorasDaFalta({ relatos }: { relatos: Relato[] }) {
 // Hoje deve faltar? Pelos padrões do bairro (o mesmo dia da semana, a mesma hora): um aviso para
 // encher a caixa antes. Só aparece quando há padrão de verdade (3 dias ou mais, ver lib/padroes.ts).
 function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
-  const hoje = new Date(hojeIso() + 'T12:00:00Z').getUTCDay();
+  const diaDe = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
+  const hoje = diaDe(hojeIso());
   const ps = padroesDaArea('agua', relatos).filter((p) => p.chave === bairro);
-  const semana = ps.find((p) => p.tipo === 'semana' && new Date(p.dias[0] + 'T12:00:00Z').getUTCDay() === hoje);
+  const semana = ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === hoje);
+  // a caixa se enche na véspera: quem sabe hoje que amanhã costuma faltar ainda tem água para isso
+  const amanha = semana ? undefined : ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === (hoje + 1) % 7);
   const hora = ps.find((p) => p.tipo === 'hora');
-  if (!semana && !hora) return null;
+  if (!semana && !amanha && !hora) return null;
   // num aviso de dia da semana, a hora é a daquele dia (a de 30 dias pode ser outra)
-  const quando = semana?.hora ? porVolta(semana.hora) : hora?.quando ?? '';
+  const vem = semana ?? amanha;
+  const quando = vem?.hora ? porVolta(vem.hora) : hora?.quando ?? '';
   return (
     <p className="mt-4 rounded-2xl border border-(--area)/35 bg-(--area)/10 p-3 text-sm leading-relaxed">
-      {semana
-        ? <><span className="font-semibold">Hoje costuma faltar aqui.</span> Faltou água {semana.quando} em {semana.vezes} das últimas {semana.de} semanas{quando ? `, quase sempre ${quando}` : ''}. Encha a caixa antes.</>
+      {vem
+        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} costuma faltar aqui.</span> Faltou água {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
         : <><span className="font-semibold">Quando falta aqui, costuma ser {hora!.quando}</span> ({hora!.vezes} dos últimos {hora!.de} dias). Vale encher a caixa antes desse horário.</>}
     </p>
   );
 }
 
 // Meu bairro: escolhido uma vez, fica guardado neste aparelho (ver useMeuBairro).
-function MeuBairro({ relatos, aoVer, erro }: { relatos: Relato[]; aoVer: (r: Relato) => void; erro: boolean }) {
+function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [bairro, escolher] = useMeuBairro();
   const dias = DIAS_30();
   const meus = relatos.filter((r) => r.neighborhood === bairro && FALTA.has(r.subtype));
@@ -188,8 +192,7 @@ function MeuBairro({ relatos, aoVer, erro }: { relatos: Relato[]; aoVer: (r: Rel
         <option value="">Escolha para acompanhar</option>
         <OpcoesBairro relatos={relatos} atual={bairro} />
       </select>
-      {bairro && erro && <p role="alert" className="mt-5 text-sm">Não deu para carregar os relatos agora: não dá para dizer se falta água em {bairro}. Tente de novo em instantes.</p>}
-      {bairro && !erro && (
+      {bairro && (
         <div key={bairro} className="entrada-cabecalho mt-5">
           <p className="text-lg font-bold">
             {agora ? (agora.status === 'voltou' ? 'A água voltou' : agora.status === 'seca' ? 'Falta d’água relatada' : 'Água fraca relatada') : 'Nenhuma falta relatada na última semana'}
@@ -231,7 +234,7 @@ export default function PaginaAgua() {
       />
 
       <Secao rotulo="Seu bairro" titulo="Acompanhe o seu bairro">
-        {relatos ? <MeuBairro relatos={relatos} aoVer={ver} erro={erro} /> : <Carregando erro={erro} className="h-40" />}
+        {relatos ? <MeuBairro relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-40" />}
       </Secao>
 
       <Secao rotulo="Agora" titulo="Quadro da semana" texto="Do relato mais recente para o mais antigo. O nível de cada caixa d’água mostra a situação: vazia é falta, pela metade é água fraca, cheia é que voltou. Passou por lá? Diga se continua.">
@@ -266,7 +269,7 @@ export default function PaginaAgua() {
           <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem use para cozinhar sem ferver ou filtrar, e avise
           a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato.
         </p>
-        {relatos && <ListaRelatos relatos={outros} aoVer={ver} vazio="Nenhum vazamento ou problema de qualidade relatado no período." />}
+        {relatos ? <ListaRelatos relatos={outros} aoVer={ver} vazio="Nenhum vazamento ou problema de qualidade relatado no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Vazamento perto de você" texto="Cano vazando na rua, buraco deixado pela companhia, água suja: o que está em aberto a até 1 km de onde você está. Passou e continua? Diga no mapa: é assim que a SAAEC vê que não é um caso só.">

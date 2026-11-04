@@ -79,7 +79,7 @@ export default function PaginaAmbiente() {
       )}
 
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={rs} aoVer={ver} vazio="Nada em aberto no seu bairro: nem árvore, nem queimada, nem animal." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada em aberto no seu bairro: nem árvore, nem queimada, nem animal." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Perigo perto de você" texto="Árvore que pode cair, fio na poda, foco de mosquito, escorpião, animal solto na via: o que está em aberto a até 1 km de onde você está. Foco de mosquito perto de casa é o que mais pesa na época da dengue.">

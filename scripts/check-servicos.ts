@@ -1,6 +1,7 @@
 // Verificação dos relatos de serviço público: `npx jiti scripts/check-servicos.ts`
 import assert from 'node:assert/strict';
 import { hojeNoCrato, reportInput } from '../lib/report-schema';
+import { horaNoCrato } from '../lib/cities';
 import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
@@ -12,7 +13,7 @@ import { reprocessar } from '../lib/fotos';
 
 const device = { tela: '390x844', janela: '390x700', pixelRatio: 3, fuso: 'America/Fortaleza', idiomas: 'pt-BR', toque: 5 };
 const base = {
-  area: 'agua', city: 'crato', cep: '63100-000', category: 'agua_falta', subtype: 'Falta d’água', occurred_on: hojeNoCrato(),
+  area: 'agua', city: 'crato', cep: '63100-000', category: 'agua_falta', subtype: 'Falta d’água', occurred_on: hojeNoCrato(-1),
   hora: '07:15', neighborhood: 'Centro', lat: -7.234, lng: -39.409, description: 'Sem água desde cedo na rua toda.',
   relation: 'vitima', comunicado: 'nao', detalhes: { alcance: 'A rua' }, device,
 };
@@ -30,6 +31,10 @@ assert.ok(erros({ ...base, comunicado: undefined }).includes('comunicado'));
 assert.ok(ok({ ...base, occurred_on: hojeNoCrato(-60) }).success);
 assert.ok(erros({ ...base, occurred_on: hojeNoCrato(-61) }).includes('occurred_on'));
 assert.ok(erros({ ...base, occurred_on: hojeNoCrato(1) }).includes('occurred_on'));
+// hora que ainda não chegou, hoje: não; a mesma hora ontem: sim. (00:00 hoje sempre já passou)
+if (horaNoCrato() < '23:59') assert.ok(erros({ ...base, occurred_on: hojeNoCrato(), hora: '23:59' }).includes('hora'));
+assert.ok(ok({ ...base, occurred_on: hojeNoCrato(), hora: '00:00' }).success);
+assert.match(horaNoCrato(), /^([01]\d|2[0-3]):[0-5]\d$/);
 assert.ok(erros({ ...base, category: 'esgoto_esgoto', subtype: 'Mau cheiro' }).includes('category'));
 // canal precisa ser um órgão da área
 assert.ok(erros({ ...base, comunicado: 'sim', comunicacao: { canal: 'enel' } }).includes('comunicacao.canal'));

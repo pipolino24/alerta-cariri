@@ -78,7 +78,7 @@ export default function PaginaOutros() {
         aoVivo={relatos ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : 'carregando…'}
       />
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro erro={erro} relatos={relatos} aoVer={ver} vazio="Nenhum problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Nenhum problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
       <Secao rotulo="Por tipo" titulo="O que mais aparece">
         {relatos ? <Categorias area="outros" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}

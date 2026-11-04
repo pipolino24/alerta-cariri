@@ -33,3 +33,5 @@ export const CITY = CITIES[ACTIVE_CITY];
 // e as páginas chamam isto uma vez por relato (~150 ms por tela num Android barato com 1.000 relatos).
 const DIA_NO_CRATO = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Fortaleza' });
 export const hojeNoCrato = (deslocDias = 0) => DIA_NO_CRATO.format(Date.now() + deslocDias * 86400_000);
+const HORA_NO_CRATO = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const horaNoCrato = () => HORA_NO_CRATO.format(Date.now());
