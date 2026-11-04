@@ -44,3 +44,6 @@ next-env.d.ts
 
 # worker do MapLibre copiado no postinstall
 public/maplibre/
+
+# gerado pelo next dev
+/AGENTS.md

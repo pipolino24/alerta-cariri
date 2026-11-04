@@ -10,6 +10,7 @@ type Props = {
   value: string; // ISO ou ''
   onChange: (iso: string) => void;
   min?: string; // ISO
+  foraDoIntervalo?: string; // a mensagem da data recusada, quando a página sabe dizer o porquê
   max?: string; // ISO
   maxToday?: boolean;
   required?: boolean;
@@ -33,7 +34,7 @@ function textToIso(t: string) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-export default function DatePicker({ id, name, value, onChange, min, max, maxToday, required, ...aria }: Props) {
+export default function DatePicker({ id, name, value, onChange, min, max, maxToday, required, foraDoIntervalo, ...aria }: Props) {
   const [text, setText] = useState(isoToText(value));
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<{ y: number; m: number } | null>(null);
@@ -56,6 +57,7 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
     const t = isoToText(value);
     const el = input.current;
     if (el && el.value !== t && (value === '' || textToIso(el.value) !== value)) {
+      el.setCustomValidity('');
       const timer = setTimeout(() => setText(t), 0);
       return () => clearTimeout(timer);
     }
@@ -71,7 +73,7 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
     if (!t) { el.setCustomValidity(''); onChange(''); return; }
     const iso = textToIso(t);
     if (!iso) { el.setCustomValidity('Data inválida. Use dd/mm/aaaa.'); onChange(''); return; }
-    if (!within(iso)) { el.setCustomValidity(iso > (limitMax() ?? '9999') ? 'A data não pode ser no futuro.' : 'Data fora do intervalo aceito.'); onChange(''); return; }
+    if (!within(iso)) { el.setCustomValidity(iso > (limitMax() ?? '9999') ? 'A data não pode ser no futuro.' : foraDoIntervalo ?? 'Data fora do intervalo aceito.'); onChange(''); return; }
     el.setCustomValidity('');
     onChange(iso);
   }

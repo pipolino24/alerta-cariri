@@ -29,6 +29,10 @@ export const reportInput = z
       .transform((s) => s.replace(/\D/g, ''))
       .pipe(z.string().regex(/^\d{8}$/, 'CEP inválido. Use os 8 números.'))
       .optional(),
+    // Não sabe o CEP (sítio, rua sem CEP próprio): o ponto marcado no mapa basta, e uma pessoa confere antes de publicar
+    sem_cep: z.literal(true).optional(),
+    // identifica este envio: repetir depois de a resposta se perder não cria outro relato
+    envio: z.string().min(8).max(60).optional(),
     category: z.string().max(40),
     subtype: z.string().min(1).max(80),
     occurred_on: z.string().refine(dataReal, 'Data inválida'),
@@ -68,12 +72,12 @@ export const reportInput = z
     if (seg) {
       if (!d.police_report) erro('police_report', 'Diga se houve boletim de ocorrência.');
       if (!d.period) erro('period', 'Escolha o período do dia.');
-      if (!d.cep) erro('cep', 'Informe o CEP do local.');
+      if (!d.cep && !d.sem_cep) erro('cep', 'Informe o CEP do local.');
     } else {
       if (!d.comunicado) erro('comunicado', 'Diga se o problema foi comunicado a algum órgão.');
       if (!d.period && !d.hora) erro('hora', 'Informe a hora, mesmo aproximada.');
       const comUnidade = d.area === 'saude' && !!d.unidade && !!unidadePorId(d.unidade)?.ponto;
-      if (!d.cep && !comUnidade) erro('cep', 'Informe o CEP do local.');
+      if (!d.cep && !comUnidade && !d.sem_cep) erro('cep', 'Informe o CEP do local.');
       // perguntas: só as da área e do tipo, com resposta da lista
       const validas = perguntasDe(d.area, d.subtype);
       for (const [k, v] of Object.entries(d.detalhes)) {

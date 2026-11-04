@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import CarregandoMapa from './CarregandoMapa';
+import { SemMapa } from './servicos/MapaDinamico';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehDomiciliar, ehSensivel, legalOf } from '@/lib/categories';
-import { ACTIVE_CITY, CITIES, CITY_IDS, hojeNoCrato, type CityId } from '@/lib/cities';
+import { ACTIVE_CITY, CITIES, CITY_IDS, hojeNoCrato, horaNoCrato, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO, acharBairro } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
 import type { Geocode } from '@/lib/geocode';
@@ -38,8 +39,8 @@ type Point = { lng: number; lat: number };
 type Errors = Record<string, string>;
 type Status =
   | { kind: 'idle' }
-  | { kind: 'sending'; fotos?: string }
-  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; orgaos: OrgaoId[] };
+  | { kind: 'sending' }
+  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; orgaos: OrgaoId[]; enviandoFotos?: string; repetirFotos?: () => void };
 type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
 type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
 type View = { center: [number, number]; zoom: number } | null;
@@ -51,6 +52,24 @@ const PRECISION_TEXT = {
   cidade: 'Sem coordenadas da rua. Toque no mapa para marcar o ponto.',
 } as const;
 type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+// Rascunho do relato de serviço: celular barato mata a aba ao abrir a câmera, e recarregar levava tudo o que foi
+// escrito. Fica só nesta aba (sessionStorage). Relato de crime e da casa de paciente não: num celular dividido, o
+// rascunho entregaria (ver Esquecer). As fotos não entram: a pessoa escolhe de novo, e o aviso diz isso.
+const RASCUNHO = 'ac-rascunho-relato';
+const CAMPOS_RASCUNHO = /^(description|hora|period|relation|comunicado|comunicacao\.\w+|ainda_acontece)$/;
+type Rascunho = {
+  area: AreaId; unidade: string; cat: string; subtype: string; bairro: string; otherName: string; cep: string; cepOk: Geocode | null;
+  pt: { lng: number; lat: number } | null; pontoPor?: 'gps' | 'cep' | 'mapa'; occurredOn: string; semHora: boolean; semCep: boolean;
+  respostas: Record<string, string>; step: number; envio: string; campos: Record<string, string>;
+};
+const lerRascunho = (): Rascunho | null => { try { return JSON.parse(sessionStorage.getItem(RASCUNHO) ?? 'null'); } catch { return null; } };
+const apagarRascunho = () => { try { sessionStorage.removeItem(RASCUNHO); } catch { /* sem armazenamento */ } };
+const preencher = (el: FieldEl, v: string) => {
+  // pelo setter nativo: é o que faz o React ver a mudança nos campos que ele controla
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set?.call(el, v);
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+};
 
 function validityMessage(el: FieldEl) {
   const v = el.validity;
@@ -111,12 +130,32 @@ export default function ReportForm() {
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [fotos, setFotos] = useState<FotoPronta[]>([]);
   const [semHora, setSemHora] = useState(false);
+  // não sabe o CEP (sítio, rua sem CEP próprio): o ponto marcado basta, e uma pessoa confere antes de publicar
+  const [semCep, setSemCep] = useState(false);
+  const [mapaFalhou, setMapaFalhou] = useState(false);
+  const [recuperado, setRecuperado] = useState(false);
+  // identifica este envio: tocar de novo depois de a resposta se perder no 3G não cria outro relato
+  const envio = useRef('');
+  const camposRascunho = useRef<Record<string, string> | null>(null);
   const [cat, setCat] = useState<string>('patrimonio');
   const [subtype, setSubtype] = useState('');
   // Lido depois da montagem: o HTML do servidor não sabe da URL (mesmo motivo do mapa).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    const rascunho = lerRascunho();
+    if (rascunho && (!q.get('area') || q.get('area') === rascunho.area)) {
+      setArea(rascunho.area); setUnidade(rascunho.unidade); setCat(rascunho.cat); setSubtype(rascunho.subtype);
+      setBairro(rascunho.bairro); setOtherName(rascunho.otherName); setCep(rascunho.cep);
+      if (rascunho.cepOk) setCepSt({ kind: 'ok', g: rascunho.cepOk });
+      if (rascunho.pt) { setPt(rascunho.pt); setView({ center: [rascunho.pt.lng, rascunho.pt.lat], zoom: 16 }); }
+      pontoPor.current = rascunho.pontoPor;
+      setOccurredOn(rascunho.occurredOn); setSemHora(rascunho.semHora); setSemCep(rascunho.semCep); setRespostas(rascunho.respostas);
+      setStep(rascunho.step); envio.current = rascunho.envio; camposRascunho.current = rascunho.campos;
+      setRecuperado(true);
+      return;
+    }
     const b = BAIRROS.find((x) => x.name === q.get('bairro'));
     if (b) setBairro(b.name);
     const a = q.get('area');
@@ -140,6 +179,7 @@ export default function ReportForm() {
   const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
+  const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   function escolherArea(a: AreaId | null) {
     setArea(a);
     if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
@@ -154,16 +194,75 @@ export default function ReportForm() {
   // Com sessão aberta, o relato pode ficar fora da conta. Nos casos sensíveis já vem
   // desmarcado: num celular dividido, a conta aberta pode ser a de outra pessoa.
   const [vincularEscolha, setVincular] = useState<boolean | null>(null);
-  const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   const vincular = vincularEscolha ?? !((seg && ehSensivel(cat, subtype)) || domiciliar);
   const [st, setSt] = useState<Status>({ kind: 'idle' });
+
+  function salvarRascunho() {
+    if (!area || seg || domiciliar || st.kind === 'done') return apagarRascunho();
+    const campos: Record<string, string> = {};
+    formRef.current?.querySelectorAll<FieldEl>('input[name], textarea[name], select[name]').forEach((el) => {
+      if (!CAMPOS_RASCUNHO.test(el.name) || (el.type === 'radio' && !(el as HTMLInputElement).checked) || !el.value) return;
+      campos[el.name] = el.value;
+    });
+    const r: Rascunho = {
+      area, unidade, cat, subtype, bairro, otherName, cep, cepOk: cepSt.kind === 'ok' ? cepSt.g : null, pt, pontoPor: pontoPor.current,
+      occurredOn, semHora, semCep, respostas, step, envio: envio.current, campos,
+    };
+    try { sessionStorage.setItem(RASCUNHO, JSON.stringify(r)); } catch { /* sem armazenamento: segue sem rascunho */ }
+  }
+  // o que o React controla salva a cada mudança de estado; o que ele não controla (descrição, hora), no onChange do formulário
+  const salvarAgora = useRef(salvarRascunho);
+  const esperaSalvar = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    salvarAgora.current = salvarRascunho;
+    const t = setTimeout(salvarRascunho, 400);
+    return () => clearTimeout(t);
+  });
+  // os campos que o React não controla voltam quando a etapa deles existe; os de "sim, comuniquei" só depois do clique no "sim"
+  useEffect(() => {
+    const campos = camposRascunho.current;
+    if (!campos || !area) return;
+    camposRascunho.current = null;
+    const aplicar = () => {
+      for (const [nome, v] of Object.entries(campos)) {
+        formRef.current?.querySelectorAll<FieldEl>(`[name="${nome}"]`).forEach((el) => {
+          if (el.type === 'radio') { if (el.value === v && !(el as HTMLInputElement).checked) (el as HTMLInputElement).click(); }
+          else if (!el.value) preencher(el, v);
+        });
+      }
+    };
+    requestAnimationFrame(() => { aplicar(); setTimeout(aplicar, 80); });
+  }, [area]);
+  // o "voltar" do celular volta uma etapa do relato, em vez de sair da página
+  useEffect(() => {
+    const voltou = (e: PopStateEvent) => {
+      const p = e.state?.passoRelato;
+      setErrors({});
+      setEntrada('entra-esq');
+      setStep(typeof p === 'number' ? p : 0);
+    };
+    addEventListener('popstate', voltou);
+    return () => removeEventListener('popstate', voltou);
+  }, []);
+  // "Sair rápido" é para a violência em casa: no relato de serviço, ele ficava por cima do "Continuar" e apagava tudo
+  useEffect(() => {
+    document.body.toggleAttribute('data-relato-servico', !!area && !seg);
+    return () => document.body.removeAttribute('data-relato-servico');
+  }, [area, seg]);
+  // o protocolo recebe o foco: o leitor de tela lê, e o teclado não cai no início da página
+  const protocoloRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (st.kind === 'done') protocoloRef.current?.focus({ preventScroll: true }); }, [st.kind]);
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiaFalhou, setCopiaFalhou] = useState(false);
+  const copiar = (p: string) => (navigator.clipboard?.writeText(p) ?? Promise.reject(new Error('sem área de transferência'))).then(() => setCopied(true), () => setCopiaFalhou(true));
   const [aparencia, setAparencia] = useState<string | null>(null);
 
 
   const bairroCenter = BAIRROS.find((b) => b.name === bairro)?.center;
+  // sem mapa (aparelho sem WebGL, pedaço cortado no 3G): o ponto vem do GPS, do CEP ou do centro do bairro
+  const pontoFinal = pt ?? (mapaFalhou && bairroCenter ? { lng: bairroCenter[0], lat: bairroCenter[1] } : null);
   const mapCenter = view?.center ?? bairroCenter ?? CITIES[city].center;
   const mapZoom = view?.zoom ?? (bairroCenter ? 15 : 13);
   const legal = seg ? legalOf(subtype) : undefined;
@@ -226,10 +325,12 @@ export default function ReportForm() {
     // Marca o ponto sempre que vier coordenada, não só na precisão de rua: o ponto é
     // obrigatório para continuar, e antes quem recebia precisão de bairro ficava preso
     // no passo 1 sem outro jeito de marcar além de clicar no mapa.
-    if (g.lng != null && g.lat != null) {
+    // (o que a pessoa marcou com o GPS ou no mapa vale mais que o centro da rua: a resposta não move o marcador)
+    if (g.lng != null && g.lat != null && pontoPor.current !== 'gps' && pontoPor.current !== 'mapa') {
       pontoPor.current = 'cep';
       placePoint({ lng: g.lng, lat: g.lat }, g.precision === 'rua' ? 16 : g.precision === 'bairro' ? 15 : 13);
     }
+    clearErr('cep');
     setCepSt({ kind: 'ok', g });
   }
 
@@ -239,8 +340,13 @@ export default function ReportForm() {
       if (el.name && el.name !== 'website' && !el.checkValidity()) e[el.name] = validityMessage(el);
     });
     // unidade de saúde com ponto conferido: o lugar é ela, sem CEP nem mapa
-    if (i === 0 && !comPonto && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
-    if (i === 0 && !comPonto && !pt) e.location = 'Marque o local aproximado no mapa.';
+    if (i === 0 && !comPonto && !semCep && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
+    if (i === 0 && !comPonto && !pontoFinal) e.location = mapaFalhou ? 'Escolha o bairro ou toque em "Estou no local": sem o mapa, o ponto vem daí.' : 'Marque o local aproximado no mapa.';
+    // a hora que ainda não chegou: o servidor recusa, mas aqui a pessoa não perde uma ida e volta no 3G
+    if (i === 2 && !seg && !semHora && occurredOn === hojeNoCrato()) {
+      const h = steps.current[2]?.querySelector<HTMLInputElement>('[name="hora"]')?.value;
+      if (h && h > horaNoCrato()) e.hora = 'Essa hora ainda não chegou. Se foi ontem, mude a data.';
+    }
     return e;
   }
 
@@ -255,7 +361,13 @@ export default function ReportForm() {
     });
   }
 
+  function voltarPasso() {
+    if (history.state?.passoRelato === step) history.back();
+    else go(step - 1);
+  }
+
   function go(i: number) {
+    if (i > step) history.pushState({ ...history.state, passoRelato: i }, '');
     setErrors({});
     setEntrada(i > step ? 'entra-dir' : 'entra-esq');
     setStep(i);
@@ -269,6 +381,23 @@ export default function ReportForm() {
     const e = validateStep(step);
     if (Object.keys(e).length) return showErrors(e, step);
     go(step + 1);
+  }
+
+  // Fotos: uma por pedido, com a chave que veio na resposta (vale 30 minutos, dá para tentar de novo)
+  async function enviarFotos(protocolo: string, chave: string, lista: FotoPronta[]) {
+    const falhas: FotoPronta[] = [];
+    for (const [i, f] of lista.entries()) {
+      setSt((s) => (s.kind === 'done' ? { ...s, enviandoFotos: `Enviando foto ${i + 1} de ${lista.length}…`, repetirFotos: undefined } : s));
+      const rf = await fetch('/api/fotos', {
+        method: 'POST',
+        headers: { 'content-type': 'image/jpeg', 'x-protocolo': protocolo, 'x-fotos-token': chave },
+        body: f.blob,
+        signal: AbortSignal.timeout?.(60_000),
+      }).catch(() => null);
+      if (rf?.ok) setSt((s) => (s.kind === 'done' ? { ...s, fotos: s.fotos + 1 } : s));
+      else falhas.push(f);
+    }
+    setSt((s) => (s.kind === 'done' ? { ...s, enviandoFotos: undefined, fotosFalhas: falhas.length, repetirFotos: falhas.length ? () => void enviarFotos(protocolo, chave, falhas) : undefined } : s));
   }
 
   async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
@@ -287,7 +416,9 @@ export default function ReportForm() {
     const body = {
       area,
       city,
-      cep: comPonto ? undefined : cep.replace(/\D/g, '') || undefined,
+      cep: comPonto || semCep ? undefined : cep.replace(/\D/g, '') || undefined,
+      sem_cep: !comPonto && semCep ? true : undefined,
+      envio: envio.current,
       neighborhood: comPonto ? unidadeSel!.bairro : bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
       category: fd.get('category'),
       subtype: fd.get('subtype'),
@@ -314,33 +445,24 @@ export default function ReportForm() {
         pontoPor: pontoPor.current,
         gps: gpsLido.current,
       }),
-      ...(comPonto ? { lng: unidadeSel!.ponto![0], lat: unidadeSel!.ponto![1] } : pt),
+      ...(comPonto ? { lng: unidadeSel!.ponto![0], lat: unidadeSel!.ponto![1] } : pontoFinal),
     };
-    const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    // 45 s: no 3G travado o botão ficava em "Enviando…" para sempre
+    const r = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(45_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.protocol) {
-      // Fotos: uma por pedido, com a chave que veio na resposta (vale 30 minutos)
-      let enviadas = 0;
-      if (j.fotos_token && fotos.length) {
-        for (const [i, f] of fotos.entries()) {
-          setSt({ kind: 'sending', fotos: `Enviando foto ${i + 1} de ${fotos.length}…` });
-          const rf = await fetch('/api/fotos', {
-            method: 'POST',
-            headers: { 'content-type': 'image/jpeg', 'x-protocolo': j.protocol, 'x-fotos-token': j.fotos_token },
-            body: f.blob,
-          }).catch(() => null);
-          if (rf?.ok) enviadas++;
-        }
-      }
+      apagarRascunho();
       // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
       const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
       const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : [primeiro, ...((A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
-        area: area!, fotos: enviadas, fotosFalhas: fotos.length - enviadas, orgaos,
+        area: area!, fotos: 0, fotosFalhas: 0, orgaos, enviandoFotos: j.fotos_token && fotos.length ? `Enviando foto 1 de ${fotos.length}…` : undefined,
       });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: comportamento() }));
+      // o protocolo aparece já: antes ele esperava as fotos, e quem fechava a página no 3G ficava sem ele
+      if (j.fotos_token && fotos.length) void enviarFotos(j.protocol, j.fotos_token, fotos);
       return;
     }
     enviando.current = false;
@@ -360,7 +482,8 @@ export default function ReportForm() {
       if (!achou) e.form = issues[0].message || 'Não foi possível enviar agora. Recarregue a página e tente de novo.';
       return showErrors(e, target);
     }
-    setErrors({ form: j?.error ?? 'Não foi possível enviar agora. Tente de novo em instantes.' });
+    // sem resposta, não dá para saber: o relato pode ter chegado. O envio tem marca, então repetir não duplica
+    setErrors({ form: !r ? 'Não sabemos se chegou: a conexão caiu. Pode tocar em enviar de novo, não duplica.' : j?.error ?? 'Não foi possível enviar agora. Tente de novo em instantes.' });
   }
 
   if (st.kind === 'done' && st.area !== 'seguranca') {
@@ -373,16 +496,18 @@ export default function ReportForm() {
           </svg>
         </span>
         <p className="eyebrow relative !text-(--area-tinta)">{st.published ? 'Relato publicado' : 'Relato recebido'} · {X.curto}</p>
-        <p className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] md:text-5xl">{st.protocol}</p>
+        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
-          {st.published ? `O problema já está na página de ${X.rotulo.toLowerCase()}.` : 'A checagem automática pediu um olhar humano antes de publicar.'}{' '}
+          {st.published ? `Em até 2 minutos ele aparece na página de ${X.rotulo.toLowerCase()}.` : 'A checagem automática pediu um olhar humano antes de publicar.'}{' '}
+          {st.enviandoFotos && `${st.enviandoFotos} `}
           {st.fotos > 0 && `${st.fotos === 1 ? 'A foto chegou e aparece' : `As ${st.fotos} fotos chegaram e aparecem`} depois da moderação. `}
           {st.fotosFalhas > 0 && `${st.fotosFalhas} foto${st.fotosFalhas === 1 ? ' não foi' : 's não foram'} enviada${st.fotosFalhas === 1 ? '' : 's'}; o relato ficou sem ela${st.fotosFalhas === 1 ? '' : 's'}. `}
           Guarde o protocolo: com ele você avisa quando for resolvido.
+          {st.repetirFotos && <button type="button" onClick={st.repetirFotos} className="mt-2 block w-full font-semibold underline underline-offset-4">Tentar enviar de novo</button>}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
-            {copied ? 'Copiado' : 'Copiar protocolo'}
+          <button type="button" className="btn-secondary" onClick={() => copiar(st.protocol)}>
+            {copied ? <><svg viewBox="0 0 24 24" className="desenha-ja size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>Copiado</> : copiaFalhou ? 'Anote o número acima' : 'Copiar protocolo'}
           </button>
           <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="btn-secondary">Acompanhar</Link>
           <Link href={rotaDaArea(st.area)} className="btn-area">Ver {X.curto.toLowerCase()}</Link>
@@ -411,7 +536,7 @@ export default function ReportForm() {
           </svg>
         </span>
         <p className="eyebrow relative">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
-        <p className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] md:text-5xl">{st.protocol}</p>
+        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
@@ -420,8 +545,8 @@ export default function ReportForm() {
               : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(st.protocol).then(() => setCopied(true)).catch(() => {})}>
-            {copied ? 'Copiado' : 'Copiar protocolo'}
+          <button type="button" className="btn-secondary" onClick={() => copiar(st.protocol)}>
+            {copied ? <><svg viewBox="0 0 24 24" className="desenha-ja size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>Copiado</> : copiaFalhou ? 'Anote o número acima' : 'Copiar protocolo'}
           </button>
           <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="btn-secondary">Acompanhar</Link>
           <Link href="/" className="btn-primary">Voltar ao mapa</Link>
@@ -440,6 +565,7 @@ export default function ReportForm() {
 
   return (
     <form
+      onChange={() => { clearTimeout(esperaSalvar.current); esperaSalvar.current = setTimeout(() => salvarAgora.current(), 600); }}
       style={{ '--area': A!.cor } as React.CSSProperties}
       ref={formRef}
       onSubmit={onSubmit}
@@ -454,6 +580,12 @@ export default function ReportForm() {
         </p>
         <button type="button" onClick={() => escolherArea(null)} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
       </div>
+      {recuperado && (
+        <p role="status" className="mb-4 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm">
+          Recuperamos o que você tinha preenchido. As fotos precisam ser escolhidas de novo.{' '}
+          <button type="button" onClick={() => { apagarRascunho(); location.reload(); }} className="font-semibold underline underline-offset-4">Começar de novo</button>
+        </p>
+      )}
       <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
         {PASSOS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined}>
@@ -481,7 +613,7 @@ export default function ReportForm() {
         )}
 
         {!comPonto && <>
-        <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
+        {!semCep && <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
           <div className="mt-2 flex flex-wrap gap-2">
             <input
               id="cep"
@@ -515,7 +647,12 @@ export default function ReportForm() {
               {cepSt.g.precision ? `. ${PRECISION_TEXT[cepSt.g.precision]}` : '. Endereço sem coordenadas. Toque no mapa para marcar o ponto.'}
             </p>
           )}
-        </Field>
+        </Field>}
+        {/* sítio não tem CEP próprio, e o serviço de CEP pode estar fora: nada disso pode ser um beco sem saída */}
+        <label className="-mt-3 flex items-start gap-2 text-xs text-ink-muted">
+          <input type="checkbox" checked={semCep} onChange={(e) => { setSemCep(e.target.checked); clearErr('cep'); }} className="mt-0.5 size-4 shrink-0 accent-(--area)" />
+          <span>Não sei o CEP{semCep ? '. Escolha o bairro e marque o ponto no mapa; uma pessoa confere antes de publicar.' : ''}</span>
+        </label>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="city" label="Cidade" error={errors.city}>
@@ -560,10 +697,12 @@ export default function ReportForm() {
             </p>
           )}
           <div className={`overflow-hidden rounded-2xl border transition-colors ${errors.location ? 'border-accent' : 'border-white/10'}`}>
-            <PickMap key={tema} center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
+            <SemMapa aoFalhar={() => setMapaFalhou(true)} texto="Não deu para abrir o mapa neste aparelho. Toque em &quot;Estou no local&quot; ou escolha o bairro: o ponto vem daí.">
+              <PickMap key={tema} center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
+            </SemMapa>
           </div>
           <p className={`mt-2 text-xs ${errors.location ? 'font-medium text-accent' : 'text-ink-muted'}`} aria-live="polite">
-            {errors.location ?? (pt ? `Ponto marcado (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).` : 'Nenhum ponto marcado ainda.')}
+            {errors.location ?? (pt ? 'Ponto marcado. Arraste o marcador se precisar ajustar.' : pontoFinal ? 'O ponto vai ser o centro do bairro.' : 'Nenhum ponto marcado ainda.')}
           </p>
         </div>
         </>}
@@ -612,7 +751,7 @@ export default function ReportForm() {
               : 'Relate o serviço, não a pessoa: nada de nome de médico, professor, servidor ou vizinho. O problema é o posto sem médico, não quem estava de plantão.'}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-            <Link href="/regras" className="text-amber hover:underline">Ver as regras do relato</Link>, com exemplo do
+            <Link href="/regras" target="_blank" rel="noopener" className="text-amber hover:underline">Ver as regras do relato</Link>, com exemplo do
             que funciona e do que não funciona.
           </p>
         </div>
@@ -623,7 +762,10 @@ export default function ReportForm() {
         <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">Quando foi?</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="occurred_on" label="Data" error={errors.occurred_on} hint={seg ? 'Digite ou escolha no calendário.' : `Digite ou escolha no calendário. Até ${DIAS_SERVICO} dias atrás.`}>
-            <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={setOccurredOn} min={seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)} maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
+            <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={(v) => { setOccurredOn(v); if (v) clearErr('occurred_on'); }} foraDoIntervalo={seg ? undefined : `Só os últimos ${DIAS_SERVICO} dias. Se o problema continua, use a data de hoje.`} min={seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)} maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
+            <span className="mt-2 flex gap-2">
+              {([['Hoje', 0], ['Ontem', -1]] as const).map(([rotulo, d]) => <button key={rotulo} type="button" onClick={() => { setOccurredOn(hojeNoCrato(d)); clearErr('occurred_on'); }} className="rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-semibold hover:bg-white/10">{rotulo}</button>)}
+            </span>
           </Field>
           {seg || semHora ? (
             <Field id="period" label="Período do dia" error={errors.period}>
@@ -635,6 +777,7 @@ export default function ReportForm() {
           ) : (
             <Field id="hora" label="Hora, mesmo aproximada" error={errors.hora}>
               <input id="hora" name="hora" type="time" required className="field" {...a11y('hora')} />
+              <button type="button" onClick={() => { const h = steps.current[2]?.querySelector<HTMLInputElement>('[name="hora"]'); if (h) { preencher(h, horaNoCrato()); clearErr('hora'); } }} className="mt-2 rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-semibold hover:bg-white/10">Agora</button>
             </Field>
           )}
         </div>
@@ -666,7 +809,7 @@ export default function ReportForm() {
             ? vincular
               ? <>Relatando com a conta <span className="text-ink">{sessionUser.email}</span>. O relato fica no seu histórico; o mapa nunca mostra quem relatou.</>
               : <>Este relato <span className="text-ink">não vai ficar na conta {sessionUser.email}</span>. Guarde o protocolo: é o único jeito de acompanhar.</>
-            : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" className="text-amber hover:underline">entre</Link> ou <Link href="/cadastro" className="text-amber hover:underline">crie uma conta</Link> (opcional).</>}
+            : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" target="_blank" rel="noopener" className="text-amber hover:underline">entre</Link> ou <Link href="/cadastro" target="_blank" rel="noopener" className="text-amber hover:underline">crie uma conta</Link> (opcional).</>}
         </p>
         {sessionUser && (
           <label className="flex items-start gap-3 text-sm">
@@ -728,8 +871,8 @@ export default function ReportForm() {
               ? 'Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode ser removido pela administração,'
               : 'Entendi que o relato é público e não é enviado ao órgão responsável, que fotos só aparecem depois da moderação, que passa por checagem automática e pode ser removido pela administração,'} que não devo incluir dados que identifiquem pessoas, e que o site registra meu
             endereço de IP e informações do aparelho para apurar relatos falsos e abusos. Li os{' '}
-            <Link href="/termos" className="text-amber hover:underline">termos de uso</Link> e a{' '}
-            <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
+            <Link href="/termos" target="_blank" rel="noopener" className="text-amber hover:underline">termos de uso</Link> e a{' '}
+            <Link href="/privacidade" target="_blank" rel="noopener" className="text-amber hover:underline">política de privacidade</Link>.
           </span>
         </label>
         {errors.consent && <p id="consent-erro" role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}
@@ -738,15 +881,17 @@ export default function ReportForm() {
       {errors.form && <p role="alert" className="mt-6 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm">{errors.form}</p>}
 
       <div className="mt-10 flex items-center justify-between gap-3">
-        <button type="button" onClick={() => go(step - 1)} className={`btn-secondary ${step === 0 ? 'invisible' : ''}`}>Voltar</button>
+        <button type="button" onClick={voltarPasso} className={`btn-secondary ${step === 0 ? 'invisible' : ''}`}>Voltar</button>
         {step < STEPS.length - 1 ? (
           <button key="next" type="button" onClick={next} className={seg ? 'btn-primary' : 'btn-area'}>Continuar</button>
         ) : (
           <button key="submit" type="submit" disabled={st.kind === 'sending'} className={`${seg ? 'btn-primary' : 'btn-area'} disabled:opacity-60`}>
-            {st.kind === 'sending' ? st.fotos ?? 'Enviando…' : 'Enviar relato'}
+            {st.kind === 'sending' ? 'Enviando…' : 'Enviar relato'}
           </button>
         )}
       </div>
+      {/* no 3G, "Enviando…" parado parece travado: a barra mostra que segue indo */}
+      {st.kind === 'sending' && <div aria-hidden="true" className="progress relative mt-3 h-0.5 rounded-full" />}
     </form>
   );
 }

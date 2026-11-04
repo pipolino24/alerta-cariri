@@ -80,6 +80,8 @@ export default function PickMap({
     }
     if (!marker.current) {
       marker.current = new Marker({ color: '#FF5A3D', draggable: true }).setLngLat(point).addTo(m);
+      // o marcador cai no lugar: é a confirmação de que o ponto ficou marcado. No filho: o transform do elemento é do mapa
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) marker.current.getElement().firstElementChild?.animate([{ transform: 'translateY(-16px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
       marker.current.on('dragend', () => {
         const ll = marker.current!.getLngLat();
         cb.current({ lng: ll.lng, lat: ll.lat });

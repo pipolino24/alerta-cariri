@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const { website: _honeypot, device: sinais, vincular, detalhes: respostas, comunicacao, unidade: unidadeId, fotos, hora, ...d } = parsed.data;
+  const { website: _honeypot, device: sinais, vincular, detalhes: respostas, comunicacao, unidade: unidadeId, fotos, hora, sem_cep: semCep, envio, ...d } = parsed.data;
   void _honeypot;
   const seg = d.area === 'seguranca';
 
@@ -45,9 +45,13 @@ export async function POST(req: Request) {
 
   // Nesta fase só aceitamos relatos do Crato; a checagem vale também para quem chama a API direto.
   let cep: string | null = null;
-  if (d.cep) {
-    const g = await lookupCep(d.cep);
-    if (isCepError(g)) return invalid('cep', g.error, g.status === 502 ? 502 : 400);
+  // sem CEP conferido (a pessoa não sabe, ou o serviço de CEP caiu na hora de enviar): quem está no passo 4 não volta
+  // ao passo 1 por causa disso. O ponto fica dentro da cidade (schema) e uma pessoa confere antes de publicar
+  let semConferir = !!semCep && !d.cep;
+  const g = d.cep ? await lookupCep(d.cep) : null;
+  if (g && isCepError(g) && g.status === 502) { semConferir = true; cep = d.cep!; }
+  else if (g) {
+    if (isCepError(g)) return invalid('cep', g.error, 400);
     if (g.cityId !== d.city || !CITIES[g.cityId].active) {
       return invalid('cep', `Nesta fase só aceitamos relatos com CEP de ${CITIES[ACTIVE_CITY].label}.`);
     }
@@ -93,6 +97,7 @@ export async function POST(req: Request) {
     if (condicaoDeSaude(detalhes.remedio ?? '')) return invalid('detalhes.remedio', 'Escreva só o nome do remédio ou da vacina, sem doença nem diagnóstico.');
     if (condicaoDeSaude(d.description)) { status = 'retido'; extras.push({ kind: 'saude', label: 'doença ou diagnóstico', match: '', severity: 'hold' }); }
   }
+  if (semConferir) { status = 'retido'; extras.push({ kind: 'cep', label: 'lugar sem CEP conferido', match: '', severity: 'hold' }); }
   if (unidade) detalhes.unidade = unidade.nome;
   if (hora) detalhes.hora = hora;
   // canal e resposta do órgão são públicos; protocolo e motivo de não comunicar, não
@@ -103,6 +108,7 @@ export async function POST(req: Request) {
   const privados: Record<string, string> = {};
   if (!seg && d.comunicado === 'sim' && comunicacao.protocolo) privados.protocolo = comunicacao.protocolo;
   if (!seg && d.comunicado === 'nao' && comunicacao.motivo) privados.motivo = comunicacao.motivo;
+  if (envio) privados.envio = envio;
 
   // texto repetido só pesa quando é longo: "Estamos sem água" de dois vizinhos na mesma falta é o esperado, e
   // retido o relato ficava fora do quadro justo durante a falta
@@ -139,6 +145,15 @@ export async function POST(req: Request) {
   // passavam todos juntos.
   const row = await transacao(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${'cota:' + hash}))`;
+    // A resposta se perdeu no 3G e a pessoa tocou de novo: é o mesmo relato. Devolve o protocolo dele, senão
+    // nasciam dois e o primeiro protocolo se perdia. Vem antes da cota: repetir não gasta relato.
+    if (envio) {
+      const [ja] = await tx`select id, protocol, status from reports where detalhes_privados->>'envio' = ${envio} and created_at > now() - interval '1 hour' limit 1`;
+      if (ja) {
+        if (fotosToken) await tx`update reports set fotos_token = ${await sha256(fotosToken)}, fotos_token_ate = ${new Date(Date.now() + 30 * 60 * 1000)} where id = ${ja.id}`;
+        return { id: ja.id, protocolo: ja.protocol as string, situacao: ja.status as string };
+      }
+    }
     const [{ n }] = await tx`select count(*)::int as n from reports where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
     if (n >= 2) return null;
     const [r] = await tx`
@@ -169,8 +184,9 @@ export async function POST(req: Request) {
     }
     return r;
   });
-  if (!row) return NextResponse.json({ error: 'Limite de 2 relatos por hora. Tente novamente mais tarde.' }, { status: 429 });
-  return NextResponse.json({ protocol, status, ...(fotosToken ? { fotos_token: fotosToken } : {}) }, { status: 201 });
+  if (!row) return NextResponse.json({ error: 'Esta conexão já enviou 2 relatos na última hora (pode ser outra pessoa na mesma rede). Seu texto continua aqui: tente mais tarde ou troque para os dados móveis.' }, { status: 429 });
+  const repetido = 'protocolo' in row ? row : null;
+  return NextResponse.json({ protocol: repetido?.protocolo ?? protocol, status: repetido?.situacao ?? status, ...(fotosToken ? { fotos_token: fotosToken } : {}) }, { status: repetido ? 200 : 201 });
 }
 
 export async function GET(req: Request) {

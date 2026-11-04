@@ -35,7 +35,8 @@ sabrina sidney silvana simoes sonia tarcisio telma valdeci valeriano vilma vivia
 );
 
 // Nomes que também são palavras comuns: só contam quando vêm com maiúscula.
-const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'conceicao', 'fatima', 'graca', 'luz', 'neves']);
+// ("a água não está clara")
+const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'conceicao', 'fatima', 'graca', 'luz', 'neves', 'clara', 'caio']);
 
 // Contexto de lugar: nome após estas palavras é rua/escola/igreja, não pessoa.
 // Palavra que indica lugar, comércio ou patente: desarma a suspeita de nome de pessoa.
@@ -54,7 +55,7 @@ const PLACE_BEFORE_SKIP = new Set(
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
-  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.|tv\\.|nossa senhora)\\s+(?:(?:doutora?|dra?\\.?)\\s+)?(?:d[aeo]s?\\s+)?)$`,
+  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.?|tv\\.|nossa senhora)\\s+(?:(?:doutora?|dra?\\.?)\\s+)?(?:d[aeo]s?\\s+)?)$`,
   'i',
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
@@ -101,9 +102,12 @@ function ehParteDeBairro(plano: string, inicio: number, fim: number) {
 // A sigla em maiúsculas é o nome da unidade: "EEF Pedro Felício", "USF Maria Menino". Conferida no texto cru.
 const SIGLA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:UBS|USF|PSF|UPA|CAPS|EEF|EEFM|EMEF|EMEIF|EEM|EEMTI|EEEP|EEIEF|EMEIEF|EMEI|CEI|CEJA|CAIC)\.?\s+(?:(?:Doutora?|Dra?\.?)\s+)?(?:d[aeo]s?\s+)?$/;
 const SIGLA_E_NOME = /(?<![A-Za-zÀ-ÿ])(?:ubs|usf|psf|upa|caps|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic)\s+([A-Za-zÀ-ÿ]{3,})/g;
+// Nome de rua tem mais de uma palavra: "Rua Maria Letícia", "Rua Coronel Antônio Luiz". Só com maiúscula, no texto
+// cru: "na rua o joao bateu" continua sendo gente.
+const RUA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:[Rr]ua|[Aa]venida|[Aa]v\.?|[Tt]ravessa|[Tt]v\.|[Pp]ra[cç]a|[Aa]lameda)\s+(?:(?:[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*|d[aeo]s?)\s+){1,4}$/;
 const placeContext = (text: string, index: number) => {
   const antes = text.slice(Math.max(0, index - 40), index);
-  return PLACE_BEFORE.test(norm(antes)) || SIGLA_ANTES.test(antes);
+  return PLACE_BEFORE.test(norm(antes)) || SIGLA_ANTES.test(antes) || RUA_ANTES.test(antes);
 };
 
 // Tratamentos ("seu João", "dona maria"): o que vem depois é quase sempre nome, com ou sem maiúscula.
@@ -115,9 +119,11 @@ const HONORIFIC = /(?<![A-Za-zÀ-ÿ])(?:sr|sra|srta|seu|dona)\.?\s+([A-Za-zÀ-ÿ
 // nome conhecido. Antes, qualquer palavra depois do cargo recusava o relato.
 const CARGO =
   /(?<![A-Za-zÀ-ÿ])(?:(?:dr|dra|prof)\.?\s|(?:professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\s)\s*([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
-const pareceNome = (w: string) => /^[A-ZÀ-Ú]/.test(w) || FIRST_NAMES.has(norm(w));
+// (maiúscula e depois minúscula: quem escreve tudo em maiúsculas, "O TECNICO DA SAAEC VEIO", não está dando nome)
+const pareceNome = (w: string) => /^[A-ZÀ-Ú][a-zà-ÿ]/.test(w) || FIRST_NAMES.has(norm(w));
 // Turma ou sala pelo nome de quem dá aula: "turma do Kleber", "sala da Zefinha" (com maiúscula).
 const TURMA_DE = /(?<![A-Za-zÀ-ÿ])(?:turma|sala|classe)\s+d[aeo]s?\s+([A-ZÀ-Ú][a-zà-ÿ]+)/g;
+const SEU_COMUM = new Set('dia dias horario hora turno carro filho filha marido esposa pai mae irmao irma vizinho relato problema protocolo bairro'.split(' '));
 const NICKNAME = /\b(?:vulgo|apelidad[oa]\s+de|conhecid[oa]\s+como|de\s+nome|chamad[oa])\s+([A-Za-zÀ-ÿ]{3,})/gi;
 // Marcador pessoal antes do nome: pega "o joão", "do cicero", "com a maria".
 const PERSONAL_MARKER = /\b(?:o|a|os|as|do|da|dos|das|no|na|pelo|pela|ao|aos|com|pro|pra|para|de)\s+([A-Za-zÀ-ÿ]{3,})\b/gi;
@@ -242,9 +248,12 @@ export function filterText(input: string): FilterResult {
     const raw = m[0].trim();
     if (DATE_SHAPE.test(raw)) continue;
     const digits = raw.replace(/\D/g, '');
+    // 0800 é o telefone público do órgão: "liguei no 0800 da Enel" é o relato pedido
+    if (/^0?800/.test(digits)) continue;
     // Celular com DDD e CPF têm 11 dígitos; o nono dígito 9 depois de um DDD válido indica telefone.
     const looksPhone = digits.length === 11 && Number(digits.slice(0, 2)) >= 11 && digits[2] === '9';
-    if (digits.length === 11 && !looksPhone) push('cpf', 'CPF', raw, 'block');
+    // "protocolo da SAAEC 20261234567" não é CPF. Número corrido sai mascarado no texto público de qualquer jeito
+    if (digits.length === 11 && !looksPhone) { if (/[.-]/.test(raw) || !/protocolo/i.test(text)) push('cpf', 'CPF', raw, 'block'); }
     else if (digits.length === 8 && /^\d{5}-?\d{3}$/.test(raw.replace(/[\s.]/g, ''))) push('cep', 'CEP', raw, 'block');
     else if (digits.length >= 8 && digits.length <= 13) push('telefone', 'número de telefone', raw, 'block');
   }
@@ -252,6 +261,11 @@ export function filterText(input: string): FilterResult {
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
   for (const m of [...text.matchAll(HONORIFIC), ...[...text.matchAll(CARGO)].filter((c) => pareceNome(c[1]))]) {
     if (naoEhPessoa(m[1])) continue;
+    // "seu" também é "seu dia", "seu carro": sem maiúscula e sem ser nome conhecido, não recusa. Vai para a moderação
+    if (/^seu\s/i.test(m[0]) && !pareceNome(m[1])) {
+      if (!SEU_COMUM.has(norm(m[1])) && !placeContext(text, m.index ?? 0) && !isPlaceWord(m[1])) push('nome_possivel', 'possível nome de pessoa', m[0].trim(), 'hold');
+      continue;
+    }
     if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
   }
   // sigla em minúsculas seguida de nome conhecido: "a cei maria me bateu". Sem marcador antes do nome, nada mais pega

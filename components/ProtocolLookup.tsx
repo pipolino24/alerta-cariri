@@ -142,6 +142,7 @@ function Resolvido({ r }: { r: Result }) {
   const [quando, setQuando] = useState(r.resolvido_em ?? '');
   const [resolvido, setResolvido] = useState(!!r.resolvido_em);
   const [st, setSt] = useState<'' | 'enviando' | 'erro'>('');
+  const [motivo, setMotivo] = useState('');
   const hoje = hojeNoCrato();
   async function enviar(situacao: 'resolvido' | 'aberto') {
     setSt('enviando');
@@ -150,7 +151,8 @@ function Resolvido({ r }: { r: Result }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(situacao === 'resolvido' ? { situacao, resolvido_em: quando || hoje } : { situacao }),
     }).catch(() => null);
-    if (!resp?.ok) return setSt('erro');
+    // o servidor diz o motivo (resolvido pela moderação não se desfaz aqui): "tente de novo" nunca daria certo
+    if (!resp?.ok) { setMotivo((await resp?.json().catch(() => null))?.error ?? ''); return setSt('erro'); }
     setSt('');
     setResolvido(situacao === 'resolvido');
     if (situacao === 'resolvido' && !quando) setQuando(hoje);
@@ -181,7 +183,7 @@ function Resolvido({ r }: { r: Result }) {
           </div>
         </>
       )}
-      {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
+      {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">{motivo || 'Não deu para salvar agora. Tente de novo em instantes.'}</p>}
     </div>
   );
 }

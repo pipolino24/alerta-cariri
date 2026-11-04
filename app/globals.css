@@ -830,3 +830,6 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 @media (prefers-reduced-motion: reduce) {
   .emblema .giro, .brisa { display: none; }
 }
+
+/* no relato de serviço, "Sair rápido" ficava por cima do "Continuar" e apagava tudo (ver ReportForm) */
+body[data-relato-servico] .saida-rapida { display: none; }

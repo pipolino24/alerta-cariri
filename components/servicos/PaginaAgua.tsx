@@ -204,7 +204,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
           <Previsao relatos={relatos} bairro={bairro} />
           <table className="mt-4 w-full border-separate border-spacing-[3px]"><caption className="sr-only">Últimos 30 dias em {bairro}</caption><tbody><tr><Fita dias={dias} cheios={cheios} /></tr></tbody></table>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro })}`} className="btn-area">Faltou água aqui</Link>
+            <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
             <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />
             {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button>}
             {relatos.some((r) => r.neighborhood === bairro && aberto(r)) && <LinkCobrar area="agua" bairro={bairro} />}

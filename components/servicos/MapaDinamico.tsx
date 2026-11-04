@@ -20,14 +20,15 @@ type MapaProps = ComponentProps<typeof import('./MapaServico').default>;
 
 // Mapa que falha (celular sem WebGL, pedaço do código cortado no 3G) não derruba a página inteira:
 // só ele vira aviso, e as listas seguem servindo.
-export class SemMapa extends Component<{ children: ReactNode; aoTentar?: () => void }, { erro: boolean; tentativas: number }> {
+export class SemMapa extends Component<{ children: ReactNode; aoTentar?: () => void; aoFalhar?: () => void; texto?: string }, { erro: boolean; tentativas: number }> {
   state = { erro: false, tentativas: 0 };
   static getDerivedStateFromError() { return { erro: true }; }
+  componentDidCatch() { this.props.aoFalhar?.(); }
   render() {
     if (!this.state.erro) return this.props.children;
     return (
       <div role="note" data-sem-mapa className="grid min-h-[200px] place-items-center gap-3 rounded-3xl border border-white/8 bg-white/[.03] p-6 text-center text-sm text-ink-muted">
-        <span>Não deu para abrir o mapa neste aparelho. As listas da página mostram os mesmos relatos.</span>
+        <span>{this.props.texto ?? 'Não deu para abrir o mapa neste aparelho. As listas da página mostram os mesmos relatos.'}</span>
         {/* conexão que caiu no meio do download: tentar de novo pode bastar */}
         {/* depois de uma nova tentativa que falhou, só recarregar a página resolve */}
         {this.state.tentativas < 1
