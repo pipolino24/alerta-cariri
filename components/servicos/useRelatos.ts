@@ -42,6 +42,7 @@ const dia = (desloc: number) => hojeNoCrato(-desloc);
 // abertos, de qualquer data. Contas "dos últimos N dias" filtram pela data do relato.
 export function useRelatos(area: AreaId, dias = 180) {
   const [relatos, setRelatos] = useState<Relato[] | null>(null);
+  const [protegidos, setProtegidos] = useState<Relato[]>([]);
   const [erro, setErro] = useState(false);
   useEffect(() => {
     // Só em desenvolvimento: /agua?demo mostra a página com relatos inventados (lib/demo-servicos.ts)
@@ -86,7 +87,11 @@ export function useRelatos(area: AreaId, dias = 180) {
           // (o bairro guardado neste aparelho vale primeiro: senão "seu bairro" não achava os relatos dele)
           const grafia = new Map<string, string>();
           try { const meu = localStorage.getItem(CHAVE_BAIRRO); if (meu) grafia.set(semAcento(meu.trim()), meu); } catch { /* sem armazenamento */ }
-          setRelatos(deFeatures(fc).filter((r) => r.occurred_on >= desde || !!r.resolvido_em || aberto(r)).map((r) => {
+          // Caso sensível (transporte de paciente, atendimento em casa) não entra em lista, mapa nem padrão: a data
+          // pública é o dia 1º, e cada conta ou "há 34 dias" mentiria. Só o total, sem lugar. Sem período = sensível.
+          const todos = deFeatures(fc);
+          setProtegidos(todos.filter((r) => !r.period));
+          setRelatos(todos.filter((r) => r.period && (r.occurred_on >= desde || !!r.resolvido_em || aberto(r))).map((r) => {
             const k = semAcento(r.neighborhood.trim());
             if (!grafia.has(k)) grafia.set(k, r.neighborhood);
             return { ...r, neighborhood: grafia.get(k)! };
@@ -117,7 +122,7 @@ export function useRelatos(area: AreaId, dias = 180) {
     return () => removeEventListener(MUDOU, mudou);
   }, []);
   // erro só quando não há relato nenhum para mostrar: uma atualização que falhou mantém os de antes na tela
-  return { relatos, erro: erro && relatos === null };
+  return { relatos, protegidos, erro: erro && relatos === null };
 }
 
 // Datas e prazos, sempre no dia local.

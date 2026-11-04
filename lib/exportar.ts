@@ -10,7 +10,7 @@ type Relato = { properties: Record<string, string | null> };
 
 export const COLUNAS = [
   ['mes', 'Mês do fato (AAAA-MM). Casos sensíveis entram pelo mês, como no mapa'],
-  ['bairro', 'Bairro ou localidade informada por quem relatou'],
+  ['bairro', 'Bairro ou localidade informada por quem relatou. "Outra localidade" junta casos sensíveis fora da lista de bairros, para não apontar um sítio'],
   ['area', 'Segurança ou o serviço público (água, esgoto, saúde, ruas…)'],
   ['categoria', 'Grupo do relato dentro da área (não é tipificação jurídica)'],
   ['relatos', `Quantos relatos publicados. Abaixo de ${K}, aparece "<${K}"`],

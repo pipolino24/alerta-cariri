@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
-import { SUBTIPOS_SENSIVEIS_SQL, ehSensivel } from '@/lib/categories';
+import { SUBTIPOS_SENSIVEIS_SQL, ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { CATEGORIAS } from '@/lib/areas';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
@@ -117,7 +117,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!cat.subtypes.some((s) => s.label === d.subtype)) return NextResponse.json({ error: 'Tipo não pertence à categoria' }, { status: 400 });
     // Troca de área só entre serviços (esgoto relatado como água, por exemplo). Crime e
     // serviço guardam perguntas diferentes (boletim × órgão comunicado): não se misturam.
-    const [atual] = await sql`select area from reports where id = ${id}`;
+    const [atual] = await sql`select area, detalhes->>'unidade' as unidade from reports where id = ${id}`;
     if (!atual) return NextResponse.json({ error: 'Relato não encontrado. Outra pessoa pode tê-lo excluído.' }, { status: 404 });
     if ((atual.area === 'seguranca') !== (cat.area === 'seguranca')) {
       return NextResponse.json({ error: 'Relato de segurança não vira serviço público, nem o contrário.' }, { status: 400 });
@@ -127,7 +127,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     // Tirar a proteção só vale se o tipo NOVO não for sensível (com tipo sensível o mapa protege de qualquer
     // jeito, e a trava desligada sumia com o aviso: a próxima reclassificação revelaria o ponto sem ninguém ver).
     // Sem tirar: a trava fica ligada se já estava, se o tipo antigo (lido na própria linha) ou o novo é sensível.
-    const novoSensivel = ehSensivel(d.category, d.subtype);
+    const novoSensivel = ehSensivel(d.category, d.subtype) || ehDomiciliar(cat.area, d.subtype, atual.unidade);
     const trava = d.desproteger && !novoSensivel ? sql`sensitive_lock = false,`
       : sql`sensitive_lock = sensitive_lock or category = 'sexual' or subtype = any(${SUBTIPOS_SENSIVEIS_SQL}) or ${novoSensivel},`;
     // texto público só muda se o admin mexeu nele, e só se ninguém mexeu desde que ele abriu o

@@ -6,7 +6,7 @@ import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
-import { semAcento } from '@/lib/padroes';
+import { aHora, semAcento } from '@/lib/padroes';
 import { aberto, diasDesde, hojeIso, nomeLugar, useRelatos, type Relato } from './useRelatos';
 
 // A repartição abriu hoje? Antes de sair de casa (e perder o dia de trabalho): se alguém disse que ela
@@ -38,7 +38,7 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       </select>
       <p role="status" className="mt-4 text-sm">
         {escolhida && (deHoje.length
-          ? alvo ? <><span className="font-semibold">Hoje alguém encontrou {escolhida} fechada no horário.</span> Ligue antes de ir, se puder.</>
+          ? alvo ? <><span className="font-semibold">Hoje alguém encontrou {escolhida} fechada{alvo.detalhes.hora ? ` ${aHora(alvo.detalhes.hora)}` : ' no horário'}.</span> Ligue antes de ir, se puder.</>
             : <>Hoje encontraram {escolhida} fechada, mas depois disseram que <span className="font-semibold">já abriu</span>.</>
           : <>Ninguém relatou {escolhida} fechada hoje.</>)}
         {escolhida && ` ${dias.length ? `Nas últimas 8 semanas, foi encontrada fechada em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Nenhum relato de fechada no horário nas últimas 8 semanas.'}`}
@@ -90,7 +90,7 @@ export default function PaginaOutros() {
         {relatos ? <AbriuHoje relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
       <Secao rotulo="Repartições" titulo="Onde o atendimento mais falha" texto="Pelo nome que quem relatou escreveu. Relato sem o nome da repartição fica de fora.">
-        {relatos && <div className="card p-6"><Barras linhas={reparticoes.barras} vazio="Nenhuma repartição citada pelo nome ainda." /></div>}
+        {relatos ? <div className="card p-6"><Barras linhas={reparticoes.barras} vazio="Nenhuma repartição citada pelo nome ainda." /></div> : <Carregando erro={erro} className="h-32" />}
         {reparticoes.abertas.length > 0 && (
           <div className="mt-4">
             <p className="text-sm font-semibold">Documento para cobrar, repartição por repartição</p>
@@ -103,7 +103,7 @@ export default function PaginaOutros() {
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
-        {relatos && <ListaRelatos relatos={relatos} aoVer={ver} vazio="Nenhum relato por enquanto." />}
+        {relatos ? <ListaRelatos relatos={relatos} aoVer={ver} vazio="Nenhum relato por enquanto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
       <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos.">
         {relatos ? <TempoDeResposta relatos={relatos} grupo={(r) => AREAS.outros.categorias[r.category as keyof typeof AREAS.outros.categorias]?.label} ordem={Object.values(AREAS.outros.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}

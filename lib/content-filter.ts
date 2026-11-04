@@ -49,7 +49,8 @@ const PLACE_WORDS = new Set(
 // essas palavras valem como nome de estabelecimento ("Casa Loterica"), mas não podem
 // desarmar a checagem quando vêm antes do nome.
 const PLACE_BEFORE_SKIP = new Set(
-  'casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja'.split(' '),
+  // (as siglas em minúsculas também: "a cei maria me bateu". Em maiúsculas, valem: ver SIGLA_ANTES)
+  'casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja ubs usf psf upa caps eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic'.split(' '),
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
@@ -97,7 +98,13 @@ function ehParteDeBairro(plano: string, inicio: number, fim: number) {
   return janelas.some((j) => isPlaceName(j.trim()));
 }
 
-const placeContext = (text: string, index: number) => PLACE_BEFORE.test(norm(text.slice(Math.max(0, index - 40), index)));
+// A sigla em maiúsculas é o nome da unidade: "EEF Pedro Felício", "USF Maria Menino". Conferida no texto cru.
+const SIGLA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:UBS|USF|PSF|UPA|CAPS|EEF|EEFM|EMEF|EMEIF|EEM|EEMTI|EEEP|EEIEF|EMEIEF|EMEI|CEI|CEJA|CAIC)\.?\s+(?:(?:Doutora?|Dra?\.?)\s+)?(?:d[aeo]s?\s+)?$/;
+const SIGLA_E_NOME = /(?<![A-Za-zÀ-ÿ])(?:ubs|usf|psf|upa|caps|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic)\s+([A-Za-zÀ-ÿ]{3,})/g;
+const placeContext = (text: string, index: number) => {
+  const antes = text.slice(Math.max(0, index - 40), index);
+  return PLACE_BEFORE.test(norm(antes)) || SIGLA_ANTES.test(antes);
+};
 
 // Tratamentos ("seu João", "dona maria"): o que vem depois é quase sempre nome, com ou sem maiúscula.
 // "Zé" tem duas letras: com maiúscula também conta.
@@ -107,7 +114,7 @@ const HONORIFIC = /(?<![A-Za-zÀ-ÿ])(?:sr|sra|srta|seu|dona)\.?\s+([A-Za-zÀ-ÿ
 // ("a professora faltou", "o policial chegou"), então só conta como nome com maiúscula ou se for um
 // nome conhecido. Antes, qualquer palavra depois do cargo recusava o relato.
 const CARGO =
-  /(?<![A-Za-zÀ-ÿ])(?:dr|dra|prof|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\.?\s+([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
+  /(?<![A-Za-zÀ-ÿ])(?:(?:dr|dra|prof)\.?\s|(?:professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\s)\s*([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
 const pareceNome = (w: string) => /^[A-ZÀ-Ú]/.test(w) || FIRST_NAMES.has(norm(w));
 // Turma ou sala pelo nome de quem dá aula: "turma do Kleber", "sala da Zefinha" (com maiúscula).
 const TURMA_DE = /(?<![A-Za-zÀ-ÿ])(?:turma|sala|classe)\s+d[aeo]s?\s+([A-ZÀ-Ú][a-zà-ÿ]+)/g;
@@ -121,7 +128,7 @@ const PERSONAL_MARKER = /\b(?:o|a|os|as|do|da|dos|das|no|na|pelo|pela|ao|aos|com
 const EXACT_PROFANITY = ['cu', 'cuzao', 'bosta', 'merda', 'fdp', 'fdps', 'foda', 'fode'];
 const FUZZY_PROFANITY = [
   'porra', 'caralho', 'cacete', 'puta', 'puto', 'putaria', 'foder', 'fodido', 'fodida', 'fudido', 'fudida',
-  'buceta', 'boceta', 'xoxota', 'piroca', 'vagabunda', 'vagabundo', 'arrombado', 'arrombada',
+  'buceta', 'boceta', 'xoxota', 'piroca', 'vagabunda', 'vagabundo',
   'desgraca', 'desgracado', 'corno', 'corna', 'otario', 'babaca', 'idiota', 'imbecil',
   'viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'traveco', 'macaco', 'macaca',
   'crioulo', 'criolo', 'favelado', 'favelada', 'retardado', 'retardada', 'mongoloide', 'escoria',
@@ -247,6 +254,8 @@ export function filterText(input: string): FilterResult {
     if (naoEhPessoa(m[1])) continue;
     if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
   }
+  // sigla em minúsculas seguida de nome conhecido: "a cei maria me bateu". Sem marcador antes do nome, nada mais pega
+  for (const m of text.matchAll(SIGLA_E_NOME)) if (FIRST_NAMES.has(norm(m[1])) && !AMBIGUOUS.has(norm(m[1]))) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
   for (const m of text.matchAll(TURMA_DE)) if (!naoEhPessoa(m[1]) && !isPlaceName(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'hold');
   for (const m of text.matchAll(NICKNAME)) {
     if (!isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'apelido de pessoa', m[0].trim(), 'block');
@@ -272,7 +281,8 @@ export function filterText(input: string): FilterResult {
   }
   for (const m of flat.matchAll(NOME_SOLTO)) {
     const at = m.index ?? 0;
-    if (placeContext(flat, at) || isPlaceName(m[1]) || isPlaceWord(m[1])) continue;
+    // (no texto cru: a sigla só vale em maiúsculas)
+    if (placeContext(text, at) || isPlaceName(m[1]) || isPlaceWord(m[1])) continue;
     // Metade dos bairros do Crato tem nome de gente: José Araújo, Zacarias Gonçalves,
     // São Miguel. Tirar esses nomes da lista deixaria "jose me agrediu" passar, então
     // a checagem é pelo contexto: o nome com a palavra vizinha forma um bairro?
@@ -302,7 +312,7 @@ export function filterText(input: string): FilterResult {
   for (const m of flat.matchAll(/\b([a-z]+)\b/g)) {
     if (!SOBRENOMES.has(m[1])) continue;
     const at = m.index ?? 0;
-    if (placeContext(flat, at) || ehParteDeBairro(flat, at, at + m[1].length)) continue;
+    if (placeContext(text, at) || ehParteDeBairro(flat, at, at + m[1].length)) continue;
     push('nome_possivel', 'possível nome de pessoa', m[1], 'hold');
   }
 

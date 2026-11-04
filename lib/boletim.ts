@@ -61,7 +61,7 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
     )
     select
       (select count(*)::int from r) as total,
-      (select count(distinct neighborhood)::int from r) as bairros,
+      (select count(distinct neighborhood)::int from r where neighborhood <> 'Outra localidade') as bairros,
       (select count(*)::int from r where period is null) as sensiveis,
       (select coalesce(json_agg(json_build_object('id', category, 'n', n) order by n desc, category), '[]')
          from (select category, count(*)::int as n from r group by 1) c) as categorias,

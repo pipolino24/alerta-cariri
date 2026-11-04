@@ -7,7 +7,7 @@ import { FLAG_REASONS } from '@/lib/flags';
 import { PEDIDOS } from '@/lib/privacidade';
 import Contagem from '@/components/Contagem';
 import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
-import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO, ORGAOS, ehAreaId, perguntasDe, type AreaId } from '@/lib/areas';
+import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO, ORGAOS, ehAreaId, perguntasDe, type AreaId, tinta } from '@/lib/areas';
 import FilaFotos from './FilaFotos';
 import PainelPadroes from './PainelPadroes';
 import { comportamento } from '@/lib/movimento';
@@ -356,8 +356,8 @@ function Cartao({
             aria-label={`Selecionar relato ${r.protocol}`} className="size-4 accent-accent"
           />
         )}
-        {area !== 'seguranca' && <span className="rounded-full border px-2 py-0.5 font-semibold" style={{ borderColor: AREAS[area].cor + '66', color: AREAS[area].cor }}>{AREAS[area].curto}</span>}
-        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: cor + '22', color: cor }}>{CATEGORIAS[r.category]?.label ?? r.category}</span>
+        {area !== 'seguranca' && <span className="rounded-full border px-2 py-0.5 font-semibold" style={{ borderColor: AREAS[area].cor + '66', color: tinta(AREAS[area].cor) }}>{AREAS[area].curto}</span>}
+        <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: cor + '22', color: tinta(cor) }}>{CATEGORIAS[r.category]?.label ?? r.category}</span>
         <span className="font-medium text-ink">{r.subtype}</span>
         {/* sem "·" na frente: quebrando a linha no celular ele ficava sobrando no começo */}
         <span className="text-ink-muted">{r.neighborhood} · fato em {fmt(r.occurred_on)}</span>

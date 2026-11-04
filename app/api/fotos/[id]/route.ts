@@ -8,7 +8,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!ehUuid(id)) return new Response('Foto não encontrada', { status: 404 });
   const [f] = await sql`
     select p.dados from report_photos p join public_reports v on v.id = p.report_id
-    where p.id = ${id} and p.status = 'aprovada' and p.dados is not null`;
+    where p.id = ${id} and p.status = 'aprovada' and p.dados is not null and not v.sensitive`;
   if (!f) return new Response('Foto não encontrada', { status: 404 });
   return new Response(new Uint8Array(f.dados), {
     headers: {

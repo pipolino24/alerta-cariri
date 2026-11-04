@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
@@ -26,13 +27,14 @@ function FogoNoAno({ relatos }: { relatos: Relato[] }) {
 // Árvores que podem cair, cada uma com o voto de quem passa: a árvore relatada em outubro e já cortada não
 // pode seguir na lista quando a chuva chega (de janeiro a abril no Cariri, quando elas mais caem).
 function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  const [todas, setTodas] = useState(false);
   if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhuma árvore com risco em aberto.</p>;
   const chuva = Number(hojeIso().slice(5, 7)) <= 4;
   return (
     <>
       {chuva && <p className="mb-4 text-sm"><span className="font-semibold">É época de chuva</span>, quando as árvores mais caem: o voto de quem passa mantém a lista em dia.</p>}
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {relatos.slice(0, 6).map((r) => (
+        {(todas ? relatos : relatos.slice(0, 6)).map((r) => (
           <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
             <span className="flex items-start justify-between gap-2"><span className="text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
             <span className="text-xs text-ink-muted">{r.neighborhood} · relatada {haQuanto(r.occurred_on)}</span>
@@ -42,6 +44,8 @@ function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => 
           </li>
         ))}
       </ul>
+      {/* a lista começa pelas de risco e pelas mais antigas: a relatada esta semana pode ficar depois do corte */}
+      {relatos.length > 6 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${relatos.length}`}</button>}
     </>
   );
 }

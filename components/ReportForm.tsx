@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import CarregandoMapa from './CarregandoMapa';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehSensivel, legalOf } from '@/lib/categories';
+import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehDomiciliar, ehSensivel, legalOf } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, hojeNoCrato, type CityId } from '@/lib/cities';
 import { BAIRROS, BAIRRO_OUTRO, acharBairro } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
@@ -154,7 +154,8 @@ export default function ReportForm() {
   // Com sessão aberta, o relato pode ficar fora da conta. Nos casos sensíveis já vem
   // desmarcado: num celular dividido, a conta aberta pode ser a de outra pessoa.
   const [vincularEscolha, setVincular] = useState<boolean | null>(null);
-  const vincular = vincularEscolha ?? !(seg && ehSensivel(cat, subtype));
+  const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
+  const vincular = vincularEscolha ?? !((seg && ehSensivel(cat, subtype)) || domiciliar);
   const [st, setSt] = useState<Status>({ kind: 'idle' });
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
@@ -304,7 +305,7 @@ export default function ReportForm() {
             comunicado: fd.get('comunicado'),
             ainda_acontece: texto('ainda_acontece'),
             comunicacao: { canal: texto('comunicacao.canal'), protocolo: texto('comunicacao.protocolo'), resposta: texto('comunicacao.resposta'), motivo: texto('comunicacao.motivo') },
-            fotos: A?.fotos ? fotos.length : 0,
+            fotos: A?.fotos && !domiciliar ? fotos.length : 0,
           }),
       ...(sessionUser ? { vincular } : {}),
       website: fd.get('website') ?? '',
@@ -414,7 +415,7 @@ export default function ReportForm() {
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
-            : ehSensivel(st.category, st.subtype)
+            : ehSensivel(st.category, st.subtype) || ehDomiciliar(st.area, st.subtype)
               ? 'Casos como este sempre passam por revisão humana antes de ir ao mapa, para proteger quem sofreu. Guarde o protocolo para acompanhar.'
               : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
@@ -588,7 +589,8 @@ export default function ReportForm() {
         <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.`}>
           <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
-        {!seg && A!.fotos && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
+        {/* foto de porta ou de ambulância desfaria o ponto a ~1 km */}
+        {!seg && A!.fotos && !domiciliar && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
         {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}
         <p aria-live="polite" className={aparencia ? 'rise -mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
           {aparencia && (

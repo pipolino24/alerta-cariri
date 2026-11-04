@@ -1,5 +1,6 @@
 // Ficha de um relato de serviço público no mapa (HTML do popup do MapLibre) e a foto
 // em tela cheia. Só no navegador.
+import { responsavelDaUnidade, unidadePorNome } from '@/lib/unidades-saude';
 import { PERIODS } from '@/lib/categories';
 import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe } from '@/lib/areas';
 import { TARJA } from '@/lib/tarja';
@@ -40,7 +41,9 @@ export function fichaServico(p: Record<string, string | null>) {
   const canal = det.canal ? (det.canal in ORGAOS ? ORGAOS[det.canal as keyof typeof ORGAOS].nome : 'outro órgão') : '';
   const comunicado = p.comunicado === 'sim' ? `Sim${canal ? `, ${esc(canal)}` : ''}${det.resposta ? ` · ${esc(det.resposta.toLowerCase())}` : ''}`
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';
-  const quem = ORGAOS[orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
+  // o mesmo da folha de cobrança: a unidade tem o seu responsável; repartição escrita à mão, o site não sabe de quem é
+  const unidade = unidadePorNome(det.unidade);
+  const quem = det.reparticao ? null : ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
   return (
     `<div class="popup-ficha" style="--cat:${cat?.color ?? a.cor}">` +
     `<p class="popup-kicker">${esc(a.curto)} · ${esc(cat?.label)}</p>` +

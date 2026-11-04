@@ -19,11 +19,12 @@ import { BAIRROS } from '@/lib/bairros';
 // - `pessoal=1` (uso interno: portabilidade da LGPD, cópia antes de ação em lote): tudo, com IP,
 //   aparelho e e-mail, e a exportação fica registrada no histórico com quem baixou.
 const CAMPOS_PUBLICOS = [
-  'protocol', 'city', 'status', 'area', 'category', 'subtype', 'neighborhood',
+  'city', 'status', 'area', 'category', 'subtype', 'neighborhood',
   'occurred_on', 'period', 'lat', 'lng', 'public_summary', 'created_at',
   'detalhes', 'comunicado', 'ainda_acontece', 'resolvido_em',
 ] as const;
-const CAMPOS_INTERNOS = ['cep', 'relation', 'description', 'ip', 'author_email', 'device', 'detalhes_privados'] as const;
+// o protocolo é chave: com ele, /api/reports/AC-… dá o envio exato e deixa marcar como resolvido
+const CAMPOS_INTERNOS = ['protocol', 'cep', 'relation', 'description', 'ip', 'author_email', 'device', 'detalhes_privados'] as const;
 
 const celula = (v: unknown) => {
   if (v === null || v === undefined) return '';
@@ -67,14 +68,15 @@ export async function GET(req: Request) {
         order by r.created_at desc limit 20000`
     : await sql`
         select r.protocol, r.city, r.status, r.area, r.category, r.subtype, r.neighborhood, r.public_summary, x.s as sensivel,
-               r.comunicado, r.ainda_acontece, r.resolvido_em,
+               r.comunicado, r.ainda_acontece,
+               case when x.s then date_trunc('month', r.resolvido_em)::date else r.resolvido_em end as resolvido_em,
                -- a mesma regra da view public_reports (db/schema.sql)
                (case when x.s then date_trunc('month', r.occurred_on)::date else r.occurred_on end)::text as occurred_on,
                case when x.s then null else r.period end as period,
                round(r.lat::numeric, case when x.s then 2 else 3 end)::double precision as lat,
                round(r.lng::numeric, case when x.s then 2 else 3 end)::double precision as lng,
                case when x.s then date_trunc('month', r.created_at) else r.created_at end as created_at,
-               case when r.area = 'seguranca' then null else r.detalhes end as detalhes
+               case when r.area = 'seguranca' then null when x.s then r.detalhes - 'hora' else r.detalhes end as detalhes
         from reports r left join profiles p on p.user_id = r.user_id
         cross join lateral (select r.sensitive_lock or r.category = 'sexual' or r.subtype = any(${SUBTIPOS_SENSIVEIS_SQL}) as s) x
         where ${filtro} and r.status = 'publicado'

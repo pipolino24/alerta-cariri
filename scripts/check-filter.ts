@@ -144,6 +144,10 @@ for (const s of ['Escola do Seminário', 'EEF Pedro Felício', 'Escola Municipal
 for (const s of ['Escola Santana, filha da Ana', 'Escola Mariana Gomes, a Maria faltou', 'EEF Maria José, a Maria saiu', 'EEF Antonio Pereira, filho do Antonio']) assert.equal(lugar(s), 'hold', s);
 for (const s of ['Creche Tia Ana', 'Creche Maria José']) assert.equal(lugar(s), 'ok', s);
 
+// fim de frase não é nome, e arrombamento não é palavrão
+for (const t of ['Não tinha médico. Voltei para casa sem atendimento.', 'Sem enfermeira. Ninguém atende aqui.', 'Chamei o policial. Ninguém veio ajudar.', 'Minha casa foi arrombada de madrugada']) assert.equal(filterText(t).severity, 'ok', t);
+// sigla em minúsculas não esconde o nome de alguém
+for (const t of ['a cei maria me bateu', 'o caps joao me ameaçou', 'emei ana agrediu a minha filha na saida']) assert.notEqual(filterText(t).severity, 'ok', t);
 // siglas de escola no texto e no campo da escola
 for (const t of ['Falta merenda na EEF Pedro Felício desde segunda', 'Falta professor na EEF Dr. Fulano']) assert.notEqual(filterText(t).severity, 'block', t);
 for (const t of ['E.E.F. Pedro Felício', 'EEF. Pedro Felício', 'EEFM Pedro Felício', 'EMEIF Pedro Felício']) assert.equal(lugar(t), 'ok', t);

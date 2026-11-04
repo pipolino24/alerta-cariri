@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, type CategoryId, type PeriodId } from '@/lib/categories';
+import { situacaoDo } from '@/lib/ajuda';
+import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, ehSensivel, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY, hojeNoCrato } from '@/lib/cities';
-import { BAIRROS } from '@/lib/bairros';
+import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
 import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
 import BuscaMapa, { type Lugar } from './BuscaMapa';
@@ -386,9 +387,11 @@ export default function Explorer() {
   }, [days]);
 
   const sub = estat?.subnotificacao;
+  const catDoFiltro = activeSubtype ? subtypeCat : cats.size === 1 ? [...cats][0] : null;
+  const ajudaDoFiltro = catDoFiltro && ehSensivel(catDoFiltro, activeSubtype) ? situacaoDo(catDoFiltro, activeSubtype).id : null;
   // Bairros do recorte, em ordem alfabética e sem contagem: o site não faz ranking de bairros.
   const bairrosDoRecorte = useMemo(() => {
-    const nomes = new Set((data?.features ?? []).map((f) => f.properties.neighborhood ?? '').filter(Boolean));
+    const nomes = new Set((data?.features ?? []).map((f) => f.properties.neighborhood ?? '').filter((n) => n && n !== OUTRA_LOCALIDADE));
     if (bairro) nomes.add(bairro); // o escolhido continua na lista mesmo se ficar sem relatos
     return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [data, bairro]);
@@ -453,7 +456,7 @@ export default function Explorer() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [shown]);
   const ranked = useMemo(() => [...perCat.entries()].sort((a, b) => b[1] - a[1]), [perCat]);
-  const bairros = useMemo(() => new Set(shown?.features.map((f) => f.properties.neighborhood)).size, [shown]);
+  const bairros = useMemo(() => new Set(shown?.features.map((f) => f.properties.neighborhood).filter((n) => n !== OUTRA_LOCALIDADE)).size, [shown]);
   const porPeriodo = useMemo(() => {
     const m = new Map<string, number>();
     for (const f of shown?.features ?? []) if (f.properties.period) m.set(f.properties.period, (m.get(f.properties.period) ?? 0) + 1);
@@ -732,6 +735,8 @@ export default function Explorer() {
         <div className="max-w-2xl">
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
+          {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
+          {ajudaDoFiltro && <p className="mt-3 text-sm print:hidden">Você ou alguém perto passa por isso? <Link href={`/ajuda#${ajudaDoFiltro}`} className="font-semibold underline underline-offset-4">Onde buscar ajuda</Link></p>}
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

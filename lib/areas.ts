@@ -307,6 +307,9 @@ export const categoriaDoTipo = (area: AreaId, tipo: string) =>
   Object.keys(AREAS[area].categorias).find((id) => (AREAS[area].categorias as Record<string, Categoria>)[id].subtypes.some((s) => s.label === tipo));
 // Quem resolve um relato: o responsável da categoria, se ela tiver um, ou o primeiro da área.
 export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIAS[cat ?? '']?.orgao ?? AREAS[area].orgaos[0];
+// Cor de área ou categoria usada como texto: no tema claro escurece até ler bem no papel.
+export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), #000)`;
+
 // Quem responde por um relato, pelo que ele diz: a mesma resposta na folha de cobrança e na tela do "relato enviado".
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente

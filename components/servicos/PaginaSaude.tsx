@@ -252,8 +252,9 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
 
 // Tudo o que vem depois das unidades: só se refaz quando os relatos mudam (abrir uma unidade ou tocar
 // em "ver no mapa" não recalcula padrões, remédios e prazos)
-const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }: { relatos: Relato[] | null; erro: boolean; ver: (r: Relato) => void }) {
+const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos, erro, ver }: { relatos: Relato[] | null; protegidos: Relato[]; erro: boolean; ver: (r: Relato) => void }) {
   const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
+  const noMes = protegidos.filter((r) => r.occurred_on.startsWith(hojeIso().slice(0, 7))).length;
   // "Insulína", "insulina" e "Losartana 50mg" e "Losartana" são uma barra só, com a primeira grafia escrita
   const grafiaRemedio = useMemo(() => {
     const m = new Map<string, string>();
@@ -288,6 +289,8 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
             </div>
           ))}
         </div> : <Carregando erro={erro} className="h-56" />}
+        {/* o número sem lugar nem dia: é o que dá para mostrar sem apontar a casa de ninguém */}
+        {noMes > 0 && <p className="mt-4 text-sm text-ink-muted">Este mês, {noMes === 1 ? '1 relato' : `${noMes} relatos`} de transporte de paciente ou atendimento em casa. Não {noMes === 1 ? 'aparece' : 'aparecem'} no mapa nem nas listas: o lugar seria a casa de quem está doente.</p>}
       </Secao>
 
       <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até o problema ser resolvido, entre os casos já resolvidos.">
@@ -323,7 +326,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, erro, ver }
 });
 
 export default function PaginaSaude() {
-  const { relatos, erro } = useRelatos('saude');
+  const { relatos, protegidos, erro } = useRelatos('saude');
   const [escolhida, setEscolhida] = useState('');
   const escolhidaRef = useRef('');
   // tocar num relato leva até o mapa: no celular ele fica embaixo da lista; no computador ele só
@@ -424,7 +427,7 @@ export default function PaginaSaude() {
         </div>
       </Secao>
 
-      <AbaixoDasUnidades relatos={relatos} erro={erro} ver={ver} />
+      <AbaixoDasUnidades relatos={relatos} protegidos={protegidos} erro={erro} ver={ver} />
     </PaginaArea>
   );
 }

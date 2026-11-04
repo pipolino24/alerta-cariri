@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AREAS, ehAreaId } from '@/lib/areas';
+import { AREAS, ehAreaId, tinta } from '@/lib/areas';
 import EditorFoto from './EditorFoto';
 
 type Foto = { id: string; protocol: string; area: string; subtype: string; neighborhood: string; public_summary: string | null; status_relato: string; created_at: string; largura: number; altura: number; bytes: number; ordem: number };
@@ -74,7 +74,7 @@ export default function FilaFotos({ aoMudar }: { aoMudar: () => void }) {
                   {!aberta && <span className="absolute inset-0 grid place-items-center text-xs font-semibold">Toque para ver</span>}
                 </button>
                 <div className="p-4">
-                  <p className="text-xs"><span className="font-semibold" style={{ color: a?.cor }}>{a?.curto ?? f.area}</span> · {f.subtype} · {f.neighborhood}</p>
+                  <p className="text-xs"><span className="font-semibold" style={{ color: a?.cor && tinta(a.cor) }}>{a?.curto ?? f.area}</span> · {f.subtype} · {f.neighborhood}</p>
                   <p className="mt-1 font-mono text-[11px] text-ink-muted">{f.protocol} · relato {f.status_relato} · {f.largura}×{f.altura} · {Math.round(f.bytes / 1024)} KB</p>
                   {f.public_summary && <p className="mt-2 line-clamp-3 text-xs text-ink-muted">{f.public_summary}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">

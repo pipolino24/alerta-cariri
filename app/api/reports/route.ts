@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql, transacao } from '@/lib/db';
-import { ehSensivel } from '@/lib/categories';
+import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
   // humana. O mapa já arredonda o lugar e a data, mas o texto livre pode trazer o dia,
   // a hora e um ponto de referência; e publicar na hora deixava saber quando foi enviado.
   // Transporte de paciente e atendimento em casa: o ponto, o dia e a hora são os da casa de quem está doente.
-  const domiciliar = d.area === 'saude' && (d.subtype === 'Transporte de paciente não veio' || /domiciliar|paliativ/i.test(unidade?.nome ?? ''));
+  const domiciliar = ehDomiciliar(d.area, d.subtype, unidade?.nome);
   const sensivel = (seg && ehSensivel(d.category, d.subtype)) || domiciliar;
   if (sensivel) status = 'retido';
   if (domiciliar) delete detalhes.hora;
@@ -128,7 +128,8 @@ export async function POST(req: Request) {
   const protocol = newProtocol();
   const hash = await ipHash(ip);
   // Fotos vêm depois, cada uma num pedido, com esta chave de uso curto (só o hash fica no banco).
-  const querFotos = !seg && fotos > 0 && AREAS[d.area].fotos;
+  // (foto de porta ou de ambulância desfaz o ponto a ~1 km)
+  const querFotos = !seg && !sensivel && fotos > 0 && AREAS[d.area].fotos;
   const fotosToken = querFotos ? Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url') : null;
 
   // Cota de verdade: dois relatos aceitos por hora por IP, contada NO BANCO.

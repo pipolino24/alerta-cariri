@@ -22,8 +22,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   // VPN e servidor fora do país não votam sobre a rua de ninguém aqui
   if (foraDoBrasil(req)) return NextResponse.json({ error: 'Só dá para atualizar de uma conexão do Brasil.' }, { status: 403 });
-  const [r] = await sql`select area from public_reports where id = ${id}`;
-  if (!r || r.area === 'seguranca') return NextResponse.json({ error: 'Relato não encontrado' }, { status: 404 });
+  // caso sensível também não recebe voto: "passou por lá?" é perguntar a estranhos sobre a casa de um paciente
+  const [r] = await sql`select area, sensitive from public_reports where id = ${id}`;
+  if (!r || r.area === 'seguranca' || r.sensitive) return NextResponse.json({ error: 'Relato não encontrado' }, { status: 404 });
   const hash = await redeHash(ip);
   const [{ recentes }] = await sql`select count(*)::int as recentes from report_status_votes where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
   if (recentes >= 60) return NextResponse.json({ error: 'Muitos votos em pouco tempo.' }, { status: 429 });

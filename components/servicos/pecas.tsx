@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AREAS, CATEGORIAS, COMUNICADO, type AreaId, type OrgaoId } from '@/lib/areas';
+import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId } from '@/lib/areas';
 import { BAIRROS } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
@@ -352,7 +352,7 @@ export function Categorias({ area, relatos }: { area: AreaId; relatos: Relato[];
 }
 
 // Cor de dado usada como texto: no tema claro escurece (ver --tinta no globals.css).
-export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), #000)`;
+export { tinta };
 
 // "Continua / já resolveu" para um relato, direto na página (sem abrir o mapa).
 export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolveram', className = '' }: { id: string; continua?: string; resolveu?: string; className?: string }) {

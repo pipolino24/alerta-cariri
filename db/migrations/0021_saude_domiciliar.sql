@@ -1,0 +1,48 @@
+-- Transporte de paciente e atendimento em casa: o ponto, o dia e a hora são os da casa de quem está doente.
+-- Desde 04/11/2026 o site trava esses relatos ao receber; aqui, os que já estavam publicados.
+-- E o caso sensível de serviço público ainda deixava sair, pela view, o dia em que foi resolvido (quem
+-- relata costuma marcar no mesmo dia, e isso publicava o dia escondido), a hora e as fotos.
+
+-- 1) a proteção fica travada na linha, como em 0009, 0019 e 0020
+update reports
+set sensitive_lock = true
+where not sensitive_lock
+  and area = 'saude'
+  and (subtype = 'Transporte de paciente não veio' or detalhes->>'unidade' ~* 'domiciliar|paliativ');
+
+-- 2) a view: a de 0020, com resolvido_em só no mês, sem a hora e sem fotos no caso sensível
+create or replace view public_reports as
+select
+  id,
+  city,
+  category,
+  subtype,
+  case when sensitive and not exists (select 1 from bairros_oficiais b where b.nome = s.neighborhood)
+       then 'Outra localidade' else neighborhood end as neighborhood,
+  regexp_replace(public_summary, '⟦[0-9]+⟧', '█████', 'g') as public_summary,
+  case when sensitive then date_trunc('month', occurred_on)::date else occurred_on end as occurred_on,
+  case when sensitive then null else period end as period,
+  round(lat::numeric, case when sensitive then 2 else 3 end)::double precision as lat,
+  round(lng::numeric, case when sensitive then 2 else 3 end)::double precision as lng,
+  sensitive,
+  area,
+  case when area = 'seguranca' then '{}'::jsonb when sensitive then detalhes - 'hora' else detalhes end as detalhes,
+  case when area = 'seguranca' then null else comunicado end as comunicado,
+  case when area = 'seguranca' then null else ainda_acontece end as ainda_acontece,
+  case when area = 'seguranca' then null when sensitive then date_trunc('month', resolvido_em)::date else resolvido_em end as resolvido_em,
+  case when sensitive then '{}'::uuid[] else (select coalesce(array_agg(p.id order by p.ordem), '{}') from report_photos p where p.report_id = s.id and p.status = 'aprovada') end as fotos,
+  (select count(*)::int from report_status_votes v where v.report_id = s.id and v.voto = 'resolvido') as votos_resolvido,
+  (select count(*)::int from report_status_votes v where v.report_id = s.id and v.voto = 'aberto') as votos_aberto
+from (
+  select r.*,
+         (r.sensitive_lock
+          or r.category = 'sexual'
+          or r.subtype in ('Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição',
+                           'Cárcere privado', 'Violência contra vulneráveis')) as sensitive
+  from reports r
+  where r.status = 'publicado'
+) s;
+
+-- create or replace pode perder as opções da view: reaplica a de 0014
+alter view public_reports set (security_invoker = on);
+revoke all on table public_reports from anon, authenticated;
