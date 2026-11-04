@@ -61,7 +61,7 @@ export default function UnidadeSaude({ valor, aoEscolher, erro }: { valor: strin
                   <span className="block text-sm leading-snug">{u.nome}</span>
                   <span className="block text-xs text-ink-muted">{u.bairro}</span>
                 </span>
-                {u.esfera === 'estadual' && <span className="shrink-0 rounded-full bg-white/8 px-2 py-0.5 text-[10px] text-ink-muted">Estado</span>}
+                {u.esfera === 'estadual' && <span className="shrink-0 rounded-full bg-white/8 px-2 py-0.5 text-[0.625rem] text-ink-muted">Estado</span>}
               </button>
             ))}
           </div>

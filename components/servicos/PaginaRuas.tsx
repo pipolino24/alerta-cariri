@@ -103,12 +103,12 @@ export default function PaginaRuas() {
                     {/* placa de advertência: preto sobre amarelo, com o filete das placas de trânsito */}
                     <span className="placa-dias">
                       <span className="block text-2xl font-extrabold leading-none tabular-nums">{minimo && <span aria-hidden="true" className="text-base">+</span>}{n}</span>
-                      <span className="mt-0.5 block text-[11px] font-bold">{n === 1 ? 'dia' : 'dias'}{minimo && <span className="sr-only"> ou mais</span>}</span>
+                      <span className="mt-0.5 block text-[0.6875rem] font-bold">{n === 1 ? 'dia' : 'dias'}{minimo && <span className="sr-only"> ou mais</span>}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
                       <span className="block truncate text-xs text-ink-muted">{r.neighborhood}{r.detalhes.tamanho ? ` · ${r.detalhes.tamanho.toLowerCase()}` : ''}</span>
-                      {r.detalhes.acidente === 'Sim' && <span className="mt-1 block text-[11px] font-semibold text-(--area-tinta)">Já causou acidente ou queda</span>}
+                      {r.detalhes.acidente === 'Sim' && <span className="mt-1 block text-[0.6875rem] font-semibold text-(--area-tinta)">Já causou acidente ou queda</span>}
                     </span>
                   </button>
                   {/* quem passa todo dia ali é quem mais cobra: o texto já sai com o tempo e o bairro */}
@@ -130,7 +130,7 @@ export default function PaginaRuas() {
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {sentidos.map((r) => (
               <li key={r.id} className="min-w-0">
-                <CartaoRelato r={r} aoVer={ver} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">{[r.confirmacoes && `${r.confirmacoes} também ${r.confirmacoes === 1 ? 'passa' : 'passam'} por isso`, r.votos_aberto && `${r.votos_aberto} ${r.votos_aberto === 1 ? 'diz' : 'dizem'} que continua`].filter(Boolean).join(' · ')}</span>} />
+                <CartaoRelato r={r} aoVer={ver} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{[r.confirmacoes && `${r.confirmacoes} também ${r.confirmacoes === 1 ? 'passa' : 'passam'} por isso`, r.votos_aberto && `${r.votos_aberto} ${r.votos_aberto === 1 ? 'diz' : 'dizem'} que continua`].filter(Boolean).join(' · ')}</span>} />
               </li>
             ))}
           </ul>

@@ -80,7 +80,7 @@ export default function Page() {
         <div className="flex flex-col items-start gap-6 rounded-2xl bg-accent px-6 py-10 text-on-accent md:flex-row md:items-center md:justify-between md:px-10">
           <div>
             <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-4xl">Viu ou viveu algo no {CITY.label}?</h2>
-            <p className="mt-2 max-w-xl opacity-80">Leva dois minutos e não precisa de conta. Você recebe um protocolo para acompanhar o relato.</p>
+            <p className="mt-2 max-w-xl opacity-90">Leva dois minutos e não precisa de conta. Você recebe um protocolo para acompanhar o relato.</p>
           </div>
           <Link href="/relatar" className="inline-flex shrink-0 items-center rounded-full bg-on-accent px-6 py-3 text-sm font-bold text-accent transition-opacity hover:opacity-90">Relatar agora</Link>
         </div>

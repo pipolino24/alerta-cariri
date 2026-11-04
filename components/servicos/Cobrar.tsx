@@ -154,7 +154,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           <p className="mt-6 text-sm">Nenhum problema de {A.rotulo.toLowerCase()} em aberto {noLugar} {lugar}, pelos relatos até hoje.</p>
         ) : (
           <>
-            <p className="mt-5 text-[15px] leading-relaxed">
+            <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'quem estuda, trabalha ou tem filho na escola' : 'quem mora ou passa por lá'}.
               {' '}O mais antigo foi relatado em {dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
               {comunicados > 0 && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
@@ -200,7 +200,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           </>
         )}
 
-        <footer className="mt-10 border-t border-white/12 pt-4 text-[11px] leading-relaxed text-ink-muted">
+        <footer className="mt-10 border-t border-white/12 pt-4 text-[0.6875rem] leading-relaxed text-ink-muted">
           Cada item é um relato público, feito sem identificação por quem mora ou passa no lugar, e não foi conferido pelo órgão. Em aberto quer
           dizer que ninguém (quem relatou, os vizinhos ou a moderação) disse que se resolveu. Pela Lei 13.460/2017, a ouvidoria do serviço público
           responde em até 30 dias, prorrogáveis uma vez. Mapa e relatos atualizados: {ENDERECO}/{area}.

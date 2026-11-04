@@ -157,7 +157,8 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 // crônico ("há mais de uma semana") dá mais prazo, não prazo infinito: 30 dias sem ninguém dizer que continua
 // falta de remédio, vacina ou material dura mais que um dia, mas também não é para sempre: 170 dias depois, sem
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
-const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material']);
+// foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
+const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado, sem
 // voto, dizia "388 dias" e ia assim para a folha da Secretaria. Quem ainda está sem professor relata de novo ou vota
 const anoAnterior = (r: Relato) => r.subtype === 'Turma sem professor' && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);

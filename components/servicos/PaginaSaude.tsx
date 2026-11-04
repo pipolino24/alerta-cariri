@@ -43,7 +43,7 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
         <tbody>
           {linhas.map((l) => (
             <tr key={l.w} className={l.w === h ? 'text-ink' : 'text-ink-muted'}>
-              <th scope="row" className={`w-9 pr-1 text-left text-[11px] ${l.w === h ? 'font-bold' : 'font-medium'}`}>{DIAS[l.w]}</th>
+              <th scope="row" className={`w-9 pr-1 text-left text-[0.6875rem] ${l.w === h ? 'font-bold' : 'font-medium'}`}>{DIAS[l.w]}</th>
               {l.marcas.map((m, i) => (
                 <td key={i} className="p-0">
                   <span className="sr-only">{data(l.w, SEMANAS - 1 - i).split('-').reverse().join('/')}: {m ? 'houve relato' : 'nenhum relato'}</span>
@@ -59,7 +59,7 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 flex justify-between pl-10 text-[10.5px] text-ink-muted"><span>{SEMANAS - 1} semanas atrás</span><span>a mais recente</span></p>
+      <p className="mt-2 flex justify-between pl-10 text-[0.65625rem] text-ink-muted"><span>{SEMANAS - 1} semanas atrás</span><span>a mais recente</span></p>
     </div>
   );
 }
@@ -129,7 +129,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
       {ok && <><dl className="mt-5 grid grid-cols-3 gap-2">
         {[['relatos em 90 dias', recentes.length], ['sem médico', semMedico], ['em aberto', relatos.filter((r) => aberto(r)).length]].map(([k, v]) => (
           <div key={k} className="flex flex-col-reverse rounded-2xl border border-white/8 bg-white/[.03] p-3">
-            <dt className="mt-1 text-[11px] leading-tight text-ink-muted">{k}</dt>
+            <dt className="mt-1 text-[0.6875rem] leading-tight text-ink-muted">{k}</dt>
             <dd className="text-2xl font-bold tabular-nums">{v}</dd>
           </div>
         ))}
@@ -227,7 +227,7 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {[['', 'Todas'], ...Object.entries(TIPOS_UNIDADE)].map(([id, rotulo]) => (
-          <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${tipo === id ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>{rotulo}</button>
+          <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)} className={`rounded-full px-3 py-1.5 text-[0.6875rem] font-semibold transition-colors ${tipo === id ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>{rotulo}</button>
         ))}
       </div>
       <ul className="mt-4 max-h-[52dvh] space-y-1 overflow-y-auto overscroll-contain pr-1">

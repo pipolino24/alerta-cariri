@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { situacaoDo } from '@/lib/ajuda';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, ehSensivel, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY, hojeNoCrato } from '@/lib/cities';
+import { semAcento } from '@/lib/padroes';
 import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
 import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
@@ -106,7 +107,7 @@ function Stat({ label, value, note, compact }: { label: string; value: React.Rea
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {label}
       </dt>
-      <dd className={`mt-3 font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl break-words' : 'text-3xl truncate sm:text-4xl'}`}>{value}</dd>
+      <dd className={`mt-3 break-words font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl' : 'text-3xl sm:text-4xl'}`}>{value}</dd>
       {note && <dd className="mt-2 text-xs text-ink-muted">{note}</dd>}
     </div>
   );
@@ -139,8 +140,8 @@ function Bars({ rows, max, vis }: { rows: { key: string; label: string; color: s
 // virariam um pico falso no começo de cada mês.
 function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features']; days: number; vis: boolean }) {
   const passo = days > 90 ? 7 : 1;
-  // a API devolve de hoje − days até hoje, extremos incluídos: days + 1 dias
-  const n = Math.floor(days / passo) + 1;
+  // "últimos 7 dias" são hoje e os 6 anteriores
+  const n = Math.floor((days - 1) / passo) + 1;
   const { hoje, cols, fora } = useMemo(() => {
     const hoje = new Date(hojeNoCrato() + 'T00:00:00');
     const cols = new Array<number>(n).fill(0);
@@ -155,17 +156,19 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
     return { hoje, cols, fora };
   }, [features, n, passo]);
   const max = Math.max(1, ...cols);
-  const pico = cols.indexOf(Math.max(...cols));
+  // pico só com um dia à frente dos outros: em [1, 0, 1, 1] o primeiro ganhava destaque e "pico · 1"
+  const alto = Math.max(...cols);
+  const pico = alto > 1 && cols.filter((c) => c === alto).length === 1 ? cols.indexOf(alto) : -1;
   // primeiro dia (mais antigo) da coluna i: é ele que nomeia a "semana de …"
   // (a primeira coluna semanal pode ser parcial: o rótulo não passa do início do recorte)
-  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - Math.min(days, (n - 1 - i) * passo + (passo - 1))); return d; };
+  const diaDe = (i: number) => { const d = new Date(hoje); d.setDate(d.getDate() - Math.min(days - 1, (n - 1 - i) * passo + (passo - 1))); return d; };
   const curto = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const total = cols.reduce((a, b) => a + b, 0);
   return (
     <div>
       <div
         role="img"
-        aria-label={total ? `Linha do tempo: ${total} ${total === 1 ? 'relato' : 'relatos'} de ${curto(diaDe(0))} até hoje, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}.` : 'Nenhum relato no recorte.'}
+        aria-label={total ? `Linha do tempo: ${total} ${total === 1 ? 'relato' : 'relatos'} de ${curto(diaDe(0))} até hoje${pico >= 0 ? `, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}` : ''}.` : 'Nenhum relato no recorte.'}
         className="relative mt-6 flex h-36 items-end gap-[2px] border-b border-white/10"
       >
         {/* linhas de referência a cada quarto do máximo */}
@@ -183,7 +186,7 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
       </div>
       <div className="mt-2 flex justify-between text-xs text-ink-muted">
         <span>{curto(diaDe(0))}</span>
-        {cols[pico] > 0 && <span className="text-accent">pico · {curto(diaDe(pico))} · {cols[pico]}</span>}
+        {pico >= 0 && <span className="text-accent">pico · {curto(diaDe(pico))} · {cols[pico]}</span>}
         <span>hoje</span>
       </div>
       {fora > 0 && <p className="mt-3 text-xs text-ink-muted">{fora} caso{fora === 1 ? '' : 's'} sensíve{fora === 1 ? 'l fica' : 'is ficam'} fora: só têm o mês.</p>}
@@ -212,7 +215,9 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
     let max = 0;
     let pico = [0, 0];
     grade.forEach((l, p) => l.forEach((n, d) => { if (n > max) { max = n; pico = [p, d]; } }));
-    return { grade, max, total, pico };
+    // "mais relatos" só se uma célula estiver sozinha na frente: com tudo em 1, a primeira levava o título
+    const destaque = max > 1 && grade.flat().filter((n) => n === max).length === 1;
+    return { grade, max, total, pico: destaque ? pico : null };
   }, [features]);
   if (total < MIN_AGGREGATE) {
     return <p className="mt-6 text-sm text-ink-muted">Aparece a partir de {MIN_AGGREGATE} relatos com dia e período no recorte.</p>;
@@ -223,7 +228,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
         <caption className="sr-only">Relatos por dia da semana e período do dia</caption>
         <thead>
           <tr>
-            <td className="w-[76px] sm:w-24" />
+            <td className="w-[4.75rem] sm:w-24" />
             {SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-xs font-medium text-ink-muted">{d}</th>)}
           </tr>
         </thead>
@@ -232,7 +237,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
             <tr key={p}>
               <th scope="row" className="pr-1 text-left text-xs font-medium leading-tight">
                 {TURNO[p][0]}
-                <span className="block text-[11px] font-normal text-ink-muted">{TURNO[p][1]}</span>
+                <span className="block text-[0.6875rem] font-normal text-ink-muted">{TURNO[p][1]}</span>
               </th>
               {grade[i].map((n, d) => {
                 const forca = n / max;
@@ -240,7 +245,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
                   <td key={d} className="p-0">
                     <div
                       title={`${SEMANA_LONGA[d]}, ${TURNO[p][0].toLowerCase()}: ${n} relato${n === 1 ? '' : 's'}`}
-                      className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${vis ? 'celula' : 'opacity-0'} ${i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
+                      className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${vis ? 'celula' : 'opacity-0'} ${pico && i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
                       style={{
                         background: n ? `rgba(255,90,61,${0.14 + 0.76 * forca})` : 'color-mix(in srgb, var(--color-white) 3.5%, transparent)',
                         color: forca > 0.85 ? '#0B0E12' : undefined, // texto escuro só no laranja quase cheio
@@ -256,9 +261,11 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-xs text-ink-muted">
-        mais relatos · <span className="text-accent">{SEMANA_LONGA[pico[1]]} · {TURNO[PERIOD_IDS[pico[0]]][0].toLowerCase()}</span> · {max}
-      </p>
+      {pico && (
+        <p className="mt-3 text-xs text-ink-muted">
+          mais relatos · <span className="text-accent">{SEMANA_LONGA[pico[1]]} · {TURNO[PERIOD_IDS[pico[0]]][0].toLowerCase()}</span> · {max}
+        </p>
+      )}
     </>
   );
 }
@@ -357,13 +364,21 @@ export default function Explorer() {
     if (cats.size === 0) return;
     const to = new Date();
     const from = new Date(to);
-    from.setDate(from.getDate() - days);
+    from.setDate(from.getDate() - (days - 1));
     const ctrl = new AbortController();
     const params = new URLSearchParams({ from: iso(from), to: iso(to), category: [...cats].join(',') });
     if (activeSubtype) params.set('subtype', activeSubtype);
     fetch(`/api/reports?${params}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: ReportFC) => {
+        // o local digitado é texto livre: "Sítio Belém" e "sitio belem" são um lugar só nas contas e no filtro
+        const grafia = new Map<string, string>();
+        for (const { properties: p } of d.features) {
+          if (!p.neighborhood) continue;
+          const k = semAcento(p.neighborhood.trim());
+          if (!grafia.has(k)) grafia.set(k, p.neighborhood);
+          p.neighborhood = grafia.get(k)!;
+        }
         setData(d);
         setErr(null);
         setLoadedKey(key);
@@ -399,7 +414,7 @@ export default function Explorer() {
   // mapa reenquadrava duas vezes (agora e quando chegam os novos)
   const filtrado = useMemo(() => {
     if (!data || !bairro) return data;
-    return { ...data, features: data.features.filter((f) => f.properties.neighborhood === bairro) };
+    return { ...data, features: data.features.filter((f) => semAcento(f.properties.neighborhood ?? '') === semAcento(bairro)) };
   }, [data, bairro]);
   const shown = cats.size === 0 ? EMPTY : filtrado;
   const total = shown?.features.length ?? 0;
@@ -470,6 +485,29 @@ export default function Explorer() {
   // o mais recente com data exata: caso sensível tem só o mês (dia 1º) e ficaria parecendo a data real
   const latest = shown?.features.find((f) => f.properties.period)?.properties.occurred_on;
   const allOn = cats.size === CATEGORY_IDS.length;
+  // "O tipo mais relatado" da semana só entre os relatos com dia certo: caso sensível só tem o mês, e no recorte
+  // de 7 dias o mês inteiro dele ganhava da semana. Filtrando só por caso sensível, é o que há para mostrar.
+  const tiposComDia = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const f of shown?.features ?? []) if (f.properties.period && f.properties.subtype) m.set(f.properties.subtype, (m.get(f.properties.subtype) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [shown]);
+  const comum = tiposComDia[0] ?? perSub[0];
+  // O recorte em uma frase: é a alternativa em texto aos gráficos e o que vai no "compartilhar".
+  // "Mais comum" só quando é verdade: empate não tem mais comum.
+  const turnos = [...porPeriodo].sort((a, b) => b.n - a.n);
+  const sensiveis = shown?.features.filter((f) => !f.properties.period).length ?? 0;
+  const comDia = total - sensiveis;
+  const frase = shown && total && !loading
+    ? `${bairro || CITY.label}, últimos ${days} dias${activeSubtype ? `, ${activeSubtype.toLowerCase()}` : ''}: ` +
+      [comDia && `${comDia} ${comDia === 1 ? 'relato' : 'relatos'}`, sensiveis && `${sensiveis} ${sensiveis === 1 ? 'caso sensível, que só tem' : 'casos sensíveis, que só têm'} o mês`].filter(Boolean).join(' e ') +
+      (!activeSubtype && comum && comum[1] > 1 && comum[1] > (tiposComDia[1]?.[1] ?? 0) ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
+      (turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
+    : '';
+  // sem dados: enquanto chegam (ou se a carga falhou), "Nenhum relato" seria mentira
+  const semDados = (altura: string) => (err ? <p className="mt-6 text-sm text-ink-muted">{err}</p> : <div className={`shimmer mt-6 ${altura} rounded-lg`} />);
+  // o leitor de tela ouve o total, não o zero de antes de a animação começar
+  const contado = (n: number) => (impressao.quando ? n : <><span aria-hidden="true"><Contagem valor={numerosVis ? n : 0} ms={1100} /></span><span className="sr-only">{n}</span></>);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // o que está restringindo o mapa agora, para o selo no botão do celular
   const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0) + (bairro ? 1 : 0);
@@ -557,7 +595,7 @@ export default function Explorer() {
       <BoasVindas />
       <TourMapa />
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
-      <section id="mapa" aria-label="Mapa de relatos" style={{ scrollMarginTop: 'var(--chrome)' }} className="flex h-[calc(100dvh-var(--chrome))] min-h-[520px] flex-col baixo:min-h-[240px]">
+      <section id="mapa" aria-label="Mapa de relatos" style={{ scrollMarginTop: 'var(--chrome)' }} className="flex h-[calc(100dvh-var(--chrome))] min-h-[32.5rem] flex-col baixo:min-h-[240px]">
         {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
             em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
         <div data-tour="filtros" className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
@@ -606,11 +644,11 @@ export default function Explorer() {
           >
             <span className="truncate">Filtros · {days} dias</span>
             {restricoes > 0 && (
-              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-on-accent">{restricoes}</span>
+              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[0.625rem] font-bold text-on-accent">{restricoes}</span>
             )}
             <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
-          <div className="w-[146px] shrink-0">{modeToggle}</div>
+          <div className="w-[9.125rem] shrink-0">{modeToggle}</div>
         </div>
 
         <div data-tour="mapa" className="relative min-h-0 flex-1 overflow-hidden bg-surface">
@@ -618,6 +656,8 @@ export default function Explorer() {
             <MapView key={tema} data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
+          {/* marcar um filtro mudava o total em silêncio: quem usa leitor de tela só ouvia "pressionado" */}
+          <p role="status" className="sr-only">{loading ? 'Carregando relatos' : err ?? `${total} ${total === 1 ? 'relato' : 'relatos'}${bairro ? ` em ${bairro}` : ''}, últimos ${days} dias`}</p>
           <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
           {/* Busca de bairro ou CEP: campo no alto do mapa no computador; lupa que abre no celular */}
           <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
@@ -628,7 +668,7 @@ export default function Explorer() {
             <BuscaMapa compacta aoIr={irPara} />
           </div>
           <Compartilhar
-            resumo={`Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
+            resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
             className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16 baixo:right-[3.75rem] baixo:top-3 baixo:pointer-coarse:top-3"
           />
 
@@ -637,9 +677,9 @@ export default function Explorer() {
             <div className="glass rise pointer-events-none absolute bottom-16 left-3 z-[1] w-[200px] rounded-2xl px-3.5 py-3 max-sm:bottom-[5.25rem] amplo:left-5 baixo:bottom-12 baixo:py-2">
               <p className="text-xs font-semibold text-ink-muted">Volume de relatos</p>
               <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-[linear-gradient(90deg,rgba(228,175,97,.3),rgba(228,175,97,.7),rgba(255,90,61,.9),#FFD9CF)]" />
-              <div className="mt-1 flex justify-between text-[10px] text-ink-muted"><span>menos</span><span>mais</span></div>
+              <div className="mt-1 flex justify-between text-[0.625rem] text-ink-muted"><span>menos</span><span>mais</span></div>
               {/* celular deitado: o mapa tem ~190 px de altura e a legenda inteira encostava no contador */}
-              <p className="mt-2 text-[10.5px] leading-snug text-ink-muted baixo:hidden">Mostra onde há mais relatos, não onde é mais perigoso.</p>
+              <p className="mt-2 text-[0.65625rem] leading-snug text-ink-muted baixo:hidden">Mostra onde há mais relatos, não onde é mais perigoso.</p>
             </div>
           )}
 
@@ -651,7 +691,7 @@ export default function Explorer() {
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
               {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'}</span>
             </p>
-            <p className="mt-1.5 text-[11px] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
+            <p className="mt-1.5 text-[0.6875rem] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
           <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-11rem)]">
             {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias</span>
@@ -691,16 +731,16 @@ export default function Explorer() {
                 </button>
               </div>
 
-              <p className="mt-6 text-[13px] font-semibold text-ink-muted">Período</p>
+              <p className="mt-6 text-[0.8125rem] font-semibold text-ink-muted">Período</p>
               <div className="mt-2">{periodSelect}</div>
 
-              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Tipo</p>
+              <p className="mt-5 text-[0.8125rem] font-semibold text-ink-muted">Tipo</p>
               <div className="mt-2">{subtypeSelect}</div>
 
-              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Meu bairro</p>
+              <p className="mt-5 text-[0.8125rem] font-semibold text-ink-muted">Meu bairro</p>
               <div className="mt-2">{bairroSelect}</div>
 
-              <p className="mt-5 text-[13px] font-semibold text-ink-muted">Categorias</p>
+              <p className="mt-5 text-[0.8125rem] font-semibold text-ink-muted">Categorias</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {CATEGORY_IDS.map((id) => {
                   const on = cats.has(id);
@@ -735,6 +775,7 @@ export default function Explorer() {
         <div className="max-w-2xl">
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
+          {frase && <p className="mt-3 text-sm font-semibold">{frase}</p>}
           {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
           {ajudaDoFiltro && <p className="mt-3 text-sm print:hidden">Você ou alguém perto passa por isso? <Link href={`/ajuda#${ajudaDoFiltro}`} className="font-semibold underline underline-offset-4">Onde buscar ajuda</Link></p>}
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
@@ -776,13 +817,13 @@ export default function Explorer() {
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
-          <Stat label="Relatos elegíveis" value={shown ? (impressao.quando ? total : <Contagem valor={numerosVis ? total : 0} ms={1100} />) : '—'} note={`últimos ${days} dias`} />
+          <Stat label="Relatos elegíveis" value={shown ? contado(total) : '—'} note={loading ? 'carregando…' : `últimos ${days} dias${sensiveis ? `, com ${sensiveis} ${sensiveis === 1 ? 'caso sensível contado' : 'casos sensíveis contados'} pelo mês inteiro` : ''}`} />
           {bairro ? (
             <Stat compact label="Recorte" value={bairro} note="bairro escolhido" />
           ) : (
-            <Stat label="Bairros com relato" value={shown ? (impressao.quando ? bairros : <Contagem valor={numerosVis ? bairros : 0} ms={1100} />) : '—'} />
+            <Stat label="Bairros com relato" value={shown ? contado(bairros) : '—'} />
           )}
-          <Stat compact label="Tipo mais relatado" value={perSub[0] ? perSub[0][0] : '—'} note={perSub[0] ? `${perSub[0][1]} ${perSub[0][1] === 1 ? 'relato' : 'relatos'}` : undefined} />
+          <Stat compact label="Tipo mais relatado" value={comum ? comum[0] : '—'} note={comum ? `${comum[1]} ${comum[1] === 1 ? 'relato' : 'relatos'}${tiposComDia[0] && sensiveis ? ' com dia certo' : ''}` : undefined} />
           <Stat label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
 
@@ -796,16 +837,14 @@ export default function Explorer() {
             {/* só no navegador, com os dados: a data de hoje não pode ficar congelada na pré-renderização */}
             {shown ? (
               <LinhaDoTempo key={`${loadedKey}|${numerosVis}`} features={shown.features} days={days} vis={numerosVis} />
-            ) : (
-              <div className="shimmer mt-6 h-36 rounded-lg" />
-            )}
+            ) : semDados('h-36')}
           </div>
           <div className="card card-hover p-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-lg font-semibold">Hora do dia</h3>
               <span className="rotulo">período</span>
             </div>
-            <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} />
+            {shown ? <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} /> : semDados('h-36')}
           </div>
         </div>
 
@@ -817,9 +856,7 @@ export default function Explorer() {
           </div>
           {shown ? (
             <QuandoAcontece key={`q|${loadedKey}|${numerosVis}`} features={shown.features} vis={numerosVis} />
-          ) : (
-            <div className="shimmer mt-6 h-48 rounded-lg" />
-          )}
+          ) : semDados('h-48')}
         </div>
 
         {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o
@@ -831,7 +868,7 @@ export default function Explorer() {
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
             </div>
             <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
-              dos relatos dos últimos {estat?.janela_dias ?? days} dias{bairro && ` no ${CITY.label} todo`} <span className="text-ink">não viraram boletim de ocorrência</span>.
+              dos relatos dos últimos {estat?.janela_dias ?? days} dias{(bairro || !allOn || activeSubtype) && `, de todos os tipos, no ${CITY.label} todo,`} <span className="text-ink">não viraram boletim de ocorrência</span>.
               Quem relatou aqui respondeu que não registrou na polícia. É o tipo de crime que não aparece em nenhuma
               estatística oficial, porque o que não foi registrado não está no banco da polícia.
               <span className="mt-1 block text-xs">
@@ -898,11 +935,13 @@ export default function Explorer() {
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
-            <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} />
+            {shown ? <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} /> : semDados('h-36')}
+            {sensiveis > 0 && <p className="mt-3 text-xs text-ink-muted">Casos sensíveis contam pelo mês inteiro: só têm o mês.</p>}
           </div>
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Por categoria</h3>
-            <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} />
+            {shown ? <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} /> : semDados('h-36')}
+            {sensiveis > 0 && <p className="mt-3 text-xs text-ink-muted">Casos sensíveis contam pelo mês inteiro: só têm o mês.</p>}
           </div>
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Como ler este mapa</h3>

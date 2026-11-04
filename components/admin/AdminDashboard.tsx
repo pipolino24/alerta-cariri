@@ -124,8 +124,8 @@ function Dispositivo({ dados: bruto, titulo }: { dados?: unknown; titulo: string
   if (!dados || Object.keys(dados).length === 0) return null;
   return (
     <details className="mt-2 w-full">
-      <summary className="cursor-pointer text-[11px] font-medium text-amber">{titulo}</summary>
-      <dl className="mt-2 grid gap-x-4 gap-y-1 rounded-xl bg-white/[0.03] p-3 text-[11px] sm:grid-cols-2">
+      <summary className="cursor-pointer text-[0.6875rem] font-medium text-amber">{titulo}</summary>
+      <dl className="mt-2 grid gap-x-4 gap-y-1 rounded-xl bg-white/[0.03] p-3 text-[0.6875rem] sm:grid-cols-2">
         {Object.entries(dados).map(([k, v]) => (
           <div key={k} className="flex gap-2">
             <dt className="shrink-0 text-ink-muted">{ROTULOS[k] ?? k}:</dt>
@@ -297,7 +297,7 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
   if (r.public_summary == null) return <p className="mt-3 text-xs text-ink-muted">Sem texto público: o mapa não mostra texto deste relato.</p>;
   return (
     <div className="mt-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+      <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-ink-muted">
         Texto no mapa {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
       </p>
       <div ref={caixa} className="mt-1.5 text-sm leading-relaxed selection:bg-accent/40">
@@ -433,7 +433,7 @@ function Cartao({
           </ol>
         </details>
       )}
-      <p className="mt-2 text-[11px] text-ink-muted">
+      <p className="mt-2 text-[0.6875rem] text-ink-muted">
         {r.relation ? `${RELATIONS[r.relation as keyof typeof RELATIONS] ?? r.relation} · ` : ''}
         {r.police_report ? `BO: ${BOLETIM[r.police_report as BoletimId]?.label ?? r.police_report} · ` : ''}
         {r.period ? `${PERIODS[r.period as PeriodId] ?? r.period} · ` : ''}
@@ -496,7 +496,7 @@ function Grafico({ serie }: { serie: { dia: string; n: number }[] }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 flex justify-between font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+      <div className="mt-2 flex justify-between font-mono text-[0.625rem] uppercase tracking-wider text-ink-muted">
         <span>{fmt(serie[0]?.dia)}</span>
         <span className="text-accent">pico {max}/dia</span>
         <span>{fmt(serie.at(-1)?.dia)}</span>
@@ -545,7 +545,7 @@ function CartaoPedido({ p, busy, aoResponder }: { p: Pedido; busy: boolean; aoRe
         <span className="font-mono text-ink-muted sm:ml-auto">{aberto ? 'Aberto' : 'Respondido'}</span>
       </div>
       {p.message && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{p.message}</p>}
-      <p className="mt-2 text-[11px] text-ink-muted">
+      <p className="mt-2 text-[0.6875rem] text-ink-muted">
         Recebido {fmtHora(p.created_at)} · IP {p.ip ?? '—'}
         {p.answered_at ? ` · respondido ${fmtHora(p.answered_at)}` : ''}
       </p>
@@ -803,7 +803,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
         <div>
           <p className="eyebrow">Administração</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">Painel</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">
+          <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[0.65625rem] uppercase tracking-[0.12em] text-ink-muted">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
             <span className="normal-case tracking-normal">{admin.email}</span>
             {atualizado && <span>· atualizado {atualizado}</span>}
@@ -1021,7 +1021,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">
                         {p.name || '(sem nome)'} <span className="text-ink-muted">· {p.email}</span>
-                        {p.is_admin && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">admin</span>}
+                        {p.is_admin && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[0.625rem] font-semibold text-accent">admin</span>}
                       </p>
                       <p className="text-xs text-ink-muted">Nascimento {fmt(p.birth_date)} · telefone {p.phone || '—'} · cadastro em {fmtDia(p.created_at)} · {p.reports} relato(s)</p>
                     </div>

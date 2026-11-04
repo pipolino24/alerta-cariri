@@ -44,7 +44,7 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
       {seletor}
       <table className="w-full min-w-[270px] border-separate border-spacing-[3px]">
         <caption className="sr-only">Dias em que a coleta não passou, por bairro e dia da semana, nas últimas 8 semanas</caption>
-        <thead><tr><td />{SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-[11px] font-medium text-ink-muted">{d}</th>)}</tr></thead>
+        <thead><tr><td />{SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-[0.6875rem] font-medium text-ink-muted">{d}</th>)}</tr></thead>
         <tbody>
           {linhas.map(([b, l]) => (
             <tr key={b} aria-current={b === meu || undefined}>
@@ -126,7 +126,7 @@ function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
         <li key={r.id} className="min-w-0">
-          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? `Relatado há ${diasDesde(r.occurred_on)} dias; ninguém confirmou desde` : `Acumulando há pelo menos ${acumulando(r)} ${acumulando(r) === 1 ? 'dia' : 'dias'}`}</span>} />
+          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? `Relatado há ${diasDesde(r.occurred_on)} dias; ninguém confirmou desde` : `Acumulando há pelo menos ${acumulando(r)} ${acumulando(r) === 1 ? 'dia' : 'dias'}`}</span>} />
         </li>
       ))}
     </ul>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { AttributionControl, GeolocateControl, Map as MLMap, Marker, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
+import { cuidarDaFicha } from '@/lib/popup';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { AREAS, CATEGORIAS, type AreaId } from '@/lib/areas';
 import { CITY } from '@/lib/cities';
@@ -56,9 +57,11 @@ export default function MapaServico({
   // relato pedido ("ver no mapa") que ainda não abriu: o mapa pode estar carregando ou ser recriado logo
   // depois de montar (o tema lido do cookie troca o estilo); quem ficar pronto voa até ele e abre a ficha
   const pendente = useRef<Relato | null>(null);
+  const origem = useRef<Element | null>(null); // quem pediu a ficha: o foco volta para lá ao fechar
   const voarAte = (m: MLMap, r: Relato) => {
     const reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // ouvinte antes do voo: sem animação (reduzir movimento), o moveend sai na hora, dentro do flyTo
+    origem.current = document.activeElement;
     m.once('moveend', () => { pendente.current = null; abrir.current(r); });
     m.flyTo({ center: [r.lng, r.lat], zoom: Math.max(m.getZoom(), 15.5), duration: reduz ? 0 : 1400 });
   };
@@ -91,17 +94,20 @@ export default function MapaServico({
       popup?.remove();
       const p = { ...r, detalhes: JSON.stringify(r.detalhes), fotos: JSON.stringify(r.fotos) } as unknown as Record<string, string | null>;
       const html = fichaServico(p);
-      const pop = new Popup({ maxWidth: '320px', offset: 12 }).setLngLat([r.lng, r.lat]).setHTML(html).addTo(m);
+      const pop = new Popup({ maxWidth: '320px', offset: 12, focusAfterOpen: false }).setLngLat([r.lng, r.lat]).setHTML(html).addTo(m);
       popup = pop;
+      cuidarDaFicha(m, pop, origem.current);
       pop.getElement()?.addEventListener('click', async (ev) => {
         const t = ev.target as HTMLElement;
         const raiz = pop.getElement();
         const foto = t.closest<HTMLElement>('.popup-foto');
         if (foto) abrirFotos(r.fotos, Number(foto.dataset.i) || 0);
         if (t.classList.contains('popup-sit')) {
+          // aria-disabled, não disabled: desabilitar o botão com o foco nele jogava o foco do teclado para o <body>
+          if (t.getAttribute('aria-disabled') === 'true') return;
           const bts = [...(raiz?.querySelectorAll<HTMLButtonElement>('.popup-sit') ?? [])];
           const n = raiz?.querySelector('.popup-sit-n');
-          bts.forEach((b) => (b.disabled = true));
+          bts.forEach((b) => b.setAttribute('aria-disabled', 'true'));
           const resp = await fetch(`/api/situacao/${encodeURIComponent(r.id)}`, {
             method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto: t.dataset.voto }),
           }).catch(() => null);
@@ -113,17 +119,18 @@ export default function MapaServico({
             if (n) n.textContent = `Obrigado. ${votosTexto(j.votos_resolvido, j.votos_aberto)}${j.resolvido_em ? ` · resolvido em ${dataBr(j.resolvido_em)}` : ''}`;
             if (j.resolvido_em) raiz?.querySelectorAll('.popup-conf, .popup-conf-n').forEach((e) => e.remove());
           } else if (n) n.textContent = j?.error ?? 'Não deu para registrar agora.';
-          bts.forEach((b) => (b.disabled = false));
+          bts.forEach((b) => b.removeAttribute('aria-disabled'));
         }
         if (t.classList.contains('popup-conf')) {
           const b = t as HTMLButtonElement;
           const n = raiz?.querySelector('.popup-conf-n');
-          b.disabled = true;
+          if (b.getAttribute('aria-disabled') === 'true') return;
+          b.setAttribute('aria-disabled', 'true');
           const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST' }).catch(() => null);
           const j = await resp?.json().catch(() => null);
           if (resp?.ok && typeof j?.n === 'number') avisarMudanca(r.id, { confirmacoes: j.n });
           if (resp?.ok) { b.textContent = 'Anotado'; b.classList.add('popup-conf-feito'); if (n) n.textContent = j?.nova === false ? 'Esta conexão já tinha confirmado.' : tambemTexto(j?.n ?? r.confirmacoes + 1); }
-          else { b.disabled = false; if (n) n.textContent = j?.error ?? 'Não deu para registrar agora.'; }
+          else { b.removeAttribute('aria-disabled'); if (n) n.textContent = j?.error ?? 'Não deu para registrar agora.'; }
         }
         if (t.classList.contains('popup-flag')) {
           comHtml(pop, 
@@ -156,12 +163,13 @@ export default function MapaServico({
     const abrirLista = (rs: Relato[], onde: [number, number]) => {
       popup?.remove();
       const lista = [...rs].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
-      const pop = new Popup({ maxWidth: '320px', offset: 12 }).setLngLat(onde).setHTML(
+      const pop = new Popup({ maxWidth: '320px', offset: 12, focusAfterOpen: false }).setLngLat(onde).setHTML(
         `<p class="popup-kicker">${lista.length} relatos neste ponto</p><ul class="popup-lista">` +
           lista.map((r, i) => `<li><button type="button" class="popup-item" data-i="${i}"><span>${esc(r.subtype)}</span><span class="popup-item-data">${esc(dataBr(r.occurred_on))}</span></button></li>`).join('') +
           '</ul>',
       ).addTo(m);
       popup = pop;
+      cuidarDaFicha(m, pop, origem.current);
       pop.getElement()?.addEventListener('click', (ev) => {
         const b = (ev.target as HTMLElement).closest<HTMLElement>('.popup-item');
         if (b) abrir.current(lista[Number(b.dataset.i)]);
@@ -285,10 +293,19 @@ export default function MapaServico({
   };
 
   return (
-    <div className={`relative overflow-hidden rounded-3xl border border-white/10 bg-surface ${noite ? 'mapa-noite' : ''} ${className}`}>
-      {/* h-full, não absolute: o CSS do MapLibre põe position: relative no contêiner */}
-      <div ref={el} className="h-full w-full" role="region" aria-label={`Mapa de ${AREAS[area].rotulo.toLowerCase()}`} />
-      {busca && <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]"><BuscaMapa aoIr={irPara} /></div>}
-    </div>
+    <>
+      <div className={`relative overflow-hidden rounded-3xl border border-white/10 bg-surface ${noite ? 'mapa-noite' : ''} ${className}`}>
+        {/* h-full, não absolute: o CSS do MapLibre põe position: relative no contêiner */}
+        <div ref={el} className="h-full w-full" role="region" aria-label={`Mapa de ${AREAS[area].rotulo.toLowerCase()}`} />
+        {busca && <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]"><BuscaMapa aoIr={irPara} /></div>}
+      </div>
+      {/* a cor do ponto e o anel de resolvido não diziam nada sem legenda */}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-muted">
+        {(Object.values(AREAS[area].categorias) as { label: string; color: string }[]).map((c) => (
+          <li key={c.label} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: c.color }} />{c.label}</li>
+        ))}
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border-2 border-[#2F9E44]" />Anel verde: já resolvido</li>
+      </ul>
+    </>
   );
 }

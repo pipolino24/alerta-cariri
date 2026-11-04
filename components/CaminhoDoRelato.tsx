@@ -41,7 +41,7 @@ export default function CaminhoDoRelato({ className = '' }: { className?: string
           <li key={e.titulo} className="caminho-etapa relative flex gap-4 md:block md:text-center" style={{ '--n': i } as React.CSSProperties}>
             <span className="caminho-no relative z-[1] grid size-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-surface text-ink-muted md:mx-auto">
               <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{e.icone}</svg>
-              <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-night text-[10px] font-semibold tabular-nums text-ink-muted ring-1 ring-white/10">{i + 1}</span>
+              <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-night text-[0.625rem] font-semibold tabular-nums text-ink-muted ring-1 ring-white/10">{i + 1}</span>
             </span>
             <span className="block pt-1 md:pt-4">
               <span className="block text-sm font-semibold">{e.titulo}</span>

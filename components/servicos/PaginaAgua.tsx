@@ -106,7 +106,7 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
           <tr>
             <td />
             {dias.map((d) => (
-              <th key={d} scope="col" className="text-[10px] font-normal leading-tight text-ink-muted">
+              <th key={d} scope="col" className="text-[0.625rem] font-normal leading-tight text-ink-muted">
                 <span aria-hidden="true">{LETRA[diaDaSemana(d)]}</span>
                 <span className="block font-semibold text-ink/70">{d.slice(8)}</span>
               </th>

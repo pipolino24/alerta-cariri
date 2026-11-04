@@ -76,7 +76,7 @@ export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrit
         {p.tipo === 'semana' && p.hora && HORA_DO_FATO.has(p.area) ? `, ${porVolta(p.hora)}` : ''}.
       </p>
       <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}; a última em {data(p.ultimo)}.</p>
-      <div role="img" aria-label={`${p.vezes} de ${p.de}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>
+      <div role="img" aria-label={`Aconteceu em ${p.vezes} de ${p.de} ${unidade(p)}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>
         {p.marcas.map((m, i) => (
           <span key={i} className={`h-2.5 rounded-[2px] ${m ? 'bg-(--area-tinta)' : 'bg-white/8'}`} style={(mostrarArea ? { '--area': AREAS[p.area].cor } : {}) as React.CSSProperties} />
         ))}

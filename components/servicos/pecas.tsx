@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId } from '@/lib/areas';
+import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
 import { BAIRROS } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
@@ -39,7 +39,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
       {erro ? (
         <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
       ) : aoVivo && (
-        <p className="mt-5 flex items-center gap-2 text-sm text-ink">
+        <p role="status" className="mt-5 flex items-center gap-2 text-sm text-ink">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--area)" />
           {aoVivo}
         </p>
@@ -103,13 +103,13 @@ export function CartaoRelato({ r, aoVer, extra }: { r: Relato; aoVer?: (r: Relat
       )}
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
-          <span className="truncate text-sm font-semibold">{r.subtype}</span>
+          <span className="min-w-0 break-words text-sm font-semibold">{r.subtype}</span>
           <Estado r={r} />
         </span>
-        <span className="mt-0.5 block truncate text-xs text-ink-muted">
+        <span className="mt-0.5 block break-words text-xs text-ink-muted">
           {r.detalhes.unidade ?? r.neighborhood} · {haQuanto(r.occurred_on)}
         </span>
-        {extra ?? (r.comunicado && <span className="mt-1.5 block text-[11px] text-ink-muted">Órgão: {r.comunicado === 'sim' ? 'comunicado' : COMUNICADO[r.comunicado].toLowerCase()}</span>)}
+        {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {r.comunicado === 'sim' ? 'comunicado' : COMUNICADO[r.comunicado].toLowerCase()}</span>)}
       </span>
     </button>
   );
@@ -127,8 +127,8 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio }: { relatos: Rela
         ))}
       </ul>
       {relatos.length > max && (
-        <button type="button" onClick={() => setTodos((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">
-          {todos ? 'Mostrar menos' : `Ver todos os ${relatos.length}`}
+        <button type="button" aria-expanded={todos} onClick={() => setTodos((t) => !t)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">
+          {todos ? 'Mostrar menos' : `Ver todos os ${relatos.length} relatos`}
         </button>
       )}
     </>
@@ -159,8 +159,8 @@ export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React
             <img src={`/api/fotos/${id}`} alt={`${r.subtype}, ${r.neighborhood}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-night/90 to-transparent p-2.5 pt-8 text-left">
               <span className="block truncate text-xs font-semibold">{r.subtype}</span>
-              <span className="block truncate text-[11px] text-ink-muted">{r.neighborhood} · {haQuanto(r.occurred_on)}</span>
-              {r.resolvido_em && <span className="mt-0.5 block text-[11px] font-semibold text-ok">Já resolvido</span>}
+              <span className="block truncate text-[0.6875rem] text-ink-muted">{r.neighborhood} · {haQuanto(r.occurred_on)}</span>
+              {r.resolvido_em && <span className="mt-0.5 block text-[0.6875rem] font-semibold text-ok">Já resolvido</span>}
             </span>
           </button>
         </li>
@@ -189,6 +189,7 @@ export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { 
           </button>
         ))}
       </div>
+      <p role="status" className="sr-only">{o.orgaos.map((id) => ORGAOS[id].nome).join(', ')}</p>
       <div key={i} className="mt-5 grid gap-3 sm:grid-cols-2">
         {o.orgaos.map((id, k) => <OrgaoCartao key={id} id={id} destaque={k === 0} />)}
       </div>
@@ -244,7 +245,7 @@ export function Barras({ linhas, vazio = 'Sem dados no período.' }: { linhas: {
     <ul className="space-y-3.5">
       {linhas.map((l, i) => (
         <li key={l.rotulo} className="rise" style={{ animationDelay: `${i * 45}ms` }}>
-          <div className="flex justify-between gap-3 text-sm"><span className="truncate">{l.rotulo}</span><span className="shrink-0 tabular-nums text-ink-muted">{l.n}</span></div>
+          <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 break-words">{l.rotulo}</span><span className="shrink-0 tabular-nums text-ink-muted">{l.n}</span></div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/7">
             <div className="bar h-full rounded-full" style={{ width: `${(l.n / max) * 100}%`, background: l.cor ?? 'var(--area)', animationDelay: `${i * 45 + 120}ms` }} />
           </div>
@@ -277,7 +278,8 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
     if (g) g.push(r);
     else grupos.push([r]);
   }
-  const lista = grupos.filter((g) => g.length > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
+  // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
+  const lista = grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
   if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
@@ -291,7 +293,7 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
               <span className="w-10 shrink-0 text-center text-3xl font-bold leading-none tabular-nums text-(--area-tinta)">{g.length}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{g[0].neighborhood}: {contar(g, (r) => r.subtype, 1)[0]?.rotulo.toLowerCase()}</span>
-                <span className="block text-xs text-ink-muted">{g.length} relatos no mesmo ponto desde {ordem[0].occurred_on.split('-').reverse().join('/')}</span>
+                <span className="block text-xs text-ink-muted">{g.length} relatos em {new Set(g.map((r) => r.occurred_on)).size} dias diferentes, desde {ordem[0].occurred_on.split('-').reverse().join('/')}</span>
               </span>
               <span aria-hidden="true" className={`text-ink-muted transition-transform duration-200 ${abre ? 'rotate-90' : ''}`}>›</span>
             </button>
@@ -301,7 +303,7 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
                   <li key={r.id} className="relative pb-3 text-sm before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-(--area-tinta)">
                     <span className="font-semibold">{r.occurred_on.split('-').reverse().join('/')}</span> · {r.subtype}
                     {r.resolvido_em && <span className="text-xs text-ok"> · resolvido em {r.resolvido_em.split('-').reverse().join('/')}</span>}
-                    <button type="button" onClick={() => aoVer(r)} className="ml-2 text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">no mapa</button>
+                    <button type="button" onClick={() => aoVer(r)} className="ml-2 inline-block py-1 text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">no mapa<span className="sr-only">: {r.subtype}, {r.occurred_on.split('-').reverse().join('/')}</span></button>
                   </li>
                 ))}
               </ol>
@@ -333,6 +335,7 @@ export function AlertaRisco({ itens }: { itens: { texto: string; numero: string;
 export function Categorias({ area, relatos }: { area: AreaId; relatos: Relato[]; icones?: Record<string, string> }) {
   const cats = Object.entries(AREAS[area].categorias) as [string, { label: string; color: string }][];
   const max = Math.max(1, ...cats.map(([id]) => relatos.filter((r) => r.category === id).length));
+  if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhum relato no período.</p>;
   return (
     <ul className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
       {cats.map(([id, c], i) => {
@@ -355,7 +358,8 @@ export function Categorias({ area, relatos }: { area: AreaId; relatos: Relato[];
 export { tinta };
 
 // "Continua / já resolveu" para um relato, direto na página (sem abrir o mapa).
-export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolveram', className = '' }: { id: string; continua?: string; resolveu?: string; className?: string }) {
+// sobre: de qual relato se trata, para o leitor de tela (várias "Continua lá" iguais não dizem nada)
+export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolveram', sobre, className = '' }: { id: string; continua?: string; resolveu?: string; sobre?: string; className?: string }) {
   const [st, setSt] = useState<{ msg: string; voto?: string; id: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -401,11 +405,11 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
             aria-pressed={marcado(v)}
             className={`flex-1 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${ocupado ? 'opacity-60' : ''} ${marcado(v) ? 'border-(--area) bg-(--area) text-on-vivid' : 'border-white/12 bg-white/5 hover:bg-white/10'}`}
           >
-            {rotulo}
+            {rotulo}{sobre && <span className="sr-only">: {sobre}</span>}
           </button>
         ))}
       </div>
-      <p role="status" className="mt-1.5 min-h-4 text-[11px] text-ink-muted">{outro ? 'Anotado. Há outro relato em aberto aqui: diga se ele também segue.' : st?.msg ?? ''}</p>
+      <p role="status" className="mt-1.5 min-h-4 text-[0.6875rem] text-ink-muted">{outro ? 'Anotado. Há outro relato em aberto aqui: diga se ele também segue.' : st?.msg ?? ''}</p>
     </div>
   );
 }
@@ -465,7 +469,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
       </div>
       {perto.length > 0 && (
         <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {perto.map(({ r, m }) => <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">A {distancia(m)} de você</span>} /></li>)}
+          {perto.map(({ r, m }) => <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">A {distancia(m)} de você</span>} /></li>)}
         </ul>
       )}
     </div>
@@ -545,9 +549,10 @@ export function Carregando({ erro, className = 'h-24' }: { erro: boolean; classN
 
 // Abre o documento para cobrar (/cobrar) com os problemas em aberto do bairro (ou da unidade de saúde, ou da escola).
 // lugar: a escola (Educação) ou a repartição (Outros), pelo nome
-export function LinkCobrar({ area, bairro, unidade, lugar, rotulo = 'Documento para cobrar' }: { area: AreaId; bairro?: string; unidade?: string; lugar?: string; rotulo?: string }) {
+export function LinkCobrar({ area, bairro, unidade, lugar, rotulo = 'Documento para cobrar', className = 'text-sm' }: { area: AreaId; bairro?: string; unidade?: string; lugar?: string; rotulo?: string; className?: string }) {
   const q = new URLSearchParams({ area, ...(unidade ? { unidade } : lugar ? { lugar } : { bairro: bairro ?? '' }) });
-  return <Link href={`/cobrar?${q}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{rotulo}</Link>;
+  const onde = lugar ?? unidade ?? bairro;
+  return <Link href={`/cobrar?${q}`} aria-label={onde ? `Documento para cobrar: ${onde}` : undefined} className={`inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current ${className}`}>{rotulo}</Link>;
 }
 
 // Quanto tempo leva para resolver, por grupo (bairro, responsável…). Entre os resolvidos, a

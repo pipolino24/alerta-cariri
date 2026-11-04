@@ -124,7 +124,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 © 2026 Alerta Cariri · Em emergência, ligue 190.
                 {/* versão no ar (commit publicado): ajuda a saber o que está rodando quando alguém reporta um problema */}
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-ink-muted">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-[#7BD389]" />
                   no ar · {VERSAO}
                 </span>

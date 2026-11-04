@@ -18,7 +18,7 @@ export default function AtalhosDuvidas({ ids, rotulos, className = '' }: { ids: 
             style={{ animationDelay: `${200 + i * 70}ms` }}
             className="rise inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/40 hover:bg-accent/10 hover:text-ink"
           >
-            <span aria-hidden="true" className="grid size-4 place-items-center rounded-full bg-white/10 text-[10px] font-bold text-ink">?</span>
+            <span aria-hidden="true" className="grid size-4 place-items-center rounded-full bg-white/10 text-[0.625rem] font-bold text-ink">?</span>
             {rotulos?.[id] ?? d.pergunta}
           </button>
         );

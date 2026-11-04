@@ -196,7 +196,7 @@ async function Conteudo({ params }: Props) {
       <section aria-labelledby="leitura" className="card rise relative mt-4 overflow-hidden p-7 md:p-9" style={{ animationDelay: '360ms' }}>
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-linear-to-b from-accent to-amber" />
         <p id="leitura" className="eyebrow">Nota de interpretação</p>
-        <div className="mt-4 space-y-3 text-[15px] leading-relaxed md:text-base">
+        <div className="mt-4 space-y-3 text-[0.9375rem] leading-relaxed md:text-base">
           {nota(b).map((f) => <p key={f}>{f}</p>)}
           {!detalhe && <p className="text-ink-muted">Com menos de {MINIMO} relatos, o boletim não detalha categoria, tipo nem horário: números tão pequenos levam a conclusão errada.</p>}
         </div>

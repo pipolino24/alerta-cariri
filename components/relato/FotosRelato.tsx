@@ -65,7 +65,7 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
         {fotos.length < MAX && (
           <li>
             <button type="button" onClick={() => entrada.current?.click()} disabled={preparando} className="grid aspect-square w-full place-items-center rounded-2xl border border-dashed border-white/20 text-ink-muted transition-colors hover:border-(--area) hover:text-(--area-tinta) disabled:opacity-50">
-              <span className="flex flex-col items-center gap-1 text-[11px] font-semibold">
+              <span className="flex flex-col items-center gap-1 text-[0.6875rem] font-semibold">
                 <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></svg>
                 {preparando ? 'Preparando…' : 'Adicionar'}
               </span>

@@ -4,22 +4,28 @@ import { useState } from 'react';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
-import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, ListaRelatos, NoSeuBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
+import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 
 // Queimada e fumaça mês a mês, num ano: no Cariri a seca (segundo semestre) aparece aqui.
+// O teto da escala é de 4 relatos: uma queimada só não vira coluna cheia.
 function FogoNoAno({ relatos }: { relatos: Relato[] }) {
   const meses = ultimosMeses(12);
   const fogo = relatos.filter((r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte');
   const n = meses.map((m) => fogo.filter((r) => r.occurred_on.startsWith(m)).length);
-  const max = Math.max(1, ...n);
-  const nome = (m: string) => new Date(m + '-15').toLocaleDateString('pt-BR', { month: 'narrow' });
+  const total = n.reduce((a, b) => a + b, 0);
+  if (!total) return <p className="text-sm text-ink-muted">Nenhuma queimada, fumaça ou cheiro forte relatado nos últimos 12 meses.</p>;
+  const max = Math.max(4, ...n);
+  const nome = (m: string, month: 'narrow' | 'long') => new Date(m + '-15').toLocaleDateString('pt-BR', { month });
+  const alto = Math.max(...n);
+  const pico = alto > 1 && n.filter((v) => v === alto).length === 1 ? meses[n.indexOf(alto)] : null;
   return (
     <div className="card p-5">
-      <div role="img" aria-label={`Queimada e fumaça por mês: ${meses.map((m, i) => `${new Date(m + '-15').toLocaleDateString('pt-BR', { month: 'long' })}, ${n[i]}`).join('; ')}.`} className="flex h-36 items-end gap-1.5 border-b border-white/10">
+      <p className="mb-4 text-sm"><span className="font-semibold tabular-nums">{total} {total === 1 ? 'relato' : 'relatos'}</span> em 12 meses{pico && <>, mais em {nome(pico, 'long')}</>}. O último mês vai só até hoje.</p>
+      <div role="img" aria-label={`Por mês: ${meses.map((m, i) => `${nome(m, 'long')}, ${n[i]}`).join('; ')}.`} className="flex h-36 items-end gap-1.5 border-b border-white/10">
         {n.map((v, i) => <div key={meses[i]} className="coluna flex-1 rounded-t-md" style={{ background: tinta('#FB923C'), height: v ? `${Math.max(6, (v / max) * 100)}%` : '2px', animationDelay: `${i * 40}ms` }} title={`${v}`} />)}
       </div>
-      <div className="mt-2 flex gap-1.5">{meses.map((m) => <span key={m} className="flex-1 text-center text-xs text-ink-muted first-letter:uppercase">{nome(m)}</span>)}</div>
+      <div aria-hidden="true" className="mt-2 flex gap-1.5">{meses.map((m) => <span key={m} className="flex-1 text-center text-xs text-ink-muted first-letter:uppercase">{nome(m, 'narrow')}</span>)}</div>
     </div>
   );
 }
@@ -29,23 +35,29 @@ function FogoNoAno({ relatos }: { relatos: Relato[] }) {
 function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [todas, setTodas] = useState(false);
   if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhuma árvore com risco em aberto.</p>;
-  const chuva = Number(hojeIso().slice(5, 7)) <= 4;
+  const mes = Number(hojeIso().slice(5, 7));
+  const chuva = mes <= 4;
   return (
     <>
       {chuva && <p className="mb-4 text-sm"><span className="font-semibold">É época de chuva</span>, quando as árvores mais caem: o voto de quem passa mantém a lista em dia.</p>}
+      {/* em janeiro a árvore já está caindo: o pedido de poda se faz antes */}
+      {mes >= 11 && <p className="mb-4 text-sm"><span className="font-semibold">A chuva costuma chegar entre dezembro e janeiro.</span> É agora que se pede a poda: cada árvore abaixo tem o documento para levar à Prefeitura.</p>}
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(todas ? relatos : relatos.slice(0, 6)).map((r) => (
           <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
             <span className="flex items-start justify-between gap-2"><span className="text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
             <span className="text-xs text-ink-muted">{r.neighborhood} · relatada {haQuanto(r.occurred_on)}</span>
             {r.detalhes.risco === 'Sim' && <span className="text-xs font-semibold text-(--area-tinta)">Ameaça casa, fiação ou gente</span>}
-            <VotoSituacao id={r.id} continua="Continua lá" resolveu="Já resolveram" className="mt-auto pt-3" />
-            <button type="button" onClick={() => aoVer(r)} className="self-start text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {r.subtype}, {r.neighborhood}</span></button>
+            <VotoSituacao id={r.id} continua="Continua lá" resolveu="Já resolveram" sobre={`${r.subtype}, ${r.neighborhood}`} className="mt-auto pt-3" />
+            <span className="flex flex-wrap gap-x-4">
+              <button type="button" onClick={() => aoVer(r)} className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {r.subtype}, {r.neighborhood}</span></button>
+              <LinkCobrar area="ambiente" bairro={r.neighborhood} className="text-xs" />
+            </span>
           </li>
         ))}
       </ul>
       {/* a lista começa pelas de risco e pelas mais antigas: a relatada esta semana pode ficar depois do corte */}
-      {relatos.length > 6 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${relatos.length}`}</button>}
+      {relatos.length > 6 && <button type="button" aria-expanded={todas} onClick={() => setTodas((t) => !t)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${relatos.length} árvores`}</button>}
     </>
   );
 }
@@ -56,7 +68,7 @@ export default function PaginaAmbiente() {
   const rs = relatos ?? [];
   // contas do ano: a lista também traz o que segue aberto de antes (useRelatos)
   const ano = rs.filter((r) => diasDesde(r.occurred_on) < 365);
-  // "acontecendo agora" só vale para hoje e ontem
+  // o relato diz "acontecendo agora", mas de ontem à noite já não é agora: o rótulo diz "hoje ou ontem"
   const agora = rs.filter((r) => r.detalhes.agora === 'Sim' && diasDesde(r.occurred_on) <= 1 && aberto(r));
   // árvore que pode cair: em aberto, as com risco declarado primeiro, depois as mais antigas
   const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))
@@ -69,7 +81,7 @@ export default function PaginaAmbiente() {
         erro={erro}
         titulo={<>O <span className="t-verde">verde</span> do Crato também se relata.</>}
         texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
-        aoVivo={relatos ? (agora.length ? `${agora.length} acontecendo agora` : 'nada relatado como “acontecendo agora”') : 'carregando…'}
+        aoVivo={relatos ? (agora.length ? `${agora.length} em andamento, relatados hoje ou ontem` : 'nada em andamento relatado hoje ou ontem') : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
@@ -77,7 +89,7 @@ export default function PaginaAmbiente() {
       ]} />
 
       {agora.length > 0 && (
-        <Secao rotulo="Agora" titulo="Acontecendo agora">
+        <Secao rotulo="Em andamento" titulo="Em andamento" texto="Quem relatou disse que estava acontecendo. Só relatos de hoje e de ontem.">
           <ListaRelatos relatos={agora} aoVer={ver} />
         </Secao>
       )}
@@ -94,15 +106,15 @@ export default function PaginaAmbiente() {
         {relatos ? <Arvores relatos={arvores} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Por tipo" titulo="Árvores, poluição e animais">
+      <Secao rotulo="Por tipo" titulo="Árvores, poluição e animais" texto="No último ano.">
         {relatos ? <Categorias area="ambiente" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
-      <Secao rotulo="Fogo" titulo="Queimada e fumaça ao longo do ano" texto="Os últimos 12 meses. Fogo em terreno e na mata se concentra na seca; ver o padrão ajuda a cobrar fiscalização antes do pico.">
+      <Secao rotulo="Fogo" titulo="Queimada, fumaça e cheiro forte ao longo do ano" texto="Os últimos 12 meses. Fogo em terreno e na mata se concentra na seca; ver o padrão ajuda a cobrar fiscalização antes do pico.">
         {relatos ? <FogoNoAno relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
       </Secao>
 
-      <Secao rotulo="Som alto" titulo="Quando o som alto incomoda">
+      <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
         {relatos ? (
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Nenhum relato de som alto com horário informado." /></div>
@@ -115,7 +127,7 @@ export default function PaginaAmbiente() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana ou na mesma hora, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
-        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nada se repetiu ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nada se repetiu ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." acao={(p) => <LinkCobrar area="ambiente" bairro={p.chave} className="text-xs" />} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">

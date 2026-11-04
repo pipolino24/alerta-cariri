@@ -18,10 +18,10 @@ export default function Logo({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
     <span className="inline-flex items-center gap-2.5">
       <Mark className={lg ? 'size-12' : 'size-7'} />
       <span className="leading-none">
-        <span className={`block font-extrabold tracking-tight ${lg ? 'text-4xl' : 'text-[17px]'}`}>
+        <span className={`block font-extrabold tracking-tight ${lg ? 'text-4xl' : 'text-[1.0625rem]'}`}>
           <span className="text-accent">A</span>LERTA
         </span>
-        <span className={`mt-1 block font-medium text-ink ${lg ? 'text-base tracking-[0.5em]' : 'text-[9px] tracking-[0.46em]'}`}>CARIRI</span>
+        <span className={`mt-1 block font-medium text-ink ${lg ? 'text-base tracking-[0.5em]' : 'text-[0.5625rem] tracking-[0.46em]'}`}>CARIRI</span>
       </span>
     </span>
   );

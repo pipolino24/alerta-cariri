@@ -42,7 +42,7 @@ function MesmoPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
             <button type="button" onClick={() => aoVer(ordem[0])} className="noite-cartao flex w-full items-center gap-4 rounded-3xl border border-white/8 p-4 text-left">
               <span className="text-center">
                 <span className="block text-3xl font-extrabold leading-none tabular-nums text-(--area-tinta)">{noites(rs)}</span>
-                <span className="mt-1 block text-[11px] font-semibold text-ink-muted">vezes</span>
+                <span className="mt-1 block text-[0.6875rem] font-semibold text-ink-muted">vezes</span>
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold tabular-nums">Plaqueta {n}</span>
@@ -284,14 +284,14 @@ export default function PaginaIluminacao() {
                   <button type="button" onClick={() => ver(r)} className="noite-cartao flex w-full items-center gap-4 rounded-3xl border border-white/8 p-4 text-left">
                     <span className="text-center">
                       <span className="block text-3xl font-extrabold leading-none tabular-nums text-(--area-tinta)">{n}</span>
-                      <span className="mt-1 block text-[11px] font-semibold text-ink-muted">noite{n === 1 ? '' : 's'}</span>
+                      <span className="mt-1 block text-[0.6875rem] font-semibold text-ink-muted">noite{n === 1 ? '' : 's'}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2"><span className="truncate text-sm font-semibold">{r.neighborhood}</span><Estado r={r} /></span>
                       <span className="block truncate text-xs text-ink-muted">{r.subtype}{r.detalhes.postes ? ` · ${r.detalhes.postes === '1' ? '1 poste' : r.detalhes.postes === '2 a 5' ? '2 a 5 postes' : r.detalhes.postes.toLowerCase()}` : ''}</span>
-                      {r.detalhes.plaqueta && <span className="mt-1 block text-[11px] tabular-nums text-ink-muted">Plaqueta {r.detalhes.plaqueta}</span>}
+                      {r.detalhes.plaqueta && <span className="mt-1 block text-[0.6875rem] tabular-nums text-ink-muted">Plaqueta {r.detalhes.plaqueta}</span>}
                       {/* a conta segue até alguém dizer que acendeu: 400 noites sem ninguém confirmar não é 400 noites provadas */}
-                      {n > 30 && !r.votos_aberto && <span className="mt-1 block text-[11px] text-ink-muted">Ninguém confirmou desde o relato</span>}
+                      {n > 30 && !r.votos_aberto && <span className="mt-1 block text-[0.6875rem] text-ink-muted">Ninguém confirmou desde o relato</span>}
                     </span>
                   </button>
                 </li>

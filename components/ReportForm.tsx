@@ -611,7 +611,7 @@ export default function ReportForm() {
             <div className="h-1 overflow-hidden rounded-full bg-white/10">
               <div className={`h-full origin-left rounded-full bg-(--area) transition-transform duration-500 ease-out ${i <= step ? 'scale-x-100' : 'scale-x-0'}`} />
             </div>
-            <span className={`mt-2 block truncate text-[11px] font-medium transition-colors ${i === step ? 'text-ink' : i < step ? 'text-(--area-tinta)' : 'text-ink-muted'}`}>
+            <span className={`mt-2 block truncate text-[0.6875rem] font-medium transition-colors ${i === step ? 'text-ink' : i < step ? 'text-(--area-tinta)' : 'text-ink-muted'}`}>
               {s}
             </span>
           </li>

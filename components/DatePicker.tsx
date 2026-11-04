@@ -149,7 +149,7 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
             <p id={labelId} className="text-sm font-semibold capitalize">{MONTHS[view.m]} {view.y}</p>
             <button type="button" onClick={() => setView(view.m === 11 ? { y: view.y + 1, m: 0 } : { y: view.y, m: view.m + 1 })} aria-label="Próximo mês" className="grid size-8 place-items-center rounded-full text-ink-muted hover:bg-white/8 hover:text-ink">›</button>
           </div>
-          <div className="mt-2 grid grid-cols-7 text-center text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="mt-2 grid grid-cols-7 text-center text-[0.625rem] font-semibold uppercase tracking-wider text-ink-muted">
             {WEEK.map((w, i) => <span key={i} className="py-1">{w}</span>)}
           </div>
           <div className="grid grid-cols-7 gap-y-1 text-center">

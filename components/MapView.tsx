@@ -15,6 +15,7 @@ import {
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { cuidarDaFicha, focarFicha } from '@/lib/popup';
 import { CATEGORIES, PERIODS, ehSensivel, legalOf } from '@/lib/categories';
 import { situacaoDo } from '@/lib/ajuda';
 import { CITY, hojeNoCrato } from '@/lib/cities';
@@ -92,6 +93,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
   const focar = useRef<(f: Foco) => void>(() => {});
   // relato escolhido antes de o mapa terminar de carregar: atendido no fim do "load"
   const focoPendente = useRef<Foco | null>(null);
+  const origem = useRef<Element | null>(null); // quem pediu a ficha: o foco volta para lá ao fechar
   // Enquadramento do bairro escolhido (null = cidade toda); guardado até o mapa carregar.
   const enquadrar = useRef<(c: Caixa | null) => void>(() => {});
   const caixaPendente = useRef<Caixa | null | undefined>(undefined);
@@ -315,11 +317,12 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           (ehSensivel(p.category ?? '', p.subtype ?? '') ? `<p class="popup-ajuda">Você ou alguém perto passa por isso? <a href="/ajuda#${situacaoDo(p.category ?? '', p.subtype ?? '').id}">Onde buscar ajuda</a></p>` : '') +
           `<p class="popup-note">Relato da comunidade, não verificado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Este relato está errado?</button></p>` +
           `</div>`;
-        const pop = new Popup({ maxWidth: '300px', offset: 10 })
+        const pop = new Popup({ maxWidth: '300px', offset: 10, focusAfterOpen: false })
           .setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates)
           .setHTML(detail)
           .addTo(m);
         popup.current = pop;
+        cuidarDaFicha(m, pop, origem.current);
         // Denúncia: troca o conteúdo do popup por um formulário curto e envia para /api/reports/:id/flag.
         pop.getElement()?.addEventListener('click', async (ev) => {
           const t = ev.target as HTMLElement;
@@ -339,7 +342,8 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               se.preventDefault();
               const form = se.target as HTMLFormElement;
               const btn = form.querySelector<HTMLButtonElement>('.popup-btn-primary');
-              if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+              if (btn?.getAttribute('aria-disabled') === 'true') return;
+              if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.textContent = 'Enviando…'; }
               const fd = new FormData(form);
               const r = await fetch(`/api/flags/${encodeURIComponent(id)}`, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
@@ -358,7 +362,8 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           }
           if (t.classList.contains('popup-conf')) {
             const b = t as HTMLButtonElement;
-            b.disabled = true;
+            if (b.getAttribute('aria-disabled') === 'true') return;
+            b.setAttribute('aria-disabled', 'true');
             b.textContent = 'Enviando…';
             const r = await fetch(`/api/confirmacoes/${encodeURIComponent(id)}`, { method: 'POST' }).catch(() => null);
             const j = await r?.json().catch(() => null);
@@ -369,11 +374,11 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               if (n) n.textContent = j?.nova === false ? 'Esta conexão já tinha confirmado.' : confirmaTexto(j?.n ?? 1);
             } else {
               b.textContent = 'Eu também vi ou soube disso';
-              b.disabled = false;
+              b.removeAttribute('aria-disabled');
               if (n) n.textContent = j?.error ?? 'Não deu para confirmar agora.';
             }
           }
-          if (t.classList.contains('popup-cancel')) comHtml(pop, detail);
+          if (t.classList.contains('popup-cancel')) { comHtml(pop, detail); focarFicha(pop); }
         });
       };
       m.on('click', 'pontos-toque', (e: MapLayerMouseEvent) => {
@@ -384,6 +389,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       let focoAtual = 0;
       focar.current = (alvo) => {
         focoPendente.current = null;
+        origem.current = document.activeElement;
         const minha = ++focoAtual;
         const abrir = () => {
           if (minha !== focoAtual) return; // outro relato foi escolhido no meio do voo

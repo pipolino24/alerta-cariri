@@ -75,7 +75,7 @@ export default function FilaFotos({ aoMudar }: { aoMudar: () => void }) {
                 </button>
                 <div className="p-4">
                   <p className="text-xs"><span className="font-semibold" style={{ color: a?.cor && tinta(a.cor) }}>{a?.curto ?? f.area}</span> · {f.subtype} · {f.neighborhood}</p>
-                  <p className="mt-1 font-mono text-[11px] text-ink-muted">{f.protocol} · relato {f.status_relato} · {f.largura}×{f.altura} · {Math.round(f.bytes / 1024)} KB</p>
+                  <p className="mt-1 font-mono text-[0.6875rem] text-ink-muted">{f.protocol} · relato {f.status_relato} · {f.largura}×{f.altura} · {Math.round(f.bytes / 1024)} KB</p>
                   {f.public_summary && <p className="mt-2 line-clamp-3 text-xs text-ink-muted">{f.public_summary}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={!!busy || !aberta} onClick={() => decidir(f, 'aprovar')} className="btn-primary !px-3 !py-1.5 text-xs disabled:opacity-40">Aprovar</button>

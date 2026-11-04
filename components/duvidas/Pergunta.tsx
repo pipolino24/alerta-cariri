@@ -18,7 +18,7 @@ export default function Pergunta({ d, aberta, alternar, aoNavegar, idAncora }: {
           onClick={alternar}
           aria-expanded={aberta}
           aria-controls={corpo}
-          className="group flex w-full items-start justify-between gap-4 py-4 text-left text-[15px] font-medium leading-snug transition-colors hover:text-ink"
+          className="group flex w-full items-start justify-between gap-4 py-4 text-left text-[0.9375rem] font-medium leading-snug transition-colors hover:text-ink"
         >
           <span className={aberta ? 'text-ink' : 'text-ink/90'}>{d.pergunta}</span>
           <span aria-hidden="true" className="pergunta-icone mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-white/7 text-ink-muted transition-colors group-hover:bg-accent/20 group-hover:text-accent">

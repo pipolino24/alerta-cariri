@@ -7,7 +7,7 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
 import { aHora, semAcento } from '@/lib/padroes';
-import { aberto, diasDesde, hojeIso, nomeLugar, useRelatos, type Relato } from './useRelatos';
+import { aberto, diasDesde, haQuanto, hojeIso, nomeLugar, useRelatos, type Relato } from './useRelatos';
 
 // A repartição abriu hoje? Antes de sair de casa (e perder o dia de trabalho): se alguém disse que ela
 // estava fechada hoje, e em quais dias da semana ela mais aparece fechada nas últimas 8 semanas.
@@ -29,6 +29,10 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   const porDia = Array.from({ length: 7 }, (_, d) => dias.filter((x) => new Date(x + 'T12:00:00Z').getUTCDay() === d).length);
   const max = Math.max(...porDia);
   const piores = max >= 2 ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
+  // "Ninguém relatou fechada" no domingo soa como "está aberta"
+  const hoje = new Date(hojeIso() + 'T12:00:00Z').getUTCDay();
+  const fimDeSemana = hoje === 0 || hoje === 6;
+  const ultima = fechadas.map((r) => r.occurred_on).sort().at(-1);
   return (
     <div className="card p-5 md:p-6">
       <label htmlFor={id} className="text-sm font-semibold">Repartição</label>
@@ -40,13 +44,13 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
         {escolhida && (deHoje.length
           ? alvo ? <><span className="font-semibold">Hoje alguém encontrou {escolhida} fechada{alvo.detalhes.hora ? ` ${aHora(alvo.detalhes.hora)}` : ' no horário'}.</span> Ligue antes de ir, se puder.</>
             : <>Hoje encontraram {escolhida} fechada, mas depois disseram que <span className="font-semibold">já abriu</span>.</>
-          : <>Ninguém relatou {escolhida} fechada hoje.</>)}
+          : <>Ninguém relatou {escolhida} fechada hoje{fimDeSemana ? ', mas hoje é fim de semana e a maioria das repartições não abre' : ''}.{ultima ? ` A última vez foi ${haQuanto(ultima)}.` : ''}</>)}
         {escolhida && ` ${dias.length ? `Nas últimas 8 semanas, foi encontrada fechada em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Nenhum relato de fechada no horário nas últimas 8 semanas.'}`}
       </p>
       {escolhida && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {alvo
-            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button></>
+            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa<span className="sr-only">: {escolhida}</span></button></>
             : <Link href={`/relatar?${new URLSearchParams({ area: 'outros', tipo: FECHADA, reparticao: escolhida })}`} className="btn-area">Encontrei fechada</Link>}
         </div>
       )}
@@ -55,10 +59,37 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   );
 }
 
+// Um cartão por prédio (grafias juntas), com o voto no relato mais recente dele.
+function SemAcessibilidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+  const predios = new Map<string, Relato[]>();
+  for (const r of relatos) {
+    if (r.subtype !== 'Falta de acessibilidade em prédio público' || !aberto(r)) continue;
+    const k = semAcento(nomeLugar(r.detalhes.reparticao) ?? r.neighborhood);
+    predios.set(k, [...(predios.get(k) ?? []), r]);
+  }
+  if (!predios.size) return <p className="text-sm text-ink-muted">Nenhum prédio com falta de acessibilidade em aberto.</p>;
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {[...predios.values()].map((rs) => {
+        const r = rs.reduce((a, b) => (b.occurred_on > a.occurred_on ? b : a));
+        const nome = nomeLugar(r.detalhes.reparticao) ?? r.neighborhood;
+        return (
+          <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
+            <span className="break-words text-sm font-semibold">{nome}</span>
+            <span className="text-xs text-ink-muted">{r.neighborhood} · {rs.length > 1 ? `${rs.length} relatos, o último ${haQuanto(r.occurred_on)}` : `relatado ${haQuanto(r.occurred_on)}`}</span>
+            <VotoSituacao id={r.id} continua="Continua assim" resolveu="Já adaptaram" sobre={nome} className="mt-auto pt-3" />
+            <button type="button" onClick={() => aoVer(r)} className="inline-block self-start py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function PaginaOutros() {
   const { relatos, erro } = useRelatos('outros', 365);
   const [foco, ver] = useVer();
-  const ano = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) <= 365), [relatos]);
+  const ano = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 365), [relatos]);
   // "Secretaria de Saúde" e "Secretaria de Saude" são uma barra só, com o primeiro nome escrito
   const reparticoes = useMemo(() => {
     const nomes = new Map<string, string>();
@@ -80,7 +111,7 @@ export default function PaginaOutros() {
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
         {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Nenhum problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
-      <Secao rotulo="Por tipo" titulo="O que mais aparece">
+      <Secao rotulo="Por tipo" titulo="O que mais aparece" texto="No último ano.">
         {relatos ? <Categorias area="outros" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
@@ -89,7 +120,7 @@ export default function PaginaOutros() {
       <Secao rotulo="Hoje" titulo="A repartição abriu hoje?" texto="Antes de sair de casa: veja se alguém encontrou a repartição fechada hoje, e em que dias da semana isso mais acontece.">
         {relatos ? <AbriuHoje relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
-      <Secao rotulo="Repartições" titulo="Onde o atendimento mais falha" texto="Pelo nome que quem relatou escreveu. Relato sem o nome da repartição fica de fora.">
+      <Secao rotulo="Repartições" titulo="Repartições mais citadas" texto="No último ano, pelo nome que quem relatou escreveu. Conta relatos, não mede o atendimento. Relato sem o nome da repartição fica de fora.">
         {relatos ? <div className="card p-6"><Barras linhas={reparticoes.barras} vazio="Nenhuma repartição citada pelo nome ainda." /></div> : <Carregando erro={erro} className="h-32" />}
         {reparticoes.abertas.length > 0 && (
           <div className="mt-4">
@@ -97,6 +128,9 @@ export default function PaginaOutros() {
             <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">{reparticoes.abertas.map((n) => <li key={n}><LinkCobrar area="outros" lugar={n} rotulo={n} /></li>)}</ul>
           </div>
         )}
+      </Secao>
+      <Secao rotulo="Acessibilidade" titulo="Prédios sem acessibilidade" texto="Quem depende de rampa precisa saber antes de sair de casa. Este defeito não passa com o tempo: fica na lista até alguém dizer que adaptaram.">
+        {relatos ? <SemAcessibilidade relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
       <Secao rotulo="Padrões" titulo="Repartição fechada sempre no mesmo dia" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
         {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}

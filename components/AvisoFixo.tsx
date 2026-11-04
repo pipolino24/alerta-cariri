@@ -4,7 +4,7 @@ import { CITY } from '@/lib/cities';
 // Não é dispensável: o site publica relatos e precisa deixar claro o que ele não é.
 export default function AvisoFixo() {
   return (
-    <div className="border-b border-amber/20 bg-amber/10 px-4 py-2 text-[11px] leading-snug text-ink-muted sm:px-5 sm:text-xs baixo:py-1">
+    <div className="border-b border-amber/20 bg-amber/10 px-4 py-2 text-[0.6875rem] leading-snug text-ink-muted sm:px-5 sm:text-xs baixo:py-1">
       {/* Celular em pé (estreito) ou deitado (baixo): a mesma mensagem enxuta, para sobrar
           altura para o mapa. */}
       <p className="hidden text-center max-sm:block baixo:block baixo:truncate">
