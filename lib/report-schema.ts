@@ -23,7 +23,7 @@ export const reportInput = z
   .object({
     area: z.enum(AREA_IDS).default('seguranca'),
     city: z.enum(ACTIVE_CITY_IDS),
-    // CEP obrigatório, salvo quando o lugar é uma unidade de saúde da lista (o ponto vem dela)
+    // CEP obrigatório, salvo quando o lugar é uma unidade de saúde da lista
     cep: z
       .string()
       .transform((s) => s.replace(/\D/g, ''))
@@ -76,7 +76,7 @@ export const reportInput = z
     } else {
       if (!d.comunicado) erro('comunicado', 'Diga se o problema foi comunicado a algum órgão.');
       if (!d.period && !d.hora) erro('hora', 'Informe a hora, mesmo aproximada.');
-      const comUnidade = d.area === 'saude' && !!d.unidade && !!unidadePorId(d.unidade)?.ponto;
+      const comUnidade = d.area === 'saude' && !!d.unidade && !!unidadePorId(d.unidade);
       if (!d.cep && !comUnidade && !d.sem_cep) erro('cep', 'Informe o CEP do local.');
       // perguntas: só as da área e do tipo, com resposta da lista
       const validas = perguntasDe(d.area, d.subtype);

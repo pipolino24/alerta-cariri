@@ -99,7 +99,7 @@ export default function PaginaOutros() {
         )}
       </Secao>
       <Secao rotulo="Padrões" titulo="Repartição fechada sempre no mesmo dia" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="Nenhum padrão ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">

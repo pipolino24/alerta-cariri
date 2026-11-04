@@ -37,7 +37,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
       <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>
       {erro ? (
-        <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios; tente de novo em instantes.</p>
+        <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
       ) : aoVivo && (
         <p className="mt-5 flex items-center gap-2 text-sm text-ink">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--area)" />

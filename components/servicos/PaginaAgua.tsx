@@ -261,7 +261,7 @@ export default function PaginaAgua() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que se repete" texto="Bairros que ficam sem água no mesmo horário, ou no mesmo dia da semana, em dias diferentes. Conta dias, não relatos: dez pessoas no mesmo dia contam como um.">
-        {relatos ? <PadroesDaArea area="agua" relatos={relatos} vazio="Nenhum padrão ainda: é preciso falta relatada no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="agua" relatos={relatos} vazio="Nada se repetiu ainda: é preciso falta relatada no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Vazamento e qualidade" titulo="Água suja, vazamento e carro-pipa">

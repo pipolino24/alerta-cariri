@@ -43,6 +43,8 @@ const posto = UNIDADES.find((u) => u.ponto)!;
 const saude = { ...base, area: 'saude', category: 'saude_atendimento', subtype: 'Falta de médico', cep: undefined, unidade: posto.id, detalhes: { especialidade: 'Pediatria' } };
 assert.ok(ok(saude).success);
 assert.ok(erros({ ...saude, unidade: undefined }).includes('cep'));
+// unidade da lista dispensa o CEP, com ou sem ponto conferido (os hospitais não têm)
+assert.ok(ok({ ...saude, unidade: UNIDADES.find((u) => !u.ponto)!.id }).success);
 // crime continua exigindo boletim, período e CEP
 assert.ok(erros({ ...base, area: 'seguranca', category: 'patrimonio', subtype: 'Furto', detalhes: {}, description: 'Levaram a bicicleta da frente de casa.' }).includes('police_report'));
 

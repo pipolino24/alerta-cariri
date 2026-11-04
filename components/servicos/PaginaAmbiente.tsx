@@ -115,7 +115,7 @@ export default function PaginaAmbiente() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana ou na mesma hora, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
-        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nenhum padrão ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nada se repetiu ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">

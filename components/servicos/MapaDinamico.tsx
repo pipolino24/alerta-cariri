@@ -59,13 +59,15 @@ export default function MapaDinamico(props: Props) {
       setFoco((f) => ({ id: (e as CustomEvent<string>).detail, vez: (f?.vez ?? 0) + 1 }));
     };
     addEventListener(VER, ouvir);
-    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { setPerto(true); io.disconnect(); } }, { rootMargin: '100% 0px' });
+    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { setPerto(true); io.disconnect(); } }, { rootMargin: '300px 0px' });
     if (caixa.current) io.observe(caixa.current);
     return () => { removeEventListener(VER, ouvir); io.disconnect(); };
   }, []);
   return (
     <div ref={caixa}>
-      {perto
+      {/* só depois dos relatos: no 3G, o mapa (~460 KB) não disputa com o que a página mostra primeiro. As unidades da
+          saúde não dependem dos relatos, então lá ele abre mesmo com a carga falhada */}
+      {perto && (props.relatos || (props.erro && props.unidades))
         ? <SemMapa aoTentar={() => setTentativa((t) => t + 1)}><Suspense fallback={<Carregando />}>{tentativa === 0 ? <Mapa {...props} foco={props.foco ?? foco} /> : <MapaDeNovo {...props} foco={props.foco ?? foco} />}</Suspense></SemMapa>
         : <Reservado />}
     </div>

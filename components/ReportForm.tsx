@@ -56,15 +56,16 @@ type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 // Rascunho do relato de serviço: celular barato mata a aba ao abrir a câmera, e recarregar levava tudo o que foi
 // escrito. Fica só nesta aba (sessionStorage). Relato de crime e da casa de paciente não: num celular dividido, o
 // rascunho entregaria (ver Esquecer). As fotos não entram: a pessoa escolhe de novo, e o aviso diz isso.
-const RASCUNHO = 'ac-rascunho-relato';
+// Um rascunho por endereço: aberto pela ficha de outra unidade, o rascunho da primeira publicava o relato na unidade errada.
+const chaveRascunho = () => `ac-rascunho-relato:${location.search}`;
 const CAMPOS_RASCUNHO = /^(description|hora|period|relation|comunicado|comunicacao\.\w+|ainda_acontece)$/;
 type Rascunho = {
   area: AreaId; unidade: string; cat: string; subtype: string; bairro: string; otherName: string; cep: string; cepOk: Geocode | null;
   pt: { lng: number; lat: number } | null; pontoPor?: 'gps' | 'cep' | 'mapa'; occurredOn: string; semHora: boolean; semCep: boolean;
-  respostas: Record<string, string>; step: number; envio: string; campos: Record<string, string>;
+  respostas: Record<string, string>; step: number; envio: string; campos: Record<string, string>; abertoEm: number | null;
 };
-const lerRascunho = (): Rascunho | null => { try { return JSON.parse(sessionStorage.getItem(RASCUNHO) ?? 'null'); } catch { return null; } };
-const apagarRascunho = () => { try { sessionStorage.removeItem(RASCUNHO); } catch { /* sem armazenamento */ } };
+const lerRascunho = (): Rascunho | null => { try { return JSON.parse(sessionStorage.getItem(chaveRascunho()) ?? 'null'); } catch { return null; } };
+const apagarRascunho = () => { try { sessionStorage.removeItem(chaveRascunho()); } catch { /* sem armazenamento */ } };
 const preencher = (el: FieldEl, v: string) => {
   // pelo setter nativo: é o que faz o React ver a mudança nos campos que ele controla
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set?.call(el, v);
@@ -107,7 +108,7 @@ export default function ReportForm() {
   const pontoPor = useRef<'gps' | 'cep' | 'mapa' | undefined>(undefined);
   const gpsLido = useRef<{ lat: number; lng: number; precisao: number; dentroDaCidade: boolean } | undefined>(undefined);
   useEffect(() => {
-    abertoEm.current = Date.now();
+    abertoEm.current ??= Date.now();
   }, []);
   const [occurredOn, setOccurredOn] = useState('');
 
@@ -137,6 +138,8 @@ export default function ReportForm() {
   // identifica este envio: tocar de novo depois de a resposta se perder no 3G não cria outro relato
   const envio = useRef('');
   const camposRascunho = useRef<Record<string, string> | null>(null);
+  // só desfaz no histórico o que foi empilhado nesta abertura: depois de recarregar, "Voltar" não pode sair da página
+  const empilhados = useRef(0);
   const [cat, setCat] = useState<string>('patrimonio');
   const [subtype, setSubtype] = useState('');
   // Lido depois da montagem: o HTML do servidor não sabe da URL (mesmo motivo do mapa).
@@ -145,7 +148,7 @@ export default function ReportForm() {
     const q = new URLSearchParams(window.location.search);
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     const rascunho = lerRascunho();
-    if (rascunho && (!q.get('area') || q.get('area') === rascunho.area)) {
+    if (rascunho) {
       setArea(rascunho.area); setUnidade(rascunho.unidade); setCat(rascunho.cat); setSubtype(rascunho.subtype);
       setBairro(rascunho.bairro); setOtherName(rascunho.otherName); setCep(rascunho.cep);
       if (rascunho.cepOk) setCepSt({ kind: 'ok', g: rascunho.cepOk });
@@ -153,6 +156,8 @@ export default function ReportForm() {
       pontoPor.current = rascunho.pontoPor;
       setOccurredOn(rascunho.occurredOn); setSemHora(rascunho.semHora); setSemCep(rascunho.semCep); setRespostas(rascunho.respostas);
       setStep(rascunho.step); envio.current = rascunho.envio; camposRascunho.current = rascunho.campos;
+      // o tempo de quem voltou conta desde a primeira abertura: "enviado em 8 segundos" seria lido como robô
+      if (rascunho.abertoEm) abertoEm.current = rascunho.abertoEm;
       setRecuperado(true);
       return;
     }
@@ -181,6 +186,8 @@ export default function ReportForm() {
   const comPonto = !!unidadeSel?.ponto;
   const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   function escolherArea(a: AreaId | null) {
+    // outro relato, outra marca: senão a resposta perdida do anterior devolveria o protocolo dele
+    envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     setArea(a);
     if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
     setSubtype('');
@@ -204,11 +211,13 @@ export default function ReportForm() {
       if (!CAMPOS_RASCUNHO.test(el.name) || (el.type === 'radio' && !(el as HTMLInputElement).checked) || !el.value) return;
       campos[el.name] = el.value;
     });
+    // sem nada preenchido ainda, não há o que recuperar ("Recuperamos…" numa ficha que a pessoa só abriu)
+    if (!pt && !cep && !occurredOn && !Object.keys(campos).length) return apagarRascunho();
     const r: Rascunho = {
       area, unidade, cat, subtype, bairro, otherName, cep, cepOk: cepSt.kind === 'ok' ? cepSt.g : null, pt, pontoPor: pontoPor.current,
-      occurredOn, semHora, semCep, respostas, step, envio: envio.current, campos,
+      occurredOn, semHora, semCep, respostas, step, envio: envio.current, campos, abertoEm: abertoEm.current,
     };
-    try { sessionStorage.setItem(RASCUNHO, JSON.stringify(r)); } catch { /* sem armazenamento: segue sem rascunho */ }
+    try { sessionStorage.setItem(chaveRascunho(), JSON.stringify(r)); } catch { /* sem armazenamento: segue sem rascunho */ }
   }
   // o que o React controla salva a cada mudança de estado; o que ele não controla (descrição, hora), no onChange do formulário
   const salvarAgora = useRef(salvarRascunho);
@@ -237,6 +246,7 @@ export default function ReportForm() {
   useEffect(() => {
     const voltou = (e: PopStateEvent) => {
       const p = e.state?.passoRelato;
+      empilhados.current = Math.max(0, empilhados.current - 1);
       setErrors({});
       setEntrada('entra-esq');
       setStep(typeof p === 'number' ? p : 0);
@@ -262,9 +272,13 @@ export default function ReportForm() {
 
   const bairroCenter = BAIRROS.find((b) => b.name === bairro)?.center;
   // sem mapa (aparelho sem WebGL, pedaço cortado no 3G): o ponto vem do GPS, do CEP ou do centro do bairro
-  const pontoFinal = pt ?? (mapaFalhou && bairroCenter ? { lng: bairroCenter[0], lat: bairroCenter[1] } : null);
-  const mapCenter = view?.center ?? bairroCenter ?? CITIES[city].center;
-  const mapZoom = view?.zoom ?? (bairroCenter ? 15 : 13);
+  // unidade da lista sem ponto conferido (todos os hospitais, por exemplo): o relato é dela, e o ponto fica no bairro
+  // dela se a pessoa não marcar outro
+  const centroDaUnidade = unidadeSel ? acharBairro(unidadeSel.bairro)?.center ?? CITIES[city].center : undefined;
+  const reserva = centroDaUnidade ?? (mapaFalhou ? bairroCenter : undefined);
+  const pontoFinal = pt ?? (reserva ? { lng: reserva[0], lat: reserva[1] } : null);
+  const mapCenter = view?.center ?? centroDaUnidade ?? bairroCenter ?? CITIES[city].center;
+  const mapZoom = view?.zoom ?? (centroDaUnidade || bairroCenter ? 15 : 13);
   const legal = seg ? legalOf(subtype) : undefined;
 
   const clearErr = (name: string) => setErrors((prev) => { if (!prev[name]) return prev; const n = { ...prev }; delete n[name]; return n; });
@@ -340,7 +354,7 @@ export default function ReportForm() {
       if (el.name && el.name !== 'website' && !el.checkValidity()) e[el.name] = validityMessage(el);
     });
     // unidade de saúde com ponto conferido: o lugar é ela, sem CEP nem mapa
-    if (i === 0 && !comPonto && !semCep && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
+    if (i === 0 && !unidadeSel && !semCep && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
     if (i === 0 && !comPonto && !pontoFinal) e.location = mapaFalhou ? 'Escolha o bairro ou toque em "Estou no local": sem o mapa, o ponto vem daí.' : 'Marque o local aproximado no mapa.';
     // a hora que ainda não chegou: o servidor recusa, mas aqui a pessoa não perde uma ida e volta no 3G
     if (i === 2 && !seg && !semHora && occurredOn === hojeNoCrato()) {
@@ -362,12 +376,12 @@ export default function ReportForm() {
   }
 
   function voltarPasso() {
-    if (history.state?.passoRelato === step) history.back();
+    if (empilhados.current > 0) history.back();
     else go(step - 1);
   }
 
   function go(i: number) {
-    if (i > step) history.pushState({ ...history.state, passoRelato: i }, '');
+    if (i > step) { history.pushState({ ...history.state, passoRelato: i }, ''); empilhados.current++; }
     setErrors({});
     setEntrada(i > step ? 'entra-dir' : 'entra-esq');
     setStep(i);
@@ -416,10 +430,10 @@ export default function ReportForm() {
     const body = {
       area,
       city,
-      cep: comPonto || semCep ? undefined : cep.replace(/\D/g, '') || undefined,
-      sem_cep: !comPonto && semCep ? true : undefined,
+      cep: unidadeSel || semCep ? undefined : cep.replace(/\D/g, '') || undefined,
+      sem_cep: !unidadeSel && semCep ? true : undefined,
       envio: envio.current,
-      neighborhood: comPonto ? unidadeSel!.bairro : bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
+      neighborhood: unidadeSel ? unidadeSel.bairro : bairro === BAIRRO_OUTRO ? otherName.trim() : bairro,
       category: fd.get('category'),
       subtype: fd.get('subtype'),
       occurred_on: occurredOn,
@@ -578,13 +592,17 @@ export default function ReportForm() {
           <IconeArea area={area} className="size-5 text-(--area-tinta)" />
           {A!.rotulo}
         </p>
-        <button type="button" onClick={() => escolherArea(null)} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
+        <button type="button" onClick={() => { if (!subtype && !pt && !cep || confirm('Trocar de área apaga o que você já preencheu. Continuar?')) escolherArea(null); }} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
       </div>
       {recuperado && (
         <p role="status" className="mb-4 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm">
           Recuperamos o que você tinha preenchido. As fotos precisam ser escolhidas de novo.{' '}
           <button type="button" onClick={() => { apagarRascunho(); location.reload(); }} className="font-semibold underline underline-offset-4">Começar de novo</button>
         </p>
+      )}
+      {/* a unidade só aparece no passo 1: sem isto, dava para publicar na unidade errada sem ver qual era */}
+      {unidadeSel && step > 0 && (
+        <p className="mb-4 text-sm">Sobre: <span className="font-semibold">{unidadeSel.nome}</span> · <button type="button" onClick={() => go(0)} className="text-xs font-semibold text-amber hover:underline">Trocar</button></p>
       )}
       <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
         {PASSOS.map((s, i) => (
@@ -613,7 +631,7 @@ export default function ReportForm() {
         )}
 
         {!comPonto && <>
-        {!semCep && <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
+        {!semCep && !unidadeSel && <Field id="cep" label="CEP do local" error={errors.cep} hint="Nesta fase só aceitamos CEPs do Crato. Não sabe o CEP exato? Use o da rua mais próxima; o ponto você ajusta no mapa.">
           <div className="mt-2 flex flex-wrap gap-2">
             <input
               id="cep"
@@ -649,12 +667,12 @@ export default function ReportForm() {
           )}
         </Field>}
         {/* sítio não tem CEP próprio, e o serviço de CEP pode estar fora: nada disso pode ser um beco sem saída */}
-        <label className="-mt-3 flex items-start gap-2 text-xs text-ink-muted">
+        {!unidadeSel && <label className="-mt-3 flex items-start gap-2 text-xs text-ink-muted">
           <input type="checkbox" checked={semCep} onChange={(e) => { setSemCep(e.target.checked); clearErr('cep'); }} className="mt-0.5 size-4 shrink-0 accent-(--area)" />
           <span>Não sei o CEP{semCep ? '. Escolha o bairro e marque o ponto no mapa; uma pessoa confere antes de publicar.' : ''}</span>
-        </label>
+        </label>}
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        {!unidadeSel && <div className="grid gap-5 sm:grid-cols-2">
           <Field id="city" label="Cidade" error={errors.city}>
             <select id="city" name="city" required className="field" value={city} onChange={(e) => { setCity(e.target.value as CityId); setView(null); }} {...a11y('city')}>
               {CITY_IDS.map((id) => (
@@ -669,15 +687,15 @@ export default function ReportForm() {
               <option value={BAIRRO_OUTRO}>Outro lugar…</option>
             </select>
           </Field>
-        </div>
-        {bairro === BAIRRO_OUTRO && (
+        </div>}
+        {!unidadeSel && bairro === BAIRRO_OUTRO && (
           <Field id="neighborhood_other" label="Qual localidade?" error={errors.neighborhood_other}>
             <input id="neighborhood_other" name="neighborhood_other" required minLength={2} maxLength={80} className="field" value={otherName} onChange={(e) => setOtherName(e.target.value)} placeholder="Ex.: Sítio Lameiro, distrito de Santa Rosa" {...a11y('neighborhood_other')} />
           </Field>
         )}
 
         <div ref={mapBox} className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:p-5">
-          <p className="text-sm font-medium">Ajuste o ponto no mapa</p>
+          <p className="text-sm font-medium">{unidadeSel ? 'Se puder, marque o lugar da unidade no mapa' : 'Ajuste o ponto no mapa'}</p>
           <p className="mb-3 mt-1.5 text-xs leading-relaxed text-ink-muted">
             Toque no local aproximado ou arraste o marcador. O ponto exato fica em base privada; o mapa público mostra só a área (~100 m).
           </p>
@@ -711,16 +729,15 @@ export default function ReportForm() {
       {/* Passo 2 · O que aconteceu */}
       <div ref={(n) => { steps.current[1] = n; }} hidden={step !== 1} className={`mt-2 space-y-6 ${step === 1 ? entrada : ''}`}>
         <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">{seg ? 'O que aconteceu?' : 'Qual é o problema?'}</h2>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field id="category" label="Categoria" error={errors.category}>
-            <select id="category" name="category" required className="field" value={cat} onChange={(e) => { setCat(e.target.value); setSubtype(''); }} {...a11y('category')}>
-              {Object.entries(A!.categorias as Record<string, { label: string }>).map(([id, c]) => <option key={id} value={id}>{c.label}</option>)}
-            </select>
-          </Field>
-          <Field id="subtype" label="Tipo" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : seg ? 'Classificação preliminar; a administração pode reclassificar.' : 'Escolha o mais parecido; a administração pode ajustar.'}>
-            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => setSubtype(e.target.value)} {...a11y('subtype', 'subtype-dica')}>
+        <div>
+          {/* um seletor só: com "Categoria" antes, "Falta de remédio" nem aparecia em "Tipo" e a dica pedia "o mais parecido" */}
+          <input type="hidden" name="category" value={cat} />
+          <Field id="subtype" label="Qual é o problema" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : seg ? 'Classificação preliminar; a administração pode reclassificar.' : 'Escolha o mais parecido; a administração pode ajustar.'}>
+            <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => { setCat((e.target.selectedOptions[0].parentElement as HTMLElement).dataset.cat ?? cat); setSubtype(e.target.value); }} {...a11y('subtype', 'subtype-dica')}>
               <option value="" disabled>Selecione</option>
-              {((A!.categorias as Record<string, { subtypes: readonly { label: string }[] }>)[cat]?.subtypes ?? []).map((s) => <option key={s.label} value={s.label}>{s.label}</option>)}
+              {Object.entries(A!.categorias as Record<string, { label: string; subtypes: readonly { label: string }[] }>).map(([id, c]) => (
+                <optgroup key={id} label={c.label} data-cat={id}>{c.subtypes.map((t) => <option key={t.label} value={t.label}>{t.label}</option>)}</optgroup>
+              ))}
             </select>
           </Field>
         </div>

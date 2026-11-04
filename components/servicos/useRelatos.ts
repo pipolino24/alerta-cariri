@@ -62,6 +62,8 @@ export function useRelatos(area: AreaId, dias = 180) {
     let ctrl = new AbortController();
     let buscado = 0;
     let falhou = false;
+    let tentativas = 0;
+    let espera: ReturnType<typeof setTimeout> | undefined;
     let emCurso = false;
     const buscar = () => {
       // uma busca por vez: voltar à aba várias vezes não empilha downloads
@@ -80,6 +82,7 @@ export function useRelatos(area: AreaId, dias = 180) {
         .then((fc: Fc) => {
           buscado = Date.now();
           falhou = false;
+          tentativas = 0;
           // a API manda todo relato nunca fechado, de qualquer data; o antigo que a regra já dá por encerrado
           // (falha de um dia que passou, "não acontece mais") não é do período e inflava rotas e contagens
           const desde = dia(dias);
@@ -100,7 +103,8 @@ export function useRelatos(area: AreaId, dias = 180) {
         })
         // falhou: sem relatos de antes, a lista fica "sem dados" (null), não vazia: vazia, cada seção diria
         // "nada relatado", e isso não é verdade. O topo e os lugares de carregamento avisam do erro.
-        .catch((e: Error) => { if (esgotou || e.name !== 'AbortError') { falhou = true; setErro(true); } })
+        // no 3G parado, nem "voltar à aba" nem "a internet voltou" acontecem: tenta sozinha mais três vezes
+        .catch((e: Error) => { if (esgotou || e.name !== 'AbortError') { falhou = true; setErro(true); if (tentativas++ < 3) espera = setTimeout(buscar, 15_000 * tentativas); } })
         .finally(() => { clearTimeout(limite); emCurso = false; });
     };
     buscar();
@@ -110,7 +114,7 @@ export function useRelatos(area: AreaId, dias = 180) {
     const online = () => { if (falhou) buscar(); };
     document.addEventListener('visibilitychange', voltou);
     addEventListener('online', online);
-    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('online', online); ctrl.abort(); };
+    return () => { document.removeEventListener('visibilitychange', voltou); removeEventListener('online', online); clearTimeout(espera); ctrl.abort(); };
   }, [area, dias]);
   // voto ou confirmação dados em qualquer parte da página atualizam o relato aqui também
   useEffect(() => {

@@ -123,7 +123,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
       </button>
       <p className="text-sm font-semibold text-(--area-tinta)">{TIPO_UNIDADE[u.tipo]}</p>
       <h3 ref={titulo} tabIndex={-1} className="mt-1 text-2xl font-bold tracking-[-0.02em] outline-none">{u.nome}</h3>
-      <p className="mt-1 text-sm text-ink-muted">{u.bairro} · {u.esfera === 'estadual' ? 'Governo do Ceará' : u.tipo === 'hospital' ? 'Hospital' : 'Prefeitura do Crato'}</p>
+      <p className="mt-1 text-sm text-ink-muted">{u.bairro}{u.tipo === 'hospital' ? '' : ` · Unidade ${u.esfera === 'estadual' ? 'do Governo do Ceará' : 'da Prefeitura do Crato'}`}</p>
       {erro && <p role="alert" className="mt-5 text-sm">Não deu para carregar os relatos desta unidade agora. Tente de novo em instantes.</p>}
       {carregando && <div className="shimmer mt-5 h-20 rounded-2xl" />}
       {ok && <><dl className="mt-5 grid grid-cols-3 gap-2">
@@ -134,6 +134,8 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
           </div>
         ))}
       </dl>
+      {/* quem chega pelo link de uma ficha nem passa pelo topo da página: isto não pode parecer dado oficial */}
+      <p className="mt-2 text-xs text-ink-muted">Contado do que moradores relataram; ninguém confere cada relato.</p>
       <QuemFoiLa relatos={recentes} />
       <SemanaDoPosto relatos={relatos} />
       {especialidades.length > 0 && (
@@ -146,9 +148,9 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
       {ok && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
         {relatos.some(aberto) && <LinkCobrar area="saude" unidade={u.id} />}
         <Compartilhar
-          caminho={`/saude#${u.id}`}
+          caminho={`/saude?u=${u.id}#${u.id}`}
           rotulo="Mandar a ficha desta unidade"
-          texto={`${u.nome}: ${recentes.length} ${recentes.length === 1 ? 'relato' : 'relatos'} de problema nos últimos 90 dias${semMedico ? `, ${semMedico} de falta de médico` : ''}. Alerta Cariri:`}
+          texto={`${u.nome}: ${recentes.length} ${recentes.length === 1 ? 'relato' : 'relatos'} de moradores nos últimos 90 dias${semMedico ? `, ${semMedico} de falta de médico` : ''}. Alerta Cariri:`}
         />
       </div>}
       <div className="mt-6 space-y-2">
@@ -268,7 +270,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">
-        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nenhum padrão ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nada se repetiu ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Remédios" titulo="Remédio e vacina em falta, posto por posto" texto="Nos últimos 30 dias, pelo nome que quem relatou escreveu. Antes de sair de casa, veja se o seu posto aparece; o remédio pode estar em outra unidade.">

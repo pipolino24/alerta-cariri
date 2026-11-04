@@ -316,7 +316,7 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="Energia" titulo="Quedas de energia que se repetem" texto="Bairros em que a energia cai ou oscila por volta da mesma hora em pelo menos 3 dos últimos 30 dias. Energia nas casas é com a Enel; esse histórico ajuda a reclamar na ARCE.">
-        {relatos ? <PadroesDaArea area="iluminacao" relatos={rs} vazio="Nenhum padrão de queda de energia ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="iluminacao" relatos={rs} vazio="Nenhuma queda se repetiu na mesma hora ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Prazo" titulo="Quem volta a acender mais rápido" texto="Do relato até a luz voltar, entre os casos já resolvidos. Lâmpada do poste é da Prefeitura; energia nas casas, da Enel.">

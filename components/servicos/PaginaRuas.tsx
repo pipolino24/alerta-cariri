@@ -8,7 +8,7 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { consertosQueVoltaram } from '@/lib/padroes';
 import { dataBr } from './ficha';
-import { Carregando, CabecalhoArea, CartaoRelato, Categorias, Estado, ListaRelatos, MuralFotos, NoSeuBairro, PaginaArea, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, Vazio } from './pecas';
+import { Carregando, CabecalhoArea, CartaoRelato, Categorias, Compartilhar, Estado, ListaRelatos, MuralFotos, NoSeuBairro, PaginaArea, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, Vazio } from './pecas';
 import { aberto, diasAcumulados, diasDesde, useRelatos, type Relato } from './useRelatos';
 
 // Há quantos dias está aberto: desde o relato ou, se quem relatou disse que já vinha de antes
@@ -98,7 +98,8 @@ export default function PaginaRuas() {
               const minimo = diasAcumulados(r) !== null;
               return (
                 <li key={r.id} className="rise min-w-0" style={{ animationDelay: `${i * 50}ms` }}>
-                  <button type="button" onClick={() => ver(r)} className="flex w-full items-center gap-4 rounded-3xl border border-white/8 bg-white/[.03] p-4 text-left transition-colors hover:bg-white/[.06]">
+                  <div className="rounded-3xl border border-white/8 bg-white/[.03] transition-colors hover:bg-white/[.06]">
+                  <button type="button" onClick={() => ver(r)} className="flex w-full items-center gap-4 p-4 pb-2 text-left">
                     {/* placa de advertência: preto sobre amarelo, com o filete das placas de trânsito */}
                     <span className="placa-dias">
                       <span className="block text-2xl font-extrabold leading-none tabular-nums">{minimo && <span aria-hidden="true" className="text-base">+</span>}{n}</span>
@@ -110,6 +111,9 @@ export default function PaginaRuas() {
                       {r.detalhes.acidente === 'Sim' && <span className="mt-1 block text-[11px] font-semibold text-(--area-tinta)">Já causou acidente ou queda</span>}
                     </span>
                   </button>
+                  {/* quem passa todo dia ali é quem mais cobra: o texto já sai com o tempo e o bairro */}
+                  <span className="block px-4 pb-3 text-xs"><Compartilhar caminho="/ruas" rotulo="Compartilhar" sobre={`${r.subtype}, ${r.neighborhood}`} texto={`${r.subtype} em ${r.neighborhood}: aberto há ${minimo ? 'pelo menos ' : ''}${n} ${n === 1 ? 'dia' : 'dias'}, segundo moradores. Alerta Cariri:`} /></span>
+                  </div>
                 </li>
               );
             })}
@@ -117,7 +121,7 @@ export default function PaginaRuas() {
         ) : <Vazio area="ruas" texto="Nada em aberto por aqui. Viu um buraco? Uma foto e o lugar bastam." />)}
       </Secao>
 
-      <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo a até uns 150 metros de um ponto que já tinha sido consertado. Conserto que precisa ser refeito em poucas semanas é dinheiro público gasto duas vezes: leve à Seinfra e à Ouvidoria.">
+      <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo a até uns 150 metros de um ponto que já tinha sido consertado. Conserto que precisa ser refeito em poucas semanas é dinheiro público gasto duas vezes: leve à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
         {relatos ? <ConsertoQueNaoDurou relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -134,7 +138,7 @@ export default function PaginaRuas() {
       </Secao>
 
       <Secao rotulo="Transporte" titulo="Ônibus e topic que falham no mesmo horário" texto="Linhas (ou bairros) em que o transporte não passou por volta da mesma hora em pelo menos 3 dias.">
-        {relatos ? <PadroesDaArea area="ruas" relatos={rs} vazio="Nenhum padrão de transporte ainda." acao={(p) => (
+        {relatos ? <PadroesDaArea area="ruas" relatos={rs} vazio="Nenhuma linha falhou no mesmo horário em 3 dias ou mais." acao={(p) => (
           // de quem espera no ponto: o dia de hoje entra na conta em dois toques, com a linha ou o bairro já preenchidos
           <Link href={`/relatar?${new URLSearchParams({ area: 'ruas', tipo: 'Ônibus ou topic não passou', ...(acharBairro(p.chave) ? { bairro: p.chave } : { linha: p.chave }) })}`} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Não passou hoje</Link>
         )} /> : <Carregando erro={erro} className="h-32" />}
@@ -148,7 +152,7 @@ export default function PaginaRuas() {
         {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum problema em aberto com acidente relatado." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva o conserto" texto="Do relato até o conserto, entre os casos já resolvidos. Buraco e calçamento são da Prefeitura; placa, semáforo e ônibus, do Demutran.">
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva o conserto" texto="Do relato até o conserto, entre os casos já resolvidos. Buraco e calçamento são da Prefeitura; placa, semáforo e ônibus, do Demutran (o trânsito da Prefeitura).">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.ruas.categorias[r.category as keyof typeof AREAS.ruas.categorias]?.label} ordem={Object.values(AREAS.ruas.categorias).map((c) => c.label)} vazio="Ainda não há consertos registrados para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 

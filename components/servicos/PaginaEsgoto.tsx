@@ -216,7 +216,7 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Costuma apontar para bomba ou extravasor, não para um vazamento solto.">
-        {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="Nenhum padrão ainda: é preciso mau cheiro na mesma hora em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-24" />}
+        {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="Nada se repetiu ainda: é preciso mau cheiro na mesma hora em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao rotulo="Temporais" titulo="Dias de chuva que alagaram" texto="Dias em que a drenagem falhou em vários pontos ao mesmo tempo. A lista mostra onde a cidade não aguenta uma chuva forte, que é o que se cobra da Prefeitura antes da próxima quadra chuvosa.">

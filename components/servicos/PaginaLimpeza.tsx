@@ -167,7 +167,7 @@ export default function PaginaLimpeza() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="Onde a coleta falha sempre no mesmo dia" texto="Bairros em que a coleta não passou no mesmo dia da semana em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="limpeza" relatos={rs} vazio="Nenhum padrão ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="limpeza" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="Problemas em aberto, do que está acumulando há mais tempo para o mais recente: o tempo que quem relatou informou, mais os dias desde o relato.">

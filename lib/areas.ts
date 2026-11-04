@@ -83,6 +83,7 @@ export type Area = {
 
 const SIM_NAO = ['Sim', 'Não', 'Não sei'] as const;
 // Ruas: o que fica num lugar da rua (o ônibus que não passou não tem tamanho, ponto nem idade)
+const NO_ATENDIMENTO = ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga', 'Demora no atendimento', 'Unidade fechada no horário'];
 const NO_LUGAR = ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra intransitável', 'Asfalto ou calçamento mal refeito', 'Placa caída ou faltando', 'Placa irregular', 'Semáforo com defeito', 'Faixa de pedestre apagada', 'Lombada irregular ou sem pintura', 'Calçada quebrada', 'Calçada obstruída', 'Falta de rampa', 'Ponto sem abrigo ou danificado', 'Veículo abandonado'] as const;
 
 export const AREAS = {
@@ -139,15 +140,17 @@ export const AREAS = {
       saude_estrutura: { label: 'Estrutura', color: '#FB7185', subtypes: [{ label: 'Estrutura precária' }, { label: 'Falta de acessibilidade' }, { label: 'Transporte de paciente não veio' }] },
     },
     perguntas: [
-      { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'] },
-      { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
-      { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', opcoes: SIM_NAO },
-      { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
-      { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'] },
-      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
       { id: 'remedio', rotulo: 'Qual remédio ou vacina faltou?', tipo: 'texto', ajuda: 'Só o nome do remédio ou da vacina. Nada sobre doença ou diagnóstico.', tipos: ['Falta de remédio', 'Falta de vacina'] },
+      // só onde a pergunta faz sentido: "tinha consulta agendada?" antes de "qual remédio faltou?" cansava à toa
+      { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'], tipos: NO_ATENDIMENTO },
+      { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
+      { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', opcoes: SIM_NAO, tipos: NO_ATENDIMENTO },
+      { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
+      { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'], tipos: [...NO_ATENDIMENTO, 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Transporte de paciente não veio'] },
+      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
     ],
     orgaos: ['saudeMunicipal', 'ouvidoria', 'sesa', 'sus136', 'defensoria', 'mpce'],
+    avisos: [{ tipos: ['Transporte de paciente não veio'], texto: 'Se é urgência, não espere o relato: ligue para o SAMU.', ligar: '192' }],
   },
   ruas: {
     rotulo: 'Ruas e trânsito', curto: 'Ruas', cor: '#FBBF24',
@@ -155,7 +158,7 @@ export const AREAS = {
     icone: 'M9.3 3h5.4l5.1 18H4.2L9.3 3Zm1.9 3v2.8h1.6V6Zm-.2 5v3.4h2V11Zm-.3 5.6V20h2.6v-3.4Z',
     fotos: true,
     categorias: {
-      ruas_pavimento: { label: 'Pavimento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
+      ruas_pavimento: { label: 'Buraco e calçamento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
       ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', orgao: 'demutran', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
       ruas_calcada: { label: 'Calçada e acessibilidade', color: '#34D399', subtypes: [{ label: 'Calçada quebrada' }, { label: 'Calçada obstruída' }, { label: 'Falta de rampa' }] },
       ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', orgao: 'demutran', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Veículo abandonado' }] },
