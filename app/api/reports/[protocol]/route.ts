@@ -1,24 +1,28 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sql } from '@/lib/db';
-import { clientKey, limited } from '@/lib/rate-limit';
+import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
+import { clientIp, limited, redeIp } from '@/lib/rate-limit';
 import { hojeNoCrato, isIsoDate } from '@/lib/report-schema';
-
-const FORMATO = /^AC-[0-9A-F]{8}$/;
+import { FORMATO_PROTOCOLO } from '@/lib/uuid';
 
 // Consulta de andamento por protocolo (relato sem conta).
 export async function GET(req: Request, { params }: { params: Promise<{ protocol: string }> }) {
-  // Limite contra varredura de protocolos.
-  if (limited(`protocolo:${clientKey(req)}`, 30, 10 * 60 * 1000)) {
+  // Limite contra varredura de protocolos, pela rede: no IPv6 trocar de endereço é de graça.
+  if (limited(`protocolo:${redeIp(clientIp(req))}`, 30, 10 * 60 * 1000)) {
     return NextResponse.json({ error: 'Muitas consultas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
   const { protocol } = await params;
   // nada sobre boletim aqui: quem achasse um protocolo alheio saberia se a pessoa foi à polícia
+  // caso sensível: só o mês, como no mapa. O protocolo vazado não diz em que dia a vítima relatou
   const [r] = await sql`
-    select protocol, status, created_at, coalesce(moderated_at, removed_at) as moderated_at, area,
+    select protocol, status, area, s.so_mes,
+      case when s.so_mes then date_trunc('month', created_at, 'America/Fortaleza') else created_at end as created_at,
+      case when s.so_mes then date_trunc('month', coalesce(moderated_at, removed_at), 'America/Fortaleza') else coalesce(moderated_at, removed_at) end as moderated_at,
       case when area = 'seguranca' then null else resolvido_em::text end as resolvido_em,
       case when area = 'seguranca' then null else resolvido_por end as resolvido_por
-    from reports where protocol = ${protocol.toUpperCase()}`;
+    from reports, lateral (select sensitive_lock or category = 'sexual' or subtype = any(${SUBTIPOS_SENSIVEIS_SQL}) as so_mes) s
+    where protocol = ${protocol.toUpperCase()}`;
   if (!r) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
   return NextResponse.json(r, { headers: { 'Cache-Control': 'private, no-store' } });
 }
@@ -35,13 +39,13 @@ const pedido = z.union([
 ]);
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ protocol: string }> }) {
-  if (limited(`protocoloBo:${clientKey(req)}`, 10, 60 * 60 * 1000)) {
+  if (limited(`protocoloBo:${redeIp(clientIp(req))}`, 10, 60 * 60 * 1000)) {
     return NextResponse.json({ error: 'Muitas tentativas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
   const { protocol } = await params;
   const p = protocol.toUpperCase();
   const d = pedido.safeParse(await req.json().catch(() => null));
-  if (!FORMATO.test(p) || !d.success) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
+  if (!FORMATO_PROTOCOLO.test(p) || !d.success) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   let rows;
   if ('police_report' in d.data) {
     rows = await sql`update reports set police_report = 'sim' where protocol = ${p} and area = 'seguranca' returning protocol`;

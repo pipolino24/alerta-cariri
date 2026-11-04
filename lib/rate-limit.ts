@@ -48,14 +48,20 @@ export function redeIp(ip: string) {
 // ou o Wi-Fi de casa e o 4G, ainda contam como duas redes. Por isso os limiares que mudam o estado
 // de um relato pedem 3 redes (votos, denúncias) e não 2.
 // Fora do Brasil (VPN, servidor) não conta para votar nem confirmar: ver foraDoBrasil.
+// Sem o sal, o código é um hash de texto conhecido e dá para refazer todos os IPv4 em minutos: em produção, melhor falhar.
+function sal() {
+  const s = process.env.IP_SALT;
+  if (!s && process.env.VERCEL_ENV === 'production') throw new Error('IP_SALT não configurado');
+  return s ?? 'alerta-cariri';
+}
 export const foraDoBrasil = (req: Request) => { const p = req.headers.get('x-vercel-ip-country'); return !!p && p !== 'BR'; };
 export async function redeHash(ip: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rede:' + redeIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rede:' + redeIp(ip) + sal()));
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Hash curto do IP (do /64, no IPv6): detecta repetição sem guardar o IP em si.
 export async function ipHash(ip: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chaveIp(ip) + (process.env.IP_SALT ?? 'alerta-cariri')));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chaveIp(ip) + sal()));
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

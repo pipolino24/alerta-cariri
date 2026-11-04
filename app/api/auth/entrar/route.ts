@@ -12,6 +12,10 @@ export async function POST(req: Request) {
   }
   const d = entrada.safeParse(await req.json().catch(() => null));
   if (!d.success) return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 400 });
+  // também por conta: muitos endereços tentando a mesma senha não passam pelo limite de cima
+  if (limited(`entrarConta:${d.data.email.toLowerCase()}`, 20, 10 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Muitas tentativas. Espere alguns minutos.' }, { status: 429 });
+  }
   const { error } = await (await supabaseServer()).auth.signInWithPassword(d.data);
   if (error) {
     const msg = error.code === 'email_not_confirmed' ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.';

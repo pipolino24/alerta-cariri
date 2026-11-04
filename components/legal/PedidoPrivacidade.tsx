@@ -87,7 +87,7 @@ export default function PedidoPrivacidade() {
             Protocolo do relato <span className="text-ink-muted">(se houver)</span>
           </label>
           <input
-            id="pp-protocolo" maxLength={20} placeholder="AC-XXXXXXXX"
+            id="pp-protocolo" maxLength={20} placeholder="AC-XXXXXXXXXXXX"
             value={protocol} onChange={(e) => setProtocol(e.target.value.toUpperCase())} className="field"
           />
         </div>

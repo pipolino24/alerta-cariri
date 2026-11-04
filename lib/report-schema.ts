@@ -108,6 +108,7 @@ export { hojeNoCrato };
 
 export const isIsoDate = (s: string | null): s is string => !!s && dataReal(s);
 
+// O protocolo é a única chave de quem relatou sem conta: 12 caracteres (48 bits) não se acham no chute.
 export function newProtocol() {
-  return 'AC-' + crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
+  return 'AC-' + crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { MAX_BYTES, MAX_POR_DIA, MAX_POR_RELATO, TETO_BANCO, TIPOS_ACEITOS, reprocessar, sha256Texto } from '@/lib/fotos';
 import { clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
+import { FORMATO_PROTOCOLO } from '@/lib/uuid';
 
 const erro = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (limited(`fotos:${clientKey(req)}`, 20, 60 * 60 * 1000)) return erro('Muitas fotos em pouco tempo.', 429);
   const protocolo = (req.headers.get('x-protocolo') ?? '').toUpperCase();
   const token = req.headers.get('x-fotos-token') ?? '';
-  if (!/^AC-[0-9A-F]{8}$/.test(protocolo) || token.length < 20) return erro('Pedido inválido.', 400);
+  if (!FORMATO_PROTOCOLO.test(protocolo) || token.length < 20) return erro('Pedido inválido.', 400);
   if (!TIPOS_ACEITOS.has((req.headers.get('content-type') ?? '').split(';')[0])) return erro('Envie a foto em JPG, PNG ou WEBP.', 415);
   // tamanho declarado é só um aviso antecipado; a conta que vale é a dos bytes lidos, abaixo
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) return erro('Foto grande demais.', 413);

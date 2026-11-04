@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { hojeNoCrato } from '@/lib/cities';
+import { FORMATO_PROTOCOLO } from '@/lib/uuid';
 
-type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; area?: string; resolvido_em?: string | null; resolvido_por?: string | null };
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; so_mes?: boolean; area?: string; resolvido_em?: string | null; resolvido_por?: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
 
 const STATUS = {
@@ -16,11 +17,12 @@ const STATUS = {
 
 // Só consulta o que tem cara de protocolo. "?p=%20" ou "?p=." viravam /api/reports/,
 // que é a lista do mapa, e a página quebrava ao ler um status que não existe.
-const FORMATO = /^AC-[0-9A-F]{8}$/;
+// caso sensível vem só com o mês: "01/03/2026" seria uma data que não aconteceu
+const quando = (iso: string, soMes?: boolean) => new Date(iso).toLocaleDateString('pt-BR', soMes ? { timeZone: 'America/Fortaleza', month: 'long', year: 'numeric' } : { timeZone: 'America/Fortaleza' });
 
 async function lookup(p: string): Promise<State> {
   const protocolo = p.trim().toUpperCase();
-  if (!FORMATO.test(protocolo)) return { kind: 'missing' };
+  if (!FORMATO_PROTOCOLO.test(protocolo)) return { kind: 'missing' };
   const r = await fetch(`/api/reports/${protocolo}`).catch(() => null);
   if (!r) return { kind: 'error' };
   if (r.status === 404) return { kind: 'missing' };
@@ -67,7 +69,7 @@ export default function ProtocolLookup() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value.toUpperCase())}
-          placeholder="AC-XXXXXXXX"
+          placeholder="AC-XXXXXXXXXXXX"
           aria-label="Número do protocolo"
           autoComplete="off"
           spellCheck={false}
@@ -81,8 +83,8 @@ export default function ProtocolLookup() {
           <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
           <p className="mt-4 text-xs text-ink-muted">
-            Enviado em {new Date(st.r.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' })}
-            {st.r.moderated_at ? ` · revisado em ${new Date(st.r.moderated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' })}` : ''}
+            Enviado em {quando(st.r.created_at, st.r.so_mes)}
+            {st.r.moderated_at ? ` · revisado em ${quando(st.r.moderated_at, st.r.so_mes)}` : ''}
           </p>
           {/* key: trocar de protocolo começa a caixa do zero */}
           {!st.r.area || st.r.area === 'seguranca'
@@ -90,7 +92,7 @@ export default function ProtocolLookup() {
             : st.r.status === 'publicado' && <Resolvido key={st.r.protocol} r={st.r} />}
         </div>
       )}
-      {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}
+      {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele começa com AC- e segue com letras e números, como AC-1A2B3C4D5E6F.</p>}
       {st.kind === 'error' && <p role="alert" className="mt-6 text-sm text-accent">Não foi possível consultar agora. Tente de novo em instantes.</p>}
     </div>
   );

@@ -186,8 +186,9 @@ export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighbo
     return n.length >= 3 ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
   }
   if (r.area === 'educacao' && r.subtype === 'Turma sem professor') {
+    // sem a etapa, "a turma" pode ser qualquer uma da escola: o voto do infantil fecharia a do fundamental
     const e = nomeLugar(r.detalhes.escola);
-    return e ? `${semAcento(e)}|${r.detalhes.etapa ?? ''}` : null;
+    return e && r.detalhes.etapa ? `${semAcento(e)}|${r.detalhes.etapa}` : null;
   }
   return null;
 }

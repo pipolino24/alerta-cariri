@@ -105,6 +105,7 @@ assert.equal(m('iluminacao', 'Lâmpada apagada à noite', 'Centro', {}), null);
 assert.equal(m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF Pedro Felício', etapa: 'Fundamental' }), m('educacao', 'Turma sem professor', 'Lobo', { escola: 'e.e.f. pedro felicio', etapa: 'Fundamental' }));
 assert.notEqual(m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF X', etapa: 'Fundamental' }), m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF X', etapa: 'Creche' }));
 assert.equal(m('educacao', 'Falta de merenda', 'Centro', { escola: 'EEF X' }), null);
+assert.equal(m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF X' }), null);
 assert.equal(numeroPoste('Nº 010.432'), '10432');
 // rede da escola: a maioria; empate não decide
 const rede = (...v: string[]) => redeDaEscola(v.map((x) => ({ detalhes: { rede: x } })));

@@ -54,7 +54,7 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'Como faço um relato?',
         resposta: [
           'Toque em **Relatar**, no alto da tela. São quatro etapas curtas: **onde** (CEP e um ponto no mapa), **o que aconteceu** (tipo e descrição, sem nomes), **quando** (data e período do dia) e **você** (se viveu, viu ou soube, e se houve boletim). Leva uns dois minutos e não precisa de conta.',
-          'No fim você recebe um **protocolo**, como AC-1A2B3C4D. Guarde: é com ele que você acompanha o relato.',
+          'No fim você recebe um **protocolo**, como AC-1A2B3C4D5E6F. Guarde: é com ele que você acompanha o relato.',
         ],
         busca: 'como denunciar relatar enviar passo a passo protocolo conta cadastro',
       },

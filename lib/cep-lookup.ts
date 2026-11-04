@@ -71,7 +71,9 @@ export async function lookupCep(raw: string): Promise<Geocode | CepError> {
     return guardar(cep, miss);
   }
   if (!r.ok) return { error: 'Serviço de CEP indisponível agora.', status: 502 };
-  const d = (await r.json()) as BrasilApiCep;
+  // 200 com página de erro no corpo (proxy, manutenção): é falha do serviço, não 500 nosso
+  const d = (await r.json().catch(() => null)) as BrasilApiCep | null;
+  if (!d) return { error: 'Serviço de CEP indisponível agora.', status: 502 };
 
   const city = d.city ?? '';
   const cityId = CITY_IDS.find((id) => norm(CITIES[id].label) === norm(city)) ?? null;

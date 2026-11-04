@@ -7,7 +7,7 @@ import IconeArea from '../IconeArea';
 import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
-import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar } from './pecas';
+import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, VotoSituacao } from './pecas';
 import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
 import { agruparObras, type Obra } from './obras';
 
@@ -59,6 +59,7 @@ function AntesEAgora({ relatos }: { relatos: Relato[] }) {
 function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void; aoPedir: (o: Obra) => void }) {
   const { r, n, parada, foto } = o;
   const nome = `${o.tipo ?? 'Obra pública'}, ${r.neighborhood}`;
+  const andamento = o.vivos.filter((x) => x.category === 'obras_andamento').at(-1);
   return (
     <article className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] text-left transition-[border-color] duration-300 hover:border-white/15">
       <span className="relative block aspect-[16/9] overflow-hidden bg-[repeating-linear-gradient(135deg,rgba(217,119,6,.14)_0_14px,color-mix(in_srgb,var(--color-night)_70%,transparent)_14px_28px)]">
@@ -78,6 +79,8 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
         <span className="text-xs text-ink-muted">{r.neighborhood} · {n > 1 ? `${n} relatos, o último ${haQuanto(o.ultimo)}` : `relatada ${haQuanto(o.ultimo)}`}</span>
         {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos {tempo(parada)}</span> : null}
         <Visitas visitas={o.visitas} />
+        {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
+        {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" className="pt-3" />}
         {/* a obra contada pelos vizinhos, do relato mais novo ao mais antigo: parou, voltou, parou de novo */}
         {n > 1 && (
           <details className="pt-3 text-xs">
@@ -110,11 +113,21 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
 // Até quando o órgão tem para responder: 20 dias a partir do pedido, mais 10 se ele justificar
 // a prorrogação (Lei 12.527/2011, art. 11). Negado ou sem resposta: recurso em 10 dias (art. 15).
 const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+// A data do pedido fica guardada neste aparelho: o prazo só importa dali a 20 dias, quando a pessoa volta sem lembrar o dia.
+const CHAVE_LAI = 'ac-pedido-lai';
 function PrazoLai() {
   const [dia, setDia] = useState('');
   const [hoje, setHoje] = useState('');
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- data do aparelho, lida depois da montagem (o servidor está em UTC)
-  useEffect(() => setHoje(hojeIso()), []);
+  /* eslint-disable react-hooks/set-state-in-effect -- data do aparelho, lida depois da montagem (o servidor está em UTC) */
+  useEffect(() => {
+    setHoje(hojeIso());
+    try { setDia(localStorage.getItem(CHAVE_LAI) ?? ''); } catch { /* sem armazenamento */ }
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  const escolher = (v: string) => {
+    setDia(v);
+    try { if (v) localStorage.setItem(CHAVE_LAI, v); else localStorage.removeItem(CHAVE_LAI); } catch { /* só nesta visita */ }
+  };
   // o campo de data do Chrome aceita ano com 5 dígitos ("20266-11-02"): sem esta conferência a conta da
   // data dava "Invalid time value" e derrubava a página inteira
   // e enquanto digita o ano o campo manda "0002-11-02": só vale desde a lei (16/05/2012) e até hoje
@@ -124,7 +137,7 @@ function PrazoLai() {
   return (
     <div className="mt-5 border-t border-white/8 pt-5">
       <label htmlFor="dia-lai" className="text-sm font-semibold">Já mandou? Quando?</label>
-      <input id="dia-lai" type="date" max={hoje || undefined} value={dia} onChange={(e) => setDia(e.target.value)} className="field !w-auto" />
+      <input id="dia-lai" type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
       {/* a região de aviso fica montada desde o início: montada junto com a 1ª mensagem, o leitor de tela não a lê */}
       <p role="status" className="mt-3 text-sm leading-relaxed">
         {valido && (hoje <= prazo

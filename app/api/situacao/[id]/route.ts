@@ -31,6 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await sql`
     insert into report_status_votes ${sql({ report_id: id, ip_hash: hash, voto: d.data.voto })}
     on conflict (report_id, ip_hash) do update set voto = excluded.voto, created_at = now()`;
+  const [antes] = await sql`select resolvido_por from reports where id = ${id}`;
   // Contagem e estado no mesmo comando: dois votos ao mesmo tempo não gravam um estado
   // calculado com a contagem de antes. Sem transação (ver lib/db.ts).
   // Com margem: fecha quando "resolvido" tem 3 votos e 2 de vantagem; reabre só quando
@@ -48,15 +49,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // O mesmo poste (ou a mesma turma) relatado por três vizinhos são três relatos: o voto fecha um só, e a conta
   // seguia pelos outros, sem ninguém para fechar. Fechado pela comunidade, fecha os do mesmo problema relatados
   // até a data do conserto (ver chaveDoMesmoProblema). Quem relatou e a moderação não entram nisso.
-  const [este] = await sql`select area, subtype, neighborhood, detalhes, resolvido_em::text, resolvido_por from reports where id = ${id}`;
-  const chave = este.resolvido_por === 'comunidade' && este.resolvido_em ? chaveDoMesmoProblema(este as never) : null;
+  // Só no voto que FECHA: rodando a cada voto, refechava o relato que o próprio autor tinha acabado de reabrir.
+  const [este] = await sql`select area, subtype, neighborhood, detalhes, protocol, resolvido_em::text, resolvido_por from reports where id = ${id}`;
+  const fechouAgora = antes?.resolvido_por !== 'comunidade' && este.resolvido_por === 'comunidade' && este.resolvido_em;
+  const chave = fechouAgora ? chaveDoMesmoProblema(este as never) : null;
   let tambem: string[] = [];
   if (chave) {
     const outros = await sql`
       select id, area, subtype, neighborhood, detalhes from reports
       where area = ${este.area} and status = 'publicado' and resolvido_em is null and id <> ${id} and occurred_on <= ${este.resolvido_em}::date`;
     tambem = outros.filter((o) => chaveDoMesmoProblema(o as never) === chave).map((o) => o.id as string);
-    if (tambem.length) await sql`update reports set resolvido_em = ${este.resolvido_em}::date, resolvido_por = 'comunidade' where id in ${sql(tambem)}`;
+    if (tambem.length) {
+      await sql`update reports set resolvido_em = ${este.resolvido_em}::date, resolvido_por = 'comunidade' where id in ${sql(tambem)}`;
+      // sem voto próprio, estes fecharam por tabela: o painel precisa dizer por quê
+      await sql`insert into moderation_log ${sql(tambem.map((report_id) => ({ report_id, action: 'fechado_junto', reason: `mesmo problema de ${este.protocol}` })))}`;
+    }
   }
   const [v] = await sql`
     select count(*) filter (where voto = 'resolvido')::int as resolvido, count(*) filter (where voto = 'aberto')::int as aberto

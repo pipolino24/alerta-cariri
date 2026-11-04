@@ -13,6 +13,8 @@ import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput, hojeNoCrato } from '@/lib/report-schema';
 
+const TETO_PUBLICADOS_POR_HORA = 40;
+
 const sha256 = async (t: string) =>
   Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).toString('hex');
 
@@ -156,6 +158,11 @@ export async function POST(req: Request) {
     }
     const [{ n }] = await tx`select count(*)::int as n from reports where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
     if (n >= 2) return null;
+    // Teto no site todo: a cota acima é por conexão, e uma enxurrada de muitas conexões publicaria sem ninguém ver.
+    // Acima dele o relato espera na fila (sem motivo de filtro: se foi só um dia cheio, sai por lote).
+    const [{ publicados }] = await tx`select count(*)::int as publicados from reports where status = 'publicado' and created_at > now() - interval '1 hour'`;
+    const acimaDoTeto = status === 'publicado' && publicados >= TETO_PUBLICADOS_POR_HORA;
+    if (acimaDoTeto) status = 'retido';
     const [r] = await tx`
       insert into reports ${tx({
         ...d,
@@ -177,6 +184,7 @@ export async function POST(req: Request) {
     if (status === 'retido') {
       // todos os motivos: com um só, "sem CEP" escondia o texto repetido e o caso sensível
       const motivo = [
+        acimaDoTeto && 'muitos relatos na mesma hora no site: confira se é enxurrada',
         suspeito && `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`,
         dup && 'texto repetido nas últimas 24h',
         ...[...f.issues, ...nb.issues, ...extras].map((i) => i.label),

@@ -70,6 +70,7 @@ const ACOES_LOG: Record<string, string> = {
   auto_retido: 'Retido pela checagem', publicado: 'Publicado', removido: 'Removido',
   restaurado: 'Restaurado', editado: 'Editado', denuncia_ignorada: 'Denúncias mantidas no ar', excluido: 'Excluído',
   censurado: 'Trecho censurado', censura_removida: 'Censura desfeita',
+  fechado_junto: 'Fechado junto com outro relato', reaberto: 'Reaberto pela moderação',
   foto_aprovar: 'Foto aprovada', foto_recusar: 'Foto recusada', foto_quarentena: 'Foto em quarentena',
   foto_editada: 'Foto corrigida (rosto ou placa borrados)', foto_editada_aprovada: 'Foto corrigida e aprovada',
   exportar_pessoal: 'Exportação com dados pessoais', privacidade_respondida: 'Pedido de privacidade respondido',
@@ -701,7 +702,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     }
     setBusy(false);
   }
-  const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir', r?: Report) => {
+  const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir' | 'reabrir', r?: Report) => {
     let reason: string | null = null;
     // o atalho P publicava caso sensível sem pergunta nenhuma: esse existe para alguém LER antes
     const alvo = r ?? retidos.itens.find((x) => x.id === id);
@@ -995,6 +996,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                     {r.status === 'retido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'publicar')} className="btn-primary !px-3 !py-1.5 text-xs">Publicar</button>}
                     {r.status !== 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'remover')} className="btn-secondary !px-3 !py-1.5 text-xs">Tirar do ar</button>}
                     {r.status === 'removido' && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'restaurar', r)} className="btn-secondary !px-3 !py-1.5 text-xs">Restaurar</button>}
+                    {r.resolvido_em && <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'reabrir')} className="btn-secondary !px-3 !py-1.5 text-xs">Reabrir</button>}
                     <button type="button" disabled={busy} onClick={() => acaoRelato(r.id, 'excluir', r)} className="btn-secondary !px-3 !py-1.5 text-xs text-accent">Excluir</button>
                   </Cartao>
                 ))}

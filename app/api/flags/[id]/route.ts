@@ -65,7 +65,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const [{ recentes: tirados }] = await tx`select count(*)::int as recentes from moderation_log
         where action = 'auto_retido' and reason like '%denunci%' and created_at > now() - interval '1 hour'`;
       if (tirados >= TETO_POR_HORA) return false;
-      const r = await tx`update reports set status = 'retido' where id = ${id} and status = 'publicado' returning id`;
+      // o que a moderação já publicou não cai sozinho: a denúncia vai para a fila e uma pessoa decide
+      const r = await tx`update reports set status = 'retido' where id = ${id} and status = 'publicado' and moderated_at is null returning id`;
       if (!r.length) return false;
       await tx`insert into moderation_log ${tx({ report_id: id, action: 'auto_retido', reason: `${redes.size} redes distintas denunciaram` })}`;
       return true;

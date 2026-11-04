@@ -14,6 +14,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('publicar') }),
   z.object({ action: z.literal('restaurar') }),
   z.object({ action: z.literal('excluir') }),
+  z.object({ action: z.literal('reabrir') }),
   // Tarja: o trecho selecionado no painel some do texto público e vira █████.
   z.object({
     action: z.literal('censurar'),
@@ -105,6 +106,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     // o relato na hora, porque a contagem nunca era zerada.
     await sql`update report_flags set resolved_at = now(), resolved_by = ${admin}, resolution = 'mantido' where report_id = ${id} and resolved_at is null`;
     await sql`insert into moderation_log ${sql({ report_id: id, action: d.action === 'publicar' ? 'publicado' : 'restaurado', admin_id: admin })}`;
+  } else if (d.action === 'reabrir') {
+    // fechado por engano ou por votos combinados: volta a aberto, e os votos antigos não fecham de novo
+    const feito = await sql`update reports set resolvido_em = null, resolvido_por = null, ainda_acontece = 'sim' where id = ${id} and resolvido_em is not null returning id`;
+    if (!feito.length) return NextResponse.json({ error: 'Este relato já está em aberto.' }, { status: 409 });
+    await sql`delete from report_status_votes where report_id = ${id}`;
+    await sql`insert into moderation_log ${sql({ report_id: id, action: 'reaberto', admin_id: admin })}`;
   } else if (d.action === 'excluir') {
     // a exclusão apagaria junto (cascata) a foto guardada como prova para as autoridades
     const [q] = await sql`select 1 from report_photos where report_id = ${id} and status = 'quarentena' limit 1`;

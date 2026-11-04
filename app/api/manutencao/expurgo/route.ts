@@ -54,9 +54,14 @@ export async function GET(req: Request) {
        or (p.status = 'pendente' and p.created_at < now() - interval '60 days')
        or (p.status <> 'quarentena' and exists (select 1 from reports r where r.id = p.report_id and r.status = 'removido' and r.removed_at < now() - interval '30 days'))
     returning 1`;
+  // Relato tirado do ar: o texto ficou para explicar a decisão, e a política promete um prazo. Depois dele sai
+  // inteiro (fotos, denúncias e votos em cascata). Com foto em quarentena fica: é prova, e sai quando ela sair.
+  const fora = sql`status = 'removido' and removed_at < ${corte} and not exists (select 1 from report_photos p where p.report_id = reports.id and p.status = 'quarentena')`;
+  await sql`update moderation_log set reason = null where report_id in (select id from reports where ${fora})`;
+  const removidos = await sql`delete from reports where ${fora} returning 1`;
 
   return NextResponse.json({
-    meses: MESES, relatos: relatos.length, denuncias: denuncias.length, confirmacoes: confirmacoes.length, pedidos: pedidos.length,
+    meses: MESES, removidos: removidos.length, relatos: relatos.length, denuncias: denuncias.length, confirmacoes: confirmacoes.length, pedidos: pedidos.length,
     votos: votos.length, fotos: fotos.length, fotos_apagadas: apagadas.length,
   });
 }

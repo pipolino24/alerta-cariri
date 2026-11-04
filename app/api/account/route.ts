@@ -31,6 +31,8 @@ export async function DELETE(req: Request) {
         await tx`insert into moderation_log ${tx(ids.map((report_id) => ({ report_id, action: 'removido', reason: 'conta excluída pelo autor', admin_id: id })))}`;
       }
     }
+    // o relato fica no mapa, se a pessoa escolheu, mas não aponta mais para quem foi
+    await tx`update reports set user_id = null where user_id = ${id}`;
     await tx`delete from profiles where user_id = ${id}`;
     // Sessões, identidades e tokens do login caem junto (on delete cascade no Supabase).
     await tx`delete from auth.users where id = ${id}`;

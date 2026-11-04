@@ -163,7 +163,7 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <><strong>IP, dados do aparelho, GPS e identificador do aparelho: 12 meses.</strong> No primeiro dia de cada mês, uma rotina automática apaga esses campos de tudo que passou do prazo. O relato continua no mapa, sem o rastro técnico.</>,
-            <><strong>O relato</strong>: enquanto estiver publicado. Se for removido, o texto fica no registro de moderação, para podermos explicar a decisão se você questionar.</>,
+            <><strong>O relato</strong>: enquanto estiver publicado. Se for removido, o texto fica no registro de moderação por 12 meses, para podermos explicar a decisão se você questionar, e depois é apagado.</>,
             <><strong>A conta</strong>: enquanto você quiser. Em Minha conta, &quot;Excluir conta&quot; apaga na hora o login e os dados do perfil; você escolhe se os relatos ficam no mapa ou saem do ar.</>,
             <><strong>Pedidos de privacidade</strong>: guardamos o pedido e a resposta, como prova de que foi atendido.</>,
             <><strong>Fotos</strong>: enquanto o relato estiver publicado. A não moderada em 60 dias e a de relato tirado do ar há mais de 30 dias são apagadas automaticamente.</>,
