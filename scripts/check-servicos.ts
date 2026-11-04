@@ -4,6 +4,7 @@ import { hojeNoCrato, reportInput } from '../lib/report-schema';
 import { horaNoCrato } from '../lib/cities';
 import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
+import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES } from '../lib/unidades-saude';
@@ -97,6 +98,16 @@ for (const d of a) {
 // o pedido de carro-pipa é da Defesa Civil municipal, não da SAAEC
 assert.equal(orgaoDoRelato('agua', { subtype: 'Carro-pipa não veio', detalhes: {} }), 'defesaCivil');
 assert.equal(orgaoDoRelato('agua', { subtype: 'Falta d’água', detalhes: {} }), 'saaec');
+  // programação da coleta: 03/11/2026 é terça, 04/11/2026 é quarta
+  assert.equal(diaDeColeta('Vila Alta', '2026-11-03'), false);
+  assert.equal(diaDeColeta('Vila Alta', '2026-11-04'), true);
+  assert.equal(rotasEmTexto(rotasDe('Vila Alta')), 'segunda, quarta e sexta, das 5h às 15h');
+  assert.equal(rotasDe('Pimenta').length, 2);
+  assert.equal(rotasEmTexto(rotasDe('Centro')), 'varia de rua para rua');
+  assert.equal(rotasDoDia('Pimenta', '2026-11-03')[0].de, 16);
+  assert.equal(rotasDe('Distrito de Bela Vista').length, 2);
+  assert.equal(rotasDe('gisélia pinheiro').length, 1);
+  assert.equal(diaDeColeta('Batateiras', '2026-11-03'), true); // fora da programação não vira "dia sem rota"
   console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { AREAS, type AreaId } from '@/lib/areas';
+import { diaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
@@ -13,7 +14,7 @@ import { hojeIso, nomeLugar, type Relato } from './useRelatos';
 type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean };
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 // "Só a minha casa" é o disjuntor ou o hidrômetro de alguém, não o bairro: o padrão vai parar num pedido à ARCE
-const soUmaCasa = (r: Relato) => r.detalhes.alcance === 'Só a minha casa';
+export const soUmaCasa = (r: Relato) => r.detalhes.alcance === 'Só a minha casa';
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
     { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
@@ -23,7 +24,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: (r) => r.neighborhood, frase: 'tem mau cheiro' }],
   saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
-  limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou', chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
+  limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
   educacao: [{ tipo: 'semana', filtro: (r) => r.category !== 'educacao_estrutura', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou', chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana ou na mesma hora; queimada de lixo costuma ter hora (fim de tarde)

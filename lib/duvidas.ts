@@ -259,7 +259,7 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'Posso mandar fotos? Quem vê?',
         resposta: [
           'Sim, até 4 fotos nos relatos de serviço público. A foto é reduzida no seu celular e perde a localização e os dados escondidos no arquivo antes de sair dele.',
-          'Nenhuma foto aparece sem passar por uma pessoa da moderação. Foto com rosto, placa de carro, documento ou criança é recusada. Fotografe o problema, não as pessoas. No relato de crime não há foto.',
+          'Nenhuma foto aparece sem passar por uma pessoa da moderação. Foto com rosto, placa de carro, documento, criança ou fachada que identifique a casa é recusada. Fotografe o problema, não as pessoas. No relato de crime não há foto.',
         ],
         busca: 'foto imagem camera anexar enviar quem ve moderacao rosto placa',
       },

@@ -18,7 +18,7 @@ export default function PerguntasArea({ area, tipo, respostas, aoMudar, erros }:
         // dizia que dá para ligar
         <div key={a.texto} role="alert" className="rise">
           <a href={`tel:${a.ligar}`} className="flex items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold tabular-nums text-on-accent">{a.ligar}</span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold tabular-nums text-on-accent">{a.rotulo ?? a.ligar}</span>
             <span className="text-sm leading-snug">{a.texto} <span className="font-semibold underline">Toque para ligar.</span></span>
           </a>
         </div>

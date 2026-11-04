@@ -302,12 +302,12 @@ export default function MapaServico({
         {busca && <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]"><BuscaMapa aoIr={irPara} /></div>}
       </div>
       {/* a cor do ponto e o anel de resolvido não diziam nada sem legenda */}
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-muted">
+      {!noite && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-muted">
         {(Object.values(AREAS[area].categorias) as { label: string; color: string }[]).map((c) => (
           <li key={c.label} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: c.color }} />{c.label}</li>
         ))}
         <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border-2 border-[#2F9E44]" />Anel verde: já resolvido</li>
-      </ul>
+      </ul>}
     </>
   );
 }

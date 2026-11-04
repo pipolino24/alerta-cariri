@@ -129,8 +129,9 @@ export async function POST(req: Request) {
   const domiciliar = ehDomiciliar(d.area, d.subtype, unidade?.nome);
   const sensivel = (seg && ehSensivel(d.category, d.subtype)) || domiciliar;
   if (sensivel) status = 'retido';
-  // Na saúde, a hora com o posto e o dia diz à equipe quem reclamou, e "medo de represália" é motivo real. O período basta.
-  if (d.area === 'saude') delete detalhes.hora;
+  // Na saúde, a hora com o posto e o dia diz à equipe quem reclamou, e "medo de represália" é motivo real. No lixo, o vizinho
+  // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. O período basta.
+  if (d.area === 'saude' || d.area === 'limpeza' || detalhes.alcance === 'Só a minha casa') delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

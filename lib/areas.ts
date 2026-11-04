@@ -24,9 +24,10 @@ const O = {
   saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. A conta de água e esgoto, a segunda via e o hidrômetro também são com ela (Lei municipal 4.217/2024). Ouvidoria em saaeccrato.com.br.' },
   ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida da rede de esgoto por concessão do município, na sede e nos distritos de Dom Quintino e Ponta da Serra. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
   arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula a água e o esgoto do Crato e recebe reclamação do transporte entre cidades.' },
-  arceEnergia: { id: 'arceEnergia', nome: 'ARCE · energia elétrica', esfera: 'regulador', contato: '0800 727 0167', href: 'tel:08007270167', nota: 'Quando a Enel não resolve. A ANEEL regula a energia; no Ceará, a ARCE fiscaliza a distribuidora, e a energia tem este número próprio.' },
+  arceEnergia: { id: 'arceEnergia', nome: 'ANEEL e ARCE · energia elétrica', esfera: 'regulador', contato: '0800 727 0167', href: 'tel:08007270167', nota: 'Depois da Ouvidoria da Enel, com o protocolo. A ANEEL regula a energia, e o mesmo número atende pelas duas. Também pelo 167. Seg a sáb, 8h às 20h.' },
+  iluminacaoPublica: { id: 'iluminacaoPublica', nome: 'Iluminação pública · abrir chamado', esfera: 'municipal', contato: '0800 799 8580', href: 'tel:08007998580', extra: { rotulo: 'WhatsApp (85) 4042-1754', href: 'https://wa.me/558540421754' }, nota: 'Serviço da Prefeitura, feito por empresa contratada. Também pelo aplicativo IP Crato. Guarde o número do chamado: o prazo é de até 5 dias úteis, e rua inteira no escuro tem urgência.' },
   seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
-  servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos e Conservação', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
+  servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos e Conservação', esfera: 'municipal', contato: '(88) 3523-1692', href: 'tel:+558835231692', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
   demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Departamento de trânsito do município. O 153 também atende Guarda Municipal e Defesa Civil.' },
   defesaCivil: { id: 'defesaCivil', nome: 'Defesa Civil do Crato', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Alagamento, desabamento, risco. Gratuito, 24 horas.' },
   saudeMunicipal: { id: 'saudeMunicipal', nome: 'Secretaria Municipal de Saúde', esfera: 'municipal', contato: '(88) 3586-8000', href: 'tel:+558835868000', extra: { rotulo: 'saude@crato.ce.gov.br', href: 'mailto:saude@crato.ce.gov.br' }, nota: 'Responsável pelos postos de saúde (USF), CAPS, centros de especialidades e Zoonoses do Crato.' },
@@ -35,9 +36,10 @@ const O = {
   sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal). Seg a sex, 8h às 20h; sáb, 8h às 18h.' },
   educacao: { id: 'educacao', nome: 'Secretaria Municipal de Educação', esfera: 'municipal', contato: '(88) 3523-1050', href: 'tel:+558835231050', extra: { rotulo: 'gabinete@sme.crato.ce.gov.br', href: 'mailto:gabinete@sme.crato.ce.gov.br' }, nota: 'Escolas e creches municipais, merenda e transporte escolar do município.' },
   crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Escolas de ensino médio do Estado. Pelo 155 (Ceará Transparente) ou na CREDE, Rua André Cartaxo, 07, Centro.' },
-  meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
+  meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente e Mudança do Clima', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
   zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Escorpião, animais peçonhentos, foco de mosquito, animais (ligado à Secretaria de Saúde).' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
+  enelOuvidoria: { id: 'enelOuvidoria', nome: 'Ouvidoria da Enel Ceará', esfera: 'concessionaria', contato: '0800 280 4100', href: 'tel:08002804100', nota: 'Quando a central não resolve. Leve o protocolo do atendimento.' },
   bombeiros: { id: 'bombeiros', nome: 'Corpo de Bombeiros', esfera: 'estadual', contato: '193', href: 'tel:193', nota: 'Incêndio, queimada, árvore caída com risco, resgate.' },
   sop: { id: 'sop', nome: 'SOP · rodovias estaduais (CE)', esfera: 'estadual', contato: '(85) 3108-2894', href: 'tel:+558531082894', nota: 'Distrito Operacional do Crato. Estrada com placa "CE" (ex.: CE-292, Crato–Juazeiro). Ouvidoria da SOP: (85) 3108-2847.' },
   dnit: { id: 'dnit', nome: 'DNIT · rodovias federais (BR)', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Estrada com placa "BR".' },
@@ -70,7 +72,7 @@ export type Pergunta = {
 // `orgao`: quando a categoria tem responsável próprio, diferente do primeiro da área (bueiro é da
 // Prefeitura, não da concessionária de esgoto; falta de energia é da Enel, não da Seinfra).
 export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string }[]; orgao?: OrgaoId };
-export type Aviso = { tipos: readonly string[]; texto: string; ligar: string };
+export type Aviso = { tipos: readonly string[]; texto: string; ligar: string; rotulo?: string };
 
 export type Area = {
   rotulo: string;
@@ -188,17 +190,17 @@ export const AREAS = {
     fotos: true,
     categorias: {
       iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado' }] },
-      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }] },
+      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }, { label: 'Poste batido ou torto' }] },
     },
     perguntas: [
       { id: 'postes', rotulo: 'Quantos postes?', tipo: 'opcao', opcoes: ['1', '2 a 5', 'A rua toda'], tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Rua sem iluminação', 'Luminária ou poste danificado'] },
       // até 7 dígitos no total: plaqueta de poste cabe; telefone (8 ou mais) não
-      { id: 'plaqueta', rotulo: 'Número da plaqueta do poste', tipo: 'texto', ajuda: 'Fica numa placa presa ao poste. Ajuda a equipe a achar o lugar.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'],
+      { id: 'plaqueta', rotulo: 'Número da plaqueta do poste', tipo: 'texto', ajuda: 'Se o poste tiver uma placa com números. O número fica público e mostra o poste exato: se for o da sua porta, pode deixar em branco.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'],
         formato: { padrao: /^(?=(?:\D*\d){1,7}\D*$)(?=(?:[^A-Za-z]*[A-Za-z]){0,4}[^A-Za-z]*$)[A-Za-z0-9 .\-/]{1,15}$/, erro: 'Use só o número da plaqueta: até 7 números e até 4 letras (ponto e traço podem).' } },
       { id: 'alcance', rotulo: 'Quem está sem energia?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: ['Falta de energia', 'Energia oscilando'] },
     ],
-    orgaos: ['seinfra', 'ouvidoria', 'enel', 'arceEnergia'],
-    avisos: [{ tipos: ['Fio caído ou baixo'], texto: 'Fio caído pode dar choque. Não chegue perto e ligue para a Enel ou para os Bombeiros.', ligar: '193' }],
+    orgaos: ['seinfra', 'iluminacaoPublica', 'ouvidoria', 'enel', 'enelOuvidoria', 'arceEnergia'],
+    avisos: [{ tipos: ['Fio caído ou baixo', 'Poste batido ou torto'], texto: 'Pode dar choque. Não chegue perto e ligue para a Enel, 0800 285 0196. Alguém levou choque ou há fogo: 193.', ligar: '08002850196', rotulo: '0800' }],
   },
   limpeza: {
     rotulo: 'Limpeza e lixo', curto: 'Lixo', cor: '#4ADE80',

@@ -331,12 +331,13 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
 }
 
 // Faixa de emergência: o que não pode esperar relato.
-export function AlertaRisco({ itens }: { itens: { texto: string; numero: string; quem: string }[] }) {
+// tel: quando o número não cabe no círculo (0800)
+export function AlertaRisco({ itens }: { itens: { texto: string; numero: string; tel?: string; quem: string }[] }) {
   return (
     <div className="mx-auto max-w-6xl px-5">
       <div className="grid gap-2 rounded-2xl border border-accent/30 bg-accent/[.07] p-4 sm:grid-cols-2 sm:p-5">
         {itens.map((x) => (
-          <a key={x.texto} href={`tel:${x.numero}`} className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/5">
+          <a key={x.texto} href={`tel:${x.tel ?? x.numero}`} className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/5">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold tabular-nums text-on-accent">{x.numero}</span>
             <span className="text-sm leading-snug"><span className="font-semibold">{x.texto}</span> <span className="text-ink-muted">Ligue para {x.quem}.</span></span>
           </a>
@@ -471,7 +472,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
   const todos = st?.fase === 'ok' ? relatos.filter(aberto).map((r) => ({ r, m: metros(st, r) })).filter((x) => x.m <= raio).sort((a, b) => a.m - b.m) : [];
   const perto = todos.slice(0, 9);
   const aviso = st?.fase === 'lendo' ? 'Procurando onde você está…' : st?.fase === 'erro' ? st.msg
-    : st?.fase === 'ok' ? (todos.length ? `${todos.length} em aberto a até 1 km${todos.length > perto.length ? `; os ${perto.length} mais perto abaixo` : todos.length > 1 ? ', do mais perto para o mais longe' : ''}` : 'Nada em aberto a até 1 km de você.')
+    : st?.fase === 'ok' ? (todos.length ? `${todos.length} em aberto a até 1 km${todos.length > perto.length ? `; os ${perto.length} mais perto abaixo` : todos.length > 1 ? ', do mais perto para o mais longe' : ''}` : 'Ninguém relatou nada em aberto a até 1 km de você.')
     : 'Sua localização fica só neste aparelho.';
   return (
     <div>
