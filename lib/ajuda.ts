@@ -7,7 +7,7 @@
 // imprensa local (O Povo: 153 da Prefeitura do Crato e Delegacia Regional).
 // O Ceará não usa o 197 da Polícia Civil de outros estados: não pôr.
 // ponytail: lista manual; revisar a cada trimestre e mudar CONFERIDO_EM.
-export const CONFERIDO_EM = '31 de outubro de 2026';
+export const CONFERIDO_EM = '4 de novembro de 2026';
 
 export type Canal = {
   nome: string;
@@ -27,13 +27,13 @@ export const CANAIS = {
     nome: 'Guarda Municipal do Crato',
     contato: '153',
     href: 'tel:153',
-    nota: 'Gratuito, 24 horas. O mesmo número atende Defesa Civil, trânsito (Demutran) e ambulâncias da Prefeitura.',
+    nota: 'Gratuito, 24 horas. O mesmo número atende Defesa Civil e trânsito (Demutran). Para socorro médico, ligue 192.',
   },
   delegaciaCrato: {
-    nome: 'Polícia Civil · Delegacia Regional do Crato',
-    contato: '(88) 3102-1285',
-    href: 'tel:+558831021285',
-    nota: 'Para registrar ocorrência e acompanhar investigação. Ligue antes para confirmar horário.',
+    nome: 'Polícia Civil · Delegacia do Crato',
+    contato: '(88) 2113-0540',
+    href: 'tel:+558821130540',
+    nota: 'Av. Maria Maildes de Siqueira, s/n, Alto da Penha. Para registrar ocorrência e acompanhar investigação. Ligue antes para confirmar horário.',
   },
   cvv: {
     nome: 'CVV · Centro de Valorização da Vida',
@@ -53,12 +53,33 @@ export const CANAIS = {
     nome: 'Delegacia de Defesa da Mulher do Crato',
     contato: '(88) 3102-1250',
     href: 'tel:+558831021250',
-    nota: 'Rua Coronel Segundo, 216, Centro. Ligue antes para confirmar o endereço.',
+    extra: { rotulo: 'deamcrato@pc.ce.gov.br', href: 'mailto:deamcrato@pc.ce.gov.br' },
+    nota: 'Rua Dom Quintino, 704, Centro. Ligue antes para confirmar o horário.',
   },
   casaMulher: {
     nome: 'Casa da Mulher Cearense',
-    contato: 'Juazeiro do Norte',
-    nota: 'Av. Padre Cícero, bairro São José. Funciona 24 horas e atende o Cariri, com delegacia, Defensoria, Ministério Público e Judiciário no mesmo lugar.',
+    contato: '(88) 98128-8071',
+    href: 'tel:+5588981288071',
+    extra: { rotulo: '(85) 3106-3145', href: 'tel:+558531063145' },
+    nota: 'Em Juazeiro do Norte: Av. Padre Cícero, 4501, São José. Funciona 24 horas, todos os dias, e atende o Cariri, com delegacia, Defensoria, Ministério Público e Judiciário no mesmo lugar.',
+  },
+  casaCratense: {
+    nome: 'Casa da Mulher Cratense',
+    contato: '(88) 99441-5122',
+    href: 'tel:+5588994415122',
+    nota: 'Da Prefeitura, para mulheres de 19 a 59 anos que moram no Crato. Rua José Carvalho, 378, Centro; segunda a sexta, das 8h às 17h. Fora desse horário: 180 ou a Casa da Mulher Cearense, 24 horas.',
+  },
+  creas: {
+    nome: 'CREAS do Crato',
+    contato: '(88) 99440-5478',
+    href: 'tel:+5588994405478',
+    nota: 'Da Prefeitura, para famílias em situação de risco social. Segunda a sexta, das 8h às 17h.',
+  },
+  conselhoTutelar: {
+    nome: 'Conselho Tutelar do Crato',
+    contato: '(88) 3521-6425',
+    href: 'tel:+558835216425',
+    nota: 'Criança ou adolescente com direito ameaçado. Qualquer pessoa pode procurar.',
   },
   direitos: {
     nome: 'Disque Direitos Humanos',
@@ -114,9 +135,10 @@ export const SITUACOES = [
     id: 'mulher',
     titulo: 'Violência contra a mulher',
     quando: 'Violência doméstica, ameaça ou perseguição por companheiro ou ex, descumprimento de medida protetiva.',
-    canais: ['mulher', 'ddmCrato', 'casaMulher', 'pm'],
+    canais: ['mulher', 'ddmCrato', 'casaCratense', 'casaMulher', 'pm'],
     passos: [
-      'Na delegacia, dá para pedir medida protetiva de urgência. Não precisa de advogado.',
+      'Na delegacia, dá para pedir medida protetiva de urgência. Não precisa de advogado nem de boletim de ocorrência.',
+      'O juiz tem até 48 horas para decidir, e a medida vale enquanto houver risco.',
       'Se a medida protetiva for descumprida, ligue 190 na hora: descumprir é crime.',
     ],
   },
@@ -124,10 +146,11 @@ export const SITUACOES = [
     id: 'sexual',
     titulo: 'Violência sexual',
     quando: 'Estupro, abuso, importunação ou assédio sexual, contra qualquer pessoa.',
-    canais: ['mulher', 'ddmCrato', 'direitos', 'pm'],
+    canais: ['mulher', 'ddmCrato', 'casaCratense', 'direitos', 'conselhoTutelar', 'pm'],
     passos: [
       'Procure um serviço de saúde o quanto antes, de preferência em até 72 horas: há remédios que previnem HIV e gravidez.',
       'O atendimento de saúde é obrigatório e não depende de boletim de ocorrência.',
+      'É bom saber antes de ir: o serviço de saúde tem de comunicar à polícia, em até 24 horas, os casos de violência contra a mulher (Lei 13.931/2019).',
       'Contra criança ou adolescente, o Disque 100 recebe a denúncia, inclusive anônima.',
     ],
   },
@@ -135,7 +158,7 @@ export const SITUACOES = [
     id: 'direitos',
     titulo: 'Racismo, LGBTfobia e pessoas vulneráveis',
     quando: 'Racismo, injúria racial, LGBTfobia, violência contra crianças, pessoas idosas ou com deficiência.',
-    canais: ['direitos', 'boOnline', 'pm'],
+    canais: ['direitos', 'conselhoTutelar', 'creas', 'boOnline', 'pm'],
   },
   {
     id: 'bo',
@@ -167,7 +190,8 @@ export const SITUACOES = [
     id: 'transito',
     titulo: 'Trânsito',
     quando: 'Motorista embriagado ou racha agora; atropelamento; fuga depois de acidente.',
-    canais: ['pm', 'samu', 'boOnline'],
+    canais: ['pm', 'samu', 'delegaciaCrato', 'boOnline'],
+    passos: ['Pela internet, só acidente sem vítima. Com alguém ferido, o registro é na delegacia.'],
   },
   {
     id: 'crise',

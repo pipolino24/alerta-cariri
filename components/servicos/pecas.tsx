@@ -280,7 +280,8 @@ export function contar<T = Relato>(itens: T[], chave: (x: T) => string | undefin
 // metros entre dois relatos (aproximação plana, boa para distâncias de bairro)
 export { metros } from '@/lib/padroes';
 
-export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string }) {
+// minDias e semDatas: som alto aponta um vizinho; com datas e a partir de 2 dias, seria a rotina dele numa lista pública
+export function PontosQueVoltam({ relatos, aoVer, vazio, minDias = 2, semDatas = false }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string; minDias?: number; semDatas?: boolean }) {
   const [expandido, setExpandido] = useState('');
   // distância de verdade (uma grade fixa separava vizinhos a 111 m e juntava pontos a 157 m):
   // cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
@@ -293,8 +294,8 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
       else grupos.push([r]);
     }
     // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
-    return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
-  }, [relatos]);
+    return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size >= minDias).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
+  }, [relatos, minDias]);
   if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
@@ -308,7 +309,7 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
               <span className="w-10 shrink-0 text-center text-3xl font-bold leading-none tabular-nums text-(--area-tinta)">{g.length}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{g[0].neighborhood}: {contar(g, (r) => r.subtype, 1)[0]?.rotulo.toLowerCase()}</span>
-                <span className="block text-xs text-ink-muted">{g.length} relatos em {new Set(g.map((r) => r.occurred_on)).size} dias diferentes, desde {ordem[0].occurred_on.split('-').reverse().join('/')}</span>
+                <span className="block text-xs text-ink-muted">{g.length} relatos em {new Set(g.map((r) => r.occurred_on)).size} dias diferentes{semDatas ? '' : `, desde ${ordem[0].occurred_on.split('-').reverse().join('/')}`}</span>
               </span>
               <span aria-hidden="true" className={`text-ink-muted transition-transform duration-200 ${abre ? 'rotate-90' : ''}`}>›</span>
             </button>
@@ -316,9 +317,9 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
               <ol className="mb-4 ml-14 border-l border-white/12 pl-4">
                 {ordem.map((r) => (
                   <li key={r.id} className="relative pb-3 text-sm before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-(--area-tinta)">
-                    <span className="font-semibold">{r.occurred_on.split('-').reverse().join('/')}</span> · {r.subtype}
+                    {!semDatas && <><span className="font-semibold">{r.occurred_on.split('-').reverse().join('/')}</span> · </>}{r.subtype}
                     {r.resolvido_em && <span className="text-xs text-ok"> · resolvido em {r.resolvido_em.split('-').reverse().join('/')}</span>}
-                    <button type="button" onClick={() => aoVer(r)} className="ml-2 inline-block py-1 text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">no mapa<span className="sr-only">: {r.subtype}, {r.occurred_on.split('-').reverse().join('/')}</span></button>
+                    <button type="button" onClick={() => aoVer(r)} className="ml-2 inline-block py-1 text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">no mapa<span className="sr-only">: {r.subtype}{semDatas ? '' : `, ${r.occurred_on.split('-').reverse().join('/')}`}</span></button>
                   </li>
                 ))}
               </ol>

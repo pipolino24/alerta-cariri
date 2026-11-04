@@ -26,8 +26,8 @@ export const CATEGORIES = {
       { label: 'Embriaguez ao volante', legal: 'Art. 306 CTB' },
       { label: 'Racha', legal: 'Art. 308 CTB' },
       { label: 'Atropelamento', legal: 'Lesão ou homicídio culposo no trânsito' },
-      { label: 'Fuga após acidente', legal: 'Omissão de socorro (art. 304 CTB)' },
-      { label: 'Direção perigosa', legal: 'Direção sem habilitação com perigo de dano' },
+      { label: 'Fuga após acidente', legal: 'Fuga do local do acidente (art. 305 CTB)' },
+      { label: 'Direção perigosa', legal: 'Direção perigosa (art. 34 da Lei de Contravenções)' },
     ],
   },
   pessoa: {
@@ -127,7 +127,10 @@ export const RELATION_IDS = Object.keys(RELATIONS) as RelationId[];
 // A lista vale também nas consultas SQL (SUBTIPOS_SENSIVEIS_SQL) e na view (migração 0019).
 // Cárcere privado e violência contra idoso, criança ou pessoa com deficiência acontecem quase sempre em casa:
 // o mesmo motivo (migração 0020).
-export const SUBTIPOS_SENSIVEIS_SQL = ['Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição', 'Cárcere privado', 'Violência contra vulneráveis'];
+// Ameaça, extorsão e discriminação apontam a vítima: dia e ponto são a casa ou o trabalho de alguém conhecido. Tráfico, facção e
+// arma apontam quem relatou: o vizinho que olhou pela janela, e o risco é de retaliação (migração 0021).
+export const SUBTIPOS_SENSIVEIS_SQL = ['Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição', 'Cárcere privado', 'Violência contra vulneráveis',
+  'Ameaça', 'Extorsão', 'Racismo', 'Injúria racial', 'LGBTfobia', 'Discriminação', 'Tráfico de drogas', 'Facção criminosa', 'Porte ilegal de arma'];
 const SUBTIPOS_SENSIVEIS = new Set(SUBTIPOS_SENSIVEIS_SQL);
 
 // Transporte de paciente e atendimento em casa, na saúde: o ponto, o dia e a hora são os da casa de quem está doente.

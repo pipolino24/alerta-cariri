@@ -314,7 +314,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           (p.period ? `<div class="popup-confirma"><button type="button" class="popup-conf">Eu também vi ou soube disso</button><span class="popup-conf-n" role="status">${confirmaTexto(Number(p.confirmacoes) || 0)}</span></div>` : '') +
           // quem abre a ficha de uma violência doméstica pode estar passando por ela: o caminho da ajuda
           // fica ali, sem precisar procurar (a seção certa da página /ajuda)
-          (ehSensivel(p.category ?? '', p.subtype ?? '') ? `<p class="popup-ajuda">Você ou alguém perto passa por isso? <a href="/ajuda#${situacaoDo(p.category ?? '', p.subtype ?? '').id}">Onde buscar ajuda</a></p>` : '') +
+          (ehSensivel(p.category ?? '', p.subtype ?? '') ? `<p class="popup-ajuda">${situacaoDo(p.category ?? '', p.subtype ?? '').id === 'anonimo' ? 'Quer passar uma informação sem se identificar?' : 'Você ou alguém perto passa por isso?'} <a href="/ajuda#${situacaoDo(p.category ?? '', p.subtype ?? '').id}">${situacaoDo(p.category ?? '', p.subtype ?? '').id === 'anonimo' ? 'Veja como' : 'Onde buscar ajuda'}</a></p>` : '') +
           `<p class="popup-note">Relato da comunidade, não verificado. Local aproximado. <button type="button" class="popup-flag" data-id="${esc(id)}">Este relato está errado?</button></p>` +
           `</div>`;
         const pop = new Popup({ maxWidth: '300px', offset: 10, focusAfterOpen: false })

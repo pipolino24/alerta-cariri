@@ -34,14 +34,13 @@ function FogoNoAno({ relatos }: { relatos: Relato[] }) {
 // pode seguir na lista quando a chuva chega (de janeiro a abril no Cariri, quando elas mais caem).
 function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [todas, setTodas] = useState(false);
-  if (!relatos.length) return <p className="text-sm text-ink-muted">Nenhuma árvore com risco em aberto.</p>;
   const mes = Number(hojeIso().slice(5, 7));
   const chuva = mes <= 4;
+  if (!relatos.length) return null;
   return (
     <>
       {chuva && <p className="mb-4 text-sm"><span className="font-semibold">É época de chuva</span>, quando as árvores mais caem: o voto de quem passa mantém a lista em dia.</p>}
-      {/* em janeiro a árvore já está caindo: o pedido de poda se faz antes */}
-      {mes >= 11 && <p className="mb-4 text-sm"><span className="font-semibold">A chuva costuma chegar entre dezembro e janeiro.</span> É agora que se pede a poda: cada árvore abaixo tem o documento para levar à Prefeitura.</p>}
+      {mes >= 11 && <p className="mb-4 text-sm">Cada árvore abaixo tem o documento para levar à Prefeitura.</p>}
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(todas ? relatos : relatos.slice(0, 6)).map((r) => (
           <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
@@ -69,6 +68,8 @@ export default function PaginaAmbiente() {
   // contas do ano: a lista também traz o que segue aberto de antes (useRelatos)
   const ano = rs.filter((r) => diasDesde(r.occurred_on) < 365);
   // o relato diz "acontecendo agora", mas de ontem à noite já não é agora: o rótulo diz "hoje ou ontem"
+  // até 4 relatos, uma lista e o mapa: "nenhuma queimada nos últimos 12 meses" soaria como fato sobre a cidade
+  const poucos = !!relatos && rs.length < 5;
   const agora = rs.filter((r) => r.detalhes.agora === 'Sim' && diasDesde(r.occurred_on) <= 1 && aberto(r));
   // árvore que pode cair: em aberto, as com risco declarado primeiro, depois as mais antigas
   const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))
@@ -81,13 +82,23 @@ export default function PaginaAmbiente() {
         erro={erro}
         titulo={<>O <span className="t-verde">verde</span> do Crato também se relata.</>}
         texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
-        aoVivo={relatos ? (agora.length ? `${agora.length} em andamento, relatados hoje ou ontem` : 'nada em andamento relatado hoje ou ontem') : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (agora.length ? `${agora.length} em andamento, relatados hoje ou ontem` : 'nada em andamento relatado hoje ou ontem') : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
-        { texto: 'Árvore caída na fiação ou sobre a rua?', numero: '153', quem: 'a Defesa Civil' },
+        { texto: 'Árvore caída na fiação ou sobre a rua?', numero: '193', quem: 'os Bombeiros, sem chegar perto' },
       ]} />
 
+      {/* em janeiro a árvore já está caindo: o pedido se faz antes, com ou sem relato aqui */}
+      {Number(hojeIso().slice(5, 7)) >= 11 && <p className="mx-auto mt-6 max-w-6xl px-5 text-sm"><span className="font-semibold">A chuva costuma chegar entre dezembro e janeiro.</span> Árvore com risco na sua rua? É agora que se pede a vistoria ao Meio Ambiente.</p>}
+
+      {poucos ? (rs.length ? (
+        <>
+          {arvores.length > 0 && <Secao rotulo="Árvores" titulo="Árvores que podem cair"><Arvores relatos={arvores} aoVer={ver} /></Secao>}
+          <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={rs} aoVer={ver} /></Secao>
+          <Secao id="mapa-area" rotulo="Mapa" titulo="Onde"><MapaServico relatos={relatos} erro={erro} area="ambiente" foco={foco} /></Secao>
+        </>
+      ) : null) : <>
       {agora.length > 0 && (
         <Secao rotulo="Em andamento" titulo="Em andamento" texto="Quem relatou disse que estava acontecendo. Só relatos de hoje e de ontem.">
           <ListaRelatos relatos={agora} aoVer={ver} />
@@ -95,15 +106,15 @@ export default function PaginaAmbiente() {
       )}
 
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada em aberto no seu bairro: nem árvore, nem queimada, nem animal." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou árvore, queimada ou animal em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Perigo perto de você" texto="Árvore que pode cair, fio na poda, foco de mosquito, escorpião, animal solto na via: o que está em aberto a até 1 km de onde você está. Foco de mosquito perto de casa é o que mais pesa na época da dengue.">
         {relatos ? <PertoDeVoce relatos={rs.filter((r) => ['Árvore com risco de cair', 'Árvore caída', 'Poda perto da fiação', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Animal solto na via', 'Queimada'].includes(r.subtype))} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
 
-      <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Passou por uma? Diga se continua lá. Poda perto do fio é com a Enel; árvore na rua, com a Prefeitura.">
-        {relatos ? <Arvores relatos={arvores} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Passou por uma? Diga se continua lá. A Enel poda quando há risco para a rede elétrica; nos outros casos, peça a vistoria ao Meio Ambiente.">
+        {relatos ? (arvores.length ? <Arvores relatos={arvores} aoVer={ver} /> : <p className="text-sm text-ink-muted">Ninguém relatou árvore com risco em aberto.</p>) : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Por tipo" titulo="Árvores, poluição e animais" texto="No último ano.">
@@ -119,14 +130,14 @@ export default function PaginaAmbiente() {
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Nenhum relato de som alto com horário informado." /></div>
             <div>
-              <p className="mb-3 text-sm font-semibold">Onde volta a acontecer</p>
-              <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente')} aoVer={ver} vazio="Nenhum lugar com relatos repetidos de som alto." />
+              <p className="mb-3 text-sm font-semibold">Onde volta a acontecer, em 3 dias ou mais</p>
+              <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente')} aoVer={ver} minDias={3} semDatas vazio="Nenhum lugar com som alto relatado em 3 dias ou mais." />
             </div>
           </div>
         ) : <Carregando erro={erro} className="h-40" />}
       </Secao>
 
-      <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana ou na mesma hora, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
+      <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
         {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nada se repetiu ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." acao={(p) => <LinkCobrar area="ambiente" bairro={p.chave} className="text-xs" />} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -142,13 +153,17 @@ export default function PaginaAmbiente() {
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.ambiente.categorias[r.category as keyof typeof AREAS.ambiente.categorias]?.label} ordem={Object.values(AREAS.ambiente.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
+      </>}
+
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Cada problema, um caminho">
         <QuemResolve
           pergunta="Do que se trata?"
           opcoes={[
-            { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'bombeiros'], nota: 'Poda perto da fiação energizada é com a Enel. Corte de árvore sem autorização é infração ambiental.' },
-            { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto de madrugada também pode ser perturbação do sossego: aí é caso de polícia (190).' },
-            { rotulo: 'Escorpião, mosquito ou animal', orgaos: ['zoonoses', 'meioAmbiente'], nota: 'O Centro de Zoonoses é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde: ligue 192, que orienta para onde ir, ou procure logo um hospital.' },
+            { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'servicos', 'bombeiros'], nota: 'Vistoria de árvore é com o Meio Ambiente, em até 15 dias úteis; arborização de rua, com Serviços Públicos. A Enel poda quando há risco para a rede elétrica. Corte de árvore sem autorização é infração ambiental.' },
+            { rotulo: 'Mata, Chapada ou Flona', orgaos: ['linhaVerde', 'mpce'], nota: 'Fogo agora: 193. Desmatamento, caça ou ocupação na Chapada do Araripe: Ibama, e o Ministério Público do Crato.' },
+            { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto também pode ser perturbação do sossego, a qualquer hora: aí é caso de polícia (190).' },
+            { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro.' },
+            { rotulo: 'Animal solto ou abandonado', orgaos: ['causaAnimal', 'zoonoses'], nota: 'Animal abandonado, maltratado ou solto na via é com a Causa Animal. Suspeita de raiva: Zoonoses. Acidente com animal na pista: 153.' },
           ]}
         />
       </Secao>

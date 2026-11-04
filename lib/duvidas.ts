@@ -62,7 +62,7 @@ export const GRUPOS: Grupo[] = [
         id: 'o-que-acontece',
         pergunta: 'O que acontece com o meu relato depois que eu envio?',
         resposta: [
-          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar. Casos de violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado e violência contra idoso, criança ou pessoa com deficiência **sempre** passam por revisão humana antes de aparecer.',
+          'Primeiro, uma checagem automática procura nome, telefone, placa, endereço e ofensa. Se estiver tudo certo, o relato entra no mapa **na hora**, com o ponto arredondado para uns 100 metros e o texto sem dados pessoais. Se a checagem ficar em dúvida, ele espera um administrador olhar. Casos de violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado, ameaça, extorsão, racismo, discriminação, tráfico, facção, porte de arma e violência contra idoso, criança ou pessoa com deficiência **sempre** passam por revisão humana antes de aparecer.',
           'Ele **não vai para a polícia** e ninguém vai procurar você. O relato serve para visibilidade pública e para os números do site, como a taxa de casos que nunca viraram boletim e o [boletim mensal](/boletim).',
           'Você acompanha tudo na [consulta do protocolo](/protocolo).',
         ],
@@ -161,7 +161,7 @@ export const GRUPOS: Grupo[] = [
         id: 'local-aproximado',
         pergunta: 'Por que o ponto no mapa não é no lugar exato?',
         resposta: [
-          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado e violência contra idoso, criança ou pessoa com deficiência, a área é de **1 km** e só aparece o mês.',
+          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado, ameaça, extorsão, racismo, discriminação, tráfico, facção, porte de arma e violência contra idoso, criança ou pessoa com deficiência, a área é de **1 km** e só aparece o mês.',
         ],
         busca: 'exato aproximado localizacao endereco ponto errado',
       },
@@ -211,7 +211,7 @@ export const GRUPOS: Grupo[] = [
         id: 'falso-crime',
         pergunta: 'Inventar um relato é crime?',
         resposta: [
-          'Pode ser. Comunicar um crime que não aconteceu é **comunicação falsa de crime** (art. 340 do Código Penal), e acusar quem você sabe ser inocente é **denunciação caluniosa** (art. 339). O registro técnico do envio fica guardado e pode ser entregue à Justiça.',
+          'Pode ser. Levar à polícia ou à Justiça um crime que não aconteceu é **comunicação falsa de crime** (art. 340 do Código Penal), e acusar quem você sabe ser inocente é **denunciação caluniosa** (art. 339). O registro técnico do envio fica guardado e pode ser entregue à Justiça.',
         ],
         busca: 'crime mentir falso lei artigo punicao',
       },

@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaPessoaNaEscola, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaPessoaNaEscola, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -171,4 +171,6 @@ for (const t of ['Minha filha de 7 anos é a única cadeirante da escola', 'Meu 
 for (const t of ['A escola está sem professor de matemática há 2 anos', 'Falta merenda desde segunda', 'Telhado da sala caindo', 'EEF Pedro Felício']) assert.ok(!apontaPessoaNaEscola(t), t);
 assert.ok(acusaCargo('O prefeito desviou o dinheiro dessa obra'));
 assert.ok(!acusaCargo('A prefeitura parou a obra há meses'));
+assert.ok(citaServidor('O atendente me tratou mal'));
+assert.ok(!citaServidor('Esperei três horas e fecharam antes de me atender'));
 console.log('check-filter: ok');

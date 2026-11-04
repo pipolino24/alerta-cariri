@@ -414,6 +414,8 @@ export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
 const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|fiscal|empreiteir[oa])\b.{0,60}\b(?:desvi\w*|roub\w*|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
 export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
+const SERVIDOR = /\b(?:atendente|recepcionista|guarda|perito|funcionari[oa]|servidor[a]?|estagiari[oa]|escrivao|tabeliao|gerente|chefe)\b/;
+export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

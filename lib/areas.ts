@@ -36,8 +36,11 @@ const O = {
   sus136: { id: 'sus136', nome: 'Ouvidoria do SUS', esfera: 'federal', contato: '136', href: 'tel:136', nota: 'Canal federal. Recebe reclamação sobre qualquer unidade do SUS e encaminha ao gestor (no posto, a Secretaria Municipal). Seg a sex, 8h às 20h; sáb, 8h às 18h.' },
   educacao: { id: 'educacao', nome: 'Secretaria Municipal de Educação', esfera: 'municipal', contato: '(88) 3523-1050', href: 'tel:+558835231050', extra: { rotulo: 'gabinete@sme.crato.ce.gov.br', href: 'mailto:gabinete@sme.crato.ce.gov.br' }, nota: 'Escolas e creches municipais, merenda e transporte escolar do município.' },
   crede: { id: 'crede', nome: 'CREDE 18 · escolas estaduais', esfera: 'estadual', contato: '(88) 3102-1243', href: 'tel:+558831021243', nota: 'Escolas de ensino médio do Estado. Rua André Cartaxo, 07, Centro; das 8h às 12h e das 13h às 17h.' },
-  meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente e Mudança do Clima', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'gab.meioambiente@crato.ce.gov.br', href: 'mailto:gab.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental.' },
-  zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Escorpião, animais peçonhentos, foco de mosquito, animais (ligado à Secretaria de Saúde).' },
+  meioAmbiente: { id: 'meioAmbiente', nome: 'Secretaria de Meio Ambiente e Mudança do Clima', esfera: 'municipal', contato: '(88) 9.8236-6073', href: 'tel:+5588982366073', extra: { rotulo: 'protocolo.meioambiente@crato.ce.gov.br', href: 'mailto:protocolo.meioambiente@crato.ce.gov.br' }, nota: 'Árvores, queimadas, poluição, fiscalização ambiental. Rua Coronel Secundo Chaves, 255, Centro. Protocolo presencial ou por e-mail.' },
+  zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 99309-1769', href: 'tel:+5588993091769', nota: 'Raiva, leishmaniose e outras doenças transmitidas por animais (ligado à Secretaria de Saúde).' },
+  endemias: { id: 'endemias', nome: 'Núcleo de Controle de Endemias', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Foco de mosquito e escorpião. Av. Thomaz Osterne de Alencar, s/n, Palmeiral. Depois do pedido, a visita é em até 2 dias úteis.' },
+  causaAnimal: { id: 'causaAnimal', nome: 'Causa Animal · Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 99352-4212', href: 'tel:+5588993524212', extra: { rotulo: 'bemestaranimal.crato@gmail.com', href: 'mailto:bemestaranimal.crato@gmail.com' }, nota: 'Animal abandonado, maltratado ou solto na via.' },
+  linhaVerde: { id: 'linhaVerde', nome: 'Ibama · central de atendimento', esfera: 'federal', contato: '0800 061 8080', href: 'tel:08000618080', nota: 'Denúncia ambiental. Segunda a sexta, das 7h às 19h, exceto feriados.' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
   enelOuvidoria: { id: 'enelOuvidoria', nome: 'Ouvidoria da Enel Ceará', esfera: 'concessionaria', contato: '0800 280 4100', href: 'tel:08002804100', nota: 'Quando a central não resolve. Leve o protocolo do atendimento.' },
   bombeiros: { id: 'bombeiros', nome: 'Corpo de Bombeiros', esfera: 'estadual', contato: '193', href: 'tel:193', nota: 'Incêndio, queimada, árvore caída com risco, resgate.' },
@@ -268,7 +271,7 @@ export const AREAS = {
     categorias: {
       ambiente_vegetacao: { label: 'Árvores e vegetação', color: '#2DD4BF', subtypes: [{ label: 'Árvore caída' }, { label: 'Árvore com risco de cair' }, { label: 'Poda perto da fiação' }, { label: 'Corte de árvore irregular' }, { label: 'Queimada' }] },
       ambiente_poluicao: { label: 'Poluição', color: '#94A3B8', subtypes: [{ label: 'Som alto recorrente' }, { label: 'Lixo em rio, riacho ou encosta' }, { label: 'Fumaça ou cheiro forte' }, { label: 'Ocupação de área protegida' }] },
-      ambiente_animais: { label: 'Animais e pragas', color: '#FB923C', orgao: 'zoonoses', subtypes: [{ label: 'Animal abandonado' }, { label: 'Animal solto na via' }, { label: 'Escorpião ou animal peçonhento' }, { label: 'Foco de mosquito' }] },
+      ambiente_animais: { label: 'Animais e pragas', color: '#FB923C', orgao: 'causaAnimal', subtypes: [{ label: 'Animal abandonado' }, { label: 'Animal solto na via' }, { label: 'Escorpião ou animal peçonhento' }, { label: 'Foco de mosquito' }] },
     },
     perguntas: [
       { id: 'agora', rotulo: 'Está acontecendo agora?', tipo: 'opcao', opcoes: SIM_NAO },
@@ -277,10 +280,10 @@ export const AREAS = {
     ],
     // Enel: a poda perto da fiação é dela (e quem ligou para ela pode dizer isso no relato). No fim: o
     // "próximo passo" depois do relato mostra os 4 primeiros, e a Enel só vale para a poda
-    orgaos: ['meioAmbiente', 'zoonoses', 'bombeiros', 'ouvidoria', 'mpce', 'enel'],
+    orgaos: ['meioAmbiente', 'endemias', 'causaAnimal', 'bombeiros', 'zoonoses', 'servicos', 'ouvidoria', 'mpce', 'linhaVerde', 'enel'],
     avisos: [
       { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
-      { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, ligue para a Defesa Civil.', ligar: '153' },
+      { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, não chegue perto e ligue para os Bombeiros.', ligar: '193' },
     ],
   },
   outros: {
@@ -294,7 +297,7 @@ export const AREAS = {
     },
     perguntas: [
       { id: 'reparticao', rotulo: 'Qual repartição ou serviço?', tipo: 'texto', lugar: true, ajuda: 'O nome do órgão ou do prédio (CRAS, INSS, cartório, Detran…). Nunca o nome de servidor.' },
-      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Voltei outro dia'], tipos: ['Demora ou descaso no atendimento'] },
+      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', discreto: true, opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Voltei outro dia'], tipos: ['Demora ou descaso no atendimento'] },
     ],
     orgaos: ['ouvidoria', 'ceara155', 'mpce', 'defensoria'],
   },
@@ -330,6 +333,7 @@ export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: str
   if (area === 'agua' && r.subtype === 'Carro-pipa não veio') return 'defesaCivil';
   // linha entre cidades é do Estado: a ouvidoria da ARCE recebe (a do Demutran é a de dentro do Crato)
   if (area === 'ruas' && r.subtype === 'Ônibus ou topic não passou' && r.detalhes.abrangencia?.startsWith('Entre')) return 'arce';
+  if (area === 'ambiente' && (r.subtype === 'Foco de mosquito' || r.subtype === 'Escorpião ou animal peçonhento')) return 'endemias';
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
   // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação

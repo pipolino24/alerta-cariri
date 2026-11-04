@@ -14,6 +14,7 @@ import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
 import BuscaMapa, { type Lugar } from './BuscaMapa';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
 import TourMapa from './TourMapa';
+import CanalCartao from './CanalCartao';
 import Contagem from './Contagem';
 import CarregandoMapa from './CarregandoMapa';
 import { useTema } from './useTema';
@@ -343,22 +344,24 @@ export default function Explorer() {
   const activeSubtype = subtypeCat && cats.has(subtypeCat) ? subtype : '';
   const key = `${days}|${[...cats].join(',')}|${activeSubtype}`;
   const loading = cats.size > 0 && key !== loadedKey;
+  // filtro em caso sensível: o link diria "violência doméstica, Novo Crato: 1 caso", e quem filtra pode estar procurando saída
+  const filtroSensivel = activeSubtype ? ehSensivel(categoryOf(activeSubtype) ?? '', activeSubtype) : cats.size === 1 && ehSensivel([...cats][0], '');
 
   // Guarda o recorte na URL sem recarregar a página nem empilhar histórico a cada clique.
   useEffect(() => {
     if (!urlLida.current) return;
     const q = new URLSearchParams();
     if (days !== 30) q.set('dias', String(days));
-    if (cats.size !== CATEGORY_IDS.length) q.set('categorias', [...cats].join(','));
-    if (activeSubtype) q.set('tipo', activeSubtype);
+    if (cats.size !== CATEGORY_IDS.length && !filtroSensivel) q.set('categorias', [...cats].join(','));
+    if (activeSubtype && !filtroSensivel) q.set('tipo', activeSubtype);
     if (mode === 'calor') q.set('mapa', 'calor');
-    if (bairro) q.set('bairro', bairro);
+    if (bairro && !filtroSensivel) q.set('bairro', bairro);
     const busca = q.toString();
     const alvo = busca ? `?${busca}` : window.location.pathname;
     if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
       window.history.replaceState(null, '', alvo + window.location.hash);
     }
-  }, [days, cats, activeSubtype, mode, bairro]);
+  }, [days, cats, activeSubtype, mode, bairro, filtroSensivel]);
 
   useEffect(() => {
     if (cats.size === 0) return;
@@ -406,7 +409,8 @@ export default function Explorer() {
   const ajudaDoFiltro = catDoFiltro && ehSensivel(catDoFiltro, activeSubtype) ? situacaoDo(catDoFiltro, activeSubtype).id : null;
   // Bairros do recorte, em ordem alfabética e sem contagem: o site não faz ranking de bairros.
   const bairrosDoRecorte = useMemo(() => {
-    const nomes = new Set((data?.features ?? []).map((f) => f.properties.neighborhood ?? '').filter((n) => n && n !== OUTRA_LOCALIDADE));
+    // todos os bairros, com ou sem relato: faltar na lista soaria como "ali não acontece nada"
+    const nomes = new Set([...BAIRROS.map((b) => b.name), ...(data?.features ?? []).map((f) => f.properties.neighborhood ?? '').filter((n) => n && n !== OUTRA_LOCALIDADE)]);
     if (bairro) nomes.add(bairro); // o escolhido continua na lista mesmo se ficar sem relatos
     return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [data, bairro]);
@@ -481,6 +485,8 @@ export default function Explorer() {
   const maxCat = Math.max(1, ...perCat.values());
   const maxSub = Math.max(1, ...perSub.map(([, n]) => n));
   const canHeat = total >= MIN_AGGREGATE;
+  // Com poucos relatos, contas e gráficos não dizem nada, e "nenhum relato" soaria como "o bairro é seguro"
+  const poucos = !!shown && !loading && !err && total < MIN_AGGREGATE;
   const effectiveMode: Mode = canHeat ? mode : 'pontos';
   // o mais recente com data exata: caso sensível tem só o mês (dia 1º) e ficaria parecendo a data real
   const latest = shown?.features.find((f) => f.properties.period)?.properties.occurred_on;
@@ -493,6 +499,7 @@ export default function Explorer() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [shown]);
   const comum = tiposComDia[0] ?? perSub[0];
+  const semEmpate = !!comum && comum[1] > ((tiposComDia[0] ? tiposComDia[1] : perSub[1])?.[1] ?? 0);
   // O recorte em uma frase: é a alternativa em texto aos gráficos e o que vai no "compartilhar".
   // "Mais comum" só quando é verdade: empate não tem mais comum.
   const turnos = [...porPeriodo].sort((a, b) => b.n - a.n);
@@ -501,7 +508,7 @@ export default function Explorer() {
   const frase = shown && total && !loading
     ? `${bairro || CITY.label}, últimos ${days} dias${activeSubtype ? `, ${activeSubtype.toLowerCase()}` : ''}: ` +
       [comDia && `${comDia} ${comDia === 1 ? 'relato' : 'relatos'}`, sensiveis && `${sensiveis} ${sensiveis === 1 ? 'caso sensível, que só tem' : 'casos sensíveis, que só têm'} o mês`].filter(Boolean).join(' e ') +
-      (!activeSubtype && comum && comum[1] > 1 && comum[1] > (tiposComDia[1]?.[1] ?? 0) ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
+      (!activeSubtype && comum && comum[1] > 1 && semEmpate ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
       (turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
     : '';
   // sem dados: enquanto chegam (ou se a carga falhou), "Nenhum relato" seria mentira
@@ -656,6 +663,10 @@ export default function Explorer() {
             <MapView key={tema} data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
+          {/* sem relato não é sem crime: o mapa vazio não pode parecer boa notícia */}
+          {shown && !total && !loading && !err && cats.size > 0 && (
+            <p className="glass pointer-events-none absolute inset-x-3 bottom-14 z-10 mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-sm">Ainda sem relatos neste recorte. Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui.</p>
+          )}
           {/* marcar um filtro mudava o total em silêncio: quem usa leitor de tela só ouvia "pressionado" */}
           <p role="status" className="sr-only">{loading ? 'Carregando relatos' : err ?? `${total} ${total === 1 ? 'relato' : 'relatos'}${bairro ? ` em ${bairro}` : ''}, últimos ${days} dias`}</p>
           <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
@@ -667,10 +678,12 @@ export default function Explorer() {
           <div className="pointer-events-none absolute inset-x-3 top-[6.5rem] z-20 flex justify-end amplo:hidden baixo:right-[6.75rem] baixo:top-3 [&>*]:pointer-events-auto">
             <BuscaMapa compacta aoIr={irPara} />
           </div>
+          {!filtroSensivel && (
           <Compartilhar
             resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
             className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16 baixo:right-[3.75rem] baixo:top-3 baixo:pointer-coarse:top-3"
           />
+          )}
 
           {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
           {effectiveMode === 'calor' && (
@@ -814,6 +827,19 @@ export default function Explorer() {
             mês e zona. Mais relatos em um lugar pode significar mais participação, não mais crime.
           </p>
         </div>
+        {poucos && (
+          <div className="card mt-10 p-7">
+            <p className="text-lg font-semibold">{total ? 'Ainda são poucos relatos neste recorte: os números aparecem a partir de 5.' : 'Ainda sem relatos neste recorte.'}</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui. Sem relato não é sem crime.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <CanalCartao id="pm" compacto />
+              <CanalCartao id="denuncia" compacto />
+              <CanalCartao id="boOnline" compacto />
+            </div>
+            <Link href="/ajuda" className="mt-4 inline-block py-1 text-sm font-semibold underline underline-offset-4">Rede de apoio e onde buscar ajuda</Link>
+          </div>
+        )}
+        {!poucos && <>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
@@ -823,7 +849,7 @@ export default function Explorer() {
           ) : (
             <Stat label="Bairros com relato" value={shown ? contado(bairros) : '—'} />
           )}
-          <Stat compact label="Tipo mais relatado" value={comum ? comum[0] : '—'} note={comum ? `${comum[1]} ${comum[1] === 1 ? 'relato' : 'relatos'}${tiposComDia[0] && sensiveis ? ' com dia certo' : ''}` : undefined} />
+          <Stat compact label="Tipo mais relatado" value={semEmpate ? comum[0] : '—'} note={!comum ? undefined : !semEmpate ? 'empate entre tipos' : `${comum[1]} ${comum[1] === 1 ? 'relato' : 'relatos'}${tiposComDia[0] && sensiveis ? ' com dia certo' : ''}`} />
           <Stat label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
 
@@ -858,6 +884,8 @@ export default function Explorer() {
             <QuandoAcontece key={`q|${loadedKey}|${numerosVis}`} features={shown.features} vis={numerosVis} />
           ) : semDados('h-48')}
         </div>
+
+        </>}
 
         {/* Subnotificação: o número que nenhuma fonte oficial pode ter, porque o
             que não foi registrado na polícia não está no banco da polícia. */}
@@ -917,7 +945,7 @@ export default function Explorer() {
         {/* Todos os relatos do recorte, em lista: os pontos do mapa só abrem com o mouse ou o dedo; quem usa
             teclado ou leitor de tela chega a qualquer relato por aqui. Caso sensível aparece só com o mês. */}
         {(shown?.features.length ?? 0) > 0 && (
-          <details className="card mt-4 p-7">
+          <details {...(poucos ? { open: true } : {})} className="card mt-4 p-7">
             <summary className="cursor-pointer text-sm font-semibold">Ver todos os relatos do recorte em lista ({shown!.features.length > 300 ? 'os 300 mais recentes' : shown!.features.length})</summary>
             <ul className="mt-4 divide-y divide-white/8">
               {[...shown!.features].sort((a, b) => (b.properties.occurred_on ?? '').localeCompare(a.properties.occurred_on ?? '')).slice(0, 300).map((f, i) => (
@@ -933,6 +961,7 @@ export default function Explorer() {
         )}
 
         <div className="mt-4 grid gap-4 md:grid-cols-3">
+          {!poucos && <>
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
             {shown ? <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} /> : semDados('h-36')}
@@ -943,13 +972,14 @@ export default function Explorer() {
             {shown ? <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} /> : semDados('h-36')}
             {sensiveis > 0 && <p className="mt-3 text-xs text-ink-muted">Casos sensíveis contam pelo mês inteiro: só têm o mês.</p>}
           </div>
+          </>}
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Como ler este mapa</h3>
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Agrupamentos mostram quantos relatos há na área; o calor mostra volume, nunca gravidade.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km) e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
-              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Mais relatos em um bairro pode significar mais participação, não mais crime.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Mais relatos em um bairro pode significar mais participação, não mais crime. E sem relato não quer dizer sem crime.</li>
             </ul>
           </div>
         </div>

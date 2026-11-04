@@ -7,7 +7,7 @@ const TELEFONES = [
   { n: '192', nome: 'SAMU · ambulância', href: 'tel:192', destaque: true },
   { n: '193', nome: 'Corpo de Bombeiros', href: 'tel:193' },
   { n: '153', nome: 'Guarda Municipal do Crato', href: 'tel:153' },
-  { n: '(88) 3102-1285', nome: 'Polícia Civil · Delegacia Regional do Crato', href: 'tel:+558831021285' },
+  { n: '(88) 2113-0540', nome: 'Polícia Civil · Delegacia do Crato', href: 'tel:+558821130540' },
   { n: '(88) 3102-1250', nome: 'Delegacia da Mulher do Crato', href: 'tel:+558831021250' },
   { n: '181', nome: 'Disque-Denúncia, anônimo', href: 'tel:181' },
   { n: '180', nome: 'Central de Atendimento à Mulher', href: 'tel:180' },

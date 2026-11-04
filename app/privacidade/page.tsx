@@ -125,7 +125,7 @@ const SECOES: Secao[] = [
         </p>
         <OQueApareceNoMapa />
         <p>
-          Relatos de <strong>crimes sexuais, feminicídio, violência doméstica, perseguição, descumprimento de medida protetiva, cárcere privado e violência contra idoso, criança ou pessoa com deficiência</strong> saem com menos precisão ainda: o
+          Relatos de <strong>crimes sexuais, feminicídio, violência doméstica, perseguição, descumprimento de medida protetiva, cárcere privado, ameaça, extorsão, racismo, discriminação, tráfico, facção, porte de arma e violência contra idoso, criança ou pessoa com deficiência</strong> saem com menos precisão ainda: o
           ponto é arredondado para cerca de um quilômetro, aparece só o mês do fato e o período do dia é omitido. É uma
           proteção contra alguém cruzar as informações e chegar à vítima. O mesmo vale para transporte de paciente e atendimento em casa, na Saúde: ali, o ponto seria a casa de quem está doente.
         </p>

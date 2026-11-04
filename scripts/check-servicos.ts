@@ -134,5 +134,6 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m20.includes(`'${t}'`), `0020: falta o tipo sensível ${t}`);
+const m21 = readFileSync('db/migrations/0021_saude_domiciliar.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m21.includes(`'${t}'`), `0021: falta o tipo sensível ${t}`);
 

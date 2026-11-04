@@ -206,6 +206,8 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           Cada item é um relato público, feito sem identificação por quem mora ou passa no lugar, e não foi conferido pelo órgão. Em aberto quer
           dizer que ninguém (quem relatou, os vizinhos ou a moderação) disse que se resolveu. Pela Lei 13.460/2017, a ouvidoria do serviço público
           responde em até 30 dias, prorrogáveis uma vez.
+          {area === 'ambiente' && ' Na Carta de Serviços da Prefeitura: vistoria de árvore em até 15 dias úteis; denúncia ambiental, de 15 a 20; foco de mosquito, visita em até 2 dias úteis.'}
+          {area === 'outros' && ' Prédio público já existente deve garantir acessibilidade em todas as dependências (Lei 13.146/2015, art. 57).'}
           {area === 'obras' && ' Valor, empresa, etapas e prazos de obra pública devem estar na internet (Lei 12.527/2011, art. 8º, § 1º, V). Lista da Prefeitura: crato.ce.gov.br/obras.php.'}
           {area === 'iluminacao' && ' A Enel deve resolver reclamação em até 5 dias úteis, ou 10 com visita técnica (ANEEL, REN 1.000/2021, art. 408). O chamado de lâmpada de poste tem até 5 dias úteis (Carta de Serviços da Prefeitura).'}
           {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º).'}
@@ -229,7 +231,8 @@ function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: 
   const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
-  const discreta = poucos && (area === 'educacao' || area === 'saude');
+  // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)
+  const discreta = poucos && ['educacao', 'saude', 'outros', 'ambiente'].includes(area);
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-3.5 text-sm break-inside-avoid">
       <span className="font-bold tabular-nums text-ink-muted">{n}.</span>
