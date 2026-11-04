@@ -144,6 +144,12 @@ for (const s of ['Escola do Seminário', 'EEF Pedro Felício', 'Escola Municipal
 for (const s of ['Escola Santana, filha da Ana', 'Escola Mariana Gomes, a Maria faltou', 'EEF Maria José, a Maria saiu', 'EEF Antonio Pereira, filho do Antonio']) assert.equal(lugar(s), 'hold', s);
 for (const s of ['Creche Tia Ana', 'Creche Maria José']) assert.equal(lugar(s), 'ok', s);
 
+// siglas de escola no texto e no campo da escola
+for (const t of ['Falta merenda na EEF Pedro Felício desde segunda', 'Falta professor na EEF Dr. Fulano']) assert.notEqual(filterText(t).severity, 'block', t);
+for (const t of ['E.E.F. Pedro Felício', 'EEF. Pedro Felício', 'EEFM Pedro Felício', 'EMEIF Pedro Felício']) assert.equal(lugar(t), 'ok', t);
+// rota e motorista pelo nome, mesmo em minúsculas; lugar passa
+for (const t of ['motorista kleber', 'rota do kleber', 'van do nenem', 'carro do bel']) assert.equal(lugar(t), 'hold', t);
+for (const t of ['rota do baixio das palmeiras', 'Rota do Sítio Baixio', 'rota do seminario']) assert.notEqual(lugar(t), 'block', t);
 // profissional de saúde e paciente pelo nome não vão ao ar; o cargo sozinho, a rua e o posto com nome de gente, sim
 for (const t of ['O doutor Carlos não atendeu ninguém hoje', 'O médico Josenildo faltou de novo', 'A enfermeira Zefinha destratou a gente', 'A paciente Creuza passou mal na fila']) assert.notEqual(filterText(t).severity, 'ok', t);
 for (const t of ['O médico faltou hoje no posto', 'A enfermeira não veio de manhã', 'Falta médico pediatra no posto', 'O posto fica na Rua Doutor Carlos Cruz']) assert.equal(filterText(t).severity, 'ok', t);

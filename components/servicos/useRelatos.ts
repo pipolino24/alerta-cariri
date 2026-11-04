@@ -149,7 +149,10 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 // falta de remédio, vacina ou material dura mais que um dia, mas também não é para sempre: 170 dias depois, sem
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
 const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material']);
-export const passou = (r: Relato) => !continua(r) && (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7));
+// turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado, sem
+// voto, dizia "388 dias" e ia assim para a folha da Secretaria. Quem ainda está sem professor relata de novo ou vota
+const anoAnterior = (r: Relato) => r.subtype === 'Turma sem professor' && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);
+export const passou = (r: Relato) => !continua(r) && (anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
 export const aberto = (r: Relato) =>
   !r.resolvido_em && (r.ainda_acontece !== 'nao' || continua(r)) && !passou(r);
 

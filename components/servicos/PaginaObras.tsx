@@ -1,70 +1,16 @@
 'use client';
 
+import { abrirFotos } from './ficha';
 import { useEffect, useMemo, useState } from 'react';
 import MapaServico, { useVer } from './MapaDinamico';
 import IconeArea from '../IconeArea';
 import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
-import { RAIO_MESMO_LUGAR } from '@/lib/padroes';
-import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, metros } from './pecas';
-import { aberto, diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar } from './pecas';
+import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { agruparObras, type Obra } from './obras';
 
-// Uma obra pode ter vários relatos (cada vizinho relata a sua vez). Agrupa por distância de
-// verdade (até 160 m do primeiro relato do grupo, ver RAIO_MESMO_LUGAR) e pelo tipo de obra, quando os dois dizem o
-// tipo (quem não respondeu "Que obra é?" entra na obra que estiver ali). "Parada há pelo menos": o mínimo da
-// resposta "há quanto tempo está assim" mais os dias desde aquele relato, o maior entre os
-// relatos ainda abertos do grupo (obra resolvida não conta tempo).
-const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
-// visitas: quem relatou disse se viu trabalhadores (do mais antigo ao mais recente). É a prova de obra
-// parada que não depende da palavra de uma pessoa só: várias visitas seguidas sem ninguém trabalhando.
-// tipo, placa e faixa valem para a obra (a resposta mais recente de qualquer relato do grupo), não só
-// para o relato que representa o cartão: quem relatou por último pode ter pulado a pergunta.
-// repr: a obra como um relato só (a data do primeiro relato, resolvida se nada seguiu aberto depois do
-// último conserto): é o que vai para o prazo, "perto de você" e "seu bairro", contando obras e não relatos.
-type Obra = { r: Relato; repr: Relato; ultimo: string; foto?: string; n: number; parada: number | null; abertos: number; visitas: { dia: string; sim: boolean }[]; tipo?: string; placa?: string; andamento: boolean; relatos: Relato[] };
-function agruparObras(relatos: Relato[]): Obra[] {
-  const grupos: Relato[][] = [];
-  for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-    const tipo = (g: Relato[]) => g.find((x) => x.detalhes.obra)?.detalhes.obra;
-    // a obra mais perto entre as que servem (não a primeira achada): relato sem tipo ao lado da obra C,
-    // mas a 150 m da A, fica na C
-    const g = grupos.filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!r.detalhes.obra || !tipo(g) || tipo(g) === r.detalhes.obra))
-      .sort((a, b) => metros(a[0], r) - metros(b[0], r))[0];
-    if (g) g.push(r);
-    else grupos.push([r]);
-  }
-  return grupos.map((g) => {
-    // a obra entregue (ou retomada) fecha os relatos de antes do conserto: vizinho que relatou antes e não
-    // voltou para dizer "resolveu" não deixa a obra aberta para sempre. Cada problema fecha só o seu: pôr
-    // os cones (sinalização resolvida) não entrega a escola parada ao lado. Parada, atrasada e abandonada
-    // são o mesmo problema (a obra não anda).
-    const problema = (x: Relato) => (x.category === 'obras_andamento' ? x.category : x.subtype);
-    const fins = new Map<string, string>();
-    for (const x of g) if (x.resolvido_em && x.resolvido_em > (fins.get(problema(x)) ?? '')) fins.set(problema(x), x.resolvido_em);
-    const fim = [...fins.values()].sort().at(-1) ?? null;
-    const vivo = (x: Relato) => { const f = fins.get(problema(x)); return aberto(x) && (!f || x.occurred_on > f); };
-    const tempos = g.filter((r) => vivo(r) && r.detalhes.parada in MINIMO_PARADA).map((r) => MINIMO_PARADA[r.detalhes.parada] + diasDesde(r.occurred_on));
-    // o cartão fala pelo relato aberto mais recente (ou pelo resolvido mais recente); a foto vem de qualquer um
-    const recentes = [...g].reverse();
-    const r = recentes.find(vivo) ?? recentes.find((x) => x.resolvido_em) ?? recentes[0];
-    const abertos = g.filter(vivo).length;
-    // obra retomada e parada de novo: as visitas de antes da entrega são de outra vez
-    const entregue = abertos ? fins.get('obras_andamento') : undefined;
-    const visitas = g.filter((x) => (x.detalhes.trabalhadores === 'Sim' || x.detalhes.trabalhadores === 'Não') && (!entregue || x.occurred_on > entregue)).map((x) => ({ dia: x.occurred_on, sim: x.detalhes.trabalhadores === 'Sim' }));
-    // a resposta mais recente que diz algo ("não sei" não apaga um "sim" ou "não" de antes)
-    const resposta = (id: string) => recentes.find((x) => x.detalhes[id] && x.detalhes[id] !== 'Não sei')?.detalhes[id];
-    const tipoObra = resposta('obra');
-    return { r, ultimo: recentes[0].occurred_on, foto: recentes.find((x) => x.fotos.length)?.fotos[0], n: g.length, parada: tempos.length ? Math.max(...tempos) : null, abertos, visitas,
-      // aberta: a idade conta do relato aberto mais antigo (a vez de antes da entrega não soma); o tipo é o da obra
-      repr: { ...r, occurred_on: (abertos ? g.find(vivo)! : g[0]).occurred_on, resolvido_em: abertos ? null : fim ?? r.resolvido_em, detalhes: { ...r.detalhes, obra: tipoObra ?? '' } },
-      andamento: g.some((x) => x.category === 'obras_andamento'),
-      relatos: g,
-      tipo: tipoObra === 'Outra' ? undefined : tipoObra,
-      // quem relatou "Obra sem placa" e pulou a pergunta da placa também conta como sem placa
-      placa: resposta('placa') ?? (g.some((x) => x.subtype === 'Obra sem placa') ? 'Não' : undefined) };
-  }).sort((a, b) => Number(b.abertos > 0) - Number(a.abertos > 0) || (b.parada ?? -1) - (a.parada ?? -1) || b.n - a.n);
-}
 const ESTADO_OBRA: Record<string, string> = { 'Obra parada': 'Parada', 'Obra atrasada': 'Atrasada', 'Obra abandonada': 'Abandonada' };
 const br = (iso: string) => iso.split('-').reverse().join('/');
 const tempo = (dias: number) => (dias < 2 ? '1 dia' : dias < 60 ? `${dias} dias` : dias < 730 ? `${Math.floor(dias / 30)} meses` : `${Math.floor(dias / 365)} anos`);
@@ -89,6 +35,23 @@ function Visitas({ visitas }: { visitas: Obra['visitas'] }) {
       </span>
       <span className="mt-1.5 block text-xs text-ink-muted">{frase}.</span>
     </span>
+  );
+}
+
+// A primeira e a última foto, com as datas: o que uma obra parada mostra melhor é que nada mudou.
+function AntesEAgora({ relatos }: { relatos: Relato[] }) {
+  const comFoto = relatos.filter((r) => r.fotos.length);
+  if (comFoto.length < 2) return null;
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {[comFoto[0], comFoto.at(-1)!].map((r, i) => (
+        <button key={r.id} type="button" onClick={() => abrirFotos(r.fotos, 0)} className="min-w-0 text-left">
+          {/* eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor */}
+          <img src={`/api/fotos/${r.fotos[0]}`} alt={`Foto de ${br(r.occurred_on)}`} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-xl object-cover" />
+          <span className="mt-1 block tabular-nums text-ink-muted">{i ? 'Agora' : 'Antes'}: {br(r.occurred_on)}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -119,6 +82,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
         {n > 1 && (
           <details className="pt-3 text-xs">
             <summary className="cursor-pointer font-semibold">Linha do tempo · {n} relatos</summary>
+            <AntesEAgora relatos={o.relatos} />
             <ol className="mt-2 space-y-1.5 border-l border-white/12 pl-3">
               {o.relatos.slice(-8).reverse().map((x) => (
                 <li key={x.id}>
@@ -136,7 +100,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
           <button type="button" onClick={() => aoPedir(o)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
-        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ?? 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
+        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
       </span>
     </article>
   );
@@ -153,7 +117,8 @@ function PrazoLai() {
   useEffect(() => setHoje(hojeIso()), []);
   // o campo de data do Chrome aceita ano com 5 dígitos ("20266-11-02"): sem esta conferência a conta da
   // data dava "Invalid time value" e derrubava a página inteira
-  const valido = /^\d{4}-\d{2}-\d{2}$/.test(dia) && !Number.isNaN(Date.parse(dia));
+  // e enquanto digita o ano o campo manda "0002-11-02": só vale desde a lei (16/05/2012) e até hoje
+  const valido = /^\d{4}-\d{2}-\d{2}$/.test(dia) && !Number.isNaN(Date.parse(dia)) && dia >= '2012-05-16' && (!hoje || dia <= hoje);
   const prazo = valido ? somaDias(dia, 20) : '';
   const prorrogado = valido ? somaDias(dia, 30) : '';
   return (
@@ -197,7 +162,7 @@ function PedidoLai({ o }: { o: Obra | null }) {
         <a href="https://ouvidoria.crato.ce.gov.br/" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Abrir a Ouvidoria do Crato<span className="sr-only"> (abre em outra aba)</span></a>
       </div>
       <p role="status" className="sr-only">{copiado ? 'Pedido copiado' : ''}</p>
-      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O órgão tem até 20 dias para responder, prorrogáveis por mais 10 com justificativa. Guarde o número do pedido.</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O órgão tem até 20 dias para responder, prorrogáveis por mais 10 com justificativa. Guarde o número do pedido. O pedido exige a sua identificação, mas você não precisa dizer o motivo (art. 10).</p>
       <PrazoLai />
     </div>
   );
@@ -207,6 +172,7 @@ export default function PaginaObras() {
   const { relatos, erro } = useRelatos('obras', 365);
   const [foco, ver] = useVer();
   const [alvo, setAlvo] = useState<Obra | null>(null);
+  const [todas, setTodas] = useState(false);
   // leva até o pedido e põe o foco nele: quem usa teclado ou leitor de tela segue do cartão para o texto
   const pedir = (o: Obra) => {
     setAlvo(o);
@@ -217,6 +183,9 @@ export default function PaginaObras() {
   };
   const rs = relatos ?? [];
   const obras = useMemo(() => agruparObras(relatos ?? []), [relatos]);
+  // no mapa, o que vale: obra entregue não fica com alfinetes abertos ao lado do anel verde. O relato que fala
+  // pelo cartão vai sempre: é ele que "ver no mapa" abre
+  const noMapa = useMemo(() => relatos && obras.flatMap((o) => [...new Set([...o.vivos, ...o.relatos.filter((x) => x.resolvido_em), o.r])]), [relatos, obras]);
   // por obra: cinco vizinhos falando da mesma obra sem placa são uma obra sem placa
   const comPlaca = obras.filter((o) => o.placa);
   const semPlaca = comPlaca.filter((o) => o.placa === 'Não').length;
@@ -254,9 +223,11 @@ export default function PaginaObras() {
       <Secao rotulo="Obras" titulo="Cada obra, do jeito que está">
         {relatos && (obras.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {obras.slice(0, 12).map((o) => <li key={o.r.id} className="min-w-0"><CartaoObra o={o} aoVer={ver} aoPedir={pedir} /></li>)}
+            {/* a chave é o primeiro relato da obra: a do relato que fala pelo cartão mudava e fechava a linha do tempo */}
+            {(todas ? obras : obras.slice(0, 12)).map((o) => <li key={o.relatos[0].id} className="min-w-0"><CartaoObra o={o} aoVer={ver} aoPedir={pedir} /></li>)}
           </ul>
         ) : <Vazio area="obras" texto="Nenhuma obra relatada. Conhece uma obra parada ou sem placa? Uma foto já ajuda." />)}
+        {obras.length > 12 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${obras.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-64" />}
       </Secao>
 
@@ -268,8 +239,8 @@ export default function PaginaObras() {
       </Secao>
 
       <Secao rotulo="Prazo" titulo="Quanto tempo uma obra fica parada" texto="Do relato até alguém dizer que a obra voltou a andar ou foi entregue, entre os casos já resolvidos, por tipo de obra.">
-        {/* por obra (do primeiro relato até a entrega), não por relato: cinco vizinhos não são cinco obras */}
-        {relatos ? <TempoDeResposta relatos={obras.filter((o) => o.andamento).map((o) => o.repr)} grupo={(r) => r.detalhes.obra && r.detalhes.obra !== 'Outra' ? r.detalhes.obra : 'Outras obras'} ordem={[...(AREAS.obras.perguntas.find((p) => p.id === 'obra')?.opcoes ?? []).filter((o) => o !== 'Outra'), 'Outras obras']} vazio="Ainda não há obras resolvidas para medir." /> : <Carregando erro={erro} className="h-24" />}
+        {/* por vez que a obra parou (do primeiro relato até a entrega), não por relato: cinco vizinhos não são cinco obras */}
+        {relatos ? <TempoDeResposta relatos={obras.flatMap((o) => o.prazos)} grupo={(r) => r.detalhes.obra && r.detalhes.obra !== 'Outra' ? r.detalhes.obra : 'Outras obras'} ordem={[...(AREAS.obras.perguntas.find((p) => p.id === 'obra')?.opcoes ?? []).filter((o) => o !== 'Outra'), 'Outras obras']} vazio="Ainda não há obras resolvidas para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       <Secao id="pedido-lai" rotulo="Lei de Acesso à Informação" titulo="Peça os dados da obra" texto="Valor, empresa e prazo de uma obra pública são informação pública. O pedido abaixo já sai pronto; escolha uma obra acima para preenchê-lo.">
@@ -277,7 +248,7 @@ export default function PaginaObras() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde estão">
-        <MapaServico relatos={relatos} erro={erro} area="obras" foco={foco} />
+        <MapaServico relatos={noMapa} erro={erro} area="obras" foco={foco} />
       </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem cobrar">

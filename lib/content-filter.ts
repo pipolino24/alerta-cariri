@@ -43,7 +43,7 @@ const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'co
 // e citar um ponto de referência é justamente como se diz onde o crime foi.
 const PLACE_WORDS = new Set(
   ('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador coronel capitao presidente governador prefeito deputado '
-    + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs usf psf caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
+    + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs usf psf eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
 );
 // "casa da Maria", "bar do Ze", "sitio do Antonio" apontam uma PESSOA, não um lugar:
 // essas palavras valem como nome de estabelecimento ("Casa Loterica"), mas não podem
@@ -351,14 +351,20 @@ export function filterText(input: string): FilterResult {
 // conectivos "de/da/do/e"): "EEF Pedro Felício", "Escola Municipal Tia Zélia". A primeira palavra minúscula,
 // número ou vírgula encerra o nome: "EEF Pedro Felício meu filho Davi" isenta só "EEF Pedro Felício", e
 // "Davi" continua indo para a moderação. Antes o trecho isento ia até o fim do texto.
-const INSTITUICAO = /^\s*(?:escola|e\.?\s?e\.?\s?f\.?|eef|emef|eem|eemti|eeep|eeief|emeief|emei|cei|creche|col[eé]gio|centro\s+de\s+educa[cç][aã]o(?:\s+infantil)?|liceu|instituto|cras|creas|caps|upa)\b/i;
+const INSTITUICAO = /^\s*(?:escola|e\.\s?e\.\s?f(?:\.\s?m)?\.?|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|creche|col[eé]gio|centro\s+de\s+educa[cç][aã]o(?:\s+infantil)?|liceu|instituto|cras|creas|caps|upa)(?:\b\.?|(?<=\.))/i;
 const NOME_PROPRIO = /^(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*))*/; // sem /i: a maiúscula é o que conta
 const nomeDaInstituicao = (t: string) => {
   const p = t.match(INSTITUICAO);
   return p ? p[0] + (t.slice(p[0].length).match(NOME_PROPRIO)?.[0] ?? '') : '';
 };
+// Rota, van ou motorista pelo nome de gente, tudo em minúsculas ("rota do kleber", "motorista bel"): a maiúscula
+// não ajuda aqui, e o nome vai para o gráfico público. Lugar ("rota do baixio") passa.
+const TRANSPORTE_DE = /\b(?:motorista|(?:van|topic|kombi|carro|onibus|transporte|rota)\s+d[aeo])\s+([a-z]{2,})/g;
 export function filtrarNomeDeLugar(input: string): FilterResult {
   const r = filterText(input);
+  for (const m of norm(input).matchAll(TRANSPORTE_DE)) {
+    if (!isPlaceWord(m[1]) && !isPlaceName(m[1]) && !r.issues.some((i) => norm(i.match).includes(m[1]))) r.issues.push({ kind: 'nome_possivel', label: 'possível nome de pessoa', match: m[0], severity: 'hold' });
+  }
   // isento só o nome que é palavra inteira do nome da escola e não volta no resto do texto: "Escola
   // Santana, filha da Ana" (ana dentro de santana) e "EEF Maria José, a Maria saiu" vão para a moderação
   const bruto = nomeDaInstituicao(input);

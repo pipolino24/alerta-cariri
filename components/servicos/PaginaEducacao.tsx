@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
-import { semAcento } from '@/lib/padroes';
-import { Carregando, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, NoSeuBairro, PaginaArea, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, contar } from './pecas';
+import { redeDaEscola, semAcento } from '@/lib/padroes';
+import { Carregando, Barras, CabecalhoArea, Categorias, Compartilhar, Estado, LinkCobrar, NoSeuBairro, PaginaArea, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, contar } from './pecas';
 import { aberto, diasAcumulados, diasDesde, haQuanto, nomeLugar, useRelatos, type Relato } from './useRelatos';
 
 // Dias sem professor em marcas de giz, de cinco em cinco, como no quadro (até 30; depois o número basta).
@@ -16,11 +16,13 @@ const diasSemProfessor = (r: Relato) => diasAcumulados(r) ?? diasDesde(r.occurre
 // dias sem aula nos últimos 30, em "há k dias": escola fechada é o dia do relato; turma sem professor vai
 // do começo até alguém dizer que o professor chegou (aberta, até hoje). A mesma conta de "Turmas sem
 // professor": antes o cartão da escola contava datas de relato e dizia 1 dia onde a turma somava 28.
-const faixa = (r: Relato): [number, number] =>
-  r.subtype !== 'Turma sem professor' ? [diasDesde(r.occurred_on), diasDesde(r.occurred_on)]
-  // "4 dias sem professor" são hoje e os 3 de antes (o cartão da turma conta assim); relatada hoje, 1
-  : aberto(r) ? [Math.max(diasSemProfessor(r) - 1, 0), 0]
-  : [diasDesde(r.occurred_on), diasDesde(r.resolvido_em ?? r.occurred_on)];
+const faixa = (r: Relato): [number, number] => {
+  const d = diasDesde(r.occurred_on);
+  // o que quem relatou contou de antes do relato vale para aberta e para resolvida: resolver hoje não encolhe a conta
+  const de = Math.max(d, (diasAcumulados(r) ?? 0) - 1);
+  if (r.subtype !== 'Turma sem professor') return [de, d];
+  return aberto(r) ? [Math.max(diasSemProfessor(r) - 1, 0), 0] : [de, diasDesde(r.resolvido_em ?? r.occurred_on)];
+};
 const diasSemAula = (lista: Relato[]) => {
   const fs = lista.filter((r) => SEM_AULA.has(r.subtype)).map(faixa);
   return Array.from({ length: 30 }, (_, k) => k).filter((k) => fs.some(([de, ate]) => k <= de && k >= ate)).length;
@@ -72,12 +74,16 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
               <span className="flex items-end gap-3">
                 {n ? <>
                   <span className="text-3xl font-extrabold leading-none tabular-nums">{n}</span>
-                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia' : 'dias'} sem professor, pelo menos</span>
+                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia corrido' : 'dias corridos'} sem professor, pelo menos</span>
                 </> : <span className="text-sm font-semibold">Relatado hoje</span>}
               </span>
               <span className="flex items-center gap-2">{n > 0 && <Tracos n={n} />}{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>
               <VotoSituacao id={r.id} continua="Continua sem professor" resolveu="O professor chegou" className="mt-auto pt-1" />
-              <button type="button" onClick={() => aoVer(r)} className="self-start text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
+              <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
+                <button type="button" onClick={() => aoVer(r)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
+                {/* o grupo dos pais é onde está quem pode dizer se o professor chegou. Sem nome de aluno nem de professor */}
+                <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n ? ` há pelo menos ${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />
+              </span>
             </article>
           </li>
         );
@@ -101,6 +107,7 @@ function Rotas({ relatos }: { relatos: Relato[] }) {
 export default function PaginaEducacao() {
   const { relatos, erro } = useRelatos('educacao');
   const [foco, ver] = useVer();
+  const [todas, setTodas] = useState(false);
   const rs = relatos ?? [];
   // por escola: o nome vem escrito por quem relatou; relatos sem nome ficam em "escola não informada"
   const escolas = useMemo(() => {
@@ -141,7 +148,7 @@ export default function PaginaEducacao() {
         />
       </Secao>
 
-      <Secao rotulo="Sem professor" titulo="Turmas sem professor" texto="Cada marca é um dia sem professor (as marcas vão até 30). A conta parte do que quem relatou informou e segue até alguém dizer, no cartão ou no mapa, que o professor chegou.">
+      <Secao rotulo="Sem professor" titulo="Turmas sem professor" texto="Cada marca é um dia corrido sem professor (as marcas vão até 30); fim de semana e férias entram na conta. Ela parte do que quem relatou informou e segue até alguém dizer, no cartão ou no mapa, que o professor chegou.">
         {relatos ? <SemProfessor relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -164,9 +171,9 @@ export default function PaginaEducacao() {
       <Secao rotulo="Por escola" titulo="Escola por escola">
         {relatos && (escolas.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {escolas.slice(0, 9).map(([nome, lista]) => (
+            {(todas ? escolas : escolas.slice(0, 9)).map(([nome, lista]) => (
               <li key={nome} className="card min-w-0 p-5">
-                <p className="text-xs font-semibold text-(--area-tinta)">{lista.find((r) => r.detalhes.rede && r.detalhes.rede !== 'Não sei')?.detalhes.rede ?? 'Rede não informada'}</p>
+                <p className="text-xs font-semibold text-(--area-tinta)">{redeDaEscola(lista) ?? 'Rede não informada'}</p>
                 <p className="mt-1 text-base font-semibold">{nome}</p>
                 <p className="mt-0.5 text-xs text-ink-muted">{lista.length} {lista.length === 1 ? 'relato' : 'relatos'} · {lista.filter((r) => aberto(r)).length} em aberto</p>
                 {(() => {
@@ -193,6 +200,7 @@ export default function PaginaEducacao() {
             ))}
           </ul>
         ) : <Vazio area="educacao" texto="Nenhum relato de escola ou creche ainda." />)}
+        {escolas.length > 9 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${escolas.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-48" />}
       </Secao>
 

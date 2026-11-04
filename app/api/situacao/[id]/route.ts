@@ -4,6 +4,7 @@ import { sql } from '@/lib/db';
 import { hojeNoCrato } from '@/lib/report-schema';
 import { chaveIp, clientIp, foraDoBrasil, limited, redeHash } from '@/lib/rate-limit';
 import { ehUuid } from '@/lib/uuid';
+import { chaveDoMesmoProblema } from '@/lib/padroes';
 
 const pedido = z.object({ voto: z.enum(['aberto', 'resolvido']) });
 
@@ -43,25 +44,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             from report_status_votes where report_id = ${id}) c
     ) x
     where r.id = ${id} and (r.resolvido_por is null or r.resolvido_por = 'comunidade')`;
-  // O mesmo poste relatado por três vizinhos são três relatos: "já acendeu" fecha um só, e a conta de noites
-  // seguia pelos outros, sem ninguém para fechar. Fechado pela comunidade, fecha os do mesmo problema e do
-  // mesmo poste (plaqueta sem zero à esquerda, mesmo bairro) relatados até a data do conserto.
-  const irmaos = await sql`
-    update reports o set resolvido_em = r.resolvido_em, resolvido_por = 'comunidade'
-    from reports r
-    where r.id = ${id} and r.area = 'iluminacao' and r.resolvido_por = 'comunidade'
-      and length(ltrim(regexp_replace(r.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0')) >= 3
-      and o.id <> r.id and o.area = 'iluminacao' and o.status = 'publicado' and o.resolvido_em is null
-      and o.neighborhood = r.neighborhood and o.occurred_on <= r.resolvido_em
-      and ltrim(regexp_replace(o.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(r.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0')
-      and (o.subtype = r.subtype or (o.subtype = any(${['Lâmpada apagada à noite', 'Rua sem iluminação']}) and r.subtype = any(${['Lâmpada apagada à noite', 'Rua sem iluminação']})))
-    returning o.id`;
+  // O mesmo poste (ou a mesma turma) relatado por três vizinhos são três relatos: o voto fecha um só, e a conta
+  // seguia pelos outros, sem ninguém para fechar. Fechado pela comunidade, fecha os do mesmo problema relatados
+  // até a data do conserto (ver chaveDoMesmoProblema). Quem relatou e a moderação não entram nisso.
+  const [este] = await sql`select area, subtype, neighborhood, detalhes, resolvido_em::text, resolvido_por from reports where id = ${id}`;
+  const chave = este.resolvido_por === 'comunidade' && este.resolvido_em ? chaveDoMesmoProblema(este as never) : null;
+  let tambem: string[] = [];
+  if (chave) {
+    const outros = await sql`
+      select id, area, subtype, neighborhood, detalhes from reports
+      where area = ${este.area} and status = 'publicado' and resolvido_em is null and id <> ${id} and occurred_on <= ${este.resolvido_em}::date`;
+    tambem = outros.filter((o) => chaveDoMesmoProblema(o as never) === chave).map((o) => o.id as string);
+    if (tambem.length) await sql`update reports set resolvido_em = ${este.resolvido_em}::date, resolvido_por = 'comunidade' where id in ${sql(tambem)}`;
+  }
   const [v] = await sql`
     select count(*) filter (where voto = 'resolvido')::int as resolvido, count(*) filter (where voto = 'aberto')::int as aberto
     from report_status_votes where report_id = ${id}`;
   const [atual] = await sql`select resolvido_em::text from reports where id = ${id}`;
   return NextResponse.json(
-    { votos_resolvido: v.resolvido, votos_aberto: v.aberto, resolvido_em: atual.resolvido_em, tambem: irmaos.map((x) => x.id) },
+    { votos_resolvido: v.resolvido, votos_aberto: v.aberto, resolvido_em: atual.resolvido_em, tambem },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

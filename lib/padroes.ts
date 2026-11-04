@@ -132,9 +132,10 @@ export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], rai
 // Nome de escola ou repartição escrito à mão: espaços, siglas e maiúsculas no lugar, para
 // "escola x", "ESCOLA X" e "Escola X " caírem juntas (na página e nos padrões).
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
-const SIGLA = /^(eef|emef|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
+const SIGLA = /^(eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
 export const nomeLugar = (t?: string) => {
-  const s = t?.trim().replace(/\s+/g, ' ');
+  // "E. E. F. Pedro" e "E.E.F. Pedro" são a "EEF Pedro": sem isso viravam duas escolas, com duas fichas
+  const s = t?.trim().replace(/\s+/g, ' ').replace(/(?<![A-Za-zÀ-ÿ])(?:[A-Za-z]\. ?){2,}/g, (m) => `${m.replace(/[. ]/g, '')} `).trim();
   if (!s) return undefined;
   return s.split(' ').map((p, i) => {
     const limpa = p.replace(/\./g, '');
@@ -172,3 +173,30 @@ export const nomeLinha = (t?: string) => {
   return n ? `Linha ${n[1]}${n[2]?.toUpperCase() ?? ''}` : s[0].toUpperCase() + s.slice(1);
 };
 
+// O número do poste: só os dígitos e sem zero à esquerda ("Nº 10.432", "10432" e "010432" são o mesmo).
+export const numeroPoste = (t?: string) => t?.replace(/\D/g, '').replace(/^0+/, '') ?? '';
+// O que deixa a rua no escuro. Poste torto com a lâmpada acesa é problema, mas não conta noite no escuro.
+export const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem iluminação']);
+
+// Vários vizinhos relatando a mesma coisa são vários relatos: esta chave diz quando é a mesma (o mesmo poste, a
+// mesma turma), para o voto que fecha um fechar os outros. Sem chave, cada relato fecha sozinho.
+export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighborhood: string; detalhes: Record<string, string | undefined> }) {
+  if (r.area === 'iluminacao') {
+    const n = numeroPoste(r.detalhes.plaqueta);
+    return n.length >= 3 ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
+  }
+  if (r.area === 'educacao' && r.subtype === 'Turma sem professor') {
+    const e = nomeLugar(r.detalhes.escola);
+    return e ? `${semAcento(e)}|${r.detalhes.etapa ?? ''}` : null;
+  }
+  return null;
+}
+
+// A rede de uma escola é a que a maioria respondeu; empate não decide. (A resposta mais recente virava a folha inteira:
+// cinco "Municipal" e um "Estadual" mandavam tudo à CREDE.)
+export function redeDaEscola(rs: { detalhes: Record<string, string | undefined> }[]) {
+  const m = new Map<string, number>();
+  for (const r of rs) if (r.detalhes.rede && r.detalhes.rede !== 'Não sei') m.set(r.detalhes.rede, (m.get(r.detalhes.rede) ?? 0) + 1);
+  const [a, b] = [...m.entries()].sort((x, y) => y[1] - x[1]);
+  return a && (!b || a[1] > b[1]) ? a[0] : undefined;
+}

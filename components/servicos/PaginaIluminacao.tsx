@@ -4,15 +4,11 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS, type Pergunta } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
+import { NO_ESCURO, numeroPoste } from '@/lib/padroes';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { AlertaRisco, Carregando, CabecalhoArea, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
-
-// O número do poste: só os dígitos e sem zero à esquerda ("Nº 10.432", "10432" e "010432" são o mesmo).
-const numeroPoste = (t?: string) => t?.replace(/\D/g, '').replace(/^0+/, '') ?? '';
-// O que deixa a rua no escuro. Poste torto com a lâmpada acesa é problema, mas não conta noite no escuro.
-const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem iluminação']);
 
 // Mesmo poste, de novo: relatos com o mesmo número de plaqueta. É mais preciso que a distância: dois
 // postes vizinhos não se misturam.

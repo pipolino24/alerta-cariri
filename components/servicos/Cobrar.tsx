@@ -1,12 +1,13 @@
 'use client';
 
+import { agruparObras } from './obras';
 import { padroesDaArea } from './Padroes';
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Imprimir from '../Imprimir';
 import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
-import { aHora, semAcento } from '@/lib/padroes';
+import { aHora, semAcento, redeDaEscola } from '@/lib/padroes';
 import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
 import { OpcoesBairro } from './pecas';
@@ -64,11 +65,7 @@ function NaoEncontrado({ area, oque }: { area: AreaId; oque: string }) {
 // para a escola inteira: um "não sei" não manda um item para outra secretaria). Ruas: rodovia CE ou BR.
 type Destino = OrgaoId | `rep:${string}`;
 const destino = (area: AreaId, r: Relato, rede?: string): Destino => {
-  if (area === 'educacao') {
-    // rede não informada ("Não sei"): ensino médio é do Estado, como diz a página da Educação
-    const qual = rede ?? r.detalhes.rede;
-    return qual?.startsWith('Estadual') || (!qual?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
-  }
+  if (area === 'educacao') return orgaoDoRelato(area, { ...r, detalhes: { ...r.detalhes, rede: rede ?? r.detalhes.rede } });
   const rep = area === 'outros' ? nomeLugar(r.detalhes.reparticao) : undefined;
   if (rep) return `rep:${semAcento(rep)}`;
   const u = area === 'saude' ? unidadePorNome(r.detalhes.unidade) : undefined;
@@ -87,17 +84,20 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const especial = !!(unidade || local);
   const A = AREAS[area];
   const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
-  const abertos = (relatos ?? []).filter((r) => doLugar(r) && aberto(r)).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
+  // obra: só os relatos que seguem valendo. O de antes da entrega está "aberto" porque ninguém voltou para dizer
+  const emAberto = area === 'obras' ? agruparObras(relatos ?? []).flatMap((o) => o.vivos) : (relatos ?? []).filter(aberto);
+  const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => semAcento(p.chave) === semAcento(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
   const lugarExiste = !local || (relatos ?? []).some(doLugar);
-  // a rede de cada escola é a da escola inteira (a primeira resposta que não é "não sei"), também na folha
-  // do bairro: um relato que pulou a pergunta não manda um item da escola estadual para a Secretaria
-  const redePorEscola = new Map<string, string>();
+  // a rede de cada escola é a da escola inteira (a da maioria), também na folha do bairro: um relato que pulou a
+  // pergunta não manda um item da escola estadual para a Secretaria
+  const porEscola = new Map<string, Relato[]>();
   if (area === 'educacao') for (const r of relatos ?? []) {
     const e = nomeLugar(r.detalhes.escola);
-    if (e && r.detalhes.rede && r.detalhes.rede !== 'Não sei' && !redePorEscola.has(semAcento(e))) redePorEscola.set(semAcento(e), r.detalhes.rede);
+    if (e) { const g = porEscola.get(semAcento(e)); if (g) g.push(r); else porEscola.set(semAcento(e), [r]); }
   }
+  const redePorEscola = new Map([...porEscola].map(([k, rs]) => [k, redeDaEscola(rs)] as const));
   const grupos = new Map<Destino, Relato[]>();
   const nomeRep = new Map<string, string>();
   for (const r of abertos) {
@@ -155,7 +155,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
         ) : (
           <>
             <p className="mt-5 text-[15px] leading-relaxed">
-              {plural(abertos.length, 'problema segue', 'problemas seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'quem estuda, trabalha ou tem filho na escola' : 'quem mora ou passa por lá'}.
+              {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'quem estuda, trabalha ou tem filho na escola' : 'quem mora ou passa por lá'}.
               {' '}O mais antigo foi relatado em {dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
               {comunicados > 0 && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}

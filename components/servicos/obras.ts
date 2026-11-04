@@ -1,0 +1,78 @@
+import { RAIO_MESMO_LUGAR, metros } from '@/lib/padroes';
+import { aberto, diasDesde, type Relato } from './useRelatos';
+
+// Uma obra pode ter vários relatos (cada vizinho relata a sua vez). Agrupa por distância de
+// verdade (até 160 m do primeiro relato do grupo, ver RAIO_MESMO_LUGAR) e pelo tipo de obra, quando os dois dizem o
+// tipo (quem não respondeu "Que obra é?" entra na obra que estiver ali). "Parada há pelo menos": o mínimo da
+// resposta "há quanto tempo está assim" mais os dias desde aquele relato, o maior entre os
+// relatos ainda abertos do grupo (obra resolvida não conta tempo).
+const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
+// visitas: quem relatou disse se viu trabalhadores (do mais antigo ao mais recente). É a prova de obra
+// parada que não depende da palavra de uma pessoa só: várias visitas seguidas sem ninguém trabalhando.
+// tipo, placa e faixa valem para a obra (a resposta mais recente de qualquer relato do grupo), não só
+// para o relato que representa o cartão: quem relatou por último pode ter pulado a pergunta.
+// repr: a obra como um relato só (a data do primeiro relato, resolvida se nada seguiu aberto depois do
+// último conserto): é o que vai para o prazo, "perto de você" e "seu bairro", contando obras e não relatos.
+// vivos: os relatos que seguem valendo (a folha de cobrança e o mapa contam estes, não os de antes da entrega).
+// prazos: cada vez que a obra parou, do primeiro relato até a entrega, para "quanto tempo fica parada".
+export type Obra = { r: Relato; repr: Relato; ultimo: string; foto?: string; n: number; parada: number | null; abertos: number; visitas: { dia: string; sim: boolean }[]; tipo?: string; placa?: string; relatos: Relato[]; vivos: Relato[]; prazos: Relato[] };
+export function agruparObras(relatos: Relato[]): Obra[] {
+  const grupos: Relato[][] = [];
+  for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
+    const tipo = (g: Relato[]) => g.find((x) => x.detalhes.obra)?.detalhes.obra;
+    // a obra mais perto entre as que servem (não a primeira achada): relato sem tipo ao lado da obra C,
+    // mas a 150 m da A, fica na C
+    const g = grupos.filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!r.detalhes.obra || !tipo(g) || tipo(g) === r.detalhes.obra))
+      .sort((a, b) => metros(a[0], r) - metros(b[0], r))[0];
+    if (g) g.push(r);
+    else grupos.push([r]);
+  }
+  return grupos.map((g) => {
+    // a obra entregue (ou retomada) fecha os relatos de antes do conserto: vizinho que relatou antes e não
+    // voltou para dizer "resolveu" não deixa a obra aberta para sempre. Cada problema fecha só o seu: pôr
+    // os cones (sinalização resolvida) não entrega a escola parada ao lado. Parada, atrasada e abandonada
+    // são o mesmo problema (a obra não anda).
+    const problema = (x: Relato) => (x.category === 'obras_andamento' ? x.category : x.subtype);
+    const fins = new Map<string, string>();
+    for (const x of g) if (x.resolvido_em && x.resolvido_em > (fins.get(problema(x)) ?? '')) fins.set(problema(x), x.resolvido_em);
+    const fim = [...fins.values()].sort().at(-1) ?? null;
+    const vivo = (x: Relato) => { const f = fins.get(problema(x)); return aberto(x) && (!f || x.occurred_on > f); };
+    // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
+    const entregaFoi = fins.get('obras_andamento');
+    const tempos = g.filter((r) => vivo(r) && r.detalhes.parada in MINIMO_PARADA).map((r) => {
+      const t = MINIMO_PARADA[r.detalhes.parada] + diasDesde(r.occurred_on);
+      return entregaFoi ? Math.min(t, diasDesde(entregaFoi)) : t;
+    });
+    // o cartão fala pelo relato aberto mais recente (ou pelo resolvido mais recente); a foto vem de qualquer um
+    const recentes = [...g].reverse();
+    const r = recentes.find(vivo) ?? recentes.find((x) => x.resolvido_em) ?? recentes[0];
+    const abertos = g.filter(vivo).length;
+    // obra retomada e parada de novo: as visitas de antes da entrega são de outra vez
+    const entregue = abertos ? fins.get('obras_andamento') : undefined;
+    const visitas = g.filter((x) => (x.detalhes.trabalhadores === 'Sim' || x.detalhes.trabalhadores === 'Não') && (!entregue || x.occurred_on > entregue)).map((x) => ({ dia: x.occurred_on, sim: x.detalhes.trabalhadores === 'Sim' }));
+    // a resposta mais recente que diz algo ("não sei" não apaga um "sim" ou "não" de antes)
+    const resposta = (id: string) => recentes.find((x) => x.detalhes[id] && x.detalhes[id] !== 'Não sei')?.detalhes[id];
+    const tipoObra = resposta('obra');
+    // a placa pelo que se sabe por último: "obra sem placa" aberta diz não, resolvida diz que puseram
+    let placa: string | undefined;
+    for (const x of recentes) {
+      if (x.subtype === 'Obra sem placa') { placa = vivo(x) ? 'Não' : 'Sim'; break; }
+      if (x.detalhes.placa && x.detalhes.placa !== 'Não sei') { placa = x.detalhes.placa; break; }
+    }
+    // cada vez que a obra parou: um relato depois da entrega começa outra conta
+    const prazos: Relato[] = [];
+    let vez: Relato | null = null;
+    for (const x of g.filter((y) => y.category === 'obras_andamento')) {
+      if (!vez || (vez.resolvido_em && x.occurred_on > vez.resolvido_em)) { vez = { ...x, resolvido_em: null, detalhes: { ...x.detalhes, obra: tipoObra ?? '' } }; prazos.push(vez); }
+      if (x.resolvido_em && (!vez.resolvido_em || x.resolvido_em > vez.resolvido_em)) vez.resolvido_em = x.resolvido_em;
+    }
+    const vivos = g.filter(vivo);
+    // aberta: a foto é da vez atual, se houver (a de antes da entrega, sem data, parecia a de hoje)
+    return { r, vivos, prazos, ultimo: recentes[0].occurred_on, foto: (abertos ? [...recentes].filter(vivo) : recentes).find((x) => x.fotos.length)?.fotos[0] ?? recentes.find((x) => x.fotos.length)?.fotos[0], n: g.length, parada: tempos.length ? Math.max(...tempos) : null, abertos, visitas,
+      // aberta: a idade conta do relato aberto mais antigo (a vez de antes da entrega não soma); o tipo é o da obra
+      repr: { ...r, occurred_on: (abertos ? g.find(vivo)! : g[0]).occurred_on, resolvido_em: abertos ? null : fim ?? r.resolvido_em, detalhes: { ...r.detalhes, obra: tipoObra ?? '' } },
+      relatos: g,
+      tipo: tipoObra === 'Outra' ? undefined : tipoObra,
+      placa };
+  }).sort((a, b) => Number(b.abertos > 0) - Number(a.abertos > 0) || (b.parada ?? -1) - (a.parada ?? -1) || b.n - a.n);
+}

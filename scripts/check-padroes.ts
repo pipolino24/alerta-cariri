@@ -1,6 +1,6 @@
 // Verificação dos padrões: `node --experimental-strip-types scripts/check-padroes.ts`
 import assert from 'node:assert/strict';
-import { chaveRemedio, consertosQueVoltaram, metros, nomeLinha, nomeLugar, padroesPorDiaDaSemana, padroesPorHora } from '../lib/padroes.ts';
+import { chaveDoMesmoProblema, chaveRemedio, consertosQueVoltaram, metros, nomeLinha, nomeLugar, numeroPoste, padroesPorDiaDaSemana, padroesPorHora, redeDaEscola } from '../lib/padroes.ts';
 
 const r = (occurred_on: string, bairro: string, hora?: string) => ({ occurred_on, detalhes: { bairro, ...(hora ? { hora } : {}) } });
 const hoje = '2026-11-02'; // segunda-feira
@@ -93,4 +93,22 @@ for (const t of ['3', '03', 'Linha 03', 'linha 3', 'Ônibus 3', 'Linha-3', 'nº 
 for (const t of ['3A', '03a', 'Linha 3A']) assert.equal(nomeLinha(t), 'Linha 3A', t);
 for (const t of ['Topic', 'não sei', 'Não Sei', 'ônibus', '  ', undefined]) assert.equal(nomeLinha(t), undefined, String(t));
 assert.equal(nomeLinha('topic Ponta da Serra'), 'Topic Ponta da Serra');
+// nome de escola com iniciais: a mesma escola
+for (const t of ['E. E. F. Pedro Felício', 'E.E.F. Pedro Felício', 'EEF Pedro Felício', 'eef pedro felício', 'EEF. Pedro Felício']) assert.equal(nomeLugar(t), 'EEF Pedro Felício', t);
+assert.equal(nomeLugar('EEFM Tal'), 'EEFM Tal');
+// o mesmo problema: o voto que fecha um fecha os outros
+const m = (area: string, subtype: string, neighborhood: string, detalhes: Record<string, string>) => chaveDoMesmoProblema({ area, subtype, neighborhood, detalhes });
+assert.equal(m('iluminacao', 'Lâmpada apagada à noite', 'Centro', { plaqueta: '010.432' }), m('iluminacao', 'Rua sem iluminação', 'Centro', { plaqueta: '10432' }));
+assert.notEqual(m('iluminacao', 'Lâmpada apagada à noite', 'Centro', { plaqueta: '10432' }), m('iluminacao', 'Lâmpada acesa de dia', 'Centro', { plaqueta: '10432' }));
+assert.notEqual(m('iluminacao', 'Lâmpada apagada à noite', 'Centro', { plaqueta: '10432' }), m('iluminacao', 'Lâmpada apagada à noite', 'Lobo', { plaqueta: '10432' }));
+assert.equal(m('iluminacao', 'Lâmpada apagada à noite', 'Centro', {}), null);
+assert.equal(m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF Pedro Felício', etapa: 'Fundamental' }), m('educacao', 'Turma sem professor', 'Lobo', { escola: 'e.e.f. pedro felicio', etapa: 'Fundamental' }));
+assert.notEqual(m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF X', etapa: 'Fundamental' }), m('educacao', 'Turma sem professor', 'Centro', { escola: 'EEF X', etapa: 'Creche' }));
+assert.equal(m('educacao', 'Falta de merenda', 'Centro', { escola: 'EEF X' }), null);
+assert.equal(numeroPoste('Nº 010.432'), '10432');
+// rede da escola: a maioria; empate não decide
+const rede = (...v: string[]) => redeDaEscola(v.map((x) => ({ detalhes: { rede: x } })));
+assert.equal(rede('Municipal', 'Municipal', 'Estadual'), 'Municipal');
+assert.equal(rede('Municipal', 'Estadual'), undefined);
+assert.equal(rede('Não sei', 'Estadual'), 'Estadual');
 console.log('check-padroes: ok');

@@ -242,7 +242,7 @@ export const AREAS = {
       { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Não sei'] },
       { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'] },
       { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
-      { id: 'rota', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
+      { id: 'rota', ajuda: 'O nome da rota ou da comunidade. Nunca o nome do motorista.', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
     ],
     orgaos: ['educacao', 'crede', 'ouvidoria', 'mpce'],
   },
@@ -311,6 +311,8 @@ export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIA
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
+  // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação
+  if (area === 'educacao') return r.detalhes.rede?.startsWith('Estadual') || (!r.detalhes.rede?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
   // (a pergunta da rodovia é só de quem aponta um lugar: ônibus que não passou numa CE segue com o Demutran)
   const noLugar = area === 'ruas' && (NO_LUGAR as readonly string[]).includes(r.subtype);
   if (noLugar && r.detalhes.rodovia === 'Rodovia CE') return 'sop';
