@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaPessoaNaEscola, citaServidor, describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaPessoaNaEscola, citaServidor, describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -104,6 +104,8 @@ export async function POST(req: Request) {
     status = 'retido';
     extras.push({ kind: 'crianca', label: 'criança, turma ou professor que dá para reconhecer', match: '', severity: 'hold' });
   }
+  // "o vizinho da casa azul", "moro sozinha": a casa de alguém
+  if ((d.area === 'agua' || d.area === 'esgoto') && apontaCasa(d.description)) { status = 'retido'; extras.push({ kind: 'casa', label: 'casa ou vizinho que dá para reconhecer', match: '', severity: 'hold' }); }
   // numa repartição pequena, "o atendente" é uma pessoa só
   if (d.area === 'outros' && citaServidor(d.description)) { status = 'retido'; extras.push({ kind: 'servidor', label: 'servidor que dá para reconhecer', match: '', severity: 'hold' }); }
   if (acusaCargo(d.description)) { status = 'retido'; extras.push({ kind: 'acusacao', label: 'crime atribuído a um cargo', match: '', severity: 'hold' }); }
@@ -141,7 +143,7 @@ export async function POST(req: Request) {
   // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. Na escola, é
   // a hora em que a criança espera o transporte, ou a da turma. Na repartição, é quem atendia. No ambiente, a rotina do
   // vizinho, menos no fogo, em que a hora conta. O período basta.
-  if (['saude', 'limpeza', 'educacao', 'outros'].includes(d.area) || (d.area === 'ambiente' && !['Queimada', 'Fumaça ou cheiro forte'].includes(d.subtype)) || detalhes.alcance === 'Só a minha casa') delete detalhes.hora;
+  if (['saude', 'limpeza', 'educacao', 'outros'].includes(d.area) || (d.area === 'ambiente' && !['Queimada', 'Fumaça ou cheiro forte'].includes(d.subtype)) || detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro' || ((d.area === 'agua' || d.area === 'esgoto') && !acharBairro(d.neighborhood))) delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

@@ -79,7 +79,7 @@ const SECOES: Secao[] = [
           itens={[
             <>não tem ponto no mapa, dia, período do dia nem o texto do relato;</>,
             <>esconde atrás de <strong>&quot;&lt;{K}&quot;</strong> toda combinação de mês, bairro e categoria com menos de {K} relatos;</>,
-            <>conta os casos sensíveis (violência sexual ou doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado, violência contra idoso, criança ou pessoa com deficiência) só pelo mês, como o mapa;</>,
+            <>conta os casos sensíveis (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma e outros em que dia e lugar apontam alguém) só pelo mês, como o mapa;</>,
             <>não tem IP, conta, CEP, aparelho nem a resposta de cada relato sobre o boletim de ocorrência.</>,
           ]}
         />

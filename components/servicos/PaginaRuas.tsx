@@ -54,7 +54,7 @@ export default function PaginaRuas() {
   const acidentes = rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r)).length;
   // Com poucos relatos, um buraco aparecia em até seis seções e o resto dizia "nenhum": sem relato nenhum, isso soava como
   // afirmação sobre a cidade. Até 4 relatos, uma lista e o mapa; as contas voltam quando há o que contar.
-  const poucos = !!relatos && rs.length < 5;
+  const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
 
   return (
     <PaginaArea area="ruas">
@@ -69,7 +69,7 @@ export default function PaginaRuas() {
           </Fragment>
         ))}</span></span> não é paisagem.</>}
         texto="Buraco, calçamento solto, calçada quebrada, placa caída ou irregular, semáforo apagado. Com foto e lugar, fica difícil dizer que ninguém avisou."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda` : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto${acidentes ? ` · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda` : ''}` : 'carregando…'}
       />
 
       {poucos ? (rs.length ? (

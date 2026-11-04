@@ -6,9 +6,9 @@ import { AREAS, ORGAOS, type Pergunta } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
 import { NO_ESCURO, numeroPoste } from '@/lib/padroes';
 import MapaServico, { useVer } from './MapaDinamico';
-import { PadroesDaArea, padroesDaArea, soUmaCasa } from './Padroes';
+import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { AlertaRisco, Carregando, CabecalhoArea, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
-import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+import { aberto, diasDesde, haQuanto, hojeIso, soUmaCasa, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 // Mesmo poste, de novo: relatos com o mesmo número de plaqueta. É mais preciso que a distância: dois
 // postes vizinhos não se misturam.
@@ -225,7 +225,8 @@ export default function PaginaIluminacao() {
   const trechosRef = useRef<HTMLDivElement>(null);
   // Até 4 relatos, uma lista e o mapa, e o que é desta página (as luzes do trecho, a energia) só se houver o que mostrar.
   // Sem relato nenhum, "nenhum poste apagado" soaria como notícia sobre a cidade.
-  const poucos = !!relatos && rs.length < 5;
+  const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
+  const temTrecho = trechosDe(rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))).length > 0;
   const [trechosVistos, setTrechosVistos] = useState(false);
   useEffect(() => {
     const el = trechosRef.current;
@@ -234,7 +235,7 @@ export default function PaginaIluminacao() {
     io.observe(el);
     return () => io.disconnect();
     // o nó dos trechos troca quando a página sai de "poucos": preso ao antigo, as luzes nunca apagariam
-  }, [poucos]);
+  }, [poucos, temTrecho]);
   // fio no chão é o que mais importa nesta página, e não é "ponto de iluminação": fica à vista, em cima
   const fios = rs.filter((r) => r.subtype === 'Fio caído ou baixo' && aberto(r));
   // um poste com três relatos de vizinhos é um ponto no escuro, não três: fica o relato mais antigo
@@ -244,7 +245,6 @@ export default function PaginaIluminacao() {
     .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))
     .filter((r) => !vistos.has(ponto(r)) && !!vistos.add(ponto(r))).slice(0, 9);
 
-  const temTrecho = trechosDe(rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))).length > 0;
   const legendaNoite = (
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div className="flex items-start gap-3">

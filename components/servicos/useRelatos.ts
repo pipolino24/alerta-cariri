@@ -164,6 +164,10 @@ const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exa
 // voto, dizia "388 dias" e ia assim para a folha da Secretaria. Quem ainda está sem professor relata de novo ou vota
 const anoAnterior = (r: Relato) => r.subtype === 'Turma sem professor' && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);
 export const passou = (r: Relato) => !continua(r) && (anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
+// Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
+export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
+// O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.
+export const entraNaFolha = (r: Pick<Relato, 'subtype' | 'detalhes'>) => !soUmaCasa(r) && !(r.subtype === 'Falta de vaga em creche ou escola' && !r.detalhes.escola);
 export const aberto = (r: Relato) =>
   !r.resolvido_em && (r.ainda_acontece !== 'nao' || continua(r)) && !passou(r);
 

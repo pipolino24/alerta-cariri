@@ -829,8 +829,8 @@ export default function Explorer() {
         </div>
         {poucos && (
           <div className="card mt-10 p-7">
-            <p className="text-lg font-semibold">{total ? 'Ainda são poucos relatos neste recorte: os números aparecem a partir de 5.' : 'Ainda sem relatos neste recorte.'}</p>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui. Sem relato não é sem crime.</p>
+            <p className="text-lg font-semibold">{cats.size === 0 ? 'Nenhuma categoria marcada.' : total ? 'Ainda são poucos relatos neste recorte: os números aparecem a partir de 5.' : 'Ainda sem relatos neste recorte.'}</p>
+            {cats.size > 0 && <p className="mt-2 text-sm leading-relaxed text-ink-muted">Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui. Sem relato não é sem crime.</p>}
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <CanalCartao id="pm" compacto />
               <CanalCartao id="denuncia" compacto />

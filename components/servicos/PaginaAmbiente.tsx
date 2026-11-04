@@ -69,7 +69,7 @@ export default function PaginaAmbiente() {
   const ano = rs.filter((r) => diasDesde(r.occurred_on) < 365);
   // o relato diz "acontecendo agora", mas de ontem à noite já não é agora: o rótulo diz "hoje ou ontem"
   // até 4 relatos, uma lista e o mapa: "nenhuma queimada nos últimos 12 meses" soaria como fato sobre a cidade
-  const poucos = !!relatos && rs.length < 5;
+  const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   const agora = rs.filter((r) => r.detalhes.agora === 'Sim' && diasDesde(r.occurred_on) <= 1 && aberto(r));
   // árvore que pode cair: em aberto, as com risco declarado primeiro, depois as mais antigas
   const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))

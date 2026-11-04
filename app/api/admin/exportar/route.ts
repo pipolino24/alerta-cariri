@@ -3,7 +3,6 @@ import { sql } from '@/lib/db';
 import { NextResponse } from 'next/server';
 import { paraPublico } from '@/lib/tarja';
 import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
-import { BAIRROS } from '@/lib/bairros';
 
 // Exportação em CSV dos relatos, com os mesmos filtros da aba "Todos os relatos".
 //
@@ -67,17 +66,17 @@ export async function GET(req: Request) {
         where ${filtro} and (${status} = '' or r.status = ${status})
         order by r.created_at desc limit 20000`
     : await sql`
-        select r.protocol, r.city, r.status, r.area, r.category, r.subtype, r.neighborhood, r.public_summary, x.s as sensivel,
+        select r.protocol, r.city, r.status, r.area, r.category, r.subtype, v.neighborhood, r.public_summary, x.s as sensivel,
                r.comunicado, r.ainda_acontece,
                case when x.s then date_trunc('month', r.resolvido_em)::date else r.resolvido_em end as resolvido_em,
                -- a mesma regra da view public_reports (db/schema.sql)
                (case when x.s then date_trunc('month', r.occurred_on)::date else r.occurred_on end)::text as occurred_on,
                case when x.s then null else r.period end as period,
-               round(r.lat::numeric, case when x.s then 2 else 3 end)::double precision as lat,
-               round(r.lng::numeric, case when x.s then 2 else 3 end)::double precision as lng,
+               v.lat, v.lng,
                case when x.s then date_trunc('month', r.created_at) else r.created_at end as created_at,
-               case when r.area = 'seguranca' then null when x.s then r.detalhes - 'hora' else r.detalhes end as detalhes
-        from reports r left join profiles p on p.user_id = r.user_id
+               case when r.area = 'seguranca' then null else v.detalhes end as detalhes
+        -- lugar, ponto e respostas vêm da view: repetir a regra aqui deixou a exportação para trás mais de uma vez
+        from reports r join public_reports v on v.id = r.id left join profiles p on p.user_id = r.user_id
         cross join lateral (select r.sensitive_lock or r.category = 'sexual' or r.subtype = any(${SUBTIPOS_SENSIVEIS_SQL}) as s) x
         where ${filtro} and r.status = 'publicado'
         -- ordem pela coluna de SAÍDA (mês, no caso sensível) e o protocolo (aleatório): pela data real de envio,
@@ -93,8 +92,7 @@ export async function GET(req: Request) {
     ...linhas.map((l) =>
       campos
         .map((c) => {
-          // caso sensível com lugar digitado à mão (um sítio): "Outra localidade", como na view (migração 0020)
-          const v = c === 'neighborhood' && !comPessoal && l.sensivel && !BAIRROS.some((b) => b.name === l.neighborhood) ? 'Outra localidade' : (l as Record<string, unknown>)[c];
+          const v = (l as Record<string, unknown>)[c];
           // a exportação segue a tarja: trecho censurado sai como █████, igual ao mapa
           return celula(c === 'public_summary' && typeof v === 'string' ? paraPublico(v) : v);
         })

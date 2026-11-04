@@ -137,7 +137,7 @@ export default function PaginaEducacao() {
   }, [relatos]);
 
   // até 4 relatos, os cartões das escolas e o mapa: "nenhuma turma sem professor" soaria como notícia sobre a cidade
-  const poucos = !!relatos && rs.length < 5;
+  const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   const citadas = escolas.filter(([nome, lista]) => !nome.startsWith('Escola não informada') && lista.some((r) => diasDesde(r.occurred_on) <= 180)).length;
 
   const secaoEscolas = (
@@ -172,7 +172,7 @@ export default function PaginaEducacao() {
               </li>
             ))}
           </ul>
-        ) : <Vazio area="educacao" texto="Nenhum relato de escola ou creche ainda." />)}
+        ) : <Vazio area="educacao" texto="Ninguém citou uma escola pelo nome ainda." />)}
         {escolas.length > 9 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${escolas.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-48" />}
       </Secao>
@@ -190,7 +190,7 @@ export default function PaginaEducacao() {
         erro={erro}
         titulo={<>Escola é direito. <span className="t-giz">Falta<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8C18 4 34 9 50 6s34-3 48 1" pathLength={1} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span> não é rotina.</>}
         texto="Turma sem professor, merenda que não chegou, transporte escolar que não passou, escola caindo aos pedaços. Nunca escreva o nome de aluno, professor ou funcionário: só o da escola."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones logo abaixo já valem.' : relatos ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses` : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones logo abaixo já valem.' : relatos ? (citadas ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses` : 'Nenhuma escola citada pelo nome nos últimos 6 meses') : 'carregando…'}
       />
 
       <Secao id="quem-resolve" rotulo="Primeiro, de quem é a escola" titulo="Municipal ou estadual?" texto="Creche e ensino fundamental costumam ser do município. Ensino médio, do Estado. Cada um tem um caminho.">

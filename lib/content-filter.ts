@@ -409,13 +409,17 @@ const CONDICAO = /\b(?:hiv|aids|soropositiv\w*|cancer|tumor|quimioterapia|radiot
 export const condicaoDeSaude = (t: string) => CONDICAO.test(norm(t));
 
 // Numa escola pequena, "minha filha do 3º ano" ou "a professora de licença" já diz quem é: fica para a moderação ler.
-const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]?\s*(?:ano|serie)\b|\bturma\s+[a-z]\b|\blicenca\b|\bafastad[oa]\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
-export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t));
+const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]\s*(?:ano|serie)\b|\b\d{1,2}\s+serie\b|\blicenca(?! de funcionamento)\b|\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b.{0,40}\bafastad[oa]\b|\bafastad[oa]\b.{0,40}\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
+// a letra da turma só em maiúscula, no texto como veio: "a turma e os professores" não é a turma E
+export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)) || /\bturma [A-Z]\b/.test(t);
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
-const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|fiscal|empreiteir[oa])\b.{0,60}\b(?:desvi\w*|roub\w*|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
+const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
 export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
-const SERVIDOR = /\b(?:atendente|recepcionista|guarda|perito|funcionari[oa]|servidor[a]?|estagiari[oa]|escrivao|tabeliao|gerente|chefe)\b/;
+const SERVIDOR = /\b(?:atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
+// Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
+const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b|moro sozinh[oa]|meu quarto|minha sala|portao|casa (?:de|do|da|azul|verde|amarela|branca|rosa|ao lado)|numero \d+)/;
+export const apontaCasa = (t: string) => CASA.test(norm(t));
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

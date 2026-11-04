@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaPessoaNaEscola, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaPessoaNaEscola, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -173,4 +173,12 @@ assert.ok(acusaCargo('O prefeito desviou o dinheiro dessa obra'));
 assert.ok(!acusaCargo('A prefeitura parou a obra há meses'));
 assert.ok(citaServidor('O atendente me tratou mal'));
 assert.ok(!citaServidor('Esperei três horas e fecharam antes de me atender'));
+// frases comuns não podem ir para a fila
+for (const t of ['A turma e os professores estão sem aula', 'Sem merenda faz 1 ano', 'A escola fica afastada da estrada', 'Sem licença de funcionamento']) assert.ok(!apontaPessoaNaEscola(t), t);
+assert.ok(apontaPessoaNaEscola('A professora foi afastada da escola'));
+for (const t of ['Tenho a nota fiscal do celular roubado', 'Fui assaltado perto da Secretaria de Educação, roubaram minha bolsa', 'A secretaria de obras mandou fazer um desvio']) assert.ok(!acusaCargo(t), t);
+for (const t of ['Não tinha nenhum funcionário', 'Fiquei sem guarda-chuva na fila', 'Sou chefe de família', 'O servidor do sistema caiu']) assert.ok(!citaServidor(t), t);
+assert.ok(citaServidor('Os funcionários me trataram mal'));
+for (const t of ['O vizinho da casa azul fez ligação clandestina no esgoto', 'O dono da casa da esquina tem gato de água', 'Minha casa é a de portão azul, número 45', 'Moro na última casa da rua, sou idosa e moro sozinha, o esgoto entrou no meu quarto']) assert.ok(apontaCasa(t), t);
+for (const t of ['Os vizinhos também estão sem água', 'Esgoto correndo na porta das casas', 'Falta água desde segunda']) assert.ok(!apontaCasa(t), t);
 console.log('check-filter: ok');

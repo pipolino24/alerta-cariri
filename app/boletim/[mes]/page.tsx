@@ -85,7 +85,7 @@ function nota(b: Boletim) {
   const turno = PERIOD_IDS.map((p) => [p, b.periodos[p] ?? 0] as const).sort((x, y) => y[1] - x[1])[0];
   if (comDia >= MINIMO && turno[1] > 0) frases.push(`Entre os relatos com dia e horário, o período com mais relatos foi a ${TURNO[turno[0]]} (${turno[1]} de ${comDia}).`);
   if (b.sensiveis) {
-    frases.push(`${conta(b.sensiveis, 'relato é', 'relatos são')} de caso sensível (violência sexual ou doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado ou violência contra idoso, criança ou pessoa com deficiência): ${b.sensiveis === 1 ? 'entra' : 'entram'} na conta do mês, mas sem dia nem período, para proteger quem sofreu.`);
+    frases.push(`${conta(b.sensiveis, 'relato é', 'relatos são')} de caso sensível (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma e outros em que dia e lugar apontam alguém): ${b.sensiveis === 1 ? 'entra' : 'entram'} na conta do mês, mas sem dia nem período, para proteger quem sofreu ou quem relatou.`);
   }
   if (b.subnotificacao) {
     frases.push(`${b.subnotificacao.percentual}% dos relatos em que a pessoa soube responder não viraram boletim de ocorrência: é o que não aparece em nenhuma estatística oficial.`);

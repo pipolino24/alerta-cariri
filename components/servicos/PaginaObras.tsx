@@ -209,7 +209,7 @@ export default function PaginaObras() {
   const longas = obras.filter((o) => (o.parada ?? 0) >= 182).length;
   const comProblema = obras.filter((o) => o.abertos).length;
   // até 4 obras, os cartões e o mapa: "sem placa 100%" com uma obra só não diz nada. Conta obra, não relato
-  const poucos = !!relatos && obras.length < 5;
+  const poucos = (!!relatos && obras.length < 5) || (erro && !relatos);
 
   const secaoObras = (
       <Secao rotulo="Obras" titulo="Cada obra, do jeito que está">

@@ -3,13 +3,13 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
-import { BAIRROS } from '@/lib/bairros';
+import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema, { Brisa } from './Emblema';
 import { abrirFotos } from './fotos';
-import { aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, useMeuBairro, type Relato } from './useRelatos';
+import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
   return (
@@ -88,7 +88,7 @@ export function Estado({ r }: { r: Relato }) {
 }
 
 // Um relato na lista: toque leva ao ponto no mapa com a ficha aberta.
-export function CartaoRelato({ r, aoVer, extra }: { r: Relato; aoVer?: (r: Relato) => void; extra?: React.ReactNode }) {
+export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; aoVer?: (r: Relato) => void; extra?: React.ReactNode; semFoto?: boolean }) {
   const c = CATEGORIAS[r.category];
   return (
     <button
@@ -97,7 +97,7 @@ export function CartaoRelato({ r, aoVer, extra }: { r: Relato; aoVer?: (r: Relat
       className="group flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] p-3 text-left transition-[border-color,background-color] duration-300 hover:border-white/15 hover:bg-white/[.06]"
     >
       <span aria-hidden="true" className="w-1 shrink-0 rounded-full" style={{ background: c?.color ?? 'var(--area)' }} />
-      {r.fotos[0] && (
+      {r.fotos[0] && !semFoto && (
         // eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor
         <img src={`/api/fotos/${r.fotos[0]}`} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
       )}
@@ -115,7 +115,8 @@ export function CartaoRelato({ r, aoVer, extra }: { r: Relato; aoVer?: (r: Relat
   );
 }
 
-export function ListaRelatos({ relatos, aoVer, max = 9, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; max?: number; vazio?: string }) {
+// semFoto: a lista de "esgoto entrando em casa" não mostra a casa por dentro
+export function ListaRelatos({ relatos, aoVer, max = 9, vazio, semFoto }: { relatos: Relato[]; aoVer: (r: Relato) => void; max?: number; vazio?: string; semFoto?: boolean }) {
   // de 30 em 30: "ver todos" com milhares de relatos montava tudo de uma vez e travava celular fraco
   const [n, setN] = useState(max);
   if (!relatos.length) return <p className="text-sm text-ink-muted">{vazio ?? 'Nenhum relato por enquanto.'}</p>;
@@ -124,7 +125,7 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio }: { relatos: Rela
     <>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((r) => (
-          <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} /></li>
+          <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} semFoto={semFoto} /></li>
         ))}
       </ul>
       <div className="flex flex-wrap gap-x-5">
@@ -496,7 +497,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
 // Opções de bairro: a lista oficial e, à parte, distritos e sítios que aparecem nos relatos (posto
 // da zona rural, lugar digitado). O bairro guardado em outra página também fica valendo aqui.
 export function OpcoesBairro({ relatos, atual }: { relatos: Relato[]; atual: string }) {
-  const outros = [...new Set(relatos.map((r) => r.neighborhood))].filter((n) => n && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const outros = [...new Set(relatos.map((r) => r.neighborhood))].filter((n) => n && n !== OUTRA_LOCALIDADE && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
     <>
       {BAIRROS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -524,7 +525,7 @@ export function NoSeuBairro({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVe
         </select>
         {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
         <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
-        {abertos.length > 0 && <LinkCobrar area={abertos[0].area} bairro={bairro} />}
+        {abertos.some(entraNaFolha) && <LinkCobrar area={abertos[0].area} bairro={bairro} />}
       </div>
       {bairro && abertos.length > 0 && <div className="mt-4"><ListaRelatos relatos={abertos} aoVer={aoVer} max={6} /></div>}
     </div>

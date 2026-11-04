@@ -51,7 +51,7 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
     <div>
       <p className="text-sm font-medium">Fotos <span className="font-normal text-ink-muted">(opcional, até {MAX})</span></p>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-        Fotografe o problema, não as pessoas. Rosto, criança, aluno com farda, placa de carro, documento e fachada que identifique a casa fazem a foto ser recusada. Toda foto passa
+        Fotografe o problema, não as pessoas. Rosto, criança, aluno com farda, placa de carro, documento, interior da casa, numeração do hidrômetro e fachada que identifique a casa fazem a foto ser recusada. Toda foto passa
         pela moderação antes de aparecer, e a localização gravada no arquivo é apagada no seu aparelho.
       </p>
       <ul className="mt-3 grid grid-cols-4 gap-2">

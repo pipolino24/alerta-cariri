@@ -16,7 +16,7 @@ import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { DEGRAUS, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
 import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
@@ -468,7 +468,8 @@ export default function ReportForm() {
       apagarRascunho();
       // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
       const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
-      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : [primeiro, ...((A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
+      const degraus = DEGRAUS[String(body.category)];
+      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
@@ -555,7 +556,7 @@ export default function ReportForm() {
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
             : ehSensivel(st.category, st.subtype) || ehDomiciliar(st.area, st.subtype)
-              ? 'Casos como este sempre passam por revisão humana antes de ir ao mapa, para proteger quem sofreu. Guarde o protocolo para acompanhar.'
+              ? 'Casos como este sempre passam por revisão humana antes de ir ao mapa, para proteger quem sofreu e quem relatou. Guarde o protocolo para acompanhar.'
               : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">

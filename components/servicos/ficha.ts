@@ -43,7 +43,7 @@ export function fichaServico(p: Record<string, string | null>) {
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';
   // o mesmo da folha de cobrança: a unidade tem o seu responsável; repartição escrita à mão, o site não sabe de quem é
   const unidade = unidadePorNome(det.unidade);
-  const quem = det.reparticao ? null : ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
+  const quem = det.reparticao ? null : ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : p.category === 'iluminacao_publica' ? 'iluminacaoPublica' : orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
   return (
     `<div class="popup-ficha" style="--cat:${cat?.color ?? a.cor}">` +
     `<p class="popup-kicker">${esc(a.curto)} · ${esc(cat?.label)}</p>` +

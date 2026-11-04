@@ -91,7 +91,7 @@ export default function PaginaOutros() {
   const { relatos, erro } = useRelatos('outros', 365);
   const [foco, ver] = useVer();
   // até 4 relatos, uma lista e o mapa: "0 relatos no último ano" soaria como se tudo funcionasse
-  const poucos = !!relatos && relatos.length < 5;
+  const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
   const ano = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 365), [relatos]);
   // "Secretaria de Saúde" e "Secretaria de Saude" são uma barra só, com o primeiro nome escrito
   const reparticoes = useMemo(() => {
@@ -112,7 +112,7 @@ export default function PaginaOutros() {
         texto="Repartição fechada no horário, atendimento que demorou o dia todo, prédio público sem rampa. O que não cabe nas outras áreas entra aqui."
         aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : 'carregando…'}
       />
-      {poucos ? (relatos.length ? (
+      {poucos ? (relatos?.length ? (
         <>
           <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={relatos} aoVer={ver} /></Secao>
           <Secao id="mapa-area" rotulo="Mapa" titulo="Onde"><MapaServico relatos={relatos} erro={erro} area="outros" foco={foco} /></Secao>

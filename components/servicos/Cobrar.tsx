@@ -1,7 +1,7 @@
 'use client';
 
 import { agruparObras } from './obras';
-import { padroesDaArea, soUmaCasa } from './Padroes';
+import { padroesDaArea } from './Padroes';
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -12,7 +12,7 @@ import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
 import { OpcoesBairro } from './pecas';
 import { acharBairro } from '@/lib/bairros';
-import { aberto, diasAcumulados, diasDesde, hojeIso, nomeLugar, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+import { aberto, diasAcumulados, diasDesde, entraNaFolha, hojeIso, nomeLugar, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 // Documento para cobrar: os problemas em aberto de um bairro (ou de uma unidade de saúde, de uma
 // escola ou de uma repartição) numa folha para imprimir ou salvar em PDF e levar ao órgão (balcão, reunião, ouvidoria).
@@ -22,7 +22,7 @@ import { aberto, diasAcumulados, diasDesde, hojeIso, nomeLugar, useMeuBairro, us
 const SERVICOS = AREA_IDS.filter((a) => a !== 'seguranca');
 // Sem resposta de quem recebeu, o degrau seguinte: concessionária regulada → ARCE; o resto → Ouvidoria.
 // Rodovia e unidade do Estado → Ceará Transparente; DNIT (federal) não tem degrau local, fica sem a linha.
-const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { saaec: 'arce', ambiental: 'arce', enel: 'enelOuvidoria', enelOuvidoria: 'arceEnergia', ouvidoria: 'mpce', crede: 'ceara155', falabr: null, conselhoTutelar: 'mpce', tce: null, sesa: 'ceara155', sop: 'ceara155', dnit: null };
+const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { saaec: 'arce', ambiental: 'arce', enel: 'enelOuvidoria', enelOuvidoria: 'arceEnergia', ouvidoria: 'mpce', crede: 'ceara155', arce: 'ceara155', consorcio: 'sesa', sus136: 'saudeMunicipal', falabr: null, conselhoTutelar: 'mpce', tce: null, sesa: 'ceara155', sop: 'ceara155', dnit: null };
 const ENDERECO = 'alertacariri.dumbledore.com.br';
 // o lugar escrito à mão de cada área (comparado sem acento, na grafia de nomeLugar)
 const CAMPO_LUGAR: Partial<Record<AreaId, string>> = { educacao: 'escola', outros: 'reparticao' };
@@ -85,7 +85,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const A = AREAS[area];
   const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
   // obra: só os relatos que seguem valendo. O de antes da entrega está "aberto" porque ninguém voltou para dizer
-  const emAberto = area === 'obras' ? agruparObras(relatos ?? []).flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && !soUmaCasa(r) && !(r.subtype === 'Falta de vaga em creche ou escola' && !r.detalhes.escola)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
+  const emAberto = area === 'obras' ? agruparObras(relatos ?? []).flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => semAcento(p.chave) === semAcento(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
@@ -157,7 +157,8 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
               {abertos.length > 1 ? ' O mais antigo foi relatado em ' : ' Foi relatado em '}{dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
-              {comunicados > 0 && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
+              {comunicados > 0 && !(abertos.length < 5 && ['educacao', 'saude', 'outros', 'ambiente'].includes(area)) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
+              {area === 'agua' && abertos.some((r) => r.detalhes.avisado === 'Não') && ` Em ${plural(abertos.filter((r) => r.detalhes.avisado === 'Não').length, 'caso', 'casos')}, quem relatou disse que a companhia não avisou antes.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
             </p>
 
@@ -166,7 +167,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               <section className="mt-6 break-inside-avoid-page">
                 <h2 className="text-base font-bold">O que se repete</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-                  {repetem.map((p) => <li key={`${p.tipo}${p.quando}${p.frase}`}>{p.frase[0].toUpperCase() + p.frase.slice(1)} {p.quando}, em {p.vezes} {p.tipo === 'hora' ? `dos últimos ${p.de} dias` : `das últimas ${p.de} semanas`}; a última em {dataBr(p.ultimo)}.</li>)}
+                  {repetem.map((p) => <li key={`${p.tipo}${p.quando}${p.frase}`}>{p.frase[0].toUpperCase() + p.frase.slice(1)} {p.quando}, em {p.vezes} {p.tipo === 'hora' ? `dos últimos ${p.de} dias` : `das últimas ${p.de} semanas`}{p.frase === 'tem som alto' ? '' : `; a última em ${dataBr(p.ultimo)}`}.</li>)}
                 </ul>
               </section>
             )}
@@ -232,7 +233,7 @@ function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: 
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
   // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)
-  const discreta = poucos && ['educacao', 'saude', 'outros', 'ambiente'].includes(area);
+  const discreta = (poucos && ['educacao', 'saude', 'outros', 'ambiente'].includes(area)) || r.detalhes.dentro === 'Sim';
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-3.5 text-sm break-inside-avoid">
       <span className="font-bold tabular-nums text-ink-muted">{n}.</span>
@@ -248,7 +249,7 @@ function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: 
           {[
             !discreta && r.comunicado === 'sim' && `Já avisado${canal ? `: ${canal}` : ' ao órgão'}${r.detalhes.resposta ? (r.detalhes.resposta === 'Resolveram' ? ', o órgão disse que resolveu, mas segue em aberto' : `, resposta: ${r.detalhes.resposta.toLowerCase()}`) : ''}`,
             r.confirmacoes > 0 && `mais ${plural(r.confirmacoes, 'pessoa confirmou', 'pessoas confirmaram')}`,
-            area !== 'educacao' && `local aproximado ${r.lat.toFixed(3)}, ${r.lng.toFixed(3)}`,
+            area !== 'educacao' && r.detalhes.dentro !== 'Sim' && `local aproximado ${r.lat.toFixed(3)}, ${r.lng.toFixed(3)}`,
           ].filter(Boolean).join(' · ')}
         </p>
       </div>

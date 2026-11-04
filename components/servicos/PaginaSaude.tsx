@@ -272,7 +272,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
   const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
   const noMes = protegidos.filter((r) => r.occurred_on.startsWith(hojeIso().slice(0, 7))).length;
   // com poucos relatos, as contas não dizem nada e "nenhum" soaria como resposta sobre o posto
-  const poucos = !!relatos && relatos.length < 5;
+  const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
   // "Insulína", "insulina" e "Losartana 50mg" e "Losartana" são uma barra só, com a primeira grafia escrita
   const grafiaRemedio = useMemo(() => {
     const m = new Map<string, string>();

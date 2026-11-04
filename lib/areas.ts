@@ -136,7 +136,7 @@ export const AREAS = {
     perguntas: [
       // cada pergunta só onde faz sentido: "mau cheiro, risco de queda: não" diluía as porcentagens
       { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Mau cheiro', 'Bueiro entupido', 'Alagamento'] },
-      { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Bueiro entupido', 'Alagamento'] },
+      { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Bueiro entupido', 'Alagamento'] },
       { id: 'risco', rotulo: 'Tem risco de queda ou acidente?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Bueiro entupido', 'Bueiro sem tampa', 'Alagamento', 'Cratera ou erosão depois da chuva'] },
     ],
     orgaos: ['ambiental', 'servicos', 'defesaCivil', 'ouvidoria', 'arce'],
@@ -327,6 +327,14 @@ export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIA
 // Cor de área ou categoria usada como texto: no tema claro escurece até ler bem no papel.
 export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), #000)`;
 
+// A escada depois do relato, onde a lista da área misturaria os caminhos: queimada não sobe para Endemias, nem queda de energia para a Seinfra.
+export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
+  iluminacao_publica: ['iluminacaoPublica', 'seinfra', 'ouvidoria', 'mpce'],
+  iluminacao_energia: ['enel', 'enelOuvidoria', 'arceEnergia'],
+  ambiente_vegetacao: ['meioAmbiente', 'servicos', 'bombeiros', 'ouvidoria'],
+  ambiente_poluicao: ['meioAmbiente', 'ouvidoria', 'linhaVerde', 'mpce'],
+  ambiente_animais: ['causaAnimal', 'endemias', 'zoonoses', 'ouvidoria'],
+};
 // Quem responde por um relato, pelo que ele diz: a mesma resposta na folha de cobrança e na tela do "relato enviado".
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // o pedido da Operação Carro-Pipa só pode ser feito pela Defesa Civil municipal (MIDR); a folha ia para a SAAEC

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
-import { LINK_COLETA, rotasDe, rotasDoDia, rotasEmTexto } from '@/lib/coleta';
+import { LINK_COLETA, diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '@/lib/coleta';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao } from './pecas';
@@ -87,7 +87,8 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
   const passouDepois = relatadosHoje.length > 0 && !deHoje.length;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   // histórico: dias distintos com falha nas últimas 8 semanas e o dia da semana que mais aparece
-  const dias = [...new Set(perdidas.filter((r) => diasDesde(r.occurred_on) < 56).map((r) => r.occurred_on))];
+  // dia sem rota não conta como falha: "falhou mais às terças" ao lado de "segunda, quarta e sexta"
+  const dias = [...new Set(perdidas.filter((r) => diasDesde(r.occurred_on) < 56 && diaDeColeta(meu, r.occurred_on)).map((r) => r.occurred_on))];
   const porDia = Array.from({ length: 7 }, (_, d) => dias.filter((x) => new Date(x + 'T12:00:00Z').getUTCDay() === d).length);
   const max = Math.max(...porDia);
   // "às segundas", "aos sábados"; empate vira lista: "às segundas, às quartas e aos sábados"
@@ -156,7 +157,7 @@ export default function PaginaLimpeza() {
   // pneu jogado junta água da chuva: é criadouro do mosquito da dengue, não só lixo
   const pneus = descarte.filter((r) => r.detalhes.material === 'Pneus' && aberto(r));
   // até 4 relatos, uma lista e o mapa: a coleta de hoje e a programação ficam no topo porque valem mesmo sem relato nenhum
-  const poucos = !!relatos && rs.length < 5;
+  const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
 
   const secaoPneus = pneus.length > 0 && (
         <Secao rotulo="Pneus" titulo={`${pneus.length} ${pneus.length === 1 ? 'ponto' : 'pontos'} com pneus jogados`} texto="Pneu largado junta água da chuva e vira criadouro do mosquito da dengue. Além da limpeza, vale avisar a Vigilância (Zoonoses), que é da Secretaria de Saúde.">

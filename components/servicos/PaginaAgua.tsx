@@ -1,16 +1,17 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { aHora, porVolta } from '@/lib/padroes';
 import { Carregando, CabecalhoArea, Compartilhar, EscadaReclamacao, LinkCobrar, ListaRelatos, OpcoesBairro, PertoDeVoce, PaginaArea, PontosQueVoltam, Secao, TarifaSocial, TempoDeResposta, Vazio, VotoSituacao, tinta } from './pecas';
-import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+import { aberto, diasDesde, entraNaFolha, haQuanto, hojeIso, soUmaCasa, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+import { acharBairro } from '@/lib/bairros';
 
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
-const ALCANCE = ['Só a minha casa', 'A rua', 'O bairro todo'];
+const ALCANCE = ['A rua', 'O bairro todo'];
 type Bairro = { nome: string; ultimo: Relato; alvo?: Relato; n: number; pior: string; alcance: string; status: 'seca' | 'fraca' | 'voltou' };
 
 const STATUS = {
@@ -36,7 +37,7 @@ function situacao(nome: string, rs: Relato[]): Bairro {
 // recente para o mais antigo (ordem de tempo, nunca ranking de bairro).
 function quadro(relatos: Relato[]): Bairro[] {
   const m = new Map<string, Relato[]>();
-  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 7) { const g = m.get(r.neighborhood); if (g) g.push(r); else m.set(r.neighborhood, [r]); }
+  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 7 && !soUmaCasa(r)) { const g = m.get(r.neighborhood); if (g) g.push(r); else m.set(r.neighborhood, [r]); }
   return [...m.entries()].map(([nome, rs]) => situacao(nome, rs))
     .sort((a, b) => (b.ultimo.occurred_on + (b.ultimo.detalhes.hora ?? '')).localeCompare(a.ultimo.occurred_on + (a.ultimo.detalhes.hora ?? '')));
 }
@@ -95,7 +96,7 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
   const [meu] = useMeuBairro();
   const dias = DIAS_30();
   const m = new Map<string, Set<string>>();
-  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30) m.set(r.neighborhood, (m.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
+  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r)) m.set(r.neighborhood, (m.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
   const ultimo = new Map([...m].map(([b, s]) => [b, [...s].sort().at(-1) ?? '']));
   const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo.get(b[0])!.localeCompare(ultimo.get(a[0])!) || a[0].localeCompare(b[0], 'pt-BR'));
   if (!linhas.length) return <p className="text-sm text-ink-muted">Nenhuma falta d’água relatada nos últimos 30 dias.</p>;
@@ -132,13 +133,16 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
 // sempre no mesmo horário costuma ser rede subdimensionada ou manobra de rodízio.
 function HorasDaFalta({ relatos }: { relatos: Relato[] }) {
   const horas = new Array<number>(24).fill(0);
+  // dia e hora distintos: três vizinhos na mesma falta não são uma concentração
+  const vistos = new Set<string>();
   for (const r of relatos) {
     const h = Number(r.detalhes.hora?.slice(0, 2));
-    if (FALTA.has(r.subtype) && Number.isInteger(h) && h >= 0 && h < 24) horas[h]++;
+    const k = `${r.occurred_on}|${h}`;
+    if (FALTA.has(r.subtype) && r.detalhes.hora && Number.isInteger(h) && h >= 0 && h < 24 && !vistos.has(k)) { vistos.add(k); horas[h]++; }
   }
   const total = horas.reduce((a, b) => a + b, 0);
-  if (total < 3) return <p className="text-sm text-ink-muted">Ainda há poucos relatos com hora para mostrar um padrão.</p>;
   const max = Math.max(...horas);
+  if (total < 5 || max < 2) return <p className="text-sm text-ink-muted">Ainda há poucos relatos com hora para mostrar um padrão.</p>;
   // empate no topo: todas as horas empatadas, não só a primeira
   const picos = horas.flatMap((n, h) => (n === max ? [h] : []));
   const lista = picos.map((h) => `${h}h`).join(', ').replace(/, ([^,]*)$/, ' e $1');
@@ -182,7 +186,7 @@ function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
 function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [bairro, escolher] = useMeuBairro();
   const dias = DIAS_30();
-  const meus = relatos.filter((r) => r.neighborhood === bairro && FALTA.has(r.subtype));
+  const meus = relatos.filter((r) => r.neighborhood === bairro && FALTA.has(r.subtype) && !soUmaCasa(r));
   const semana = meus.filter((r) => diasDesde(r.occurred_on) < 7);
   const agora = semana.length ? situacao(bairro, semana) : null;
   const cheios = new Set(meus.filter((r) => diasDesde(r.occurred_on) < 30).map((r) => r.occurred_on));
@@ -196,24 +200,39 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       {bairro && (
         <div key={bairro} className="entrada-cabecalho mt-5">
           <p className="text-lg font-bold">
-            {agora ? (agora.status === 'voltou' ? 'A água voltou' : agora.status === 'seca' ? 'Falta d’água relatada' : 'Água fraca relatada') : 'Nenhuma falta relatada na última semana'}
+            {agora ? (agora.status === 'voltou' ? 'A água voltou' : agora.status === 'seca' ? 'Falta d’água relatada' : 'Água fraca relatada') : 'Ninguém relatou falta aqui na última semana'}
           </p>
           <p className="mt-1 text-sm text-ink-muted">
-            {cheios.size ? `${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30.` : 'Nenhum dia com falta nos últimos 30.'}
+            {cheios.size ? `${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30.` : 'Ninguém relatou falta aqui nos últimos 30 dias.'}
             {meus[0] && ` Último relato ${haQuanto(meus[0].occurred_on)}.`}
           </p>
           <Previsao relatos={relatos} bairro={bairro} />
           <table className="mt-4 w-full border-separate border-spacing-[3px]"><caption className="sr-only">Últimos 30 dias em {bairro}</caption><tbody><tr><Fita dias={dias} cheios={cheios} /></tr></tbody></table>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
-            <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />
+            {/* só com falta relatada, e em bairro da lista: num sítio, o nome e a falta apontam a família */}
+            {agora && acharBairro(bairro) && <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
             {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button>}
-            {relatos.some((r) => r.neighborhood === bairro && aberto(r)) && <LinkCobrar area="agua" bairro={bairro} />}
+            {relatos.some((r) => r.neighborhood === bairro && aberto(r) && entraNaFolha(r)) && <LinkCobrar area="agua" bairro={bairro} />}
           </div>
           {agora && agora.status !== 'voltou' && agora.alvo && <VotoSituacao key={bairro} id={agora.alvo.id} continua="Continua sem água" resolveu="A água voltou" className="mt-4 max-w-sm" />}
         </div>
       )}
     </div>
+  );
+}
+
+// Quantas gotas para a vasilha que a pessoa tem em casa. A conta é a do Ministério da Saúde: 2 gotas por litro.
+function GotasDeHipoclorito() {
+  const id = useId();
+  const [litros, setLitros] = useState('');
+  const n = Number(litros.replace(',', '.'));
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <label htmlFor={id} className="font-semibold">Quantos litros tem a vasilha?</label>
+      <input id={id} inputMode="decimal" value={litros} onChange={(e) => setLitros(e.target.value)} className="field !mt-0 !w-20 !py-1.5" />
+      <span role="status">{n > 0 && n <= 1000 ? <><span className="font-semibold">{Math.ceil(n * 2)} {Math.ceil(n * 2) === 1 ? 'gota' : 'gotas'}</span> de hipoclorito 2,5%</> : ''}</span>
+    </p>
   );
 }
 
@@ -223,6 +242,26 @@ export default function PaginaAgua() {
   const bairros = useMemo(() => quadro(relatos ?? []), [relatos]);
   const semAgua = bairros.filter((b) => b.status !== 'voltou').length;
   const outros = (relatos ?? []).filter((r) => !FALTA.has(r.subtype));
+  // até 4 relatos, o quadro, uma lista e o mapa: "nenhum bairro sem água" soaria como notícia sobre a cidade
+  const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
+  const noQuadro = new Set(bairros.flatMap((b) => [b.ultimo.id, b.alvo?.id]));
+  const foraDoQuadro = (relatos ?? []).filter((r) => !noQuadro.has(r.id) && !(FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 7 && !soUmaCasa(r)));
+  // o calendário só diz alguma coisa com dois dias de falta no mesmo bairro
+  const diasPorBairro = new Map<string, Set<string>>();
+  for (const r of relatos ?? []) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r)) diasPorBairro.set(r.neighborhood, (diasPorBairro.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
+  const temCalendario = [...diasPorBairro.values()].some((d) => d.size >= 2);
+  const orientacao = (
+    <div className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
+      <p>
+        <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem cozinhe com ela sem tratar. Só filtrar não basta.
+        O Ministério da Saúde orienta filtrar ou coar e pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar e esperar 30 minutos; sem
+        hipoclorito, ferver por 5 minutos. Avise a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato e avise também
+        a Secretaria de Saúde, {ORGAOS.saudeMunicipal.contato}.{' '}
+        <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/e/enchentes/cuidados-com-a-agua" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
+      </p>
+      <GotasDeHipoclorito />
+    </div>
+  );
 
   return (
     <PaginaArea area="agua">
@@ -231,9 +270,18 @@ export default function PaginaAgua() {
         erro={erro}
         titulo={<>Tem <span className="t-agua" data-texto="água">água</span> na sua rua?</>}
         texto="Quem mora aqui avisa quando a água falta, chega fraca ou vem suja. Abaixo, bairro a bairro, onde faltou na última semana e onde já voltou."
-        aoVivo={relatos ? (semAgua ? `${semAgua} ${semAgua === 1 ? 'bairro segue' : 'bairros seguem'} sem água ou com água fraca, pelos relatos da última semana.` : 'Nenhum bairro sem água pelos relatos da última semana.') : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : 'Ninguém relatou falta d’água na última semana.') : 'carregando…'}
       />
 
+      {poucos ? (
+        <>
+          {bairros.length > 0 && <Secao rotulo="Agora" titulo="Quadro da semana"><ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">{bairros.map((b) => <li key={b.nome} className="min-w-0"><Tanque b={b} aoVer={ver} /></li>)}</ul></Secao>}
+          {foraDoQuadro.length > 0 && <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={foraDoQuadro} aoVer={ver} /></Secao>}
+          {!!relatos?.length && <Secao id="mapa-area" rotulo="Mapa" titulo="Onde a comunidade relatou"><MapaServico relatos={relatos} erro={erro} area="agua" foco={foco} /></Secao>}
+          {temCalendario && relatos && <Secao rotulo="Últimos 30 dias" titulo="Dias sem água, bairro por bairro"><Calendario relatos={relatos} /></Secao>}
+          <Secao rotulo="Água suja" titulo="Se a água vier suja">{orientacao}</Secao>
+        </>
+      ) : <>
       <Secao rotulo="Seu bairro" titulo="Acompanhe o seu bairro">
         {relatos ? <MeuBairro relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-40" />}
       </Secao>
@@ -242,18 +290,18 @@ export default function PaginaAgua() {
         {erro ? <p className="text-sm text-ink-muted">Não deu para carregar agora. Tente de novo em instantes.</p>
           : relatos === null ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="shimmer h-48 rounded-2xl" />)}</div>
           : bairros.length ? <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">{bairros.map((b) => <li key={b.nome} className="min-w-0"><Tanque b={b} aoVer={ver} /></li>)}</ul>
-          : <Vazio area="agua" texto="Nenhum bairro com falta d’água relatada na última semana. Ficou sem água? Avise: um relato ajuda a mostrar se é só na sua casa ou no bairro todo." />}
+          : <Vazio area="agua" texto="Ninguém relatou falta d’água na última semana. Ficou sem água? Avise: um relato ajuda a mostrar se é só na sua casa ou no bairro todo." />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde a comunidade relatou">
         <MapaServico relatos={relatos} erro={erro} area="agua" foco={foco} />
       </Secao>
 
-      <Secao rotulo="Últimos 30 dias" titulo="Dias sem água, bairro por bairro" texto="Rodízio e falta que se repetem viram linha cheia. Leve isso à SAAEC ou à Ouvidoria: não é um dia, é um padrão.">
+      <Secao rotulo="Últimos 30 dias" titulo="Dias sem água, bairro por bairro" texto="Rodízio e falta que se repetem viram linha cheia. Vale levar isso à SAAEC ou à Ouvidoria.">
         {relatos ? <Calendario relatos={relatos} /> : <Carregando erro={erro} className="h-40" />}
       </Secao>
 
-      <Secao rotulo="Volta" titulo="Quanto tempo a água demora a voltar" texto="Entre as faltas que já se resolveram (por quem relatou, pela comunidade ou pela moderação), quanto tempo passou do relato até a água voltar. Metade voltou dentro desse prazo.">
+      <Secao rotulo="Volta" titulo="Quanto tempo a água demora a voltar" texto="Entre as faltas que já se resolveram (por quem relatou, pela comunidade ou pela moderação), quanto tempo passou do relato até a água voltar.">
         {relatos ? <TempoDeResposta relatos={relatos.filter((r) => FALTA.has(r.subtype))} grupo={(r) => r.neighborhood} vazio="Ainda não há faltas resolvidas para medir. Quando a água voltar, diga no mapa: é assim que este prazo aparece." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -266,23 +314,19 @@ export default function PaginaAgua() {
       </Secao>
 
       <Secao rotulo="Vazamento e qualidade" titulo="Água suja, vazamento e carro-pipa">
-        <p className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
-          <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem cozinhe com ela sem tratar. Só filtrar não basta.
-          O Ministério da Saúde orienta filtrar ou coar e pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar e esperar 30 minutos; sem
-          hipoclorito, ferver por 5 minutos. Avise a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato e avise também
-          a Secretaria de Saúde, {ORGAOS.saudeMunicipal.contato}.{' '}
-          <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/e/enchentes/cuidados-com-a-agua" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
-        </p>
-        {relatos ? <ListaRelatos relatos={outros} aoVer={ver} vazio="Nenhum vazamento ou problema de qualidade relatado no período." /> : <Carregando erro={erro} className="h-32" />}
+        {orientacao}
+        {relatos ? <ListaRelatos relatos={outros} aoVer={ver} vazio="Ninguém relatou vazamento ou água suja no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Vazamento perto de você" texto="Cano vazando na rua, buraco deixado pela companhia, água suja: o que está em aberto a até 1 km de onde você está. Passou e continua? Diga no mapa: é assim que a SAAEC vê que não é um caso só.">
-        {relatos ? <PertoDeVoce relatos={outros} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
+        {relatos ? <PertoDeVoce relatos={outros.filter((r) => !soUmaCasa(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
 
       <Secao rotulo="Vazamentos" titulo="Vazamentos que voltam" texto="Vazamento relatado mais de uma vez a menos de 200 metros. Cano consertado que volta a vazar no mesmo lugar é água tratada perdida, e quem paga é a conta de todos.">
-        {relatos ? <PontosQueVoltam relatos={(relatos ?? []).filter((r) => r.subtype === 'Vazamento na rua' || r.subtype === 'Vazamento no hidrômetro')} aoVer={ver} vazio="Nenhum vazamento repetido no mesmo lugar." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PontosQueVoltam relatos={(relatos ?? []).filter((r) => r.subtype === 'Vazamento na rua')} aoVer={ver} vazio="Ninguém relatou vazamento repetido no mesmo lugar." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
+
+      </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem" texto="A SAAEC é o serviço de água do próprio município. Se ela não resolver, suba um degrau.">
         <EscadaReclamacao passos={[

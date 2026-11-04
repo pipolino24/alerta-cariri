@@ -6,33 +6,33 @@ import { diaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
-import { hojeIso, nomeLugar, type Relato } from './useRelatos';
+import { hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
 
 // O que procurar em cada serviço: que relatos, agrupados por quê, por hora ou dia da semana.
 // porTipo: procura o padrão de cada tipo de problema separado ("a mesma falta"): sem professor numa
 // segunda e sem merenda na outra não são "sem professor às segundas".
 type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean };
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
-// "Só a minha casa" é o disjuntor ou o hidrômetro de alguém, não o bairro: o padrão vai parar num pedido à ARCE
-export const soUmaCasa = (r: Relato) => r.detalhes.alcance === 'Só a minha casa';
+// Só em bairro da lista: num sítio, o padrão com o nome e o horário é a rotina de uma família
+const bairroOficial = (r: Relato) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined);
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
-    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
-    { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
+    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
+    { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
   ],
   // mau cheiro na mesma hora, em dias diferentes, costuma ser bomba ou extravasor, não um vazamento solto
-  esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: (r) => r.neighborhood, frase: 'tem mau cheiro' }],
+  esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: bairroOficial, frase: 'tem mau cheiro' }],
   saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
-  iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
-  limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
+  iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem energia ou com energia oscilando' }],
+  limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: bairroOficial, frase: 'a coleta não passa' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   educacao: [{ tipo: 'semana', filtro: (r) => r.category !== 'educacao_estrutura' && r.subtype !== 'Turma sem professor', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou', chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa
   ambiente: [
-    { tipo: 'semana', filtro: (r) => r.subtype === 'Som alto recorrente', chave: (r) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'tem som alto' },
-    { tipo: 'hora', filtro: (r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte', chave: (r) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'tem queimada ou fumaça' },
+    { tipo: 'semana', filtro: (r) => r.subtype === 'Som alto recorrente', chave: bairroOficial, frase: 'tem som alto' },
+    { tipo: 'hora', filtro: (r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte', chave: bairroOficial, frase: 'tem queimada ou fumaça' },
   ],
   outros: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Repartição fechada no horário', chave: (r) => nomeLugar(r.detalhes.reparticao), frase: 'fechada no horário' }], // sem o nome, fica de fora (repartições diferentes do mesmo bairro não são "a mesma")
 };
@@ -72,6 +72,8 @@ const ultimos = (p: Padrao) => (p.tipo === 'hora' || p.quando.startsWith('aos') 
 const HORA_DO_FATO = new Set<AreaId>(['agua', 'ambiente']);
 // Um padrão: a frase e a fita com cada dia (ou semana) observado.
 export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrito; mostrarArea?: boolean; acao?: React.ReactNode }) {
+  // som alto aponta um vizinho: a fita e a última data seriam a rotina dele numa lista pública
+  const somAlto = p.frase === 'tem som alto';
   return (
     <li className="py-4">
       <p className="text-sm leading-relaxed">
@@ -79,12 +81,12 @@ export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrit
         <span className="font-semibold">{p.chave}</span>: {p.frase} {p.quando}
         {p.tipo === 'semana' && p.hora && HORA_DO_FATO.has(p.area) ? `, ${porVolta(p.hora)}` : ''}.
       </p>
-      <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}; a última em {data(p.ultimo)}.</p>
-      <div role="img" aria-label={`Aconteceu em ${p.vezes} de ${p.de} ${unidade(p)}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>
+      <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}{somAlto ? '' : `; a última em ${data(p.ultimo)}`}.</p>
+      {!somAlto && <div role="img" aria-label={`Aconteceu em ${p.vezes} de ${p.de} ${unidade(p)}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>
         {p.marcas.map((m, i) => (
           <span key={i} className={`h-2.5 rounded-[2px] ${m ? 'bg-(--area-tinta)' : 'bg-white/8'}`} style={(mostrarArea ? { '--area': AREAS[p.area].cor } : {}) as React.CSSProperties} />
         ))}
-      </div>
+      </div>}
       {acao && <div className="mt-2 text-xs font-semibold">{acao}</div>}
     </li>
   );
