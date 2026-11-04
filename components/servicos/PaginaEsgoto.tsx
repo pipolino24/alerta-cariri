@@ -2,7 +2,7 @@
 
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
-import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, metros, tinta } from './pecas';
+import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, metros, tinta, TarifaSocial } from './pecas';
 import { aberto, diasDesde, haQuanto, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 import { RAIO_MESMO_LUGAR } from '@/lib/padroes';
 import { perguntasDe } from '@/lib/areas';
@@ -20,7 +20,7 @@ const quemRespondeu = (rs: Relato[], campo: string) => {
 // relatos antigos guardam respostas de perguntas que o tipo já não faz: ficam fora da conta
 const comPergunta = (rs: Relato[], campo: string) => rs.filter((r) => perguntasDe('esgoto', r.subtype).some((q) => q.id === campo));
 
-// Mês a mês: o que só aparece com chuva (drenagem) e o que corre sempre (rede de esgoto).
+// Mês a mês: o que só aparece com chuva e o que corre sempre (rede de esgoto).
 function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
   const meses = ultimosMeses(6);
   const dados = meses.map((m) => {
@@ -45,7 +45,7 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
       <div className="mt-2 flex gap-3">{dados.map((d) => <span key={d.m} className="flex-1 text-center text-xs capitalize text-ink-muted">{nome(d.m)}</span>)}</div>
       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#B08968') }} />corre sempre (rede de esgoto)</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#5EEAD4') }} />só quando chove (drenagem)</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#5EEAD4') }} />só quando chove</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-white/15" />não respondeu</span>
       </p>
     </div>
@@ -203,7 +203,7 @@ export default function PaginaEsgoto() {
         </dl>}
       </Secao>
 
-      <Secao rotulo="Chuva ou sempre" titulo="Esgoto ou água da chuva?" texto="Quando o problema só aparece com chuva, a falha costuma ser da drenagem (Prefeitura). Quando corre todo dia, é rede de esgoto (concessionária).">
+      <Secao rotulo="Chuva ou sempre" titulo="Esgoto ou água da chuva?" texto="Quando o problema só aparece com chuva, pode ser falha da drenagem (Prefeitura) ou água de chuva ligada à rede de esgoto, o que é irregular. Quando corre todo dia, é rede de esgoto (concessionária).">
         {relatos ? <ChuvaOuSempre relatos={rs} /> : <Carregando erro={erro} className="h-56" />}
       </Secao>
 
@@ -215,7 +215,7 @@ export default function PaginaEsgoto() {
         {relatos ? <JaAvisaram relatos={rs} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Costuma apontar para bomba ou extravasor, não para um vazamento solto.">
+      <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Pode apontar para bomba ou extravasor, não para um vazamento solto.">
         {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="Nada se repetiu ainda: é preciso mau cheiro na mesma hora em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
@@ -232,6 +232,12 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Urgente" titulo="Esgoto entrando em casa" texto="Problemas em aberto em que quem relatou disse que o esgoto chega dentro das casas. É o que mais pesa num pedido à concessionária e à ARCE.">
+        <p className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
+          <span className="font-semibold">Se entrou na sua casa:</span> evite contato com a água e a lama, e mantenha as crianças longe. Para limpar, use botas e luvas de borracha e
+          desinfete com hipoclorito de sódio 2,5%. Febre e dor muscular, principalmente na panturrilha, até 30 dias depois: procure um posto, conte que teve contato com essa água
+          e não se automedique, porque pode ser leptospirose.{' '}
+          <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/l/leptospirose" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
+        </p>
         {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} vazio="Nenhum caso em aberto de esgoto entrando em casa." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -239,7 +245,17 @@ export default function PaginaEsgoto() {
         {relatos ? <ListaRelatos relatos={rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r))} aoVer={ver} max={6} vazio="Nenhum bueiro sem tampa ou cratera em aberto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto costuma ser rede subdimensionada ou ligação irregular.">
+      <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto="A lei manda os contratos chegarem a 90% da população com coleta e tratamento de esgoto até 31 de dezembro de 2033.">
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.subtype === 'Rua sem rede de esgoto' && aberto(r))} aoVer={ver} max={6} vazio="Nenhuma rua sem rede relatada em aberto." /> : <Carregando erro={erro} className="h-24" />}
+        <ul className="mt-5 max-w-2xl list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
+          <li>Sem rede na rua, valem as soluções individuais, como a fossa, seguindo as normas de saúde e de meio ambiente.</li>
+          <li>Quando a rede chega, há prazo de até 1 ano para ligar a casa, e pode haver cobrança de um valor mínimo mesmo sem ligar.</li>
+          <li>Para família de baixa renda, a ligação pode ser gratuita, conforme regra do município.</li>
+        </ul>
+        <a href="https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/lei/l11445.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei federal 11.445/2007, art. 11-B e art. 45</a>
+      </Secao>
+
+      <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser rede subdimensionada ou ligação irregular.">
         {relatos ? <PontosQueVoltam relatos={rs} aoVer={ver} vazio="Nenhum ponto com relatos repetidos ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -251,18 +267,20 @@ export default function PaginaEsgoto() {
         <QuemResolve
           pergunta="O que é?"
           opcoes={[
-            { rotulo: 'Esgoto', orgaos: ['ambiental', 'arce'], nota: 'A Ambiental Crato é a empresa privada que presta o serviço de esgoto ao município, por concessão. Ela responde à agência reguladora (ARCE).' },
+            { rotulo: 'Esgoto', orgaos: ['ambiental', 'arce'], nota: 'A Ambiental Crato é a empresa privada que cuida da rede de esgoto, por concessão, na sede e nos distritos de Dom Quintino e Ponta da Serra. Ela responde à agência reguladora (ARCE). Em outros lugares, pergunte à Ouvidoria da Prefeitura.' },
+            { rotulo: 'Conta de esgoto', orgaos: ['saaec', 'arce'], nota: 'Pela Lei municipal 4.217/2024, a conta de água e esgoto, a cobrança e o hidrômetro são da SAAEC. A rede continua com a Ambiental Crato.' },
             { rotulo: 'Bueiro e chuva', orgaos: ['servicos', 'defesaCivil'], nota: 'Galeria de água de chuva e bueiro são da Prefeitura. Alagamento com risco: Defesa Civil, 153.' },
           ]}
         />
         <div className="mt-8">
           <EscadaReclamacao passos={[
             { orgao: 'ambiental', quando: 'Primeiro: a concessionária, 24 horas. Anote o protocolo.' },
-            { orgao: 'arce', quando: 'Não resolveu no prazo: a agência que regula a concessão.' },
+            { orgao: 'arce', quando: 'A desobstrução de rede ou ramal tem prazo de 72 horas nos indicadores da concessão (Resolução ARCE 16/2025). Passou disso: a agência que regula.' },
             { orgao: 'ouvidoria', quando: 'A Prefeitura é a dona do contrato e também responde.' },
             { orgao: 'mpce', quando: 'Esgoto que atinge muita gente e segue sem solução: Ministério Público.' },
           ]} />
         </div>
+        <div className="mt-8 max-w-xl"><TarifaSocial /></div>
       </Secao>
     </PaginaArea>
   );

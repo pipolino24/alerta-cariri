@@ -250,7 +250,7 @@ export const GRUPOS: Grupo[] = [
         pergunta: 'Posto de saúde é do SUS ou da Prefeitura?',
         resposta: [
           'O SUS é o sistema, federal. Quem cuida do posto de saúde (USF), do CAPS e dos centros de especialidades do Crato é a **Secretaria Municipal de Saúde**. A Policlínica é do Governo do Ceará. A Ouvidoria do SUS, no **136**, recebe a reclamação e encaminha a quem cuida da unidade.',
-          'Na água e no esgoto também tem dono: a **SAAEC** é o serviço de água do município, e a **Ambiental Crato** é a empresa privada que cuida do esgoto por concessão do município.',
+          'Na água e no esgoto também tem dono: a **SAAEC** é o serviço de água do município, e a **Ambiental Crato** é a empresa privada que cuida da rede de esgoto por concessão do município. A conta de água e esgoto é com a SAAEC.',
         ],
         busca: 'sus 136 secretaria municipal saude estado federal policlinica saaec ambiental esfera responsavel dono',
       },

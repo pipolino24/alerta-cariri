@@ -15,14 +15,15 @@ export const ESFERAS: Record<Esfera, string> = {
 };
 
 // Órgão a quem comunicar. A ordem importa: o responsável direto vem primeiro.
-// Contatos conferidos em 02/11/2026 nos sites dos próprios órgãos (ver o vault).
+// Contatos conferidos em 02/11/2026 nos sites dos próprios órgãos; água e esgoto de novo em 04/11/2026 (ver o vault).
 export type Orgao = { id: string; nome: string; esfera: Esfera; contato: string; href?: string; extra?: { rotulo: string; href: string }; nota?: string };
 
 const O = {
   ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal, também sem se identificar. Por lei, não pode recusar a manifestação e tem 30 dias para responder (Lei 13.460/2017).' },
-  saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. Ouvidoria em saaeccrato.com.br. Seg a sex, 7h30 às 17h30.' },
-  ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida do esgoto do Crato por concessão do município. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
-  arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula o esgoto do Crato e a energia.' },
+  saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. A conta de água e esgoto, a segunda via e o hidrômetro também são com ela (Lei municipal 4.217/2024). Ouvidoria em saaeccrato.com.br.' },
+  ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida da rede de esgoto por concessão do município, na sede e nos distritos de Dom Quintino e Ponta da Serra. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
+  arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula a água e o esgoto do Crato.' },
+  arceEnergia: { id: 'arceEnergia', nome: 'ARCE · energia elétrica', esfera: 'regulador', contato: '0800 727 0167', href: 'tel:08007270167', nota: 'Quando a Enel não resolve. A ANEEL regula a energia; no Ceará, a ARCE fiscaliza a distribuidora, e a energia tem este número próprio.' },
   seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
   servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
   demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Departamento de trânsito do município. O 153 também atende Guarda Municipal e Defesa Civil.' },
@@ -109,7 +110,7 @@ export const AREAS = {
       { id: 'motivo', rotulo: 'Sabe o motivo?', tipo: 'opcao', opcoes: ['Manutenção avisada', 'Cano rompido', 'Rodízio', 'Falta de energia', 'Não sei'], tipos: ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'] },
       { id: 'intensidade', rotulo: 'Como está o vazamento?', tipo: 'opcao', opcoes: ['Pingando', 'Correndo', 'Jorrando'], tipos: ['Vazamento na rua', 'Vazamento no hidrômetro'] },
     ],
-    orgaos: ['saaec', 'ouvidoria', 'arce', 'mpce'],
+    orgaos: ['saaec', 'ouvidoria', 'arce', 'mpce', 'defesaCivil'],
   },
   esgoto: {
     rotulo: 'Esgoto e drenagem', curto: 'Esgoto', cor: '#B08968',
@@ -191,7 +192,7 @@ export const AREAS = {
         formato: { padrao: /^(?=(?:\D*\d){1,7}\D*$)(?=(?:[^A-Za-z]*[A-Za-z]){0,4}[^A-Za-z]*$)[A-Za-z0-9 .\-/]{1,15}$/, erro: 'Use só o número da plaqueta: até 7 números e até 4 letras (ponto e traço podem).' } },
       { id: 'alcance', rotulo: 'Quem está sem energia?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: ['Falta de energia', 'Energia oscilando'] },
     ],
-    orgaos: ['seinfra', 'ouvidoria', 'enel', 'arce'],
+    orgaos: ['seinfra', 'ouvidoria', 'enel', 'arceEnergia'],
     avisos: [{ tipos: ['Fio caído ou baixo'], texto: 'Fio caído pode dar choque. Não chegue perto e ligue para a Enel ou para os Bombeiros.', ligar: '193' }],
   },
   limpeza: {
@@ -315,6 +316,8 @@ export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), 
 
 // Quem responde por um relato, pelo que ele diz: a mesma resposta na folha de cobrança e na tela do "relato enviado".
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
+  // o pedido da Operação Carro-Pipa só pode ser feito pela Defesa Civil municipal (MIDR); a folha ia para a SAAEC
+  if (area === 'agua' && r.subtype === 'Carro-pipa não veio') return 'defesaCivil';
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
   // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação

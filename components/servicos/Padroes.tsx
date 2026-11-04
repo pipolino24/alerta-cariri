@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { AREAS, type AreaId } from '@/lib/areas';
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
@@ -87,7 +88,7 @@ export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrit
 }
 
 export function PadroesDaArea({ area, relatos, vazio, acao }: { area: AreaId; relatos: Relato[]; vazio: string; acao?: (p: PadraoDescrito) => React.ReactNode }) {
-  const lista = padroesDaArea(area, relatos).slice(0, 8);
+  const lista = useMemo(() => padroesDaArea(area, relatos).slice(0, 8), [area, relatos]);
   if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return <ul className="divide-y divide-white/8 border-y border-white/8">{lista.map((p) => <LinhaPadrao key={`${p.tipo}${p.chave}${p.quando}${p.frase}`} p={p} acao={acao?.(p)} />)}</ul>;
 }

@@ -2,10 +2,11 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
+import { ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { aHora, porVolta } from '@/lib/padroes';
-import { Carregando, CabecalhoArea, Compartilhar, EscadaReclamacao, LinkCobrar, ListaRelatos, OpcoesBairro, PertoDeVoce, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao, tinta } from './pecas';
+import { Carregando, CabecalhoArea, Compartilhar, EscadaReclamacao, LinkCobrar, ListaRelatos, OpcoesBairro, PertoDeVoce, PaginaArea, PontosQueVoltam, Secao, TarifaSocial, TempoDeResposta, Vazio, VotoSituacao, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
@@ -95,8 +96,8 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
   const dias = DIAS_30();
   const m = new Map<string, Set<string>>();
   for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30) m.set(r.neighborhood, (m.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
-  const ultimo = (s: Set<string>) => [...s].sort().at(-1) ?? '';
-  const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo(b[1]).localeCompare(ultimo(a[1])) || a[0].localeCompare(b[0], 'pt-BR'));
+  const ultimo = new Map([...m].map(([b, s]) => [b, [...s].sort().at(-1) ?? '']));
+  const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo.get(b[0])!.localeCompare(ultimo.get(a[0])!) || a[0].localeCompare(b[0], 'pt-BR'));
   if (!linhas.length) return <p className="text-sm text-ink-muted">Nenhuma falta d’água relatada nos últimos 30 dias.</p>;
   return (
     <div className="card overflow-x-auto p-5">
@@ -159,7 +160,7 @@ function HorasDaFalta({ relatos }: { relatos: Relato[] }) {
 function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
   const diaDe = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
   const hoje = diaDe(hojeIso());
-  const ps = padroesDaArea('agua', relatos).filter((p) => p.chave === bairro);
+  const ps = useMemo(() => padroesDaArea('agua', relatos).filter((p) => p.chave === bairro), [relatos, bairro]);
   const semana = ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === hoje);
   // a caixa se enche na véspera: quem sabe hoje que amanhã costuma faltar ainda tem água para isso
   const amanha = semana ? undefined : ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === (hoje + 1) % 7);
@@ -266,8 +267,11 @@ export default function PaginaAgua() {
 
       <Secao rotulo="Vazamento e qualidade" titulo="Água suja, vazamento e carro-pipa">
         <p className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
-          <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem use para cozinhar sem ferver ou filtrar, e avise
-          a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato.
+          <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem cozinhe com ela sem tratar. Só filtrar não basta.
+          O Ministério da Saúde orienta filtrar ou coar e pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar e esperar 30 minutos; sem
+          hipoclorito, ferver por 5 minutos. Avise a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato e avise também
+          a Secretaria de Saúde, {ORGAOS.saudeMunicipal.contato}.{' '}
+          <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/e/enchentes/cuidados-com-a-agua" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
         </p>
         {relatos ? <ListaRelatos relatos={outros} aoVer={ver} vazio="Nenhum vazamento ou problema de qualidade relatado no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
@@ -287,6 +291,22 @@ export default function PaginaAgua() {
           { orgao: 'arce', quando: 'Se nada mudar: a ARCE, agência reguladora do Ceará, recebe reclamação de saneamento.' },
           { orgao: 'mpce', quando: 'Falta que atinge muita gente e ninguém resolve: Ministério Público.' },
         ]} />
+        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-muted"><span className="font-semibold text-ink">Carro-pipa:</span> a Operação Carro-Pipa federal é pedida pela Defesa Civil do município, {ORGAOS.defesaCivil.contato}, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR.</p>
+      </Secao>
+
+      <Secao rotulo="Na conta" titulo="O que vem na conta, e o que você pode pedir">
+        <div className="grid gap-4 md:grid-cols-2">
+          <TarifaSocial />
+          <div className="card p-6">
+            <h3 className="text-lg font-semibold">Aviso e qualidade da água</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Interrupção programada precisa ser avisada antes (Lei 11.445/2007, art. 40). Faltou sem aviso? Marque isso no relato.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">A conta deve trazer todo mês um resumo das análises da água, e até 15 de março de cada ano sai o relatório anual (Decreto 5.440/2005).</p>
+            <p className="mt-3 flex flex-wrap gap-x-5">
+              <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Publicações da SAAEC</a>
+              <a href="https://www.saaeccrato.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Segunda via da conta</a>
+            </p>
+          </div>
+        </div>
       </Secao>
     </PaginaArea>
   );

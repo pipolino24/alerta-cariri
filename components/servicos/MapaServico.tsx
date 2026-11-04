@@ -11,7 +11,8 @@ import { coletarDoNavegador } from '@/lib/device';
 import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
 import { useTema } from '../useTema';
 import BuscaMapa, { type Lugar } from '../BuscaMapa';
-import { abrirFotos, dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
+import { dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
+import { abrirFotos } from './fotos';
 import { MUDOU, aberto, avisarMudanca, type Relato } from './useRelatos';
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
@@ -34,10 +35,11 @@ const comHtml = (pop: Popup, html: string) => {
 
 const paraGeo = (relatos: Relato[]) => ({
   type: 'FeatureCollection' as const,
-  features: relatos.map(({ lng, lat, ...p }) => ({
+  // só o que o desenho lê: a ficha sai do relato, e o texto inteiro de cada um ia para o worker a cada voto
+  features: relatos.map((r) => ({
     type: 'Feature' as const,
-    geometry: { type: 'Point' as const, coordinates: [lng, lat] },
-    properties: { ...p, cor: CATEGORIAS[p.category]?.color ?? AREAS[p.area]?.cor ?? '#C9D1D9', resolvido: !!p.resolvido_em },
+    geometry: { type: 'Point' as const, coordinates: [r.lng, r.lat] },
+    properties: { id: r.id, cor: CATEGORIAS[r.category]?.color ?? AREAS[r.area]?.cor ?? '#C9D1D9', resolvido: !!r.resolvido_em },
   })),
 });
 

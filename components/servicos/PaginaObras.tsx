@@ -1,6 +1,6 @@
 'use client';
 
-import { abrirFotos } from './ficha';
+import { abrirFotos } from './fotos';
 import { useEffect, useMemo, useState } from 'react';
 import MapaServico, { useVer } from './MapaDinamico';
 import IconeArea from '../IconeArea';

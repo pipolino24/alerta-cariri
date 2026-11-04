@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
 import { BAIRROS } from '@/lib/bairros';
@@ -8,7 +8,7 @@ import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema, { Brisa } from './Emblema';
-import { abrirFotos } from './ficha';
+import { abrirFotos } from './fotos';
 import { aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
@@ -116,9 +116,10 @@ export function CartaoRelato({ r, aoVer, extra }: { r: Relato; aoVer?: (r: Relat
 }
 
 export function ListaRelatos({ relatos, aoVer, max = 9, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; max?: number; vazio?: string }) {
-  const [todos, setTodos] = useState(false);
+  // de 30 em 30: "ver todos" com milhares de relatos montava tudo de uma vez e travava celular fraco
+  const [n, setN] = useState(max);
   if (!relatos.length) return <p className="text-sm text-ink-muted">{vazio ?? 'Nenhum relato por enquanto.'}</p>;
-  const lista = todos ? relatos : relatos.slice(0, max);
+  const lista = relatos.slice(0, n);
   return (
     <>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -126,11 +127,10 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio }: { relatos: Rela
           <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} /></li>
         ))}
       </ul>
-      {relatos.length > max && (
-        <button type="button" aria-expanded={todos} onClick={() => setTodos((t) => !t)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">
-          {todos ? 'Mostrar menos' : `Ver todos os ${relatos.length} relatos`}
-        </button>
-      )}
+      <div className="flex flex-wrap gap-x-5">
+        {relatos.length > n && <button type="button" onClick={() => setN((v) => v + 30)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">Ver mais {Math.min(30, relatos.length - n)}, de {relatos.length} relatos</button>}
+        {n > max && <button type="button" onClick={() => setN(max)} className="mt-4 inline-block py-1 text-xs font-semibold text-ink-muted hover:underline">Mostrar menos</button>}
+      </div>
     </>
   );
 }
@@ -194,6 +194,18 @@ export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { 
         {o.orgaos.map((id, k) => <OrgaoCartao key={id} id={id} destaque={k === 0} />)}
       </div>
       {o.nota && <p className="mt-4 text-xs leading-relaxed text-ink-muted">{o.nota}</p>}
+    </div>
+  );
+}
+
+// Tarifa social (Lei 14.898/2024, arts. 2º, 4º, 5º e 6º): vale para a conta de água e de esgoto.
+export function TarifaSocial() {
+  return (
+    <div className="card p-6">
+      <h3 className="text-lg font-semibold">Tarifa social: 50% de desconto</h3>
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para famílias com renda de até meio salário mínimo por pessoa, inscritas no CadÚnico ou com alguém que recebe o BPC. O desconto vale sobre os primeiros 15 m³ de consumo da casa.</p>
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">A inclusão deve ser automática. Se o desconto não veio, leve à SAAEC o documento do responsável pela família e o comprovante do CadÚnico ou do BPC. Com os documentos entregues, não dar o desconto é cobrança indevida.</p>
+      <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei federal 14.898/2024</a>
     </div>
   );
 }
@@ -272,14 +284,17 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
   const [expandido, setExpandido] = useState('');
   // distância de verdade (uma grade fixa separava vizinhos a 111 m e juntava pontos a 157 m):
   // cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
-  const grupos: Relato[][] = [];
-  for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-    const g = grupos.find((g) => metros(g[0], r) <= 200);
-    if (g) g.push(r);
-    else grupos.push([r]);
-  }
-  // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
-  const lista = grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
+  // memo: abrir um grupo não refaz a conta (milhões de medidas de distância com milhares de relatos)
+  const lista = useMemo(() => {
+    const grupos: Relato[][] = [];
+    for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
+      const g = grupos.find((g) => metros(g[0], r) <= 200);
+      if (g) g.push(r);
+      else grupos.push([r]);
+    }
+    // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
+    return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size > 1).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
+  }, [relatos]);
   if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">

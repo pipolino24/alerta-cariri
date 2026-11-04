@@ -1,7 +1,7 @@
 'use client';
 
 import { semAcento } from '@/lib/padroes';
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import type { AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
 
@@ -120,7 +120,8 @@ export function useRelatos(area: AreaId, dias = 180) {
   useEffect(() => {
     const mudou = (e: Event) => {
       const { id, patch } = (e as CustomEvent<{ id: string; patch: Partial<Relato> }>).detail;
-      setRelatos((rs) => rs?.map((r) => (r.id === id ? { ...r, ...patch } : r)) ?? rs);
+      // transição: um voto refaz padrões, calendário e mapa da página toda, e o toque não pode esperar por isso
+      startTransition(() => setRelatos((rs) => rs?.map((r) => (r.id === id ? { ...r, ...patch } : r)) ?? rs));
     };
     addEventListener(MUDOU, mudou);
     return () => removeEventListener(MUDOU, mudou);

@@ -359,7 +359,7 @@ export default function PaginaIluminacao() {
           pergunta="O que aconteceu?"
           opcoes={[
             { rotulo: 'Lâmpada do poste', orgaos: ['seinfra', 'ouvidoria'], nota: 'A iluminação pública do Crato é da Prefeitura, paga pela contribuição de iluminação que vem na conta de luz. Anote o número da plaqueta do poste.' },
-            { rotulo: 'Falta de luz em casa', orgaos: ['enel', 'arce'], nota: 'Energia nas casas é com a Enel. Se não resolver, a ARCE regula a distribuidora.' },
+            { rotulo: 'Falta de luz em casa', orgaos: ['enel', 'arceEnergia'], nota: 'Energia nas casas é com a Enel. Se não resolver, a ARCE fiscaliza a distribuidora no Ceará, com um número só para energia.' },
             { rotulo: 'Fio caído', orgaos: ['bombeiros', 'enel'], nota: 'Não chegue perto: fio caído pode estar energizado. Ligue primeiro, relate depois.' },
           ]}
         />

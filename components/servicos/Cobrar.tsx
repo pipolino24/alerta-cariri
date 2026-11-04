@@ -22,7 +22,7 @@ import { aberto, diasAcumulados, diasDesde, hojeIso, nomeLugar, useMeuBairro, us
 const SERVICOS = AREA_IDS.filter((a) => a !== 'seguranca');
 // Sem resposta de quem recebeu, o degrau seguinte: concessionária regulada → ARCE; o resto → Ouvidoria.
 // Rodovia e unidade do Estado → Ceará Transparente; DNIT (federal) não tem degrau local, fica sem a linha.
-const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { ambiental: 'arce', enel: 'arce', ouvidoria: 'mpce', crede: 'mpce', sesa: 'ceara155', sop: 'ceara155', dnit: null };
+const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { saaec: 'arce', ambiental: 'arce', enel: 'arceEnergia', ouvidoria: 'mpce', crede: 'mpce', sesa: 'ceara155', sop: 'ceara155', dnit: null };
 const ENDERECO = 'alertacariri.dumbledore.com.br';
 // o lugar escrito à mão de cada área (comparado sem acento, na grafia de nomeLugar)
 const CAMPO_LUGAR: Partial<Record<AreaId, string>> = { educacao: 'escola', outros: 'reparticao' };
@@ -203,7 +203,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
         <footer className="mt-10 border-t border-white/12 pt-4 text-[0.6875rem] leading-relaxed text-ink-muted">
           Cada item é um relato público, feito sem identificação por quem mora ou passa no lugar, e não foi conferido pelo órgão. Em aberto quer
           dizer que ninguém (quem relatou, os vizinhos ou a moderação) disse que se resolveu. Pela Lei 13.460/2017, a ouvidoria do serviço público
-          responde em até 30 dias, prorrogáveis uma vez. Mapa e relatos atualizados: {ENDERECO}/{area}.
+          responde em até 30 dias, prorrogáveis uma vez.
+          {area === 'agua' && ' Interrupção programada precisa ser avisada antes ao regulador e aos moradores (Lei 11.445/2007, art. 40, § 1º).'}
+          {area === 'esgoto' && ' Nos indicadores da concessão, a desobstrução de rede ou ramal de esgoto tem prazo de 72 horas (Resolução ARCE 16/2025).'}
+          {' '}Mapa e relatos atualizados: {ENDERECO}/{area}.
         </footer>
       </article>
     </div>

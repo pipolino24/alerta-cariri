@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { hojeNoCrato, reportInput } from '../lib/report-schema';
 import { horaNoCrato } from '../lib/cities';
-import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
@@ -94,6 +94,9 @@ for (const d of a) {
   const plaqueta = perguntasDe('iluminacao', 'Lâmpada apagada à noite').find((p) => p.id === 'plaqueta')!.formato!.padrao;
   for (const ok of ['10432', '10.432', 'CRT-10432']) assert.ok(plaqueta.test(ok), ok);
   for (const nao of ['88999991234', '(88) 99999-1234', 'Rua das Flores 123']) assert.ok(!plaqueta.test(nao), nao);
+// o pedido de carro-pipa é da Defesa Civil municipal, não da SAAEC
+assert.equal(orgaoDoRelato('agua', { subtype: 'Carro-pipa não veio', detalhes: {} }), 'defesaCivil');
+assert.equal(orgaoDoRelato('agua', { subtype: 'Falta d’água', detalhes: {} }), 'saaec');
   console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

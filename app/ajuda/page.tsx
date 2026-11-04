@@ -38,7 +38,7 @@ const SECOES: Secao[] = [
         <Lista
           itens={[
             <><strong>Prefeitura do Crato</strong>: posto de saúde, escola municipal, rua, iluminação, coleta de lixo, obras do município. A Ouvidoria recebe tudo e tem 30 dias para responder.</>,
-            <><strong>Empresa que presta o serviço ao município</strong>: a SAAEC (água) e a Ambiental Crato (esgoto, empresa privada com concessão do município).</>,
+            <><strong>Empresa que presta o serviço ao município</strong>: a SAAEC (água e conta) e a Ambiental Crato (rede de esgoto, empresa privada com concessão do município).</>,
             <><strong>Governo do Ceará</strong>: Policlínica, escolas de ensino médio, rodovias CE.</>,
             <><strong>Governo Federal</strong>: o SUS é federal; a Ouvidoria 136 recebe e encaminha ao município, que cuida do posto. Rodovias BR são do DNIT.</>,
           ]}
@@ -79,7 +79,7 @@ const SECOES: Secao[] = [
         <p>
           Conferidos em {CONFERIDO_EM} em fontes públicas: Ministério das Mulheres, Ministério dos Direitos Humanos,
           Secretaria da Segurança Pública do Ceará, Ministério Público do Ceará, Senado Federal e gov.br. Telefone de
-          órgão público muda: se um número não atender, ligue <strong>190</strong> ou <strong>180</strong>.
+          órgão público muda: em emergência, se um número não atender, ligue <strong>190</strong> ou <strong>180</strong>.
         </p>
         <p>
           O Alerta Cariri não é canal oficial e não encaminha nada à polícia. O relato aqui ajuda a enxergar o que não
