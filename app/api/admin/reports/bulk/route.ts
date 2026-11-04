@@ -28,6 +28,8 @@ export async function PATCH(req: Request) {
       where id in ${sql(ids)} and status = 'retido'
         -- caso sensível fica retido para alguém LER o texto: não sai por lote, só um a um
         and not (sensitive_lock or category = 'sexual' or subtype = any(${SUBTIPOS_SENSIVEIS_SQL}))
+        -- retido com motivo (possível nome, doença, lugar sem CEP) também: o formulário prometeu que uma pessoa confere
+        and not coalesce(filter_issues, '[]'::jsonb) @> '[{"severity":"hold"}]'::jsonb
       returning id`; // só retidos: removido não volta por lote
     // publicar é decidir a favor: fecha as denúncias abertas, senão a fila nunca zera
     if (tocados.length) {

@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
   const { protocol } = await params;
   // nada sobre boletim aqui: quem achasse um protocolo alheio saberia se a pessoa foi à polícia
   const [r] = await sql`
-    select protocol, status, created_at, moderated_at, area,
+    select protocol, status, created_at, coalesce(moderated_at, removed_at) as moderated_at, area,
       case when area = 'seguranca' then null else resolvido_em::text end as resolvido_em,
       case when area = 'seguranca' then null else resolvido_por end as resolvido_por
     from reports where protocol = ${protocol.toUpperCase()}`;

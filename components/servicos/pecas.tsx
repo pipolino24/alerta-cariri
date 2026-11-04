@@ -189,7 +189,7 @@ export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { 
           </button>
         ))}
       </div>
-      <div key={i} className="entra-dir mt-5 grid gap-3 sm:grid-cols-2">
+      <div key={i} className="mt-5 grid gap-3 sm:grid-cols-2">
         {o.orgaos.map((id, k) => <OrgaoCartao key={id} id={id} destaque={k === 0} />)}
       </div>
       {o.nota && <p className="mt-4 text-xs leading-relaxed text-ink-muted">{o.nota}</p>}
@@ -296,7 +296,7 @@ export function PontosQueVoltam({ relatos, aoVer, vazio }: { relatos: Relato[]; 
               <span aria-hidden="true" className={`text-ink-muted transition-transform duration-200 ${abre ? 'rotate-90' : ''}`}>›</span>
             </button>
             {abre && (
-              <ol className="entrada-cabecalho mb-4 ml-14 border-l border-white/12 pl-4">
+              <ol className="mb-4 ml-14 border-l border-white/12 pl-4">
                 {ordem.map((r) => (
                   <li key={r.id} className="relative pb-3 text-sm before:absolute before:-left-[21px] before:top-1.5 before:size-2 before:rounded-full before:bg-(--area-tinta)">
                     <span className="font-semibold">{r.occurred_on.split('-').reverse().join('/')}</span> · {r.subtype}

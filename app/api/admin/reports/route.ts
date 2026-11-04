@@ -12,6 +12,12 @@ export async function GET(req: Request) {
   const user = q.get('user') ?? '';
   const categoria = q.get('category') ?? '';
   const area = q.get('area') ?? '';
+  // por que está retido: só os valores conhecidos entram na consulta
+  const motivo = q.get('motivo') ?? '';
+  const porMotivo = motivo === 'sensivel' ? sql`and r.sensitive_lock`
+    : motivo === 'nome' ? sql`and (r.filter_issues @> ${sql.json([{ kind: 'nome' }])} or r.filter_issues @> ${sql.json([{ kind: 'nome_possivel' }])})`
+    : motivo === 'cep' || motivo === 'saude' ? sql`and r.filter_issues @> ${sql.json([{ kind: motivo }])}`
+    : sql``;
   const limit = Math.min(50, Math.max(5, Number(q.get('limit')) || 20));
   const offset = Math.max(0, Number(q.get('offset')) || 0);
   const like = `%${text}%`;
@@ -20,7 +26,8 @@ export async function GET(req: Request) {
       and (${status} = '' or r.status = ${status})
       and (${categoria} = '' or r.category = ${categoria})
       and (${area} = '' or r.area = ${area})
-      and (${user} = '' or r.user_id::text = ${user})`;
+      and (${user} = '' or r.user_id::text = ${user})
+      ${porMotivo}`;
   const [{ total }] = await sql`select count(*)::int as total from reports r left join profiles p on p.user_id = r.user_id ${onde}`;
   const rows = await sql`
     select r.id, r.protocol, r.cep, r.category, r.subtype, r.neighborhood, r.status, r.description, r.public_summary, r.filter_issues,
@@ -44,7 +51,8 @@ export async function GET(req: Request) {
            (select count(*)::int from report_flags f where f.report_id = r.id and f.resolved_at is null) as open_flags
     from reports r left join profiles p on p.user_id = r.user_id
     ${onde}
-    order by r.created_at desc
+    -- a fila anda do mais antigo: mais novo primeiro, os de sempre ficavam na página 2 e ninguém via
+    order by r.created_at ${status === 'retido' ? sql`asc` : sql`desc`}
     limit ${limit} offset ${offset}`;
   return NextResponse.json({ total, itens: rows });
 }

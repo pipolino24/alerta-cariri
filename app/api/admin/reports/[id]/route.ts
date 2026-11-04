@@ -1,3 +1,5 @@
+import { acharBairro } from '@/lib/bairros';
+import { perguntasDe } from '@/lib/areas';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
@@ -26,6 +28,8 @@ const input = z.discriminatedUnion('action', [
     neighborhood: z.string().trim().min(2).max(80),
     // só vem quando o admin mexeu no texto; `resumo_antes` é o texto que ele viu (conflito = 409)
     public_summary: z.string().trim().max(2000).optional(),
+    // respostas de texto (escola, remédio, rota): o nome que o filtro segurou pode estar aqui. Vazio apaga a resposta
+    detalhes: z.record(z.string(), z.string().trim().max(80)).optional(),
     resumo_antes: z.string().nullable().optional(),
     // só com esta marca explícita a proteção reforçada sai; o padrão é manter
     desproteger: z.boolean().optional().default(false),
@@ -135,7 +139,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const resumo = d.public_summary === undefined ? sql`` : sql`public_summary = ${d.public_summary || null},`;
     const conferir = d.public_summary === undefined ? sql`` : sql`and public_summary is not distinct from ${d.resumo_antes ?? null}`;
     const conferirTipo = d.antes ? sql`and category = ${d.antes.category} and subtype = ${d.antes.subtype} and neighborhood = ${d.antes.neighborhood}` : sql``;
-    const feito = await sql`update reports set ${trava} ${resumo} area = ${cat.area}, category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${d.neighborhood}, edited_at = now(), edited_by = ${admin} where id = ${id} ${conferir} ${conferirTipo} returning id`;
+    // só o que é resposta de texto deste tipo: opção fechada e campo privado não se editam por aqui
+    const textos = perguntasDe(cat.area, d.subtype).filter((q) => q.tipo === 'texto').map((q) => q.id);
+    const respostas = Object.entries(d.detalhes ?? {}).filter(([k]) => textos.includes(k));
+    const apagar = respostas.filter(([, v]) => !v).map(([k]) => k);
+    const detalhes = respostas.length
+      ? sql`detalhes = (detalhes || ${sql.json(Object.fromEntries(respostas.filter(([, v]) => v)))}) ${apagar.length ? sql`- ${apagar}::text[]` : sql``},`
+      : sql``;
+    // bairro da lista com a grafia oficial: "centro" não passava em bairros_oficiais e o caso sensível saía "Outra localidade"
+    const bairro = acharBairro(d.neighborhood)?.name ?? d.neighborhood;
+    const feito = await sql`update reports set ${trava} ${resumo} ${detalhes} area = ${cat.area}, category = ${d.category}, subtype = ${d.subtype}, neighborhood = ${bairro}, edited_at = now(), edited_by = ${admin} where id = ${id} ${conferir} ${conferirTipo} returning id`;
     if (!feito.length) return NextResponse.json({ error: 'O relato mudou enquanto você editava (outra pessoa trocou o texto, o tipo ou o bairro, ou houve uma censura). Recarregue e tente de novo.' }, { status: 409 });
     await sql`insert into moderation_log ${sql({ report_id: id, action: 'editado', reason: `${d.category}/${d.subtype}${d.desproteger ? ' · proteção reforçada retirada' : ''}`, admin_id: admin })}`;
   }

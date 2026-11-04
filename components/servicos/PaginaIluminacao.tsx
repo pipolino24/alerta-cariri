@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS, type Pergunta } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
@@ -129,15 +129,17 @@ function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Rel
   if (!trechos.length) return <p className="text-sm text-ink-muted">Nenhum trecho com vários pontos apagados em aberto agora.</p>;
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {trechos.map(({ g, pontos, ruaToda }) => {
+      {trechos.map(({ g, pontos, ruaToda }, i) => {
         const bairros = [...new Set(g.map((r) => r.neighborhood))];
         const luzes = Math.min(8, Math.max(pontos, ...g.map(peso)));
         return (
-          <li key={g[0].id} className="min-w-0">
+          // ponytail: chave pela posição: com a do relato, fechar o mais novo do trecho remontava o cartão e as luzes
+          // apagavam de novo logo depois de "já acendeu". Trecho que some muda a ordem: aí replay é o menor problema
+          <li key={i} className="min-w-0">
             <button type="button" onClick={() => aoVer(g[0])} className="noite-cartao flex h-full w-full flex-col gap-2 rounded-3xl border border-white/8 p-4 text-left">
               {/* as luzes da rua apagando uma depois da outra */}
               <span className="flex items-center gap-1.5" aria-hidden="true">
-                {Array.from({ length: luzes }, (_, i) => <span key={i} className="luz-apaga size-2.5 rounded-full" style={{ animationDelay: `${300 + i * 260}ms` }} />)}
+                {Array.from({ length: luzes }, (_, k) => <span key={k} className="luz-apaga size-2.5 rounded-full" style={{ animationDelay: `${300 + k * 260}ms` }} />)}
               </span>
               <span className="text-sm font-semibold">{bairros.slice(0, 2).join(' e ')}{bairros.length > 2 ? ` e mais ${bairros.length - 2}` : ''}</span>
               <span className="text-xs text-ink-muted">
@@ -215,6 +217,16 @@ export default function PaginaIluminacao() {
   const { relatos, erro } = useRelatos('iluminacao');
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
+  // as luzes do trecho apagam quando a seção aparece, uma vez
+  const trechosRef = useRef<HTMLDivElement>(null);
+  const [trechosVistos, setTrechosVistos] = useState(false);
+  useEffect(() => {
+    const el = trechosRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setTrechosVistos(true); io.disconnect(); } }, { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   // fio no chão é o que mais importa nesta página, e não é "ponto de iluminação": fica à vista, em cima
   const fios = rs.filter((r) => r.subtype === 'Fio caído ou baixo' && aberto(r));
   // um poste com três relatos de vizinhos é um ponto no escuro, não três: fica o relato mais antigo
@@ -232,7 +244,7 @@ export default function PaginaIluminacao() {
       <CabecalhoArea
         area="iluminacao"
         erro={erro}
-        titulo={<>A rua <span className="lampada">apagou</span>?</>}
+        titulo={<>A rua <span className={relatos && !pontosAbertos ? 'lampada lampada-firme' : 'lampada'}>apagou</span>?</>}
         texto="Lâmpada de poste queimada, rua inteira no escuro, luz acesa de dia, fio caído. No Crato, a lâmpada do poste é com a Prefeitura; a falta de luz em casa, com a Enel."
         aoVivo={relatos ? (pontosAbertos ? `${pontosAbertos} ${pontosAbertos === 1 ? 'ponto' : 'pontos'} de iluminação em aberto` : 'nenhum ponto de iluminação em aberto') : 'carregando…'}
       />
@@ -264,11 +276,11 @@ export default function PaginaIluminacao() {
       <Secao rotulo="No escuro há mais tempo" titulo="Noites sem luz, contadas" texto="Desde o dia do relato, enquanto ninguém disser que voltou.">
         {!relatos ? <Carregando erro={erro} className="h-32" /> : (escuro.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {escuro.map((r, i) => {
+            {escuro.map((r) => {
               // noites que já aconteceram: relatado ontem e lido de manhã, uma; hoje à noite, duas. Pelo menos a de hoje.
               const n = Math.max(1, diasDesde(r.occurred_on) + (horaNoCrato() >= '18:00' ? 1 : 0));
               return (
-                <li key={r.id} className="rise min-w-0" style={{ animationDelay: `${i * 50}ms` }}>
+                <li key={r.id} className="min-w-0">
                   <button type="button" onClick={() => ver(r)} className="noite-cartao flex w-full items-center gap-4 rounded-3xl border border-white/8 p-4 text-left">
                     <span className="text-center">
                       <span className="block text-3xl font-extrabold leading-none tabular-nums text-(--area-tinta)">{n}</span>
@@ -294,7 +306,9 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="Trechos" titulo="Trechos no escuro" texto="Vários pontos apagados perto um do outro, ou uma rua inteira sem luz. É onde andar à noite fica perigoso, e o que mais pesa num pedido de conserto à Seinfra.">
-        {relatos ? <TrechosNoEscuro relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+        <div ref={trechosRef} data-visto={trechosVistos || undefined}>
+          {relatos ? <TrechosNoEscuro relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+        </div>
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="No escuro, perto de você" texto="Poste apagado, rua sem luz, fio caído: o que está em aberto a até 1 km de onde você está agora. Para escolher o caminho de volta para casa.">

@@ -32,7 +32,7 @@ type Fc = { features: { geometry: { coordinates: [number, number] }; properties:
 export const deFeatures = (fc: Fc): Relato[] => fc.features.map((f) => ({ ...f.properties, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
 
 // Um relato mudou (voto "continua/resolveram", "eu também"): avisa quem mostra relatos.
-const MUDOU = 'ac-relato-mudou';
+export const MUDOU = 'ac-relato-mudou';
 export const avisarMudanca = (id: string, patch: Partial<Relato>) => dispatchEvent(new CustomEvent(MUDOU, { detail: { id, patch } }));
 
 // dias atrás, no calendário do Crato (não no do celular)

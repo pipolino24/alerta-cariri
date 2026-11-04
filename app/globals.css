@@ -187,8 +187,6 @@ body {
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .7s var(--ease-out) backwards; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes page-in { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-.page-enter { animation: page-in .5s var(--ease-out) backwards; }
 
 /* (O "aparecer ao rolar" em cada cartão saiu: era o mesmo efeito em tudo, um vício.) */
 @supports (animation-timeline: view()) {
@@ -315,7 +313,9 @@ body {
 /* Obras: as visitas aparecem uma depois da outra, como passos de quem foi conferir */
 .visita { animation: pop .4s var(--ease-out) backwards; }
 /* Iluminação: as luzes de um trecho acendem e vão se apagando uma depois da outra, até ficar só o contorno */
-.luz-apaga { background: #FDE68A; box-shadow: 0 0 8px 2px rgba(253, 230, 138, .6); animation: luz-apaga .9s ease-in forwards; }
+.luz-apaga { background: #FDE68A; box-shadow: 0 0 8px 2px rgba(253, 230, 138, .6); animation: luz-apaga .9s ease-in forwards paused; }
+/* a seção fica longe, depois do mapa: rodando ao carregar, ninguém via as luzes apagando */
+[data-visto] .luz-apaga { animation-play-state: running; }
 @keyframes luz-apaga { 0%, 40% { background: #FDE68A; box-shadow: 0 0 8px 2px rgba(253, 230, 138, .6); } 55% { background: #FDE68A; box-shadow: 0 0 2px rgba(253, 230, 138, .3); } 70% { background: rgba(253, 230, 138, .7); } 100% { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(253, 230, 138, .45); } }
 /* Esgoto: uma gota por chuva, caindo uma depois da outra */
 .gota { animation: gota-cai .5s var(--ease-out) backwards; }
@@ -509,9 +509,6 @@ body {
 @keyframes painel-abre { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 .seletor-area { box-shadow: 0 0 0 0 transparent; }
 .seletor-area[aria-expanded="true"] { border-color: color-mix(in srgb, var(--cor) 45%, transparent); background: color-mix(in srgb, var(--cor) 8%, transparent); }
-.progress-servico { background: color-mix(in srgb, var(--cor) 15%, transparent); }
-.progress-servico::after { background: var(--cor); }
-.mapa-noite .maplibregl-canvas { filter: brightness(.82) saturate(.75); }
 
 /* Páginas de serviço público */
 .btn-area { display: inline-flex; align-items: center; gap: .5rem; border-radius: 9999px; padding: .75rem 1.25rem; font-size: .8rem; font-weight: 700; background: var(--area); color: var(--color-on-vivid); transition: transform .2s var(--ease-out), filter .2s ease; }
@@ -537,7 +534,8 @@ body {
   --brilho: 0 0 24px var(--area), 0 0 60px color-mix(in srgb, var(--area) 50%, transparent);
   --apagada: color-mix(in srgb, var(--area) 18%, #3a3f46);
   color: var(--acesa); text-shadow: var(--brilho);
-  animation: falha-energia 9s steps(1, end) .4s infinite;
+  /* duas vezes e para: em laço, repintava o tempo todo com o título já fora da tela */
+  animation: falha-energia 9s steps(1, end) .4s 2;
 }
 @keyframes falha-energia {
   /* logo ao abrir, duas piscadas (a primeira em menos de um segundo) */
@@ -546,15 +544,15 @@ body {
   /* a queda longa: apaga, tenta voltar fraca, apaga de novo, volta */
   58% { color: var(--acesa); text-shadow: var(--brilho); }
   58.5% { color: var(--apagada); text-shadow: none; }
-  63% { color: color-mix(in srgb, var(--area) 55%, #3a3f46); text-shadow: none; }
-  63.8% { color: var(--apagada); text-shadow: none; }
   65.5% { color: var(--acesa); text-shadow: var(--brilho); }
   66.2% { color: var(--apagada); text-shadow: none; }
   66.8% { color: var(--acesa); text-shadow: var(--brilho); }
 }
 .noite-cartao { background: linear-gradient(135deg, color-mix(in srgb, var(--area) 7%, transparent), color-mix(in srgb, var(--color-white) 2%, transparent)); transition: border-color .3s ease, box-shadow .3s ease, transform .3s var(--ease-out); }
-.noite-cartao:hover { border-color: color-mix(in srgb, var(--area) 40%, transparent); box-shadow: 0 0 40px -14px var(--area); transform: translateY(-2px); }
-@media (prefers-reduced-motion: reduce) { .estrelas, .lampada { animation: none; } }
+.noite-cartao:hover { border-color: color-mix(in srgb, var(--area) 40%, transparent); }
+/* sem ponto apagado na cidade, a palavra fica acesa: a falha de energia só aparece quando há o que contar */
+.lampada-firme { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lampada { animation: none; } }
 
 /* Título de cada área: uma palavra com animação própria, ligada ao assunto.
    Sem movimento (preferência do sistema), cada uma fica no estado final, parada. */
@@ -649,12 +647,12 @@ body {
   content: ''; position: absolute; left: 0; right: 0; bottom: -.04em; height: .09em; border-radius: 1em;
   background: var(--area-tinta);
   clip-path: inset(0 100% 0 0);
-  animation: passa 8s var(--ease-io) 1s infinite;
+  animation: passa 8s var(--ease-io) 1s 2;
 }
 @keyframes passa { 0%, 38% { clip-path: inset(0 100% 0 0); } 46% { clip-path: inset(0 0 0 0); } 54%, 100% { clip-path: inset(0 0 0 100%); } }
 .t-passou .lixo { position: absolute; inset: 0; pointer-events: none; }
 /* papel amassado (claro), latinha (vermelha) e saquinho (escuro), sobre o traço, longe da perna do "p" */
-.t-passou .lixo i { position: absolute; bottom: -.03em; display: block; width: .24em; height: .22em; border-radius: 45% 55% 40% 60%; background: color-mix(in srgb, var(--color-ink) 10%, #F9FAFB); box-shadow: inset 0 0 0 .03em color-mix(in srgb, var(--color-ink) 50%, transparent); opacity: 0; animation: lixo-cai 8s ease-in 1s infinite; }
+.t-passou .lixo i { position: absolute; bottom: -.03em; display: block; width: .24em; height: .22em; border-radius: 45% 55% 40% 60%; background: color-mix(in srgb, var(--color-ink) 10%, #F9FAFB); box-shadow: inset 0 0 0 .03em color-mix(in srgb, var(--color-ink) 50%, transparent); opacity: 0; animation: lixo-cai 8s ease-in 1s 2; }
 .t-passou .lixo i:nth-child(1) { left: 30%; }
 .t-passou .lixo i:nth-child(2) { left: 58%; width: .15em; height: .27em; border-radius: .04em; background: #DC2626; box-shadow: inset 0 .05em 0 #FCA5A5; animation-delay: 1.25s; }
 .t-passou .lixo i:nth-child(3) { left: 84%; width: .27em; height: .22em; border-radius: .12em .12em .04em .04em; background: color-mix(in srgb, var(--color-ink) 72%, #1F2937); box-shadow: none; animation-delay: 1.5s; }
@@ -833,3 +831,20 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 
 /* no relato de serviço, "Sair rápido" ficava por cima do "Continuar" e apagava tudo (ver ReportForm) */
 body[data-relato-servico] .saida-rapida { display: none; }
+
+/* Iluminação: a luz volta no ponto do mapa quando alguém diz que acendeu */
+.luz-volta { width: 0; height: 0; pointer-events: none; }
+.luz-volta::after { content: ''; position: absolute; inset: -22px; border-radius: 50%; background: radial-gradient(circle, #FDE68A 0 18%, rgba(253, 230, 138, .35) 45%, transparent 70%); animation: luz-volta 1.4s var(--ease-out) forwards; }
+@keyframes luz-volta { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+
+/* Lixo: o caminhão passa embaixo da frase quando a coleta atrasada passou */
+.coleta-resposta { display: block; position: relative; overflow: clip; padding-bottom: .8em; }
+.coleta-resposta::after { content: ''; position: absolute; inset: auto 0 0 0; height: .7em; background: var(--area-tinta); transform: translateX(-100%);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 14'%3E%3Cpath d='M0 1h12v9H0zM13 4h5l4 3v3h-9zM5 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'/%3E%3C/svg%3E") right bottom / 1.1em .7em no-repeat;
+  animation: caminhao-passa 1.6s var(--ease-io) forwards; }
+@keyframes caminhao-passa { to { transform: translateX(1.1em); } }
+@media (prefers-reduced-motion: reduce) { .coleta-resposta { padding-bottom: 0; } .coleta-resposta::after { display: none; } }
+
+/* Lixo: a sua semana passa, de domingo a sábado, ao escolher o bairro */
+.semana-passa { animation: semana-passa .45s var(--ease-out) backwards; animation-delay: calc(var(--d) * 80ms); }
+@keyframes semana-passa { from { opacity: .25; transform: translateX(-8px); } }

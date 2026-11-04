@@ -47,7 +47,7 @@ export const verNoMapa = (id: string) => dispatchEvent(new CustomEvent(VER, { de
 
 // O mapa (~1,5 MB de código e os blocos do mapa) só baixa quando chega perto da tela ou quando alguém
 // pede "ver no mapa": no 3G ele não disputa com os relatos, que são o que a página mostra primeiro.
-type Props = Omit<MapaProps, 'foco'> & { foco?: Foco | null };
+type Props = Omit<MapaProps, 'foco'> & { foco?: Foco | null; erro?: boolean };
 export default function MapaDinamico(props: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const [perto, setPerto] = useState(false);

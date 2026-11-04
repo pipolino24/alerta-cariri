@@ -15,6 +15,7 @@ export async function GET() {
       (select count(*)::int from reports where (created_at at time zone ${FUSO})::date = (now() at time zone ${FUSO})::date) as hoje,
       (select count(*)::int from reports where created_at >= now() - interval '7 days') as semana,
       (select count(*)::int from reports where status = 'retido') as retidos,
+      (select min(created_at) from reports where status = 'retido') as retido_mais_antigo,
       (select count(*)::int from reports where status = 'publicado') as publicados,
       (select count(*)::int from reports where status = 'removido') as removidos,
       (select count(distinct report_id)::int from report_flags where resolved_at is null) as denuncias,

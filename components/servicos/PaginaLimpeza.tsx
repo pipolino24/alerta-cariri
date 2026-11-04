@@ -46,12 +46,13 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
         <caption className="sr-only">Dias em que a coleta não passou, por bairro e dia da semana, nas últimas 8 semanas</caption>
         <thead><tr><td />{SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-[11px] font-medium text-ink-muted">{d}</th>)}</tr></thead>
         <tbody>
-          {linhas.map(([b, l], k) => (
+          {linhas.map(([b, l]) => (
             <tr key={b} aria-current={b === meu || undefined}>
               <th scope="row" className={`pr-2 text-left text-xs ${b === meu ? 'font-bold text-(--area-tinta)' : 'font-medium'}`}><span className="block max-w-24 truncate sm:max-w-36" title={b}>{b}</span>{b === meu && <span className="sr-only"> (seu bairro)</span>}</th>
               {l.map((n, d) => (
                 <td key={d} className="p-0">
-                  <span title={`${b}, ${SEMANA[d]}: coleta não passou em ${n} de 8`} className="celula grid h-9 place-items-center rounded-lg text-xs font-bold tabular-nums" style={{ background: n ? `color-mix(in srgb, var(--area) ${25 + Math.min(n, 4) * 18}%, transparent)` : 'color-mix(in srgb, var(--color-white) 3.5%, transparent)', color: n >= 2 ? '#0B0E12' : undefined, animationDelay: `${Math.min(k * 7 + d, 20) * 18}ms` }}>
+                  {/* só a sua linha passa, dia a dia: na escolha do bairro, as outras mudam de lugar e não têm por que piscar */}
+                  <span key={b === meu ? 'meu' : 'outro'} title={`${b}, ${SEMANA[d]}: coleta não passou em ${n} de 8`} className={`${b === meu ? 'semana-passa ' : ''}grid h-9 place-items-center rounded-lg text-xs font-bold tabular-nums`} style={{ background: n ? `color-mix(in srgb, var(--area) ${25 + Math.min(n, 4) * 18}%, transparent)` : 'color-mix(in srgb, var(--color-white) 3.5%, transparent)', color: n >= 2 ? '#0B0E12' : undefined, '--d': d } as React.CSSProperties}>
                     {n || ''}
                   </span>
                 </td>
@@ -94,10 +95,11 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
       </div>
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
-        {meu && <span key={meu} className="entrada-cabecalho block">{deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou' : 'Ninguém relatou coleta perdida hoje'}</span>}
+        {/* o caminhão só atravessa quando há o que dizer: a coleta atrasou e passou */}
+        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou' : 'Ninguém relatou coleta perdida hoje'}</span>}
       </p>
       {meu && (
-        <div key={meu} className="entrada-cabecalho">
+        <div key={meu}>
           <p className="mt-1 text-sm text-ink-muted">
             {dias.length ? `Nas últimas 8 semanas, a coleta falhou aqui em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Nenhuma coleta perdida relatada aqui nas últimas 8 semanas.'}
           </p>

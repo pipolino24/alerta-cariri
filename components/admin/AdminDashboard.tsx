@@ -8,6 +8,9 @@ import { PEDIDOS } from '@/lib/privacidade';
 import Contagem from '@/components/Contagem';
 import { TARJA, partes, resolver, type Censura } from '@/lib/tarja';
 import { AREAS, AREA_IDS, CATEGORIAS, COMUNICADO, ORGAOS, ehAreaId, perguntasDe, type AreaId, tinta } from '@/lib/areas';
+import { ACTIVE_CITY, CITIES, CITY_IDS } from '@/lib/cities';
+import { BAIRROS, acharBairro } from '@/lib/bairros';
+import { metros } from '@/lib/padroes';
 import FilaFotos from './FilaFotos';
 import PainelPadroes from './PainelPadroes';
 import { comportamento } from '@/lib/movimento';
@@ -32,7 +35,7 @@ export type Flag = Report & { report_id: string; denuncias: Denuncia[] };
 export type Person = { user_id: string; email: string; name: string | null; birth_date: string | null; phone: string | null; created_at: string; reports: number; is_admin: boolean };
 export type Pedido = { id: string; kind: string; email: string; protocol: string | null; message: string | null; ip: string | null; created_at: string; answered_at: string | null; answer_note: string | null };
 type Overview = {
-  contagens: { hoje: number; semana: number; retidos: number; publicados: number; removidos: number; denuncias: number; pessoas: number; privacidade: number; fotos: number; areas: Record<string, number> };
+  contagens: { hoje: number; semana: number; retidos: number; retido_mais_antigo?: string | null; publicados: number; removidos: number; denuncias: number; pessoas: number; privacidade: number; fotos: number; areas: Record<string, number> };
   serie: { dia: string; n: number }[];
   bairros: { bairro: string; n: number }[];
 };
@@ -40,6 +43,26 @@ type Aba = 'visao' | 'denuncias' | 'retidos' | 'fotos' | 'relatos' | 'pessoas' |
 type Lista<T> = { itens: T[]; total: number; carregando: boolean };
 
 const PAGINA = 20;
+// Há quanto tempo está na fila: sem isto, retido antigo não se distinguia do de hoje.
+const diasNaFila = (quando: string) => Math.floor((Date.now() - Date.parse(quando)) / 86_400_000);
+const quantoNaFila = (quando: string) => { const n = diasNaFila(quando); return n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : `há ${n} dias`; };
+
+// Relato sem CEP conferido: a caixa da cidade cobre também Juazeiro e Barbalha, e o card só dizia "Centro".
+// ponytail: centro mais perto, não o limite oficial; trocar por polígono do IBGE quando houver.
+function ConferirLugar({ r }: { r: Report }) {
+  if (r.lat == null || r.lng == null) return null;
+  const p = { lat: +r.lat, lng: +r.lng };
+  const distancia = (c: readonly [number, number]) => metros(p, { lng: c[0], lat: c[1] });
+  const cidade = [...CITY_IDS].sort((a, b) => distancia(CITIES[a].center) - distancia(CITIES[b].center))[0];
+  const bairro = acharBairro(r.neighborhood);
+  return (
+    <p className="mt-2 rounded-xl border border-amber/30 bg-amber/10 px-3 py-2 text-xs">
+      Lugar sem CEP conferido: {cidade === ACTIVE_CITY ? `o ponto fica mais perto de ${CITIES[cidade].label}` : <span className="font-semibold">o ponto fica mais perto de {CITIES[cidade].label}, não do Crato</span>}
+      {bairro ? `, a ${(distancia(bairro.center) / 1000).toFixed(1)} km do centro do bairro ${bairro.name}.` : `. Bairro digitado à mão: ${r.neighborhood}.`} Confira no mapa antes de publicar.
+    </p>
+  );
+}
+
 const STATUS: Record<string, string> = { publicado: 'Publicado', retido: 'Retido', removido: 'Removido' };
 // O moderation_log guarda a única explicação de por que um relato foi retido por
 // texto repetido ou por denúncias. Até agora nada no painel lia essa tabela.
@@ -89,7 +112,7 @@ function comoObjeto(v: unknown): Record<string, unknown> | null {
   if (typeof v === 'string') { try { const o = JSON.parse(v); return o && typeof o === 'object' ? (o as Record<string, unknown>) : null; } catch { return null; } }
   return typeof v === 'object' ? (v as Record<string, unknown>) : null;
 }
-function comoLista(v: unknown): { label: string; match: string }[] {
+function comoLista(v: unknown): { label: string; match: string; kind?: string }[] {
   if (Array.isArray(v)) return v;
   if (typeof v === 'string') { try { const o = JSON.parse(v); return Array.isArray(o) ? o : []; } catch { return []; } }
   return [];
@@ -120,6 +143,7 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
   const seg = (r.area ?? 'seguranca') === 'seguranca';
   const [sub, setSub] = useState(r.subtype);
   const [nb, setNb] = useState(r.neighborhood);
+  const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [resumo, setResumo] = useState(r.public_summary ?? '');
   const [desproteger, setDesproteger] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -131,7 +155,7 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
     const res = await fetch(`/api/admin/reports/${r.id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
       // o texto só vai se mudou (com o que o admin viu, para o servidor recusar se outro mexeu)
-      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, desproteger, antes: { category: r.category, subtype: r.subtype, neighborhood: r.neighborhood }, ...(resumo.trim() !== (r.public_summary ?? '').trim() ? { public_summary: resumo, resumo_antes: r.public_summary } : {}) }),
+      body: JSON.stringify({ action: 'editar', category: cat, subtype: sub, neighborhood: nb, desproteger, detalhes: Object.keys(respostas).length ? respostas : undefined, antes: { category: r.category, subtype: r.subtype, neighborhood: r.neighborhood }, ...(resumo.trim() !== (r.public_summary ?? '').trim() ? { public_summary: resumo, resumo_antes: r.public_summary } : {}) }),
     }).catch(() => null);
     setBusy(false);
     if (res?.ok) return onDone();
@@ -163,8 +187,16 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
       </div>
       <div>
         <label htmlFor={`${uid}-nb`} className="block text-xs font-medium">Bairro</label>
-        <input id={`${uid}-nb`} value={nb} onChange={(e) => setNb(e.target.value)} required className="field" />
+        <input id={`${uid}-nb`} list={`${uid}-bairros`} value={nb} onChange={(e) => setNb(e.target.value)} required className="field" />
+        <datalist id={`${uid}-bairros`}>{BAIRROS.map((b) => <option key={b.name} value={b.name} />)}</datalist>
       </div>
+      {/* o filtro pode ter segurado um nome numa resposta ("EEF Pedro, filha da Ana"): sem isto, só restava publicar o nome ou tirar o relato */}
+      {!seg && perguntasDe(r.area as AreaId, sub).filter((q) => q.tipo === 'texto' && r.detalhes?.[q.id]).map((q) => (
+        <div key={q.id} className="sm:col-span-2">
+          <label htmlFor={`${uid}-${q.id}`} className="block text-xs font-medium">{q.rotulo} (vazio apaga a resposta)</label>
+          <input id={`${uid}-${q.id}`} value={respostas[q.id] ?? r.detalhes?.[q.id] ?? ''} onChange={(e) => setRespostas((x) => ({ ...x, [q.id]: e.target.value }))} maxLength={80} className="field" />
+        </div>
+      ))}
       <div className="sm:col-span-2">
         <label htmlFor={`${uid}-txt`} className="block text-xs font-medium">Texto público (o original fica privado)</label>
         <textarea id={`${uid}-txt`} value={resumo} onChange={(e) => setResumo(e.target.value)} rows={3} maxLength={2000} className="field" />
@@ -371,18 +403,21 @@ function Cartao({
             Proteção reforçada
           </span>
         )}
+        {r.status === 'retido' && r.created_at && <span className={`rounded-full px-2 py-0.5 font-semibold ${diasNaFila(r.created_at) >= 2 ? 'bg-accent/15 text-accent' : 'bg-white/5 text-ink-muted'}`}>{quantoNaFila(r.created_at)}</span>}
         <span className="font-mono text-ink-muted sm:ml-auto">{r.protocol} · {STATUS[r.status] ?? r.status}</span>
       </div>
       <TextoCensuravel r={r} aoMudar={aoMudar} />
       {area !== 'seguranca' && <DetalhesServico r={r} area={area} />}
       {comoLista(r.filter_issues).length > 0 && (
-        <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => `${i.label} ("${i.match}")`).join('; ')}</p>
+        <p className="mt-2 text-xs text-amber">Filtro: {comoLista(r.filter_issues).map((i) => (i.match ? `${i.label} ("${i.match}")` : i.label)).join('; ')}</p>
       )}
-      {r.status === 'retido' && comoLista(r.filter_issues).length === 0 && (
+      {/* sempre: voltou para a fila por denúncia, ou por mais de um motivo, e o "Filtro" antigo escondia o de agora */}
+      {r.status === 'retido' && (
         <p className="mt-2 text-xs text-amber">
           Motivo: {r.historico?.find((h) => h.action === 'auto_retido')?.reason ?? 'não registrado'}
         </p>
       )}
+      {comoLista(r.filter_issues).some((i) => i.kind === 'cep') && <ConferirLugar r={r} />}
       {(r.historico?.length ?? 0) > 0 && (
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-ink-muted hover:text-ink">Histórico de moderação ({r.historico!.length})</summary>
@@ -587,12 +622,13 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     setFlags((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
   }, [pegar, flags.itens.length]);
 
+  const [motivoRetido, setMotivoRetido] = useState('');
   const carregarRetidos = useCallback(async (mais = false) => {
     setRetidos((s) => ({ ...s, carregando: true }));
     const off = mais ? retidos.itens.length : 0;
-    const d = await pegar(`/api/admin/reports?status=retido&limit=${PAGINA}&offset=${off}`);
+    const d = await pegar(`/api/admin/reports?status=retido&limit=${PAGINA}&offset=${off}&motivo=${motivoRetido}`);
     setRetidos((s) => ({ itens: mais ? [...s.itens, ...(d?.itens ?? [])] : (d?.itens ?? []), total: d?.total ?? 0, carregando: false }));
-  }, [pegar, retidos.itens.length]);
+  }, [pegar, retidos.itens.length, motivoRetido]);
 
   const carregarRelatos = useCallback(async (mais = false, filtros?: { q?: string; status?: string; category?: string; user?: string; area?: string }) => {
     setRelatos((s) => ({ ...s, carregando: true }));
@@ -624,14 +660,15 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     const t = setTimeout(() => {
       if (aba === 'visao' && !visao) carregarVisao();
       if (aba === 'denuncias' && flags.itens.length === 0 && flags.total === 0) carregarFlags();
-      if (aba === 'retidos' && retidos.itens.length === 0 && retidos.total === 0) carregarRetidos();
+      // sempre de novo: a fila muda sem ninguém aqui, e entrar na aba via a de horas atrás
+      if (aba === 'retidos') carregarRetidos();
       if (aba === 'relatos' && relatos.itens.length === 0 && relatos.total === 0) carregarRelatos();
       if (aba === 'pessoas' && pessoas.itens.length === 0 && pessoas.total === 0) carregarPessoas();
       if (aba === 'privacidade' && pedidos.itens.length === 0 && pedidos.total === 0) carregarPedidos();
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aba]);
+  }, [aba, motivoRetido]);
 
   // devolve a promessa: a ação só libera o painel quando a fila já veio atualizada
   const recarregar = useCallback(() => {
@@ -651,20 +688,24 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     if (!r?.ok) {
       // a API explica o que houve (sessão caída, outro admin já decidiu, tipo inválido);
       // jogar isso fora deixava tudo como "não foi possível"
-      setMsg(d?.error ?? 'Não foi possível aplicar a ação.');
-      // 409: a fila na tela estava velha; atualiza antes de liberar
+      // 409: a fila na tela estava velha; atualiza antes de liberar (e o recado vem depois: a recarga limpa a mensagem)
       if (r?.status === 409) await recarregar().catch(() => null);
+      setMsg(d?.error ?? 'Não foi possível aplicar a ação.');
       return setBusy(false);
-    }
-    if (typeof d?.afetados === 'number' && typeof d?.pedidos === 'number' && d.afetados < d.pedidos) {
-      setMsg(`${d.afetados} de ${d.pedidos} relatos mudaram; o restante já estava nesse estado ou foi alterado por outra pessoa.`);
     }
     // ocupado até a fila nova chegar: um atalho apertado nesse meio agia sobre o item já decidido
     await recarregar().catch(() => null);
+    // o recado depois da recarga: ela limpa a mensagem ao terminar, e o aviso sumia antes de alguém ler
+    if (typeof d?.afetados === 'number' && typeof d?.pedidos === 'number' && d.afetados < d.pedidos) {
+      setMsg(`${d.afetados} de ${d.pedidos} relatos mudaram. Os outros seguem na fila: caso sensível ou com motivo de revisão sai um a um, ou já foi decidido.`);
+    }
     setBusy(false);
   }
   const acaoRelato = (id: string, action: 'remover' | 'publicar' | 'restaurar' | 'excluir', r?: Report) => {
     let reason: string | null = null;
+    // o atalho P publicava caso sensível sem pergunta nenhuma: esse existe para alguém LER antes
+    const alvo = r ?? retidos.itens.find((x) => x.id === id);
+    if (action === 'publicar' && alvo && (alvo.sensitive_lock || ehSensivel(alvo.category, alvo.subtype)) && !window.confirm('Caso sensível: você leu o texto todo? Publicar?')) return;
     if (action === 'remover') {
       reason = window.prompt('Motivo da remoção (fica no registro):');
       if (reason === null) return;
@@ -790,7 +831,7 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                 {([
                   { r: 'Relatos hoje', v: c!.hoje },
                   { r: 'Últimos 7 dias', v: c!.semana },
-                  { r: 'Retidos', v: c!.retidos, tom: c!.retidos ? 'text-amber' : '', ir: 'retidos' as Aba },
+                  { r: c!.retido_mais_antigo ? `Retidos · o mais antigo ${quantoNaFila(c!.retido_mais_antigo)}` : 'Retidos', v: c!.retidos, tom: c!.retidos ? 'text-amber' : '', ir: 'retidos' as Aba },
                   { r: 'Denúncias abertas', v: c!.denuncias, tom: c!.denuncias ? 'text-accent' : '', ir: 'denuncias' as Aba },
                   { r: 'Publicados', v: c!.publicados },
                   { r: 'Removidos', v: c!.removidos },
@@ -873,6 +914,13 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-muted">A checagem automática encontrou algo em dúvida. Publique, edite ou tire do ar.</p>
             <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Filtrar pelo motivo" value={motivoRetido} onChange={(e) => setMotivoRetido(e.target.value)} className="field !mt-0 !w-auto !py-1.5 text-xs">
+                <option value="">Todos os motivos</option>
+                <option value="cep">Lugar sem CEP</option>
+                <option value="nome">Possível nome</option>
+                <option value="saude">Doença ou diagnóstico</option>
+                <option value="sensivel">Caso sensível</option>
+              </select>
               <button type="button" onClick={() => setSelecao(selecao.size === retidos.itens.length ? new Set() : new Set(retidos.itens.map((r) => r.id)))}
                 className="btn-secondary !px-3 !py-1.5 text-xs">
                 {selecao.size === retidos.itens.length && retidos.itens.length > 0 ? 'Limpar seleção' : 'Selecionar os visíveis'}

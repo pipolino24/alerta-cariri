@@ -10,8 +10,8 @@ type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } 
 
 const STATUS = {
   publicado: { title: 'Publicado no mapa', text: 'O relato está no mapa com localização generalizada. Dados identificáveis foram mascarados.', tone: 'text-ok' },
-  retido: { title: 'Em revisão', text: 'A checagem automática pediu um olhar humano antes de publicar. Isso costuma levar pouco tempo.', tone: 'text-amber' },
-  removido: { title: 'Removido', text: 'A administração tirou este relato do ar. Ele continua registrado de forma privada.', tone: 'text-accent' },
+  retido: { title: 'Em revisão', text: 'Uma pessoa confere o texto e o lugar antes de publicar. Não há prazo garantido.', tone: 'text-amber' },
+  removido: { title: 'Removido', text: 'Este relato não está no mapa. Ele continua registrado de forma privada.', tone: 'text-accent' },
 } as const;
 
 // Só consulta o que tem cara de protocolo. "?p=%20" ou "?p=." viravam /api/reports/,
@@ -87,7 +87,7 @@ export default function ProtocolLookup() {
           {/* key: trocar de protocolo começa a caixa do zero */}
           {!st.r.area || st.r.area === 'seguranca'
             ? <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
-            : <Resolvido key={st.r.protocol} r={st.r} />}
+            : st.r.status === 'publicado' && <Resolvido key={st.r.protocol} r={st.r} />}
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele tem o formato AC- e 8 letras ou números, como AC-1A2B3C4D.</p>}

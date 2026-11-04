@@ -11,7 +11,7 @@ import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
 import { useTema } from '../useTema';
 import BuscaMapa, { type Lugar } from '../BuscaMapa';
 import { abrirFotos, dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
-import { aberto, avisarMudanca, type Relato } from './useRelatos';
+import { MUDOU, aberto, avisarMudanca, type Relato } from './useRelatos';
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
@@ -44,9 +44,9 @@ const paraGeo = (relatos: Relato[]) => ({
 // foi resolvido. Na saúde, as unidades aparecem como alvos que abrem a ficha do posto.
 // A variante "noite" (iluminação) faz os pontos brilharem como lâmpadas.
 export default function MapaServico({
-  relatos, erro = false, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
+  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
 }: {
-  relatos: Relato[] | null; erro?: boolean; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
+  relatos: Relato[] | null; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
   unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; className?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -241,7 +241,19 @@ export default function MapaServico({
     };
     mapa.current = m;
     (m as unknown as { aplicar: () => void }).aplicar = aplicar;
-    return () => { popup?.remove(); pronto.current = false; mapa.current = null; m.remove(); };
+    // Iluminação: quando alguém diz que acendeu, a luz volta naquele ponto e o ponto apagado some. No pseudoelemento:
+    // o transform do marcador é do mapa. Sem animação, o ponto só some, como já fazia
+    const acendeu = (e: Event) => {
+      const { id, patch } = (e as CustomEvent<{ id: string; patch: Partial<Relato> }>).detail;
+      const r = patch.resolvido_em ? ultimo.current.relatos?.find((x) => x.id === id) : undefined;
+      if (!noite || !r || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const el = document.createElement('div');
+      el.className = 'luz-volta';
+      const marcador = new Marker({ element: el }).setLngLat([r.lng, r.lat]).addTo(m);
+      el.addEventListener('animationend', () => marcador.remove(), { once: true });
+    };
+    addEventListener(MUDOU, acendeu);
+    return () => { removeEventListener(MUDOU, acendeu); popup?.remove(); pronto.current = false; mapa.current = null; m.remove(); };
   }, [cor, noite, claro]);
 
   useEffect(() => {
@@ -277,7 +289,6 @@ export default function MapaServico({
       {/* h-full, não absolute: o CSS do MapLibre põe position: relative no contêiner */}
       <div ref={el} className="h-full w-full" role="region" aria-label={`Mapa de ${AREAS[area].rotulo.toLowerCase()}`} />
       {busca && <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]"><BuscaMapa aoIr={irPara} /></div>}
-      {relatos === null && !erro && <div className="progress progress-servico absolute inset-x-0 top-0 z-10 h-0.5" style={{ '--cor': cor } as React.CSSProperties} aria-hidden="true" />}
     </div>
   );
 }

@@ -175,11 +175,13 @@ export async function POST(req: Request) {
       })}
       returning id`;
     if (status === 'retido') {
-      const motivo = suspeito
-        ? `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`
-        : dup ? 'texto repetido nas últimas 24h'
-        : f.issues.length || nb.issues.length || extras.length ? [...f.issues, ...nb.issues, ...extras].map((i) => i.label).join(', ')
-        : 'caso sensível: revisão antes de publicar';
+      // todos os motivos: com um só, "sem CEP" escondia o texto repetido e o caso sensível
+      const motivo = [
+        suspeito && `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`,
+        dup && 'texto repetido nas últimas 24h',
+        ...[...f.issues, ...nb.issues, ...extras].map((i) => i.label),
+        sensivel && 'caso sensível: revisão antes de publicar',
+      ].filter(Boolean).join(', ');
       await tx`insert into moderation_log ${tx({ report_id: r.id, action: 'auto_retido', reason: motivo })}`;
     }
     return r;

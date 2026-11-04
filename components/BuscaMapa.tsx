@@ -109,7 +109,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   const mostrar = texto.trim().length > 0 && (opcoes.length > 0 || !!msg || buscando || nada);
   const aviso = buscando ? 'Procurando o CEP…' : msg || (nada ? `Nada com esse nome no ${CITY.label}. Tente só um pedaço do nome ou o CEP com 8 números.` : '');
   return (
-    <div data-tour="busca" className={`rise relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
+    <div data-tour="busca" className={`relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
       <p role="status" className="sr-only">{mostrar ? aviso || `${opcoes.length} lugar${opcoes.length === 1 ? '' : 'es'} encontrado${opcoes.length === 1 ? '' : 's'}` : ''}</p>
       <div className="glass flex items-center gap-2 rounded-full pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] focus-within:ring-2 focus-within:ring-accent/70">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
