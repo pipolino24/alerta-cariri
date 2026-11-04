@@ -198,7 +198,7 @@ export const AREAS = {
     fotos: true,
     categorias: {
       limpeza_coleta: { label: 'Coleta', color: '#4ADE80', subtypes: [{ label: 'Coleta não passou' }, { label: 'Lixeira ou contêiner quebrado' }] },
-      limpeza_descarte: { label: 'Descarte irregular', color: '#A78BFA', subtypes: [{ label: 'Lixo jogado em local irregular' }, { label: 'Entulho' }, { label: 'Terreno baldio sujo ou com mato' }, { label: 'Animal morto na via' }] },
+      limpeza_descarte: { label: 'Descarte irregular', color: '#A78BFA', orgao: 'meioAmbiente', subtypes: [{ label: 'Lixo jogado em local irregular' }, { label: 'Entulho' }, { label: 'Terreno baldio sujo ou com mato' }, { label: 'Animal morto na via' }] },
       limpeza_varricao: { label: 'Varrição e capina', color: '#2DD4BF', subtypes: [{ label: 'Rua sem varrição' }, { label: 'Mato alto na rua ou praça' }] },
     },
     perguntas: [

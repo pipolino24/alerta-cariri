@@ -84,7 +84,7 @@ export default function PaginaOutros() {
         {relatos ? <Categorias area="outros" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} area="outros" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="outros" foco={foco} />
       </Secao>
       <Secao rotulo="Hoje" titulo="A repartição abriu hoje?" texto="Antes de sair de casa: veja se alguém encontrou a repartição fechada hoje, e em que dias da semana isso mais acontece.">
         {relatos ? <AbriuHoje relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}

@@ -419,7 +419,7 @@ export default function PaginaSaude() {
           </div>
           <div id="mapa-saude" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             {/* carregamento sob demanda e aviso no lugar do mapa que falhar (ver MapaDinamico) */}
-            <MapaDinamico relatos={relatos} area="saude" unidades={pontos} aoEscolherUnidade={escolherUnidade} className="h-[52dvh] min-h-[380px] lg:h-[70dvh]" />
+            <MapaDinamico relatos={relatos} erro={erro} area="saude" unidades={pontos} aoEscolherUnidade={escolherUnidade} className="h-[52dvh] min-h-[380px] lg:h-[70dvh]" />
           </div>
         </div>
       </Secao>

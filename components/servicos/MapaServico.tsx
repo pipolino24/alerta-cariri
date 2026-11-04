@@ -11,7 +11,7 @@ import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
 import { useTema } from '../useTema';
 import BuscaMapa, { type Lugar } from '../BuscaMapa';
 import { abrirFotos, dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
-import { avisarMudanca, type Relato } from './useRelatos';
+import { aberto, avisarMudanca, type Relato } from './useRelatos';
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
@@ -44,9 +44,9 @@ const paraGeo = (relatos: Relato[]) => ({
 // foi resolvido. Na saúde, as unidades aparecem como alvos que abrem a ficha do posto.
 // A variante "noite" (iluminação) faz os pontos brilharem como lâmpadas.
 export default function MapaServico({
-  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
+  relatos, erro = false, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
 }: {
-  relatos: Relato[] | null; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
+  relatos: Relato[] | null; erro?: boolean; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
   unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; className?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -108,6 +108,7 @@ export default function MapaServico({
           const j = await resp?.json().catch(() => null);
           if (resp?.ok && j) {
             avisarMudanca(r.id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
+            for (const x of j.tambem ?? []) avisarMudanca(x, { resolvido_em: j.resolvido_em });
             bts.forEach((b) => b.classList.toggle('popup-sit-feito', b === t));
             if (n) n.textContent = `Obrigado. ${votosTexto(j.votos_resolvido, j.votos_aberto)}${j.resolvido_em ? ` · resolvido em ${dataBr(j.resolvido_em)}` : ''}`;
             if (j.resolvido_em) raiz?.querySelectorAll('.popup-conf, .popup-conf-n').forEach((e) => e.remove());
@@ -228,7 +229,10 @@ export default function MapaServico({
 
     const aplicar = () => {
       if (!pronto.current) return;
-      (m.getSource('relatos') as GeoJSONSource).setData(paraGeo(ultimo.current.relatos ?? []));
+      // o mapa mostra o que vale agora: falta de energia de maio sem voto não brilha ao lado de "2 pontos em
+      // aberto". O que foi resolvido fica de anel verde, menos na noite (lá, brilho é lâmpada apagada, e "acesa de
+      // dia" não é rua no escuro). "Ver no mapa" de um relato de fora abre do mesmo jeito: usa o relato, não o ponto
+      (m.getSource('relatos') as GeoJSONSource).setData(paraGeo((ultimo.current.relatos ?? []).filter((r) => (aberto(r) ? !noite || r.subtype !== 'Lâmpada acesa de dia' : !noite && !!r.resolvido_em))));
       const us = ultimo.current.unidades ?? [];
       (m.getSource('unidades') as GeoJSONSource).setData({
         type: 'FeatureCollection',
@@ -273,7 +277,7 @@ export default function MapaServico({
       {/* h-full, não absolute: o CSS do MapLibre põe position: relative no contêiner */}
       <div ref={el} className="h-full w-full" role="region" aria-label={`Mapa de ${AREAS[area].rotulo.toLowerCase()}`} />
       {busca && <div className="absolute left-3 top-3 z-20 max-w-[calc(100%-1.5rem)]"><BuscaMapa aoIr={irPara} /></div>}
-      {relatos === null && <div className="progress progress-servico absolute inset-x-0 top-0 z-10 h-0.5" style={{ '--cor': cor } as React.CSSProperties} aria-hidden="true" />}
+      {relatos === null && !erro && <div className="progress progress-servico absolute inset-x-0 top-0 z-10 h-0.5" style={{ '--cor': cor } as React.CSSProperties} aria-hidden="true" />}
     </div>
   );
 }

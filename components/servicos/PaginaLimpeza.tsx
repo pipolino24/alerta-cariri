@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
-import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio } from './pecas';
+import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao } from './pecas';
 import { aberto, diasAcumulados, diasDesde, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -72,7 +72,10 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
   const [meu, escolher] = useMeuBairro();
   const hoje = hojeIso();
   const perdidas = relatos.filter((r) => r.subtype === 'Coleta não passou' && r.neighborhood === meu);
-  const deHoje = perdidas.filter((r) => r.occurred_on === hoje).sort((a, b) => b.confirmacoes - a.confirmacoes);
+  const relatadosHoje = perdidas.filter((r) => r.occurred_on === hoje);
+  // o caminhão pode passar à tarde: com a votação fechando o relato, hoje deixa de dizer "não passou"
+  const deHoje = relatadosHoje.filter(aberto).sort((a, b) => b.confirmacoes - a.confirmacoes);
+  const passouDepois = relatadosHoje.length > 0 && !deHoje.length;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   // histórico: dias distintos com falha nas últimas 8 semanas e o dia da semana que mais aparece
   const dias = [...new Set(perdidas.filter((r) => diasDesde(r.occurred_on) < 56).map((r) => r.occurred_on))];
@@ -91,7 +94,7 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
       </div>
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
-        {meu && <span key={meu} className="entrada-cabecalho block">{deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : 'Ninguém relatou coleta perdida hoje'}</span>}
+        {meu && <span key={meu} className="entrada-cabecalho block">{deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou' : 'Ninguém relatou coleta perdida hoje'}</span>}
       </p>
       {meu && (
         <div key={meu} className="entrada-cabecalho">
@@ -103,8 +106,9 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
               ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button>
                 {/* o vizinho que ainda não pôs o lixo para fora fica sabendo antes */}
                 <Compartilhar caminho="/limpeza" texto={`${meu}: a coleta de lixo não passou hoje (${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`}). Se a sua também não passou, diga no Alerta Cariri:`} /></>
-              : <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className="btn-area">A coleta não passou aqui</Link>}
+              : !passouDepois && <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className="btn-area">A coleta não passou aqui</Link>}
           </div>
+          {deHoje[0] && <VotoSituacao key={deHoje[0].id} id={deHoje[0].id} continua="Ainda não passou" resolveu="Já passou" className="mt-4 max-w-sm" />}
         </div>
       )}
     </div>
@@ -120,7 +124,7 @@ function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
         <li key={r.id} className="min-w-0">
-          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">Acumulando há pelo menos {acumulando(r)} {acumulando(r) === 1 ? 'dia' : 'dias'}</span>} />
+          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[11px] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? `Relatado há ${diasDesde(r.occurred_on)} dias; ninguém confirmou desde` : `Acumulando há pelo menos ${acumulando(r)} ${acumulando(r) === 1 ? 'dia' : 'dias'}`}</span>} />
         </li>
       ))}
     </ul>
@@ -158,8 +162,8 @@ export default function PaginaLimpeza() {
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Nada de lixo, entulho ou mato em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      <Secao rotulo="Semana da coleta" titulo="Em que dia o caminhão falha" texto="Cada linha é um bairro; cada coluna, um dia da semana. Coluna cheia num bairro é rota com problema, não azar.">
-        {relatos ? <SemanaColeta relatos={rs} /> : <div className="shimmer h-48 rounded-3xl" />}
+      <Secao rotulo="Semana da coleta" titulo="Em que dia o caminhão falha" texto="Cada linha é um bairro; cada coluna, um dia da semana. Número alto no mesmo dia da semana é rota com problema, não azar.">
+        {relatos ? <SemanaColeta relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
       </Secao>
 
       <Secao rotulo="Padrões" titulo="Onde a coleta falha sempre no mesmo dia" texto="Bairros em que a coleta não passou no mesmo dia da semana em pelo menos 3 das últimas 8 semanas.">
@@ -167,11 +171,11 @@ export default function PaginaLimpeza() {
       </Secao>
 
       <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="Problemas em aberto, do que está acumulando há mais tempo para o mais recente: o tempo que quem relatou informou, mais os dias desde o relato.">
-        {relatos && <Acumulado relatos={rs} aoVer={ver} />}
+        {relatos ? <Acumulado relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Lixo, entulho e mato">
-        <MapaServico relatos={relatos} area="limpeza" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="limpeza" foco={foco} />
       </Secao>
 
       {pneus.length > 0 && (
@@ -181,7 +185,7 @@ export default function PaginaLimpeza() {
       )}
 
       <Secao rotulo="Descarte irregular" titulo="Pontos que viram lixão" texto="Lugar onde o lixo volta a aparecer. Descarte irregular é infração ambiental.">
-        {relatos && <PontosQueVoltam relatos={descarte} aoVer={ver} vazio="Nenhum ponto de descarte com relatos repetidos." />}
+        {relatos ? <PontosQueVoltam relatos={descarte} aoVer={ver} vazio="Nenhum ponto de descarte com relatos repetidos." /> : <Carregando erro={erro} className="h-32" />}
         {relatos && <div className="mt-6"><MuralFotos relatos={descarte} vazio="Sem fotos aprovadas de descarte irregular ainda." /></div>}
       </Secao>
 

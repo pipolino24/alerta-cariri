@@ -277,7 +277,7 @@ export default function PaginaObras() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde estão">
-        <MapaServico relatos={relatos} area="obras" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="obras" foco={foco} />
       </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem cobrar">

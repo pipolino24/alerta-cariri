@@ -10,15 +10,17 @@ import { hojeIso, nomeLugar, type Relato } from './useRelatos';
 // segunda e sem merenda na outra não são "sem professor às segundas".
 type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean };
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
+// "Só a minha casa" é o disjuntor ou o hidrômetro de alguém, não o bairro: o padrão vai parar num pedido à ARCE
+const soUmaCasa = (r: Relato) => r.detalhes.alcance === 'Só a minha casa';
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
-    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
-    { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
+    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
+    { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem água ou com água fraca' },
   ],
   // mau cheiro na mesma hora, em dias diferentes, costuma ser bomba ou extravasor, não um vazamento solto
   esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: (r) => r.neighborhood, frase: 'tem mau cheiro' }],
   saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
-  iluminacao: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando', chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
+  iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: (r) => r.neighborhood, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou', chave: (r) => r.neighborhood, frase: 'a coleta não passa' }],
   educacao: [{ tipo: 'semana', filtro: (r) => r.category !== 'educacao_estrutura', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou', chave: (r) => nomeLinha(r.detalhes.linha) ?? r.neighborhood, frase: 'o ônibus ou a topic não passa' }],
@@ -61,6 +63,9 @@ const unidade = (p: Padrao) => (p.tipo === 'hora' ? 'dias' : p.quando.replace(/^
 // "dos últimos 30 dias", "dos últimos 8 sábados", "das últimas 8 segundas"
 const ultimos = (p: Padrao) => (p.tipo === 'hora' || p.quando.startsWith('aos') ? 'dos últimos' : 'das últimas');
 
+// A hora só é a do fato na falta d'água e no som alto. Nas outras, é a hora em que a pessoa relatou:
+// "a coleta não passa aos domingos, por volta das 15h20" não diz nada sobre o caminhão.
+const HORA_DO_FATO = new Set<AreaId>(['agua', 'ambiente']);
 // Um padrão: a frase e a fita com cada dia (ou semana) observado.
 export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrito; mostrarArea?: boolean; acao?: React.ReactNode }) {
   return (
@@ -68,7 +73,7 @@ export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrit
       <p className="text-sm leading-relaxed">
         {mostrarArea && <span className="font-semibold" style={{ color: `color-mix(in oklab, ${AREAS[p.area].cor} var(--tinta), #000)` }}>{AREAS[p.area].curto}. </span>}
         <span className="font-semibold">{p.chave}</span>: {p.frase} {p.quando}
-        {p.tipo === 'semana' && p.hora ? `, ${porVolta(p.hora)}` : ''}.
+        {p.tipo === 'semana' && p.hora && HORA_DO_FATO.has(p.area) ? `, ${porVolta(p.hora)}` : ''}.
       </p>
       <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}; a última em {data(p.ultimo)}.</p>
       <div role="img" aria-label={`${p.vezes} de ${p.de}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>

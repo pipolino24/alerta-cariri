@@ -43,12 +43,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             from report_status_votes where report_id = ${id}) c
     ) x
     where r.id = ${id} and (r.resolvido_por is null or r.resolvido_por = 'comunidade')`;
+  // O mesmo poste relatado por três vizinhos são três relatos: "já acendeu" fecha um só, e a conta de noites
+  // seguia pelos outros, sem ninguém para fechar. Fechado pela comunidade, fecha os do mesmo problema e do
+  // mesmo poste (plaqueta sem zero à esquerda, mesmo bairro) relatados até a data do conserto.
+  const irmaos = await sql`
+    update reports o set resolvido_em = r.resolvido_em, resolvido_por = 'comunidade'
+    from reports r
+    where r.id = ${id} and r.area = 'iluminacao' and r.resolvido_por = 'comunidade'
+      and length(ltrim(regexp_replace(r.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0')) >= 3
+      and o.id <> r.id and o.area = 'iluminacao' and o.status = 'publicado' and o.resolvido_em is null
+      and o.neighborhood = r.neighborhood and o.occurred_on <= r.resolvido_em
+      and ltrim(regexp_replace(o.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0') = ltrim(regexp_replace(r.detalhes->>'plaqueta', '[^0-9]', '', 'g'), '0')
+      and (o.subtype = r.subtype or (o.subtype = any(${['Lâmpada apagada à noite', 'Rua sem iluminação']}) and r.subtype = any(${['Lâmpada apagada à noite', 'Rua sem iluminação']})))
+    returning o.id`;
   const [v] = await sql`
     select count(*) filter (where voto = 'resolvido')::int as resolvido, count(*) filter (where voto = 'aberto')::int as aberto
     from report_status_votes where report_id = ${id}`;
   const [atual] = await sql`select resolvido_em::text from reports where id = ${id}`;
   return NextResponse.json(
-    { votos_resolvido: v.resolvido, votos_aberto: v.aberto, resolvido_em: atual.resolvido_em },
+    { votos_resolvido: v.resolvido, votos_aberto: v.aberto, resolvido_em: atual.resolvido_em, tambem: irmaos.map((x) => x.id) },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

@@ -201,7 +201,7 @@ export default function PaginaEducacao() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} area="educacao" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="educacao" foco={foco} />
       </Secao>
     </PaginaArea>
   );

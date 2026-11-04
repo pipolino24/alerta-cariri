@@ -87,7 +87,7 @@ export default function PaginaRuas() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Rua por rua">
-        <MapaServico relatos={relatos} area="ruas" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="ruas" foco={foco} />
       </Secao>
 
       <Secao rotulo="Há mais tempo" titulo="Abertos há mais tempo" texto="Dias desde o relato (ou desde antes, quando quem relatou disse que já vinha de semanas), enquanto ninguém disser que consertaram. Se já resolveram, diga no mapa: o contador para.">

@@ -136,7 +136,7 @@ export const haQuanto = (iso: string) => { const n = diasDesde(iso); return n ==
 // votem que continua. Viram histórico (padrões, calendário), não pendência.
 const DE_UM_DIA = new Set(['Ônibus ou topic não passou', 'Coleta não passou', 'Transporte escolar não passou', 'Unidade fechada no horário', 'Repartição fechada no horário', 'Escola fechada sem aviso', 'Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Demora no atendimento', 'Não conseguiu ficha ou vaga', 'Transporte de paciente não veio', 'Demora ou descaso no atendimento', 'Falta de energia', 'Energia oscilando', 'Falta de merenda',
   // ambiente: o fogo, a fumaça e o animal na pista são daquele dia; meses depois não são perigo perto de você
-  'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via',
+  'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via', 'Animal morto na via',
   // falta d'água de meses atrás, sem voto, não é "segue aberto há 120 dias": o quadro já dizia que voltou, e
   // a folha de cobrança mandava esse número à SAAEC. Falta que segue tem relato novo ou voto de quem está lá
   'Falta d’água', 'Água fraca', 'Rodízio sem aviso']);

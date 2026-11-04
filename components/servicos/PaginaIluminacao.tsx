@@ -3,19 +3,25 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS, type Pergunta } from '@/lib/areas';
+import { horaNoCrato } from '@/lib/cities';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
-import { Carregando, CabecalhoArea, Estado, EuTambem, NoSeuBairro, OpcoesBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
+import { AlertaRisco, Carregando, CabecalhoArea, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
-// Mesmo poste, de novo: relatos com o mesmo número de plaqueta (só os dígitos contam, "Nº 10.432"
-// e "10432" são o mesmo poste). É mais preciso que a distância: dois postes vizinhos não se misturam.
+// O número do poste: só os dígitos e sem zero à esquerda ("Nº 10.432", "10432" e "010432" são o mesmo).
+const numeroPoste = (t?: string) => t?.replace(/\D/g, '').replace(/^0+/, '') ?? '';
+// O que deixa a rua no escuro. Poste torto com a lâmpada acesa é problema, mas não conta noite no escuro.
+const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem iluminação']);
+
+// Mesmo poste, de novo: relatos com o mesmo número de plaqueta. É mais preciso que a distância: dois
+// postes vizinhos não se misturam.
 function MesmoPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const m = new Map<string, Relato[]>();
   for (const r of relatos) {
-    const n = r.detalhes.plaqueta?.replace(/\D/g, '');
+    const n = numeroPoste(r.detalhes.plaqueta);
     // mesmo número em bairros diferentes é engano de digitação, não o mesmo poste
-    if (n && n.length >= 3) { const k = `${n}|${r.neighborhood}`, g = m.get(k); if (g) g.push(r); else m.set(k, [r]); }
+    if (n.length >= 3) { const k = `${n}|${r.neighborhood}`, g = m.get(k); if (g) g.push(r); else m.set(k, [r]); }
   }
   // conta as vezes que APAGOU: um relato novo só abre outra vez depois que o anterior foi
   // resolvido (a mesma regra do "conserto que não durou"). Vizinhos relatando a mesma lâmpada
@@ -23,7 +29,7 @@ function MesmoPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
   const noites = (rs: Relato[]) => {
     let vezes = 0, fim: string | null = null;
     for (const r of [...rs].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-      if (!vezes || (fim && r.occurred_on >= fim)) { vezes++; fim = null; }
+      if (!vezes || (fim && r.occurred_on > fim)) { vezes++; fim = null; }
       if (r.resolvido_em && (!fim || r.resolvido_em > fim)) fim = r.resolvido_em;
     }
     return vezes;
@@ -61,8 +67,8 @@ const PLAQUETA = (AREAS.iluminacao.perguntas as readonly Pergunta[]).find((p) =>
 const ACESA = 'Lâmpada acesa de dia';
 // o mesmo poste: pela plaqueta no bairro (como em MesmoPoste); sem plaqueta, pelo ponto público do mapa
 const ponto = (r: Relato) => {
-  const n = r.detalhes.plaqueta?.replace(/\D/g, '');
-  return n && n.length >= 3 ? `${n}|${r.neighborhood}` : `${r.lat},${r.lng}`;
+  const n = numeroPoste(r.detalhes.plaqueta);
+  return n.length >= 3 ? `${n}|${r.neighborhood}` : `${r.lat},${r.lng}`;
 };
 // o relato abre com a plaqueta como foi digitada, se o servidor aceita; senão, só os números; senão, sem
 const RELATAR_POSTE = (digitado: string, numeros: string) => {
@@ -71,18 +77,20 @@ const RELATAR_POSTE = (digitado: string, numeros: string) => {
 };
 function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [texto, setTexto] = useState('');
-  const n = texto.replace(/\D/g, '');
-  const achados = n.length >= 3 ? relatos.filter((r) => r.detalhes.plaqueta?.replace(/\D/g, '') === n).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on)) : [];
+  const n = numeroPoste(texto);
+  const achados = n.length >= 3 ? relatos.filter((r) => numeroPoste(r.detalhes.plaqueta) === n).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on)) : [];
   // o mesmo número em bairros diferentes é engano de digitação (ver MesmoPoste): aí quem decide
   // qual é o poste é a pessoa, abrindo no mapa; o voto direto fica só quando é um bairro só
   const bairros = new Set(achados.map((r) => r.neighborhood)).size;
-  // "acesa de dia" não é poste apagado: o voto "já acendeu" empurraria para resolvido um problema que segue
-  const apagado = bairros === 1 ? achados.find((r) => aberto(r) && r.subtype !== ACESA) : undefined;
-  const acesa = bairros === 1 && !apagado && achados.some((r) => aberto(r) && r.subtype === ACESA);
+  // "acesa de dia" e poste danificado não são poste apagado: o voto "já acendeu" fecharia um problema que segue
+  const apagado = bairros === 1 ? achados.find((r) => aberto(r) && NO_ESCURO.has(r.subtype)) : undefined;
+  const danificado = bairros === 1 && !apagado ? achados.find((r) => aberto(r) && r.subtype !== ACESA) : undefined;
+  const acesa = bairros === 1 && !apagado && !danificado && achados.some((r) => aberto(r) && r.subtype === ACESA);
   const status = n.length < 3 ? 'Digite pelo menos 3 números.'
     : !achados.length ? `Ninguém relatou o poste ${n} nos últimos 6 meses.`
     : bairros > 1 ? `O número ${n} aparece em ${bairros} bairros. Abra no mapa o do seu para dizer se continua apagado.`
     : apagado ? `O poste ${n} já está no mapa e segue apagado.`
+    : danificado ? `O poste ${n} está no mapa como danificado.`
     : acesa ? `O poste ${n} está no mapa como aceso de dia.`
     : `O poste ${n} foi relatado e já voltou a acender.`;
   return (
@@ -103,6 +111,7 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
         </ul>
       )}
       {apagado && <VotoSituacao key={apagado.id} id={apagado.id} continua="Continua apagado" resolveu="Já acendeu" className="mt-4 max-w-sm" />}
+      {danificado && <VotoSituacao key={danificado.id} id={danificado.id} continua="Continua assim" resolveu="Já consertaram" className="mt-4 max-w-sm" />}
       {n.length >= 3 && !apagado && <Link href={RELATAR_POSTE(texto.trim(), n)} className="btn-area mt-4">{bairros > 1 ? 'Não é nenhum desses: relatar' : achados.length ? 'Apagou de novo: relatar' : 'Relatar este poste'}</Link>}
     </div>
   );
@@ -119,7 +128,7 @@ function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Rel
     const g = grupos.find((g) => metros(g[0], r) <= 300);
     if (g) g.push(r); else grupos.push([r]);
   }
-  const trechos = grupos.map((g) => ({ g, pontos: new Set(g.map((r) => `${r.lat},${r.lng}`)).size, ruaToda: g.some((r) => peso(r) === 3) }))
+  const trechos = grupos.map((g) => ({ g, pontos: new Set(g.map(ponto)).size, ruaToda: g.some((r) => peso(r) === 3) }))
     .filter((t) => t.pontos >= 2 || t.g.some((r) => peso(r) >= 2)).slice(0, 6);
   if (!trechos.length) return <p className="text-sm text-ink-muted">Nenhum trecho com vários pontos apagados em aberto agora.</p>;
   return (
@@ -136,7 +145,7 @@ function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Rel
               </span>
               <span className="text-sm font-semibold">{bairros.slice(0, 2).join(' e ')}{bairros.length > 2 ? ` e mais ${bairros.length - 2}` : ''}</span>
               <span className="text-xs text-ink-muted">
-                {ruaToda ? 'Quem relatou disse que a rua toda está apagada' : `${pontos} ${pontos === 1 ? 'ponto apagado' : 'pontos apagados'} a menos de 300 m um do outro`}, o último {haQuanto(g[0].occurred_on)}. Ver no mapa
+                {ruaToda ? 'Quem relatou disse que a rua toda está apagada' : pontos === 1 ? 'Quem relatou disse que de 2 a 5 postes estão apagados' : `${pontos} pontos apagados a menos de 300 m um do outro`}, o último {haQuanto(g[0].occurred_on)}. Ver no mapa
               </span>
             </button>
           </li>
@@ -154,11 +163,18 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
   const [meu, escolher] = useMeuBairro();
   const enel = ORGAOS.enel;
   const quedas = (relatos ?? []).filter((r) => ENERGIA.has(r.subtype) && r.neighborhood === meu);
-  const deHoje = quedas.filter((r) => r.occurred_on === hojeIso()).sort((a, b) => b.confirmacoes - a.confirmacoes);
-  const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
+  const hoje = quedas.filter((r) => r.occurred_on === hojeIso());
+  // a queda das 23h30 não some à meia-noite: de manhã, a de ontem à noite ainda é a de agora
+  const daNoite = horaNoCrato() < '12:00' ? quedas.filter((r) => diasDesde(r.occurred_on) === 1 && r.period === 'noite') : [];
+  const agora = [...hoje, ...daNoite].filter(aberto).sort((a, b) => b.confirmacoes - a.confirmacoes);
+  const pessoas = agora.reduce((s, r) => s + 1 + r.confirmacoes, 0);
+  const verbo = agora.every((r) => r.subtype === 'Energia oscilando') ? 'oscilou' : 'caiu';
+  const quando = agora.some((r) => r.occurred_on === hojeIso()) ? 'Hoje a energia' : 'Desde ontem à noite, a energia';
   const dias = new Set(quedas.filter((r) => diasDesde(r.occurred_on) < 28).map((r) => r.occurred_on)).size;
   // os padrões varrem todos os relatos: só quando os relatos ou o bairro mudam
   const hora = useMemo(() => (meu && relatos ? padroesDaArea('iluminacao', relatos).find((p) => p.chave === meu && p.tipo === 'hora') : undefined), [relatos, meu]);
+  // "quase sempre" só quando é verdade: 3 de 14 dias perto das 10h não é quase sempre
+  const quaseSempre = hora && dias && hora.dias.filter((d) => diasDesde(d) < 28).length / dias >= 0.6;
   return (
     <div className="card p-5 md:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -171,23 +187,25 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
       {/* montado desde o início e fora do bloco do bairro: uma região de aviso que nasce junto com o
           texto não é anunciada pelo leitor de tela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
-        {meu && (!relatos ? 'Carregando…' : erro ? 'Não deu para carregar os relatos agora.' : deHoje.length ? `Hoje a energia caiu aqui, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : 'Ninguém relatou queda de energia aqui hoje')}
+        {meu && (erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : agora.length ? `${quando} ${verbo} aqui, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : hoje.length ? 'Hoje a energia caiu aqui e já voltou, dizem os vizinhos' : 'Ninguém relatou queda de energia aqui hoje')}
       </p>
       {meu && (
         <div key={meu}>
-          {relatos && !erro && (
+          {relatos && (
             <p className="mt-1 text-sm text-ink-muted">
-              {dias ? `Nas últimas 4 semanas, a energia caiu ou oscilou aqui em ${dias} ${dias === 1 ? 'dia' : 'dias'}${hora ? `, quase sempre ${hora.quando}` : ''}.` : 'Nenhuma queda relatada aqui nas últimas 4 semanas.'}
+              {dias ? `Nas últimas 4 semanas, a energia caiu ou oscilou aqui em ${dias} ${dias === 1 ? 'dia' : 'dias'}${quaseSempre ? `, quase sempre ${hora.quando}` : ''}.` : 'Nenhuma queda relatada aqui nas últimas 4 semanas.'}
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             {/* quem religa é a Enel: o relato aqui não chega a ela, a ligação sim */}
             <a href={enel.href} className="btn-area">Ligar para a Enel · {enel.contato}</a>
             {enel.extra && <a href={enel.extra.href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline decoration-white/25 underline-offset-4">{enel.extra.rotulo}<span className="sr-only"> (abre em outra aba)</span></a>}
-            {relatos && !erro && (deHoje.length
-              ? <><EuTambem r={deHoje[0]} rotulo="Aqui também caiu" /><button type="button" onClick={() => aoVer(deHoje[0])} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button></>
+            {relatos && (agora.length
+              ? <><EuTambem r={agora[0]} rotulo="Aqui também caiu" /><button type="button" onClick={() => aoVer(agora[0])} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button></>
               : <Link href={`/relatar?${new URLSearchParams({ area: 'iluminacao', bairro: meu, tipo: 'Falta de energia' })}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Relatar a queda</Link>)}
           </div>
+          {/* quase toda queda passava em 7 dias sem ninguém fechar: com o voto, o prazo da Enel sai de dado de verdade */}
+          {agora[0] && <VotoSituacao key={agora[0].id} id={agora[0].id} continua="Continua sem energia" resolveu="A energia voltou" className="mt-4 max-w-sm" />}
         </div>
       )}
     </div>
@@ -201,10 +219,12 @@ export default function PaginaIluminacao() {
   const { relatos, erro } = useRelatos('iluminacao');
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
+  // fio no chão é o que mais importa nesta página, e não é "ponto de iluminação": fica à vista, em cima
+  const fios = rs.filter((r) => r.subtype === 'Fio caído ou baixo' && aberto(r));
   // um poste com três relatos de vizinhos é um ponto no escuro, não três: fica o relato mais antigo
   // (é dele que as noites contam)
   const vistos = new Set<string>();
-  const escuro = rs.filter((r) => r.category === 'iluminacao_publica' && r.subtype !== ACESA && aberto(r))
+  const escuro = rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))
     .sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))
     .filter((r) => !vistos.has(ponto(r)) && !!vistos.add(ponto(r))).slice(0, 9);
 
@@ -221,8 +241,18 @@ export default function PaginaIluminacao() {
         aoVivo={relatos ? (pontosAbertos ? `${pontosAbertos} ${pontosAbertos === 1 ? 'ponto' : 'pontos'} de iluminação em aberto` : 'nenhum ponto de iluminação em aberto') : 'carregando…'}
       />
 
+      <AlertaRisco itens={[
+        { texto: 'Fio caído ou poste caindo?', numero: '193', quem: 'os Bombeiros' },
+      ]} />
+
+      {fios.length > 0 && (
+        <Secao rotulo="Perigo" titulo="Fio caído ou baixo, em aberto" texto="Não chegue perto nem toque: pode estar energizado, mesmo parado. Passe longe e ligue para a Enel ou para os Bombeiros.">
+          <ListaRelatos relatos={fios} aoVer={ver} max={6} />
+        </Secao>
+      )}
+
       <Secao id="mapa-area" rotulo="Mapa da noite" titulo="Onde a cidade apagou">
-        <MapaServico relatos={relatos} area="iluminacao" foco={foco} variante="noite" />
+        <MapaServico relatos={relatos} erro={erro} area="iluminacao" foco={foco} variante="noite" />
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div className="flex items-start gap-3">
             <dt className="mt-1.5 size-2.5 shrink-0 rounded-full bg-[#FDE68A]"><span className="sr-only">Amarelo</span></dt>
@@ -236,11 +266,11 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="No escuro há mais tempo" titulo="Noites sem luz, contadas" texto="Desde o dia do relato, enquanto ninguém disser que voltou.">
-        {relatos && (escuro.length ? (
+        {!relatos ? <Carregando erro={erro} className="h-32" /> : (escuro.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {escuro.map((r, i) => {
-              // relatado hoje já é uma noite no escuro (a de hoje); de ontem, duas (a de ontem e a de hoje)
-              const n = diasDesde(r.occurred_on) + 1;
+              // noites que já aconteceram: relatado ontem e lido de manhã, uma; hoje à noite, duas. Pelo menos a de hoje.
+              const n = Math.max(1, diasDesde(r.occurred_on) + (horaNoCrato() >= '18:00' ? 1 : 0));
               return (
                 <li key={r.id} className="rise min-w-0" style={{ animationDelay: `${i * 50}ms` }}>
                   <button type="button" onClick={() => ver(r)} className="noite-cartao flex w-full items-center gap-4 rounded-3xl border border-white/8 p-4 text-left">
@@ -252,6 +282,8 @@ export default function PaginaIluminacao() {
                       <span className="flex items-start justify-between gap-2"><span className="truncate text-sm font-semibold">{r.neighborhood}</span><Estado r={r} /></span>
                       <span className="block truncate text-xs text-ink-muted">{r.subtype}{r.detalhes.postes ? ` · ${r.detalhes.postes === '1' ? '1 poste' : r.detalhes.postes === '2 a 5' ? '2 a 5 postes' : r.detalhes.postes.toLowerCase()}` : ''}</span>
                       {r.detalhes.plaqueta && <span className="mt-1 block text-[11px] tabular-nums text-ink-muted">Plaqueta {r.detalhes.plaqueta}</span>}
+                      {/* a conta segue até alguém dizer que acendeu: 400 noites sem ninguém confirmar não é 400 noites provadas */}
+                      {n > 30 && !r.votos_aberto && <span className="mt-1 block text-[11px] text-ink-muted">Ninguém confirmou desde o relato</span>}
                     </span>
                   </button>
                 </li>
@@ -266,7 +298,7 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="Trechos" titulo="Trechos no escuro" texto="Vários pontos apagados perto um do outro, ou uma rua inteira sem luz. É onde andar à noite fica perigoso, e o que mais pesa num pedido de conserto à Seinfra.">
-        {relatos ? <TrechosNoEscuro relatos={rs.filter((r) => r.category === 'iluminacao_publica' && r.subtype !== 'Lâmpada acesa de dia' && aberto(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <TrechosNoEscuro relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="No escuro, perto de você" texto="Poste apagado, rua sem luz, fio caído: o que está em aberto a até 1 km de onde você está agora. Para escolher o caminho de volta para casa.">
@@ -282,8 +314,9 @@ export default function PaginaIluminacao() {
       </Secao>
 
       <Secao rotulo="Postes que voltam" titulo="Postes que apagam de novo" texto="Primeiro, o mesmo poste relatado mais de uma vez (pelo número da plaqueta); depois, lugares com mais de um relato a menos de 200 metros. Lâmpada trocada que volta a queimar costuma ser problema na fiação ou no reator, não na lâmpada.">
-        {relatos && <MesmoPoste relatos={rs.filter((r) => r.category === 'iluminacao_publica')} aoVer={ver} />}
-        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => r.category === 'iluminacao_publica')} aoVer={ver} vazio="Nenhum lugar com relatos repetidos a menos de 200 metros." /> : <Carregando erro={erro} className="h-32" />}
+        {/* só o que apaga; e o poste com plaqueta já está em "Mesmo poste", não aparece duas vezes */}
+        {relatos && <MesmoPoste relatos={rs.filter((r) => NO_ESCURO.has(r.subtype))} aoVer={ver} />}
+        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && numeroPoste(r.detalhes.plaqueta).length < 3)} aoVer={ver} vazio="Nenhum lugar com relatos repetidos a menos de 200 metros." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Energia" titulo="Quedas de energia que se repetem" texto="Bairros em que a energia cai ou oscila por volta da mesma hora em pelo menos 3 dos últimos 30 dias. Energia nas casas é com a Enel; esse histórico ajuda a reclamar na ARCE.">

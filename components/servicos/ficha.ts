@@ -1,7 +1,7 @@
 // Ficha de um relato de serviço público no mapa (HTML do popup do MapLibre) e a foto
 // em tela cheia. Só no navegador.
 import { PERIODS } from '@/lib/categories';
-import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDe, perguntasDe } from '@/lib/areas';
+import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe } from '@/lib/areas';
 import { TARJA } from '@/lib/tarja';
 import { aberto, passou, type Relato } from './useRelatos';
 
@@ -40,11 +40,13 @@ export function fichaServico(p: Record<string, string | null>) {
   const canal = det.canal ? (det.canal in ORGAOS ? ORGAOS[det.canal as keyof typeof ORGAOS].nome : 'outro órgão') : '';
   const comunicado = p.comunicado === 'sim' ? `Sim${canal ? `, ${esc(canal)}` : ''}${det.resposta ? ` · ${esc(det.resposta.toLowerCase())}` : ''}`
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';
-  const quem = ORGAOS[orgaoDe(area, p.category)];
+  const quem = ORGAOS[orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
   return (
     `<div class="popup-ficha" style="--cat:${cat?.color ?? a.cor}">` +
     `<p class="popup-kicker">${esc(a.curto)} · ${esc(cat?.label)}</p>` +
     `<p class="popup-title">${esc(p.subtype)}</p>` + estado +
+    // quem abre a ficha vai "passar por lá": fio caído pode estar energizado
+    (p.subtype === 'Fio caído ou baixo' && !p.resolvido_em ? `<p class="popup-perigo">Não chegue perto: pode estar energizado. Risco agora, ligue <a href="tel:193">193</a>.</p>` : '') +
     `<dl class="popup-dados">` +
     (det.unidade ? `<dt>Unidade</dt><dd>${esc(det.unidade)}</dd>` : '') +
     `<dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(quando)}</dd>` +

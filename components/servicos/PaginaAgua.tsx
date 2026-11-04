@@ -245,7 +245,7 @@ export default function PaginaAgua() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde a comunidade relatou">
-        <MapaServico relatos={relatos} area="agua" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="agua" foco={foco} />
       </Secao>
 
       <Secao rotulo="Últimos 30 dias" titulo="Dias sem água, bairro por bairro" texto="Rodízio e falta que se repetem viram linha cheia. Leve isso à SAAEC ou à Ouvidoria: não é um dia, é um padrão.">

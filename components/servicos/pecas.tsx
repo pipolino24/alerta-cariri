@@ -160,6 +160,7 @@ export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React
             <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-night/90 to-transparent p-2.5 pt-8 text-left">
               <span className="block truncate text-xs font-semibold">{r.subtype}</span>
               <span className="block truncate text-[11px] text-ink-muted">{r.neighborhood} · {haQuanto(r.occurred_on)}</span>
+              {r.resolvido_em && <span className="mt-0.5 block text-[11px] font-semibold text-ok">Já resolvido</span>}
             </span>
           </button>
         </li>
@@ -368,7 +369,10 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
     const r = await fetch(`/api/situacao/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setOcupado(false);
-    if (r?.ok && j) avisarMudanca(id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
+    if (r?.ok && j) {
+      avisarMudanca(id, { votos_resolvido: j.votos_resolvido, votos_aberto: j.votos_aberto, resolvido_em: j.resolvido_em });
+      for (const t of j.tambem ?? []) avisarMudanca(t, { resolvido_em: j.resolvido_em });
+    }
     const msg: string = r?.ok && j ? (j.resolvido_em ? 'Anotado. Com os outros votos, ficou como resolvido.' : 'Anotado. Obrigado por atualizar.') : j?.error ?? 'Não deu para registrar agora.';
     // se o voto novo falhou, o anterior continua valendo no servidor: o botão dele segue marcado
     setSt((s) => (r?.ok && j ? { voto, msg, id } : { voto: s?.id === id ? s.voto : undefined, msg, id }));

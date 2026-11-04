@@ -228,7 +228,7 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde corre esgoto">
-        <MapaServico relatos={relatos} area="esgoto" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="esgoto" foco={foco} />
       </Secao>
 
       <Secao rotulo="Urgente" titulo="Esgoto entrando em casa" texto="Problemas em aberto em que quem relatou disse que o esgoto chega dentro das casas. É o que mais pesa num pedido à concessionária e à ARCE.">

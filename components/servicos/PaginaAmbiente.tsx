@@ -115,7 +115,7 @@ export default function PaginaAmbiente() {
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} area="ambiente" foco={foco} />
+        <MapaServico relatos={relatos} erro={erro} area="ambiente" foco={foco} />
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
