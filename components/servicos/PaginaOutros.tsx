@@ -51,7 +51,7 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       {escolhida && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {alvo
-            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa<span className="sr-only">: {escolhida}</span></button></>
+            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {escolhida}</span></button></>
             : <Link href={`/relatar?${new URLSearchParams({ area: 'outros', tipo: FECHADA, reparticao: escolhida })}`} className="btn-area">Encontrei fechada</Link>}
         </div>
       )}
@@ -79,7 +79,7 @@ function SemAcessibilidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: R
             <span className="break-words text-sm font-semibold">{nome}</span>
             <span className="text-xs text-ink-muted">{r.neighborhood} · {rs.length > 1 ? `${rs.length} relatos, o último ${haQuanto(r.occurred_on)}` : '1 relato'}</span>
             <VotoSituacao id={r.id} continua="Continua assim" resolveu="Já adaptaram" sobre={nome} className="mt-auto pt-3" />
-            <button type="button" onClick={() => aoVer(r)} className="inline-block self-start py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
+            <button type="button" onClick={() => aoVer(r)} className="inline-block self-start py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
           </li>
         );
       })}
@@ -121,7 +121,7 @@ export default function PaginaOutros() {
         </>
       ) : null) : <>
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Nenhum problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Ninguém relatou problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
       <Secao rotulo="Por tipo" titulo="O que mais aparece" texto="No último ano.">
         {relatos ? <Categorias area="outros" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}

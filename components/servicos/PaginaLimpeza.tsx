@@ -42,7 +42,7 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
   );
   if (!linhas.length) return <>{seletor}<Vazio area="limpeza" texto="Nenhuma coleta perdida relatada nas últimas 8 semanas. O caminhão não passou? Relate o dia: o padrão aparece aqui." /></>;
   return (
-    <div className="card overflow-x-auto p-4 sm:p-5">
+    <div className="card relative overflow-x-auto p-4 sm:p-5">
       {seletor}
       <table className="w-full min-w-[270px] border-separate border-spacing-[3px]">
         <caption className="sr-only">Dias em que a coleta não passou, por bairro e dia da semana, nas últimas 8 semanas</caption>
@@ -119,7 +119,7 @@ function ColetaHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             {deHoje.length
-              ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button>
+              ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
                 {/* o vizinho que ainda não pôs o lixo para fora fica sabendo antes */}
                 <Compartilhar caminho="/limpeza" texto={`${meu}: a coleta de lixo não passou hoje (${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`}). Se a sua também não passou, diga no Alerta Cariri:`} /></>
               : !passouDepois && <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className={foraDoDia || aindaVai ? 'inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4' : 'btn-area'}>{foraDoDia || aindaVai ? 'Relatar mesmo assim' : 'A coleta não passou aqui'}</Link>}

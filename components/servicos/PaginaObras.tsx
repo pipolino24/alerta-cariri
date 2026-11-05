@@ -99,7 +99,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
           </details>
         )}
         <span className="flex gap-4 pt-3 text-xs font-semibold">
-          <button type="button" onClick={() => aoVer(r)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {nome}</span></button>
+          <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
           <button type="button" onClick={() => aoPedir(o)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
@@ -241,7 +241,7 @@ export default function PaginaObras() {
 
       {poucos ? (obras.length ? <>{secaoObras}{secaoMapa}</> : null) : <>
       <Secao rotulo="Seu bairro" titulo="Obras com problema no seu bairro">
-        {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Nenhuma obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Ninguém relatou obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
       <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, diga se viu trabalhadores: é o que mostra se a obra andou.">

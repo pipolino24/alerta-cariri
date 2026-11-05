@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AREAS, CATEGORIAS, COMUNICADO, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
+import { AREAS, CATEGORIAS, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
 import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
@@ -46,7 +46,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
       )}
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Link href={`/relatar?area=${area}`} className="btn-area">{RELATAR[area]}</Link>
-        <a href="#quem-resolve" className="text-sm font-semibold text-ink underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Quem resolve</a>
+        <a href="#quem-resolve" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Quem resolve</a>
       </div>
       {children}
     </header>
@@ -69,7 +69,7 @@ export function PaginaArea({ area, children, className = '' }: { area: AreaId; c
 // rotulo: só para quem lê o código (e o aria-label); na tela fica o título, sem rótulo em caixa alta em cima
 export function Secao({ id, rotulo, titulo, texto, children, className = '' }: { id?: string; rotulo: string; titulo: React.ReactNode; texto?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} aria-label={rotulo} className={`mx-auto max-w-6xl scroll-mt-20 px-5 pt-14 ${className}`}>
+    <section id={id} aria-label={rotulo} className={`mx-auto max-w-6xl px-5 pt-14 ${className}`}>
       <div className="max-w-2xl border-t border-white/10 pt-8">
         <h2 className="text-2xl font-bold tracking-[-0.02em] md:text-3xl">{titulo}</h2>
         {texto && <p className="mt-2 text-sm leading-relaxed text-ink-muted md:text-base">{texto}</p>}
@@ -109,7 +109,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
         <span className="mt-0.5 block break-words text-xs text-ink-muted">
           {r.detalhes.unidade ?? r.neighborhood} · {haQuanto(r.occurred_on)}
         </span>
-        {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {r.comunicado === 'sim' ? 'comunicado' : COMUNICADO[r.comunicado].toLowerCase()}</span>)}
+        {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {{ sim: 'já avisado', nao: 'ainda não avisado', nao_sei: 'não se sabe se avisaram' }[r.comunicado]}</span>)}
       </span>
     </button>
   );
@@ -129,7 +129,7 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio, semFoto }: { rela
         ))}
       </ul>
       <div className="flex flex-wrap gap-x-5">
-        {relatos.length > n && <button type="button" onClick={() => setN((v) => v + 30)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">Ver mais {Math.min(30, relatos.length - n)}, de {relatos.length} relatos</button>}
+        {relatos.length > n && <button type="button" onClick={() => setN((v) => v + 30)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline pointer-coarse:py-2.5">Ver mais {Math.min(30, relatos.length - n)}, de {relatos.length} relatos</button>}
         {n > max && <button type="button" onClick={() => setN(max)} className="mt-4 inline-block py-1 text-xs font-semibold text-ink-muted hover:underline">Mostrar menos</button>}
       </div>
     </>
@@ -446,7 +446,7 @@ export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo', sobre
   }
   return (
     <>
-      <button type="button" onClick={enviar} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">
+      <button type="button" onClick={enviar} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">
         {feito ? 'Copiado' : rotulo}{sobre && <span className="sr-only">: {sobre}</span>}
       </button>
       {/* o aviso fica fora do botão: dentro, ele mudava o nome do botão para "Copiado Texto copiado" */}
@@ -458,7 +458,7 @@ export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo', sobre
 // Perto de você: com a permissão do aparelho, o que está em aberto a até 1 km, do mais perto para o mais
 // longe. A posição fica só no aparelho (nada vai ao servidor) e não é guardada. O ponto público é
 // arredondado (~100 m), então a distância é aproximada: "uns 250 m".
-const distancia = (m: number) => (m < 150 ? 'menos de 150 m' : m < 1000 ? `uns ${Math.round(m / 50) * 50} m` : `uns ${(m / 1000).toFixed(1).replace('.', ',')} km`);
+export const distancia = (m: number) => (m < 150 ? 'menos de 150 m' : m < 1000 ? `uns ${Math.round(m / 50) * 50} m` : `uns ${(m / 1000).toFixed(1).replace('.', ',')} km`);
 export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]; aoVer: (r: Relato) => void; raio?: number }) {
   type Estado = { fase: 'lendo' } | { fase: 'ok'; lat: number; lng: number } | { fase: 'erro'; msg: string };
   const [st, setSt] = useState<Estado | null>(null);
@@ -567,10 +567,10 @@ export function Carregando({ erro, className = 'h-24' }: { erro: boolean; classN
 
 // Abre o documento para cobrar (/cobrar) com os problemas em aberto do bairro (ou da unidade de saúde, ou da escola).
 // lugar: a escola (Educação) ou a repartição (Outros), pelo nome
-export function LinkCobrar({ area, bairro, unidade, lugar, rotulo = 'Documento para cobrar', className = 'text-sm' }: { area: AreaId; bairro?: string; unidade?: string; lugar?: string; rotulo?: string; className?: string }) {
+export function LinkCobrar({ area, bairro, unidade, nomeUnidade, lugar, rotulo = 'Documento para cobrar', className = 'text-sm' }: { area: AreaId; bairro?: string; unidade?: string; nomeUnidade?: string; lugar?: string; rotulo?: string; className?: string }) {
   const q = new URLSearchParams({ area, ...(unidade ? { unidade } : lugar ? { lugar } : { bairro: bairro ?? '' }) });
-  const onde = lugar ?? unidade ?? bairro;
-  return <Link href={`/cobrar?${q}`} aria-label={onde ? `Documento para cobrar: ${onde}` : undefined} className={`inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current ${className}`}>{rotulo}</Link>;
+  const onde = lugar ?? nomeUnidade ?? bairro;
+  return <Link href={`/cobrar?${q}`} aria-label={onde ? `Documento para cobrar: ${onde}` : undefined} className={`inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5 ${className}`}>{rotulo}</Link>;
 }
 
 // Quanto tempo leva para resolver, por grupo (bairro, responsável…). Entre os resolvidos, a

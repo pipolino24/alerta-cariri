@@ -156,6 +156,28 @@ export const nomeRemedio = (t?: string) => {
 // Para agrupar: "Losartana", "Losartana 50mg" e "Losartana 50 mg." são o mesmo remédio; "HPV" e "Vacina HPV", a
 // mesma vacina. A dose e o "vacina da…" saem da chave, nunca do nome mostrado. Marca e genérico não se juntam:
 // isso pediria um dicionário.
+// Na saúde, o remédio, a especialidade e o que a pessoa buscava, junto com a unidade e o dia, apontam quem foi lá, e
+// a equipe do posto pode ler. A tela já esconde (`discreto`), mas a API pública entregava: só sai quando ao menos dois
+// relatos do mesmo lugar disseram o mesmo. Quem avisou, a qual órgão e o que responderam não saem na saúde.
+const DISCRETOS_SAUDE = ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'];
+export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown }>(linhas: T[]): T[] {
+  const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
+  const chave = (l: T, campo: string) => {
+    const v = det(l)[campo];
+    return `${det(l).unidade ?? l.neighborhood}|${campo}|${campo === 'remedio' ? chaveRemedio(v) : v}`;
+  };
+  const n = new Map<string, number>();
+  for (const l of linhas) if (l.area === 'saude') for (const c of DISCRETOS_SAUDE) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
+  return linhas.map((l) => {
+    if (l.area !== 'saude') return l;
+    const detalhes = { ...det(l) };
+    delete detalhes.canal;
+    delete detalhes.resposta;
+    for (const c of DISCRETOS_SAUDE) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2) delete detalhes[c];
+    return { ...l, detalhes };
+  });
+}
+
 export const chaveRemedio = (t?: string) => {
   const s = t && semAcento(t.trim().replace(/\s+/g, ' ')).replace(/[.,;:!]+$/, '');
   if (!s) return undefined;

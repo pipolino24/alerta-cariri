@@ -38,7 +38,7 @@ export default function Documento({
 
           <div className="min-w-0 space-y-12">
             {secoes.map((s, i) => (
-              <section key={s.id} id={s.id} className="scroll-mt-32">
+              <section key={s.id} id={s.id} className="">
                 <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.01em]">
                   <span className="w-4 shrink-0 text-right text-xs font-semibold leading-7 text-amber tabular-nums">{i + 1}</span>
                   {s.titulo}

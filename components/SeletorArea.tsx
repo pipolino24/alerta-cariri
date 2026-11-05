@@ -34,7 +34,7 @@ export function SeletorBase({ path }: { path: string }) {
   }, [aberto]);
 
   return (
-    <div ref={caixa} className="relative">
+    <div ref={caixa} className="relative estreito:order-last estreito:mt-1 estreito:w-full">
       <button
         ref={botao}
         type="button"
@@ -42,21 +42,22 @@ export function SeletorBase({ path }: { path: string }) {
         aria-expanded={aberto}
         aria-controls="painel-areas"
         style={{ '--cor': info?.cor ?? '#E4AF61' } as React.CSSProperties}
-        className="seletor-area group flex h-9 items-center gap-2 rounded-full border border-white/10 pl-3 pr-2.5 text-xs font-semibold transition-colors hover:border-white/20"
+        className="seletor-area group flex h-9 items-center gap-2 rounded-full border border-white/10 pl-3 pr-2.5 text-xs font-semibold transition-colors hover:border-white/20 estreito:h-10 estreito:w-full estreito:text-sm"
       >
         {atual ? <IconeArea area={atual} className="size-4 text-(--cor-tinta)" /> : (
           <svg viewBox="0 0 24 24" className="size-4 text-amber" fill="currentColor" aria-hidden="true"><path d={GRADE} /></svg>
         )}
-        <span className="max-sm:sr-only">{info?.curto ?? 'Áreas'}</span>
+        <span>{info?.curto ?? 'Áreas'}</span>
+        {/* o nome sozinho não diz que dá para trocar: quem chega pela primeira vez lê o que o botão faz */}
+        <span className="sr-only font-medium text-ink-muted estreito:not-sr-only estreito:ml-auto estreito:text-xs xl:not-sr-only">{info ? 'Trocar de área' : 'Escolher'}</span>
         <svg viewBox="0 0 24 24" className={`size-3.5 text-ink-muted transition-transform duration-300 ${aberto ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-        <span className="sr-only">: trocar de área</span>
       </button>
 
       {aberto && (
         <nav
           id="painel-areas"
           aria-label="Áreas do Alerta Cariri"
-          className="painel-areas fixed inset-x-3 top-[4.25rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl border border-white/10 bg-surface/95 p-3 shadow-[0_30px_80px_-24px_rgba(0,0,0,.85)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-[calc(100%+12px)] sm:w-[640px] sm:p-4"
+          className="painel-areas fixed inset-x-3 top-[4.25rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl estreito:absolute estreito:inset-x-0 estreito:top-[calc(100%+8px)] estreito:max-h-[calc(100dvh-7.5rem)] border border-white/10 bg-surface/95 p-3 shadow-[0_30px_80px_-24px_rgba(0,0,0,.85)] backdrop-blur-xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-[calc(100%+12px)] sm:w-[640px] sm:p-4"
         >
           <p className="px-2 pb-3 pt-1 text-sm font-semibold">O que você quer acompanhar no Crato?</p>
           <ul className="grid grid-cols-2 gap-1 sm:grid-cols-3">
@@ -75,7 +76,7 @@ export function SeletorBase({ path }: { path: string }) {
                     <IconeArea area={a} className="mt-0.5 size-5 shrink-0 text-(--cor-tinta)" />
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold leading-tight">{x.curto}</span>
-                      <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-ink-muted max-sm:hidden">{x.frase}</span>
+                      <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-ink-muted">{x.frase}</span>
                     </span>
                   </Link>
                 </li>

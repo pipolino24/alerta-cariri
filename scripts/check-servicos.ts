@@ -7,7 +7,8 @@ import { BAIRROS, acharBairro } from '../lib/bairros';
 import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
-import { UNIDADES } from '../lib/unidades-saude';
+import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
+import { tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import sharp from 'sharp';
 import { reprocessar } from '../lib/fotos';
@@ -108,7 +109,32 @@ assert.equal(orgaoDoRelato('agua', { subtype: 'Falta d’água', detalhes: {} })
   assert.equal(rotasDe('Distrito de Bela Vista').length, 2);
   assert.equal(rotasDe('gisélia pinheiro').length, 1);
   assert.equal(diaDeColeta('Batateiras', '2026-11-03'), true); // fora da programação não vira "dia sem rota"
-  console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
+  // hoje a unidade atende, pela lista?
+assert.equal(fechadoHoje('De segunda a sexta das 8h às 14h', 0), 'de segunda a sexta');
+assert.equal(fechadoHoje('De segunda a sexta das 8h às 14h', 3), null);
+assert.equal(fechadoHoje('De segunda a sexta das 7h às 21h. Aos sábados e domingos das 7h às 19h', 0), null);
+assert.equal(fechadoHoje('Nas quartas-feira das 8h às 14h', 3), null);
+assert.equal(fechadoHoje('Nas quartas-feira das 8h às 14h', 1), 'só às quartas');
+assert.equal(fechadoHoje(undefined, 1), null);
+assert.ok(UNIDADES.some(buscaUnidade('aderson')), 'a Policlínica é conhecida como Aderson Tavares Bezerra');
+
+// a API pública da saúde: o que dois disseram no mesmo lugar sai; o que um só disse, não. Quem avisou, nunca
+const linha = (unidade: string, d: Record<string, string>) => ({ area: 'saude', neighborhood: 'Centro', detalhes: { unidade, ...d } });
+const saida = tirarSozinhos([
+  linha('USF A', { remedio: 'Insulina', canal: 'ouvidoria', resposta: 'Resolveram' }),
+  linha('USF A', { remedio: 'insulina.' }),
+  linha('USF B', { remedio: 'Insulina', especialidade: 'Pediatria' }),
+  { area: 'ruas', neighborhood: 'Centro', detalhes: { canal: 'servicos', tamanho: 'Cabe um pé' } },
+]) as { detalhes: Record<string, string> }[];
+assert.equal(saida[0].detalhes.remedio, 'Insulina');
+assert.equal(saida[1].detalhes.remedio, 'insulina.');
+assert.equal(saida[2].detalhes.remedio, undefined, 'um relato só naquele posto não sai, mesmo com outro posto citando');
+assert.equal(saida[2].detalhes.especialidade, undefined);
+assert.equal(saida[0].detalhes.canal, undefined);
+assert.equal(saida[0].detalhes.resposta, undefined);
+assert.equal(saida[3].detalhes.canal, 'servicos', 'fora da saúde não muda');
+
+console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 
 // bairro digitado com espaço a mais, sem acento ou em caixa alta cai na grafia oficial
@@ -134,6 +160,6 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m21 = readFileSync('db/migrations/0021_saude_domiciliar.sql', 'utf8');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m21.includes(`'${t}'`), `0021: falta o tipo sensível ${t}`);
+const m22 = readFileSync('db/migrations/0022_saude_ruas_publico.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m22.includes(`'${t}'`), `0022: falta o tipo sensível ${t}`);
 

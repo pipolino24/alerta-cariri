@@ -7,14 +7,14 @@ export default function OrgaoCartao({ id, compacto, destaque }: { id: OrgaoId; c
   const o = ORGAOS[id];
   const externo = !!o.href?.startsWith('http');
   return (
-    <div className={`rounded-2xl border p-4 text-left ${destaque ? 'border-(--area)/50 bg-(--area)/[0.07]' : 'border-white/10 bg-white/[0.03]'}`}>
+    <div className={`rounded-2xl border p-4 text-left [overflow-wrap:anywhere] ${destaque ? 'border-(--area)/50 bg-(--area)/[0.07]' : 'border-white/10 bg-white/[0.03]'}`}>
       <p className="text-xs font-medium text-ink-muted">{ESFERAS[o.esfera]}</p>
       <p className="mt-1 text-sm font-semibold">{o.nome}</p>
       {o.href ? (
         <a
           href={o.href}
           {...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="mt-1 inline-flex items-center gap-1.5 text-lg font-semibold tabular-nums tracking-tight !text-ink transition-colors hover:!text-(--area-tinta)"
+          className="mt-1 inline-flex items-center gap-1.5 text-lg font-semibold tabular-nums pointer-coarse:min-h-10 tracking-tight !text-ink transition-colors hover:!text-(--area-tinta)"
         >
           {o.contato}
           {externo && <span className="sr-only">(abre em outra aba)</span>}
@@ -23,7 +23,7 @@ export default function OrgaoCartao({ id, compacto, destaque }: { id: OrgaoId; c
         <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight">{o.contato}</p>
       )}
       {'extra' in o && o.extra && (
-        <a href={o.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline">
+        <a href={o.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline pointer-coarse:py-2">
           {o.extra.rotulo}
         </a>
       )}

@@ -5,13 +5,13 @@ export default function CanalCartao({ id, compacto }: { id: CanalId; compacto?: 
   const c = CANAIS[id];
   const externo = 'href' in c && c.href.startsWith('http');
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left [overflow-wrap:anywhere]">
       <p className="text-xs font-medium text-ink-muted">{c.nome}</p>
       {'href' in c ? (
         <a
           href={c.href}
           {...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="mt-1 inline-flex items-center gap-1.5 text-lg font-semibold tabular-nums tracking-tight !text-ink transition-colors hover:!text-accent"
+          className="mt-1 inline-flex items-center gap-1.5 text-lg font-semibold tabular-nums pointer-coarse:min-h-10 tracking-tight !text-ink transition-colors hover:!text-accent"
         >
           {c.contato}
           {externo && (
@@ -23,7 +23,7 @@ export default function CanalCartao({ id, compacto }: { id: CanalId; compacto?: 
         <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-ink">{c.contato}</p>
       )}
       {'extra' in c && (
-        <a href={c.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline">
+        <a href={c.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline pointer-coarse:py-2">
           {c.extra.rotulo}
         </a>
       )}

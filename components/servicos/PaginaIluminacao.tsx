@@ -203,7 +203,7 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
             <a href={enel.href} className="btn-area">Ligar para a Enel · {enel.contato}</a>
             {enel.extra && <a href={enel.extra.href} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline decoration-white/25 underline-offset-4">{enel.extra.rotulo}<span className="sr-only"> (abre em outra aba)</span></a>}
             {relatos && (agora.length
-              ? <><EuTambem r={agora[0]} rotulo="Aqui também caiu" /><button type="button" onClick={() => aoVer(agora[0])} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button></>
+              ? <><EuTambem r={agora[0]} rotulo="Aqui também caiu" /><button type="button" onClick={() => aoVer(agora[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button></>
               : <Link href={`/relatar?${new URLSearchParams({ area: 'iluminacao', bairro: meu, tipo: 'Falta de energia' })}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Relatar a queda</Link>)}
           </div>
           {/* quase toda queda passava em 7 dias sem ninguém fechar: com o voto, o prazo da Enel sai de dado de verdade */}

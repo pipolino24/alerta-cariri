@@ -11,7 +11,7 @@ export default function Pergunta({ d, aberta, alternar, aoNavegar, idAncora }: {
 }) {
   const corpo = useId();
   return (
-    <div id={idAncora} className={`pergunta scroll-mt-32 border-b border-white/[.07] ${aberta ? 'pergunta-aberta' : ''}`}>
+    <div id={idAncora} className={`pergunta border-b border-white/[.07] ${aberta ? 'pergunta-aberta' : ''}`}>
       <h3>
         <button
           type="button"

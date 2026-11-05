@@ -196,16 +196,17 @@ export default function BoasVindas() {
 }
 
 // Botão "?" do mapa: o tour guiado, a qualquer momento.
-export function ReabrirBoasVindas({ className = '' }: { className?: string }) {
+export function ReabrirBoasVindas() {
   return (
     <button
       type="button"
       onClick={comecarTour}
       aria-label="Como usar o mapa: tour guiado"
       title="Como usar o mapa"
-      className={`glass grid size-9 place-items-center rounded-full text-sm font-bold text-ink transition-colors hover:bg-white/10 ${className}`}
+      className="glass flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink transition-colors hover:bg-white/10 pointer-coarse:h-10"
     >
-      ?
+      <span aria-hidden="true" className="text-sm font-bold">?</span>
+      Como usar
     </button>
   );
 }

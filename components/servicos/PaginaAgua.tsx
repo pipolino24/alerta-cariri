@@ -63,7 +63,7 @@ function Tanque({ b, aoVer }: { b: Bairro; aoVer: (r: Relato) => void }) {
       </div>
       <div className="relative mt-auto pt-4">
         {b.status !== 'voltou' && b.alvo && <VotoSituacao key={b.nome} id={b.alvo.id} continua="Continua" resolveu="Voltou" />}
-        <button type="button" onClick={() => aoVer(b.alvo ?? b.ultimo)} className="text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink">Ver no mapa</button>
+        <button type="button" onClick={() => aoVer(b.alvo ?? b.ultimo)} className="inline-block text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink pointer-coarse:py-2.5">Ver no mapa</button>
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
   const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo.get(b[0])!.localeCompare(ultimo.get(a[0])!) || a[0].localeCompare(b[0], 'pt-BR'));
   if (!linhas.length) return <p className="text-sm text-ink-muted">Nenhuma falta d’água relatada nos últimos 30 dias.</p>;
   return (
-    <div className="card overflow-x-auto p-5">
+    <div className="card relative overflow-x-auto p-5">
       <table className="w-full min-w-[600px] border-separate border-spacing-[3px]">
         <caption className="sr-only">Dias com falta d’água relatada, por bairro, nos últimos 30 dias</caption>
         <thead>
@@ -212,7 +212,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
             <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
             {/* só com falta relatada, e em bairro da lista: num sítio, o nome e a falta apontam a família */}
             {agora && acharBairro(bairro) && <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
-            {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Ver no mapa</button>}
+            {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>}
             {relatos.some((r) => r.neighborhood === bairro && aberto(r) && entraNaFolha(r)) && <LinkCobrar area="agua" bairro={bairro} />}
           </div>
           {agora && agora.status !== 'voltou' && agora.alvo && <VotoSituacao key={bairro} id={agora.alvo.id} continua="Continua sem água" resolveu="A água voltou" className="mt-4 max-w-sm" />}

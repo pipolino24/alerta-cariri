@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import PaginaSaude from '@/components/servicos/PaginaSaude';
 import { unidadePorId } from '@/lib/unidades-saude';
 
@@ -13,6 +15,17 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     : { title: 'Saúde', description: descricao };
 }
 
+// A prévia lê a URL a cada pedido: o marcador diz isso ao Next sem tirar a página do pré-render
+async function PorPedido() {
+  await connection();
+  return null;
+}
+
 export default function Page() {
-  return <PaginaSaude />;
+  return (
+    <>
+      <PaginaSaude />
+      <Suspense><PorPedido /></Suspense>
+    </>
+  );
 }

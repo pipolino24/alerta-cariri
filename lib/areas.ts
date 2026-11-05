@@ -28,7 +28,7 @@ const O = {
   iluminacaoPublica: { id: 'iluminacaoPublica', nome: 'Iluminação pública · abrir chamado', esfera: 'municipal', contato: '0800 799 8580', href: 'tel:08007998580', extra: { rotulo: 'WhatsApp (85) 4042-1754', href: 'https://wa.me/558540421754' }, nota: 'Serviço da Prefeitura, feito por empresa contratada. Também pelo aplicativo IP Crato. Guarde o número do chamado: o prazo é de até 5 dias úteis, e rua inteira no escuro tem urgência.' },
   seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
   servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos e Conservação', esfera: 'municipal', contato: '(88) 3523-1692', href: 'tel:+558835231692', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina.' },
-  demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Departamento de trânsito do município. O 153 também atende Guarda Municipal e Defesa Civil.' },
+  demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '(88) 99372-9281', href: 'tel:+5588993729281', extra: { rotulo: 'demutran@crato.ce.gov.br', href: 'mailto:demutran@crato.ce.gov.br' }, nota: 'Departamento Municipal de Trânsito. Na urgência (semáforo apagado em cruzamento, acidente), o 153 é da Guarda Municipal, que tem a patrulha do trânsito.' },
   defesaCivil: { id: 'defesaCivil', nome: 'Defesa Civil do Crato', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Alagamento, desabamento, risco. Gratuito, 24 horas.' },
   saudeMunicipal: { id: 'saudeMunicipal', nome: 'Secretaria Municipal de Saúde', esfera: 'municipal', contato: '(88) 3586-8000', href: 'tel:+558835868000', extra: { rotulo: 'saude@crato.ce.gov.br', href: 'mailto:saude@crato.ce.gov.br' }, nota: 'Responsável pelos postos de saúde (USF), CAPS, centros de especialidades e Zoonoses do Crato.' },
   sesa: { id: 'sesa', nome: 'Ouvidoria da Saúde do Ceará (SESA)', esfera: 'estadual', contato: '0800 085 0025', href: 'tel:08000850025', nota: 'Ouvidoria da Secretaria da Saúde do Estado.' },
@@ -160,7 +160,7 @@ export const AREAS = {
       { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: NO_ATENDIMENTO },
       { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
       { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'], tipos: [...NO_ATENDIMENTO, 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Transporte de paciente não veio'] },
-      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
+      { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', discreto: true, opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
     ],
     orgaos: ['saudeMunicipal', 'ouvidoria', 'consorcio', 'sesa', 'sus136', 'defensoria', 'mpce'],
     avisos: [{ tipos: ['Transporte de paciente não veio'], texto: 'Se é urgência, não espere o relato: ligue para o SAMU.', ligar: '192' }],
@@ -188,6 +188,8 @@ export const AREAS = {
       { id: 'rodovia', rotulo: 'É numa rodovia?', tipo: 'opcao', opcoes: ['Não, rua da cidade', 'Rodovia CE', 'Rodovia BR', 'Não sei'], tipos: NO_LUGAR },
     ],
     orgaos: ['servicos', 'seinfra', 'demutran', 'ouvidoria', 'sop', 'dnit'],
+    // quem relata um buraco logo depois da queda precisa de socorro antes do mapa
+    avisos: [{ tipos: ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra intransitável', 'Semáforo com defeito'], texto: 'Alguém se feriu? Não espere o relato: ligue para o SAMU.', ligar: '192' }],
   },
   iluminacao: {
     rotulo: 'Iluminação e energia', curto: 'Iluminação', cor: '#FDE68A',

@@ -38,6 +38,17 @@ export function MenuBase({ path }: { path: string }) {
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
   const [instalar, setInstalar] = useState<PedidoInstalar | null>(null);
+  // Mede o cabeçalho (com o aviso permanente, que muda de linhas conforme a largura) e guarda em --chrome:
+  // o mapa ocupa o resto da tela e toda âncora para logo abaixo dele.
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header) return;
+    const apply = () => document.documentElement.style.setProperty('--chrome', `${Math.round(header.getBoundingClientRect().height)}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     const guardar = (e: Event) => { e.preventDefault(); setInstalar(e as PedidoInstalar); };
     const instalado = () => setInstalar(null);
@@ -78,13 +89,13 @@ export function MenuBase({ path }: { path: string }) {
       </nav>
       <div className="flex items-center gap-2">
         {user ? (
-          <Link href="/conta" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Minha conta</Link>
+          <Link href="/conta" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink md:inline">Minha conta</Link>
         ) : user === false ? (
-          <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink sm:inline">Entrar</Link>
+          <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink md:inline">Entrar</Link>
         ) : null}
         {/* celular: as dúvidas vão para o menu, o espaço do topo é do seletor de área */}
         <TrocarTema className="max-sm:hidden" />
-        <span className="max-sm:hidden"><PainelDuvidas /></span>
+        <span className="max-md:hidden"><PainelDuvidas /></span>
         {onReport ? (
           <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs">Ver o mapa</Link>
         ) : (
@@ -96,15 +107,16 @@ export function MenuBase({ path }: { path: string }) {
           aria-expanded={open}
           aria-controls="menu-mobile"
           aria-label={open ? 'Fechar menu' : 'Abrir menu'}
-          className="grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:bg-white/8 hover:text-ink lg:hidden"
+          className="flex h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-white/8 hover:text-ink lg:hidden"
         >
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
+          {open ? 'Fechar' : 'Menu'}
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[4.5rem] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
+        <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[calc(100%+0.5rem)] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
           {LINKS.map((l, i) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} style={{ animationDelay: `${60 + i * 45}ms` }} className={`rise block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}
@@ -113,7 +125,7 @@ export function MenuBase({ path }: { path: string }) {
           <div className="flex items-center justify-between rounded-xl px-4 py-1 text-sm font-medium text-ink-muted sm:hidden">
             Tema <TrocarTema />
           </div>
-          <Link href="/duvidas" onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 sm:hidden ${cls('/duvidas')}`}>
+          <Link href="/duvidas" onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 md:hidden ${cls('/duvidas')}`}>
             Dúvidas
           </Link>
           <Link href={user ? '/conta' : '/entrar'} onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/8">

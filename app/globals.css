@@ -6,6 +6,8 @@
 @custom-variant amplo (@media (min-width: 1024px) and (min-height: 600px));
 /* Tela baixa: celular deitado. O aviso fixo vira uma linha só. */
 @custom-variant baixo (@media (max-height: 500px));
+/* Celular estreito: logo, Relatar e Menu ocupam a linha; o seletor de área ganha a linha de baixo, com o nome escrito. */
+@custom-variant estreito (@media (max-width: 479.98px));
 
 @theme {
   --color-night: #0B0E12;
@@ -91,11 +93,17 @@
   /* Uma curva para quase tudo: arranca rápido e assenta devagar, sem quique. */
   --ease-out: cubic-bezier(.2, .7, .2, 1);
   --ease-io: cubic-bezier(.65, 0, .25, 1);
-  /* estimativa inicial do cabeçalho + aviso; o Explorer ajusta com a altura real */
+  /* estimativa inicial do cabeçalho + aviso; o HeaderNav ajusta com a altura real */
   --chrome: 9rem;
+}
+/* iPhone dá zoom sozinho ao tocar em campo com letra menor que 16px, e a tela não volta. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 16px !important; }
 }
 html {
   scroll-behavior: smooth;
+  /* âncora e scrollIntoView param abaixo do cabeçalho fixo, em qualquer largura */
+  scroll-padding-top: var(--chrome);
   /* impede o iOS de inflar o texto ao girar a tela */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -344,6 +352,7 @@ body {
 
 /* MapLibre no estilo da interface (seletores com o pai para vencer o CSS da biblioteca) */
 .maplibregl-map .maplibregl-ctrl-group { background: color-mix(in srgb, var(--color-surface) 75%, transparent); backdrop-filter: blur(16px); border: 1px solid color-mix(in srgb, var(--color-white) 10%, transparent); border-radius: 14px; box-shadow: none; overflow: hidden; }
+.maplibregl-map .maplibregl-ctrl-group button.ctrl-recentrar { width: auto; padding: 0 8px; font: 600 0.6875rem/1 var(--font-sans); color: var(--color-ink); }
 .maplibregl-map .maplibregl-ctrl-group button + button { border-top-color: color-mix(in srgb, var(--color-white) 8%, transparent); }
 .maplibregl-map .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(var(--ctrl-inv)); }
 .maplibregl-map .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--color-surface) 75%, transparent); color: var(--color-ink-muted); font-size: 0.625rem; border-radius: 9999px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--color-white) 8%, transparent); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }

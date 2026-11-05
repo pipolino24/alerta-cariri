@@ -296,7 +296,7 @@ export default function Page() {
       }
       secoes={SECOES}
       rodape={
-        <section id="pedido" className="scroll-mt-32 pt-4">
+        <section id="pedido" className=" pt-4">
           <Esquecer><PedidoPrivacidade /></Esquecer>
           <SaidaRapida />
         </section>

@@ -15,8 +15,16 @@ export const unidadePorNome = (nome?: string) => (nome ? UNIDADES.find((u) => se
 const NAO_FILTRA = new Set('posto psf ubs usf unidade saude crato de da do das dos'.split(' '));
 export const buscaUnidade = (texto: string) => {
   const palavras = semAcento(texto).split(/\s+/).filter((p) => p && !NAO_FILTRA.has(p));
-  return (u: Unidade) => { const alvo = semAcento(`${u.nome} ${u.bairro}`); return palavras.every((p) => alvo.includes(p)); };
+  return (u: Unidade) => { const alvo = semAcento(`${u.nome} ${u.bairro}${u.esfera === 'consorcio' ? ' aderson tavares bezerra' : ''}`); return palavras.every((p) => alvo.includes(p)); };
 };
+// Só o que a lista permite afirmar: fim de semana em quem atende "de segunda a sexta", e o dia errado em quem atende num dia só.
+const SO_NUM_DIA: Record<string, [number, string]> = { segunda: [1, 'segundas'], terca: [2, 'terças'], quarta: [3, 'quartas'], quinta: [4, 'quintas'], sexta: [5, 'sextas'] };
+export function fechadoHoje(horario: string | null | undefined, diaDaSemana: number) {
+  if (!horario) return null;
+  if (/^De segunda a sexta/.test(horario) && !/s[áa]bado|domingo/.test(horario)) return diaDaSemana === 0 || diaDaSemana === 6 ? 'de segunda a sexta' : null;
+  const so = semAcento(horario).match(/^nas (segunda|terca|quarta|quinta|sexta)/);
+  return so && SO_NUM_DIA[so[1]][0] !== diaDaSemana ? `só às ${SO_NUM_DIA[so[1]][1]}` : null;
+}
 // Quem responde por cada tipo de unidade (a pessoa não precisa saber a estrutura do SUS). Hospital: quem
 // administra cada um ainda não foi conferido no CNES, então o primeiro é o 136, que encaminha ao responsável.
 export const responsavelDaUnidade = (u: Unidade): OrgaoId[] =>

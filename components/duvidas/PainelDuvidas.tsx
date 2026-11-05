@@ -80,13 +80,15 @@ export default function PainelDuvidas() {
         aria-haspopup="dialog"
         data-tour="duvidas"
         aria-label="Dúvidas: como funciona"
-        title="Dúvidas"
-        className="relative grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:bg-white/8 hover:text-ink"
+        className="relative flex h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-white/8 hover:text-ink"
       >
-        {!visto && <span aria-hidden="true" className="absolute right-2 top-2 flex"><span className="size-2 rounded-full bg-accent ring-2 ring-night" /></span>}
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><path d="M12 17h.01" />
-        </svg>
+        <span className="relative">
+          {!visto && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex"><span className="size-2 rounded-full bg-accent ring-2 ring-night" /></span>}
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><path d="M12 17h.01" />
+          </svg>
+        </span>
+        Dúvidas
       </button>
 
       {/* portal: o cabeçalho tem backdrop-filter, que vira o "fixed" relativo a ele e

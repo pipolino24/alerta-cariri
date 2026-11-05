@@ -586,7 +586,7 @@ export default function ReportForm() {
       onSubmit={onSubmit}
       onChangeCapture={(e) => { const name = (e.target as unknown as FieldEl).name; if (name && errors[name]) setErrors((prev) => { const n = { ...prev }; delete n[name]; return n; }); }}
       noValidate
-      className="card mt-10 scroll-mt-24 p-6 text-left md:p-9"
+      className="card mt-10 p-6 text-left md:p-9"
     >
       <div className="mb-6 flex items-center justify-between gap-3">
         <p className="inline-flex items-center gap-2 text-sm font-semibold">
@@ -695,7 +695,7 @@ export default function ReportForm() {
           </Field>
         )}
 
-        <div ref={mapBox} className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:p-5">
+        <div ref={mapBox} className=" rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:p-5">
           <p className="text-sm font-medium">{unidadeSel ? 'Se puder, marque o lugar da unidade no mapa' : 'Ajuste o ponto no mapa'}</p>
           <p className="mb-3 mt-1.5 text-xs leading-relaxed text-ink-muted">
             Toque no local aproximado ou arraste o marcador. O ponto exato fica em base privada; o mapa público mostra só a área (~100 m).

@@ -56,8 +56,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
 
         <header className="sticky top-0 z-40 border-b border-white/5 bg-night/70 backdrop-blur-xl">
-          <div className="relative flex h-16 items-center justify-between gap-2 px-3 sm:px-5 baixo:h-12">
-            <div className="flex items-center gap-2 sm:gap-4">
+          <div className="relative flex items-center justify-between gap-x-2 px-3 sm:px-5 min-[480px]:h-16 estreito:flex-wrap estreito:py-1.5 baixo:h-12">
+            <div className="flex items-center gap-2 sm:gap-4 estreito:contents">
               <Link href="/" aria-label="Alerta Cariri, página inicial">
                 <Logo />
               </Link>

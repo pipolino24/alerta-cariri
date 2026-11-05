@@ -35,7 +35,7 @@ const fmt = (s: string) => new Date(s + 'T00:00:00').toLocaleDateString('pt-BR',
 
 // Compartilha o recorte do mapa: o link já carrega período, categorias, tipo e modo.
 // No celular abre o menu de compartilhar do sistema; no computador copia o link.
-function Compartilhar({ resumo, className = '' }: { resumo: string; className?: string }) {
+function Compartilhar({ resumo }: { resumo: string }) {
   const [copiado, setCopiado] = useState(false);
   async function compartilhar() {
     const url = window.location.href;
@@ -54,7 +54,7 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
       aria-label="Compartilhar este recorte do mapa"
       title={copiado ? 'Link copiado' : 'Compartilhar este recorte'}
       data-tour="compartilhar"
-      className={`glass grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-white/10 pointer-coarse:size-10 ${className}`}
+      className="glass flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink transition-colors hover:bg-white/10 pointer-coarse:h-10"
     >
       {copiado ? (
         <svg viewBox="0 0 24 24" className="desenha-ja size-4 text-ok" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -63,6 +63,7 @@ function Compartilhar({ resumo, className = '' }: { resumo: string; className?: 
           <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
         </svg>
       )}
+      {copiado ? 'Link copiado' : 'Compartilhar'}
     </button>
     <span role="status" className="sr-only">{copiado ? 'Link copiado' : ''}</span>
     </>
@@ -271,22 +272,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
   );
 }
 
-// Mede o cabeçalho (que inclui o aviso permanente) e guarda a altura em --chrome,
-// para o mapa ocupar o resto da tela mesmo quando o aviso quebra em mais linhas.
-function useChromeHeight() {
-  useEffect(() => {
-    const header = document.querySelector('header');
-    if (!header) return;
-    const apply = () => document.documentElement.style.setProperty('--chrome', `${Math.round(header.getBoundingClientRect().height)}px`);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro.observe(header);
-    return () => ro.disconnect();
-  }, []);
-}
-
 export default function Explorer() {
-  useChromeHeight();
   const tema = useTema();
   const [cats, setCats] = useState<Set<CategoryId>>(() => new Set(CATEGORY_IDS));
   const [subtype, setSubtype] = useState('');
@@ -454,7 +440,7 @@ export default function Explorer() {
     setMode('pontos');
     // "vez" muda a cada toque: tocar no mesmo relato de novo volta a voar até ele
     setFoco((ant) => ({ id: f.properties.id ?? '', lng, lat, vez: (ant?.vez ?? 0) + 1 }));
-    // até o mapa (agora há uma explicação acima dele); o scroll-margin do #mapa desconta o
+    // até o mapa (agora há uma explicação acima dele); o scroll-padding do html desconta o
     // cabeçalho fixo, para a barra de filtros não ficar escondida embaixo dele
     document.getElementById('mapa')?.scrollIntoView({ behavior: comportamento(), block: 'start' });
   }
@@ -602,7 +588,7 @@ export default function Explorer() {
       <BoasVindas />
       <TourMapa />
       {/* Barra de filtros fixa + mapa ocupando o resto da tela */}
-      <section id="mapa" aria-label="Mapa de relatos" style={{ scrollMarginTop: 'var(--chrome)' }} className="flex h-[calc(100dvh-var(--chrome))] min-h-[32.5rem] flex-col baixo:min-h-[240px]">
+      <section id="mapa" aria-label="Mapa de relatos" className="flex h-[calc(100dvh-var(--chrome))] min-h-[32.5rem] flex-col baixo:min-h-[240px]">
         {/* Desktop: a barra de sempre. No celular ela daria três fileiras de controles
             em cima do mapa (153px de 812), e só 2 das 8 categorias apareciam sem rolar. */}
         <div data-tour="filtros" className="hidden border-b border-white/5 bg-night px-5 py-3 amplo:block">
@@ -665,25 +651,22 @@ export default function Explorer() {
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* sem relato não é sem crime: o mapa vazio não pode parecer boa notícia */}
           {shown && !total && !loading && !err && cats.size > 0 && (
-            <p className="glass pointer-events-none absolute inset-x-3 bottom-14 z-10 mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-sm">Ainda sem relatos neste recorte. Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui.</p>
+            <p className="glass pointer-events-none absolute inset-x-3 bottom-14 z-10 mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-sm max-sm:bottom-[5.25rem] max-sm:right-[4.75rem] max-sm:mx-0 max-sm:text-xs">Ainda sem relatos neste recorte. Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui.</p>
           )}
           {/* marcar um filtro mudava o total em silêncio: quem usa leitor de tela só ouvia "pressionado" */}
           <p role="status" className="sr-only">{loading ? 'Carregando relatos' : err ?? `${total} ${total === 1 ? 'relato' : 'relatos'}${bairro ? ` em ${bairro}` : ''}, últimos ${days} dias`}</p>
-          <ReabrirBoasVindas className="absolute right-3 top-3 z-10 pointer-coarse:size-10 amplo:right-5 amplo:top-5" />
-          {/* Busca de bairro ou CEP: campo no alto do mapa no computador; lupa que abre no celular */}
+          {/* Como usar, compartilhar e buscar, com o nome escrito: ícone sozinho não diz nada a quem chega pela primeira vez.
+              A busca é campo no alto do mapa no computador e botão que abre no celular. */}
           <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
             <BuscaMapa aoIr={irPara} />
           </div>
-          {/* celular deitado: a lupa sobe para a fileira de cima, longe dos botões de zoom e de localização */}
-          <div className="pointer-events-none absolute inset-x-3 top-[6.5rem] z-20 flex justify-end amplo:hidden baixo:right-[6.75rem] baixo:top-3 [&>*]:pointer-events-auto">
-            <BuscaMapa compacta aoIr={irPara} />
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end gap-2 amplo:inset-x-auto amplo:right-5 amplo:top-5 baixo:flex-row-reverse [&>*]:pointer-events-auto">
+            <ReabrirBoasVindas />
+            {!filtroSensivel && (
+              <Compartilhar resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`} />
+            )}
+            <div className="contents amplo:hidden"><BuscaMapa compacta aoIr={irPara} /></div>
           </div>
-          {!filtroSensivel && (
-          <Compartilhar
-            resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`}
-            className="absolute right-3 top-14 z-10 pointer-coarse:top-[3.75rem] amplo:right-5 amplo:top-16 baixo:right-[3.75rem] baixo:top-3 baixo:pointer-coarse:top-3"
-          />
-          )}
 
           {/* Legenda do calor: a cor é volume de relatos, nunca gravidade (o mesmo aviso de "Como ler"). */}
           {effectiveMode === 'calor' && (
@@ -706,7 +689,7 @@ export default function Explorer() {
             </p>
             <p className="mt-1.5 text-[0.6875rem] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
           </div>
-          <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-4.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-11rem)]">
+          <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-9.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-22rem)]">
             {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias</span>
           </p>
 
@@ -784,7 +767,7 @@ export default function Explorer() {
       </section>
 
       {/* Números abaixo da dobra */}
-      <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+      <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl px-5 py-24">
         <div className="max-w-2xl">
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>

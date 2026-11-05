@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaPessoaNaEscola, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -181,4 +181,27 @@ for (const t of ['Não tinha nenhum funcionário', 'Fiquei sem guarda-chuva na f
 assert.ok(citaServidor('Os funcionários me trataram mal'));
 for (const t of ['O vizinho da casa azul fez ligação clandestina no esgoto', 'O dono da casa da esquina tem gato de água', 'Minha casa é a de portão azul, número 45', 'Moro na última casa da rua, sou idosa e moro sozinha, o esgoto entrou no meu quarto']) assert.ok(apontaCasa(t), t);
 for (const t of ['Os vizinhos também estão sem água', 'Esgoto correndo na porta das casas', 'Falta água desde segunda']) assert.ok(!apontaCasa(t), t);
+// frases comuns que eram recusadas como placa, endereço ou nome
+ok('A topic das 6h30 não passou hoje de manhã no ponto.');
+ok('O posto atende das 7h30 até as 11h, e hoje ficou fechado.');
+ok('Buraco na minha rua há 2 meses, ninguém veio consertar.');
+ok('A rua está cheia de buraco faz 3 meses.');
+ok('Na rua principal tem 3 buracos grandes.');
+ok('Buraco grande na rodovia CE-292 perto da entrada do bairro.');
+ok('Semáforo apagado na Padre Cícero desde ontem à noite.');
+ok('No ano 2025 esse buraco já existia.');
+block('Buraco na rua José Alves 45 em frente ao mercado.', 'endereco');
+block('O carro ABC-1D23 estacionou em cima da calçada.', 'placa');
+block('O carro de placa abc 1234 estacionou em cima da calçada.', 'placa');
+assert.ok(apontaFerido('Meu pai caiu de moto nesse buraco e quebrou o braço.'));
+assert.ok(apontaFerido('Quebrei o braço nesse buraco semana passada.'));
+assert.ok(!apontaFerido('O buraco quebrou a roda do meu carro.'));
+assert.ok(!apontaFerido('Alguém pode cair nesse buraco, já vi moto desviando.'));
+assert.ok(apontaProfissional('A enfermeira me tratou mal na frente de todo mundo.'));
+assert.ok(apontaProfissional('O médico chegou bêbado para atender.'));
+assert.ok(apontaProfissional('Fui maltratada pela recepcionista do posto.'));
+assert.ok(!apontaProfissional('O médico faltou e ninguém avisou.'));
+assert.ok(!apontaProfissional('A enfermeira explicou que não tinha vacina.'));
+assert.ok(!apontaProfissional('Não tinha médico no posto hoje de manhã.'));
+
 console.log('check-filter: ok');

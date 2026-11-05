@@ -26,7 +26,7 @@ export default function Page() {
       </header>
       <Explorer />
 
-      <section id="como-funciona" className="grade mx-auto max-w-6xl scroll-mt-20 px-5 py-24">
+      <section id="como-funciona" className="grade mx-auto max-w-6xl px-5 py-24">
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow">Como funciona</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>

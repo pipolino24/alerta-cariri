@@ -47,10 +47,10 @@ const paraGeo = (relatos: Relato[]) => ({
 // foi resolvido. Na saúde, as unidades aparecem como alvos que abrem a ficha do posto.
 // A variante "noite" (iluminação) faz os pontos brilharem como lâmpadas.
 export default function MapaServico({
-  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
+  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, focoUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
 }: {
   relatos: Relato[] | null; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
-  unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; className?: string;
+  unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; focoUnidade?: string; className?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
@@ -282,6 +282,14 @@ export default function MapaServico({
     // mapa pronto voa já; senão, o load dele (deste mapa ou do recriado) atende o pedido
     if (pronto.current) voarAte(mapa.current, r);
   }, [foco, relatos]);
+
+  // unidade escolhida na lista: o mapa vai até ela (a ficha fica de um lado e o mapa do outro, no computador)
+  useEffect(() => {
+    const u = ultimo.current.unidades?.find((x) => x.id === focoUnidade), m = mapa.current;
+    if (!u || !m) return;
+    const voar = () => m.flyTo({ center: [u.lng, u.lat], zoom: Math.max(m.getZoom(), 14.5) });
+    if (pronto.current) voar(); else m.once('load', voar);
+  }, [focoUnidade]);
 
   // busca de rua, bairro ou CEP (a mesma do mapa de segurança): voa até o lugar
   // e marca o lugar, senão não dá para saber qual das ruas na tela é a procurada

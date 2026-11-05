@@ -211,6 +211,9 @@ nunes moura pinheiro sampaio brito macedo farias feitosa tavares siqueira holand
 queiroz rangel goncalves fernandes lopes marques medeiros andrade melo mello xavier guimaraes figueiredo bastos`.split(/\s+/),
 );
 
+const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|dias?|meses|anos?|semanas?|horas?|buracos?|postes?)(?![A-Za-zÀ-ÿ])/i;
+const UNIDADE_DEPOIS = /^\s*(?:dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?)/i;
+
 export function filterText(input: string): FilterResult {
   const text = limparEntrada(input);
   const flat = norm(text);
@@ -227,7 +230,8 @@ export function filterText(input: string): FilterResult {
   // Dados que identificam alguém: bloqueio.
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
   scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
-  scan(/\b[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
+  // "das 6h30" e "ano 2025" têm a forma de placa, e recusavam "a topic das 6h30 não passou"
+  scan(/\b(?![a-z]{3}\s+\d[h:]\d{2}\b)(?!(?:ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
   if (colapsado !== text) {
     for (const m of colapsado.matchAll(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
   }
@@ -239,7 +243,11 @@ export function filterText(input: string): FilterResult {
     if (/[._\d]/.test(m[1])) push('perfil', 'perfil de rede social', m[0].trim(), 'block');
   }
   scan(/(?<![\w.])@[\w.]{3,}/g, 'perfil', 'perfil de rede social', 'block');
-  scan(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda|rodovia)\s+[^,\d\n]{3,40},?\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi, 'endereco', 'endereço com número', 'block');
+  // "minha rua há 2 meses", "a rua tem 3 buracos": tempo e quantidade não são o número da casa. Rodovia tem km, não casa
+  for (const m of text.matchAll(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda)\s+[^,\d\n]{3,40},?\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi)) {
+    if (TEMPO_NO_MEIO.test(m[0]) || UNIDADE_DEPOIS.test(text.slice((m.index ?? 0) + m[0].length))) continue;
+    push('endereco', 'endereço com número', m[0].trim(), 'block');
+  }
 
   // Números longos: separa CPF, CEP e telefone depois de tirar os separadores.
   // Roda também na visão que desfaz "9O9O", "88/99999/1234" e dígitos espaçados.
@@ -260,7 +268,7 @@ export function filterText(input: string): FilterResult {
 
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
   for (const m of [...text.matchAll(HONORIFIC), ...[...text.matchAll(CARGO)].filter((c) => pareceNome(c[1]))]) {
-    if (naoEhPessoa(m[1])) continue;
+    if (naoEhPessoa(m[1]) || /^padre\s+c[ií]cero$/i.test(m[0].trim())) continue; // a avenida e o santo do Cariri, não uma pessoa do bairro
     // "seu" também é "seu dia", "seu carro": sem maiúscula e sem ser nome conhecido, não recusa. Vai para a moderação
     if (/^seu\s/i.test(m[0]) && !pareceNome(m[1])) {
       if (!SEU_COMUM.has(norm(m[1])) && !placeContext(text, m.index ?? 0) && !isPlaceWord(m[1])) push('nome_possivel', 'possível nome de pessoa', m[0].trim(), 'hold');
@@ -420,6 +428,14 @@ export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
 const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b|moro sozinh[oa]|meu quarto|minha sala|portao|casa (?:de|do|da|azul|verde|amarela|branca|rosa|ao lado)|numero \d+)/;
 export const apontaCasa = (t: string) => CASA.test(norm(t));
+// "meu pai caiu nesse buraco e quebrou o braço": com o dia e o ponto, todo mundo da rua sabe quem é
+const FERIDO = /\b(?:(?:meu|minha|nosso|nossa) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|genro|nora|vizinh[oa]|amig[oa])\b.{0,60}\b(?:caiu|quebrou|machucou|feriu|bateu|atropelad\w*|acidentou|internad\w*|morreu|faleceu)|(?:quebrei|fraturei|machuquei|me feri|me machuquei) )/;
+export const apontaFerido = (t: string) => FERIDO.test(norm(t));
+// "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só, e o texto é uma acusação. "O médico faltou" é o relato pedido
+const CARGO_SAUDE = String.raw`(?:medic[oa]|doutor[a]?|dr\.?|dra\.?|enfermeir[oa]|tecnic[oa] de enfermagem|atendente|recepcionista|dentista|farmaceutic[oa]|agente de saude|agente comunitari[oa]|psicolog[oa]|assistente social|coordenador[a]?)`;
+const CONDUTA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|negligen\w*)`;
+const PROFISSIONAL = new RegExp(String.raw`\b${CARGO_SAUDE}\b.{0,60}\b${CONDUTA}|\b${CONDUTA}\b.{0,40}\b${CARGO_SAUDE}\b`);
+export const apontaProfissional = (t: string) => PROFISSIONAL.test(norm(t));
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

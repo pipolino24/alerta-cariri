@@ -115,9 +115,10 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
         onClick={() => setAberta(true)}
         aria-label="Buscar rua, bairro ou CEP no mapa"
         title="Buscar rua, bairro ou CEP"
-        className="glass grid size-10 place-items-center rounded-full text-ink transition-colors hover:bg-white/10"
+        className="glass flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink transition-colors hover:bg-white/10 pointer-coarse:h-10"
       >
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        Buscar
       </button>
       </>
     );

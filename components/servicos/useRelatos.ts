@@ -63,6 +63,7 @@ export function useRelatos(area: AreaId, dias = 180) {
     let buscado = 0;
     let falhou = false;
     let tentativas = 0;
+    let ancorou = false;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let emCurso = false;
     const buscar = () => {
@@ -100,6 +101,11 @@ export function useRelatos(area: AreaId, dias = 180) {
             return { ...r, neighborhood: grafia.get(k)! };
           }));
           setErro(false);
+          // chegou por /agua#quem-resolve: as listas acima acabam de crescer e o navegador já tinha pulado para a âncora
+          if (!ancorou) {
+            ancorou = true;
+            if (location.hash) requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
+          }
         })
         // falhou: sem relatos de antes, a lista fica "sem dados" (null), não vazia: vazia, cada seção diria
         // "nada relatado", e isso não é verdade. O topo e os lugares de carregamento avisam do erro.

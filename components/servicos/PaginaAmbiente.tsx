@@ -49,7 +49,7 @@ function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => 
             {r.detalhes.risco === 'Sim' && <span className="text-xs font-semibold text-(--area-tinta)">Ameaça casa, fiação ou gente</span>}
             <VotoSituacao id={r.id} continua="Continua lá" resolveu="Já resolveram" sobre={`${r.subtype}, ${r.neighborhood}`} className="mt-auto pt-3" />
             <span className="flex flex-wrap gap-x-4">
-              <button type="button" onClick={() => aoVer(r)} className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver no mapa<span className="sr-only">: {r.subtype}, {r.neighborhood}</span></button>
+              <button type="button" onClick={() => aoVer(r)} className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {r.subtype}, {r.neighborhood}</span></button>
               <LinkCobrar area="ambiente" bairro={r.neighborhood} className="text-xs" />
             </span>
           </li>

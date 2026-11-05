@@ -132,10 +132,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
     // dele em qualquer tela. Solto por cima, ficava escondido atrás do zoom no celular.
     const recentrar = document.createElement('div');
     recentrar.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-    recentrar.innerHTML = `<button type="button" aria-label="Recentrar em ${CITY.label}" title="Recentrar em ${CITY.label}">
-      <svg viewBox="0 0 24 24" class="mx-auto size-4 text-ink-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-      </svg></button>`;
+    recentrar.innerHTML = `<button type="button" class="ctrl-recentrar" aria-label="Recentrar em ${CITY.label}" title="Recentrar em ${CITY.label}">${CITY.label}</button>`;
     recentrar.querySelector('button')!.onclick = () => m.flyTo({ center: CITY.center, zoom: 13 });
     m.addControl({ onAdd: () => recentrar, onRemove: () => recentrar.remove() }, 'bottom-right');
     // "Perto de mim": centraliza onde a pessoa está. A posição fica só no navegador,

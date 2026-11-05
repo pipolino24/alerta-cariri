@@ -90,6 +90,10 @@ for nome, bairro, esfera in [
     unidades.append({'id': unicodedata.normalize('NFKD', nome).encode('ascii', 'ignore').decode().lower(),
                      'nome': nome, 'bairro': bairro, 'tipo': 'hospital' if esfera == 'hospital' else 'especialidade',
                      'esfera': esfera, 'ponto': None})
+# Contato conferido no site do Consórcio (cpsmcrato.ce.gov.br/secretaria/7), em 04/11/2026
+for u in unidades:
+    if u['esfera'] == 'consorcio':
+        u.update({'endereco': 'Rua Vicente Alencar de Oliveira, s/n, Mirandão', 'telefone': '(88) 2018-1891'})
 
 slug = lambda t: re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower()).strip('-')
 for u in unidades: u['id'] = slug(u['id'])
