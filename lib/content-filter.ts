@@ -71,7 +71,7 @@ jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser g
 corsa fox sandero kwid argo mobi ranger pix whatsapp instagram facebook mercado livre shopee olx nubank iphone samsung
 motorola xiaomi segunda terca quarta quinta sexta sabado domingo feira janeiro fevereiro abril maio junho julho agosto
 setembro outubro novembro dezembro natal carnaval semana santa pascoa pediatra cardiologista clinico geral obstetra
-escolar saude lei decreto ensino educacao infantil fundamental medio lingua portuguesa religioso transporte alimentacao sala obra publica governo estado placa comunidade rota fisica ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe ambiental crato saaec seinfra aegea carro exercito`.split(/\s+/),
+escolar saude lei decreto ensino educacao infantil fundamental medio lingua portuguesa religioso transporte alimentacao sala obra publica governo estado placa comunidade rota fisica ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe ambiental crato juazeiro barbalha saaec seinfra aegea carro exercito`.split(/\s+/),
 );
 const naoEhPessoa = (w: string) => NAO_PESSOA.has(norm(w));
 
@@ -118,11 +118,12 @@ const HONORIFIC = /(?<![A-Za-zÀ-ÿ])(?:sr|sra|srta|seu|dona)\.?\s+(?!d[aeo]s?\s
 // ("a professora faltou", "o policial chegou"), então só conta como nome com maiúscula ou se for um
 // nome conhecido. Antes, qualquer palavra depois do cargo recusava o relato.
 const CARGO =
-  /(?<![A-Za-zÀ-ÿ])(?:(?:dr|dra|prof)\.?\s|(?:professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\s)\s*([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
+  /(?<![A-Za-zÀ-ÿ])(?:(?:dr|dra|prof)(?:[.ªº°:]\s*|\s)|(?:agente de sa[uú]de|agente comunit[aá]ri[oa]|acs|t[eé]cnic[oa] de enfermagem|vacinador[a]?|cobrador[a]?|agente de tr[aâ]nsito|professor|professora|pastor|pastora|padre|vereador|vereadora|prefeito|prefeita|delegado|delegada|sargento|cabo|tenente|soldado|major|capitao|capitão|policial|guarda|inspetor|tia|tio|motorista|monitor|monitora|diretor|diretora|coordenador|coordenadora|merendeira|cuidador|cuidadora|doutor|doutora|m[eé]dic[oa]|enfermeir[oa]|t[eé]cnic[oa]|dentista|recepcionista|atendente|farmac[eê]utic[oa]|paciente)\s)\s*([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ])/gi;
 // (maiúscula e depois minúscula: quem escreve tudo em maiúsculas, "O TECNICO DA SAAEC VEIO", não está dando nome)
 const pareceNome = (w: string) => /^[A-ZÀ-Ú][a-zà-ÿ]/.test(w) || FIRST_NAMES.has(norm(w));
 // Turma ou sala pelo nome de quem dá aula: "turma do Kleber", "sala da Zefinha" (com maiúscula).
 const TURMA_DE = /(?<![A-Za-zÀ-ÿ])(?:turma|sala|classe)\s+d[aeo]s?\s+([A-ZÀ-Ú][a-zà-ÿ]+)/g;
+const DEPOIS_DR = new Set('nao nem faltou falta veio vem atende atendeu atendia chegou chega foi esta estava tem tinha disse ainda so sempre hoje aqui de da do para pra que quando saiu marcou'.split(' '));
 const SEU_COMUM = new Set('dia dias horario hora turno carro filho filha marido esposa pai mae irmao irma vizinho relato problema protocolo bairro'.split(' '));
 const NICKNAME = /\b(?:vulgo|apelidad[oa]\s+de|conhecid[oa]\s+como|de\s+nome|chamad[oa])\s+([A-Za-zÀ-ÿ]{3,})/gi;
 // Marcador pessoal antes do nome: pega "o joão", "do cicero", "com a maria".
@@ -218,7 +219,7 @@ export const TELEFONES_PUBLICOS = new Set('40421754 96019608 99280974 20181891 2
 // Avenidas e ruas do Crato com nome de gente, escritas sem "Rua" (as avenidas estão na programação da coleta da Prefeitura)
 const sem = (s: string) => s.replace(/[aeiouc]/g, (c) => ({ a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uúü]', c: '[cç]' })[c] ?? c);
 const RUA_CONHECIDA = new RegExp(
-  `(?<=\\b(?:na|pela|da|ate a|até a)\\s)(?:${['pedro felicio cavalcante', 'carolino sucupira', 'duque de caxias', 'perimetral dom francisco', 'teodorico teles', 'george teles sampaio', 'jose alves de figueiredo', 'jose alves de figueredo', 'manoel almino', 'padre lemos', 'jpb de menezes', 'thomaz osterne de alencar', 'thomaz osterne', 'presidente kennedy', 'jose horacio pequeno', 'coronel antonio luiz', 'barbara de alencar', 'nelson alencar', 'santos dumont', 'joao pessoa', 'tristao goncalves', 'monsenhor esmeraldo'].map(sem).join('|')})(?![A-Za-zÀ-ÿ])`,
+  `(?<=\\b(?:na|pela|da|ate a|até a|com a|e a|entre a)\\s)(?:${['pedro felicio cavalcante', 'carolino sucupira', 'duque de caxias', 'perimetral dom francisco', 'teodorico teles', 'george teles sampaio', 'jose alves de figueiredo', 'jose alves de figueredo', 'manoel almino', 'padre lemos', 'jpb de menezes', 'thomaz osterne de alencar', 'thomaz osterne', 'presidente kennedy', 'jose horacio pequeno', 'coronel antonio luiz', 'barbara de alencar', 'nelson alencar', 'santos dumont', 'joao pessoa', 'tristao goncalves', 'monsenhor esmeraldo'].map(sem).join('|')})(?![A-Za-zÀ-ÿ])`,
   'gi',
 );
 const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|às|as|até|ate|em|km|dias?|meses|anos?|semanas?|horas?|buracos?|postes?|de baixo|de cima)(?![A-Za-zÀ-ÿ])/i;
@@ -315,6 +316,7 @@ export function filterText(input: string): FilterResult {
 
   // "8899,9991,234", "8899:9991:234", "8899 e 9991 e 234": nenhum grupo tem 5 dígitos, e sai inteiro no texto público
   for (const m of text.matchAll(/(?<![\d.])\d{2,5}(?:\s*(?:[,:;+*~=x]|\be\b)\s*\d{1,5}){2,}(?![\d/])/gi)) {
+    if (/^\d{1,2}:\d{2}(?:\s*(?:,|\be\b)\s*\d{1,2}:\d{2})+$/.test(m[0])) continue; // "12:40, 13:40 e 14:40": horários do ônibus
     const g = m[0].split(/\D+/);
     const todos = g.join('');
     if (todos.length < 10 || g.every((n) => +n >= 1 && +n <= 31) || g.every((n) => /^(?:19|20)\d{2}$/.test(n))) continue;
@@ -333,6 +335,7 @@ export function filterText(input: string): FilterResult {
     if (!placeContext(text, m.index ?? 0) && !isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'block');
   }
   // sigla em minúsculas seguida de nome conhecido: "a cei maria me bateu". Sem marcador antes do nome, nada mais pega
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ])(?:dr|dra|doutor|doutora)[.ªº°:]*\s+([a-zà-ÿ]{3,})/g)) if (!DEPOIS_DR.has(norm(m[1])) && !placeContext(text, m.index ?? 0)) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
   for (const m of text.matchAll(SIGLA_E_NOME)) if (FIRST_NAMES.has(norm(m[1])) && !AMBIGUOUS.has(norm(m[1]))) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
   for (const m of text.matchAll(TURMA_DE)) if (!naoEhPessoa(m[1]) && !isPlaceName(m[1])) push('nome', 'nome de pessoa', m[0].trim(), 'hold');
   for (const m of text.matchAll(NICKNAME)) {
@@ -377,6 +380,8 @@ export function filterText(input: string): FilterResult {
     const sentenceStart = idx === 0 || /[.!?]\s*$/.test(text.slice(0, idx));
     if (placeContext(text, idx) || isPlaceName(m[0]) || isPlaceWord(m[1]) || (m[2] && isPlaceWord(m[2]))) continue;
     if ((naoEhPessoa(m[1]) && !m[2]) || (m[2] && naoEhPessoa(m[2]))) continue;
+    // "Falta Losartana 50mg", "Sem Paracetamol": o remédio, não um nome. "Falta Kleber Diniz" (duas maiúsculas depois) segue retido
+    if (m[2] && !m[0].includes(' d') && /^(?:falta|faltou|faltam|faltando|sem|acabou)$/.test(first) && !FIRST_NAMES.has(norm(m[2])) && !/^\s+[A-ZÀ-Ú]/.test(text.slice(idx + m[0].length))) continue;
     if (FIRST_NAMES.has(first)) {
       if (m[2]) push('nome', 'nome de pessoa', m[0], 'block');
       else if (!sentenceStart) push('nome', 'nome de pessoa', m[0], 'block');
@@ -480,7 +485,7 @@ export function filtrarNomeDeLugar(input: string): FilterResult {
 // aparece. Só na área de saúde: "depressão" na rua é outra coisa. Diabetes e pressão ficam de fora:
 // "falta remédio de pressão" é o relato comum, e não diz quem é.
 const CONDICAO = /\b(?:hiv|aids|soropositiv\w*|cancer|tumor|quimioterapia|radioterapia|tuberculose|hanseniase|lepra|depress\w*|esquizofreni\w*|bipolar|autis\w*|demencia|alzheimer|parkinson|epilep\w*|sifilis|gonorreia|aborto|dependente quimic\w*)\b/;
-export const condicaoDeSaude = (t: string) => CONDICAO.test(norm(t));
+export const condicaoDeSaude = (t: string) => CONDICAO.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 
 // Numa escola pequena, "minha filha do 3º ano" ou "a professora de licença" já diz quem é: fica para a moderação ler.
 const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]\s*(?:ano|serie)\b|\b\d{1,2}\s+serie\b|\b(?:do|da|no|na|turma|sala)\s+\d{1,2}\s+ano\b|\blicenca(?! de funcionamento)\b|\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b.{0,40}\bafastad[oa]\b|\bafastad[oa]\b.{0,40}\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
@@ -488,27 +493,35 @@ const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobr
 export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)) || /\b[Tt](?:urma|URMA) [A-Z]\b/.test(t);
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
 const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de (?:verba|dinheiro|recurso\w*|merenda)|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
-export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
+export const acusaCargo = (t: string) => ACUSACAO.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 const SERVIDOR = /\b(?:assistente social|coordenador[a]?|diretor[a]?|secretari[oa](?! d[aeo]\b)|atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
-export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
+export const citaServidor = (t: string) => SERVIDOR.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
-const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa)\b)|casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante)\b)|azul|verde|amarela|branca|rosa|ao lado)|numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
-export const apontaCasa = (t: string) => CASA.test(norm(t));
+const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa)\b)|casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante)\b)|azul|verde|amarela|branca|rosa|ao lado)|(?<!(?:onibus|linha|poste|plaqueta|topic) )numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
+export const apontaCasa = (t: string) => CASA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // "meu pai caiu nesse buraco e quebrou o braço": com o dia e o ponto, todo mundo da rua sabe quem é
-const FERIDO = /\b(?:(?:meu|minha|nosso|nossa) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|genro|nora|vizinh[oa]|amig[oa])\b.{0,60}\b(?:caiu|quebrou|machucou|feriu|bateu|atropelad\w*|acidentou|internad\w*|morreu|faleceu)|(?:quebrei|fraturei|machuquei|me feri|me machuquei) )/;
-export const apontaFerido = (t: string) => FERIDO.test(norm(t));
+const FERIDO = /\b(?:(?:meu|minha|nosso|nossa) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|genro|nora|vizinh[oa]|amig[oa])\b.{0,60}\b(?:caiu|quebrou|machucou|feriu|bateu|atropelad\w*|acidentou|internad\w*|morreu|faleceu)|(?:quebrei|fraturei) (?:o|a|os|as|meu|minha) (?:brac|pern|pe\b|mao|dedo|dente|nariz|clavicula|costela|tornozelo|joelho|ombro|punho|bacia|femur|quadril)|\bmachuquei\b|\bme feri\b|\beu cai\b|\bcai de (?:moto|bicicleta|bike)\b)/;
+export const apontaFerido = (t: string) => FERIDO.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só, e o texto é uma acusação. "O médico faltou" é o relato pedido
-const CARGO_SAUDE = String.raw`(?:medic[oa]|doutor[a]?|dr\.?|dra\.?|enfermeir[oa]|tecnic[oa] de enfermagem|atendente|recepcionista|dentista|farmaceutic[oa]|agente de saude|agente comunitari[oa]|psicolog[oa]|assistente social|coordenador[a]?)`;
-const CONDUTA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|negligen\w*)`;
+const CARGO_SAUDE = String.raw`(?:medic[oa]|doutor[a]?|dr\.?|dra\.?|enfermeir[oa]|tecnic[oa] de enfermagem|atendente|recepcionista|dentista|farmaceutic[oa]|agente de saude|agente comunitari[oa]|psicolog[oa]|assistente social|coordenador[a]?|seguranca|vigia|porteir[oa]|motorista)`;
+const CONDUTA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|negligen\w*|pessim\w*|ruim|mal atendid\w*|atendeu mal|vend\w*|roub\w*|desvi\w*|cobr\w*|atestado|empurr\w*|bateu|agred\w*|abus\w*|err\w*)`;
 const PROFISSIONAL = new RegExp(String.raw`\b${CARGO_SAUDE}\b.{0,60}\b${CONDUTA}|\b${CONDUTA}\b.{0,40}\b${CARGO_SAUDE}\b`);
-export const apontaProfissional = (t: string) => PROFISSIONAL.test(norm(t));
+export const apontaProfissional = (t: string) => PROFISSIONAL.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // "a professora bateu na criança", "o motorista do ônibus estava bêbado": na escola pequena, o cargo é a pessoa. "O professor faltou" é o relato pedido
-const CARGO_ESCOLA = String.raw`(?:professor[a]?|prof\.?|diretor[a]?|coordenador[a]?|merendeir[a]|motorista|monitor[a]?|cuidador[a]?|porteir[oa]|vigia|tia|tio)`;
+const CARGO_ESCOLA = String.raw`(?:professor[a]?|prof\.?|diretor[a]?|coordenador[a]?|merendeir[a]|motorista|cobrador[a]?|monitor[a]?|cuidador[a]?|porteir[oa]|vigia|tia|tio)`;
 const ESCOLA_CONDUTA = new RegExp(String.raw`\b${CARGO_ESCOLA}\b.{0,60}\b(?:${CONDUTA}|grit\w*|bateu|batia|agred\w*|abus\w*|roub\w*|vend\w*|bebeu|bebe\b)`);
-export const apontaProfissionalNaEscola = (t: string) => ESCOLA_CONDUTA.test(norm(t));
+export const apontaProfissionalNaEscola = (t: string) => ESCOLA_CONDUTA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // "sou pedreiro da obra e não recebo": com o dia, o mestre de obras sabe quem é
 const TRABALHA_NA_OBRA = /\b(?:sou|trabalho|trabalhei|trabalhava)\b.{0,30}\b(?:pedreiro|servente|mestre de obras?|operario|ajudante|(?:na|nessa|nesta|dessa|desta) obra)\b/;
-export const trabalhaNaObra = (t: string) => TRABALHA_NA_OBRA.test(norm(t));
+export const trabalhaNaObra = (t: string) => TRABALHA_NA_OBRA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
+
+// "Losartana Potássica", "Insulina Regular": no campo do remédio, duas maiúsculas seguidas são o nome dele.
+// ponytail: "Kleber Diniz" nesse campo também passa; o cartão só mostra remédio citado 2 vezes no mesmo lugar.
+export function filtrarRemedio(input: string): FilterResult {
+  const r = filterText(input);
+  const issues = r.issues.filter((i) => !(i.kind === 'nome_possivel' && /^\S+\s+\S+$/.test(i.match)));
+  return { severity: issues.some((i) => i.severity === 'block') ? 'block' : issues.length ? 'hold' : 'ok', issues, sanitized: r.sanitized };
+}
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

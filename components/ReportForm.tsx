@@ -261,7 +261,12 @@ export default function ReportForm() {
   }, [area, seg]);
   // o protocolo recebe o foco: o leitor de tela lê, e o teclado não cai no início da página
   const protocoloRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (st.kind === 'done') protocoloRef.current?.focus({ preventScroll: true }); }, [st.kind]);
+  useEffect(() => {
+    if (st.kind !== 'done') return;
+    protocoloRef.current?.focus({ preventScroll: true });
+    // o protocolo é o que a pessoa precisa guardar: no celular, ficava abaixo do fim da tela, depois do título e das dúvidas
+    protocoloRef.current?.closest('.card')?.scrollIntoView({ block: 'start' });
+  }, [st.kind]);
   // classe de entrada da etapa visível: pela direita ao avançar, pela esquerda ao voltar
   const [entrada, setEntrada] = useState('');
   const [copied, setCopied] = useState(false);
@@ -511,13 +516,13 @@ export default function ReportForm() {
           </svg>
         </span>
         <p className="eyebrow relative !text-(--area-tinta)">{st.published ? 'Relato publicado' : 'Relato recebido'} · {X.curto}</p>
-        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
+        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all whitespace-nowrap font-mono text-[clamp(1.25rem,7vw,2.25rem)] font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
-          {st.published ? `Em até 2 minutos ele aparece na página de ${X.rotulo.toLowerCase()}.` : 'A checagem automática pediu um olhar humano antes de publicar.'}{' '}
+          {st.published ? `Em até 2 minutos ele aparece na página de ${X.rotulo.toLowerCase()}.` : ehDomiciliar(st.area, st.subtype) ? 'Este tipo não vai ao mapa: uma pessoa lê, e ele entra só no total do mês, para não apontar a casa de quem está doente.' : 'Uma pessoa lê antes de publicar. Pode sair com trechos cobertos, ou não sair se identificar alguém. Não há prazo garantido.'}{' '}
           {st.enviandoFotos && `${st.enviandoFotos} `}
           {st.fotos > 0 && `${st.fotos === 1 ? 'A foto chegou e aparece' : `As ${st.fotos} fotos chegaram e aparecem`} depois da moderação. `}
           {st.fotosFalhas > 0 && `${st.fotosFalhas} foto${st.fotosFalhas === 1 ? ' não foi' : 's não foram'} enviada${st.fotosFalhas === 1 ? '' : 's'}; o relato ficou sem ela${st.fotosFalhas === 1 ? '' : 's'}. `}
-          Guarde o protocolo: com ele você avisa quando for resolvido.
+          {st.published ? 'Guarde o protocolo: com ele você avisa quando for resolvido.' : 'Guarde o protocolo: com ele você acompanha e, depois de publicado, avisa quando resolverem.'}
           {st.repetirFotos && <button type="button" onClick={st.repetirFotos} className="mt-2 block w-full font-semibold underline underline-offset-4">Tentar enviar de novo</button>}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
@@ -551,13 +556,13 @@ export default function ReportForm() {
           </svg>
         </span>
         <p className="eyebrow relative">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
-        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all font-mono text-4xl font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
+        <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all whitespace-nowrap font-mono text-[clamp(1.25rem,7vw,2.25rem)] font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
             ? 'Seu relato já está no mapa, com localização generalizada e dados identificáveis mascarados. Guarde o protocolo para acompanhar.'
-            : ehSensivel(st.category, st.subtype) || ehDomiciliar(st.area, st.subtype)
+            : ehSensivel(st.category, st.subtype)
               ? 'Casos como este sempre passam por revisão humana antes de ir ao mapa, para proteger quem sofreu e quem relatou. Guarde o protocolo para acompanhar.'
-              : 'A checagem automática pediu um olhar humano antes de publicar. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
+              : 'Uma pessoa lê antes de publicar. Pode sair com trechos cobertos, ou não sair se identificar alguém. Não há prazo garantido. Guarde o protocolo: ele é a única forma de acompanhar um relato enviado sem conta.'}
         </p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
           <button type="button" className="btn-secondary" onClick={() => copiar(st.protocol)}>

@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -314,5 +314,27 @@ assert.ok(filterText('Cisterna de 16000 litros.').sanitized.includes('16000'), '
 naoPassa('Foi o Kleber que quebrou o cano.');
 naoPassa('Seu Zé da esquina fez ligação.');
 block('Dona de Lourdes fez ligação.', 'nome');
+
+// Saúde e Ruas
+for (const s of ['Dr.Wilame não veio.', 'Drª Zefinha faltou.', 'dr wilame faltou', 'A técnica de enfermagem Zefinha faltou.', 'O cobrador Wilame não abriu a porta.']) naoPassa(s);
+assert.ok(apontaProfissional('A enfermeira vende remédio do posto.'));
+assert.ok(apontaProfissional('A farmacêutica rouba os remédios.'));
+assert.ok(apontaProfissional('O médico cobra por fora.'));
+assert.ok(apontaProfissional('A enfermeira é péssima.'));
+assert.ok(!apontaProfissional('O médico não veio hoje.'));
+assert.ok(apontaProfissionalNaEscola('O motorista da topic estava bêbado.'));
+assert.ok(apontaFerido('Eu caí aqui e me machuquei.'));
+assert.ok(!apontaFerido('Quebrei o pneu nesse buraco.'));
+ok('Falta Losartana 50mg e Metformina 850.');
+ok('Semáforo apagado na Dom Pedro com a João Pessoa.');
+ok('Ônibus Crato Juazeiro não passou.');
+ok('Ônibus das 12:40, 13:40 e 14:40 não passou.');
+ok('Ônibus número 12 não passou.');
+ok('Fila desde as 5 da manhã na porta do posto.');
+ok('Buraco de 2 metros na rua.');
+ok('Placa de 40 km/h apagada.');
+assert.equal(filtrarRemedio('Losartana Potássica').severity, 'ok');
+assert.equal(apontaProfissional('O médico não veio hoje.'), '', 'sem trecho, nada na fila');
+assert.ok(apontaFerido('Meu pai caiu nesse buraco.').includes('caiu'), 'o trecho vai para a moderadora');
 
 console.log('check-filter: ok');

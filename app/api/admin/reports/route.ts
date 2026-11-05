@@ -16,7 +16,8 @@ export async function GET(req: Request) {
   const motivo = q.get('motivo') ?? '';
   const porMotivo = motivo === 'sensivel' ? sql`and r.sensitive_lock`
     : motivo === 'nome' ? sql`and (r.filter_issues @> ${sql.json([{ kind: 'nome' }])} or r.filter_issues @> ${sql.json([{ kind: 'nome_possivel' }])})`
-    : motivo === 'cep' || motivo === 'saude' ? sql`and r.filter_issues @> ${sql.json([{ kind: motivo }])}`
+    : motivo === 'sem' ? sql`and r.filter_issues = '[]'::jsonb and not r.sensitive_lock`
+    : ['cep', 'saude', 'ferido', 'casa', 'servidor', 'crianca', 'acusacao', 'endereco', 'telefone'].includes(motivo) ? sql`and r.filter_issues @> ${sql.json([{ kind: motivo }])}`
     : sql``;
   const limit = Math.min(50, Math.max(5, Number(q.get('limit')) || 20));
   const offset = Math.max(0, Number(q.get('offset')) || 0);

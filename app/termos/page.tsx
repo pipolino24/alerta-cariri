@@ -120,7 +120,7 @@ const SECOES: Secao[] = [
           itens={[
             'Se encontra algo claro, o envio é recusado na hora e você recebe o motivo para corrigir.',
             'Se fica em dúvida, o relato é retido e só aparece no mapa depois que um administrador olhar.',
-            'Cada conexão pode publicar dois relatos por hora, para conter envio em massa.',
+            'Cada conexão publica direto até dois relatos por hora; os seguintes passam por revisão humana, para conter envio em massa.',
           ]}
         />
         <p>Você recebe um protocolo a cada envio e pode consultar a situação dele na <Link href="/protocolo">página de protocolo</Link>.</p>

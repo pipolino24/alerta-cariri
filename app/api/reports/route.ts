@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -14,6 +14,7 @@ import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
 import { isIsoDate, newProtocol, reportInput, hojeNoCrato } from '@/lib/report-schema';
 
+const LIMITE_POR_CONEXAO = 10;
 const TETO_PUBLICADOS_POR_HORA = 40;
 
 const sha256 = async (t: string) =>
@@ -90,36 +91,62 @@ export async function POST(req: Request) {
     const pergunta = perguntasDe(d.area, d.subtype).find((p) => p.id === k);
     // formato fechado (já validado no schema) dispensa o filtro: ele mascarava a plaqueta como telefone
     // nome de escola, repartição ou linha costuma homenagear alguém: nome de pessoa ali vai para a moderação
-    const r = pergunta?.tipo === 'texto' && !pergunta.formato ? (pergunta.lugar ? filtrarNomeDeLugar(t) : filterText(t)) : null;
+    const r = pergunta?.tipo === 'texto' && !pergunta.formato ? (pergunta.lugar ? filtrarNomeDeLugar(t) : k === 'remedio' ? filtrarRemedio(t) : filterText(t)) : null;
     if (r?.severity === 'block') return invalid(`detalhes.${k}`, describeIssues(r.issues));
     if (r?.severity === 'hold') { status = 'retido'; extras.push(...r.issues); }
     detalhes[k] = r ? r.sanitized : t;
   }
+  // o trecho que disparou vai junto: num texto de 2000 caracteres, a moderadora precisa saber onde olhar
+  const retem = (kind: string, label: string, match: string) => { status = 'retido'; extras.push({ kind, label, match, severity: 'hold' }); };
+  const achou = (...trechos: string[]) => trechos.find(Boolean) ?? '';
   // "Coquetel de HIV da minha irmã" no campo do remédio vira título de cartão: aqui, só o nome do remédio
   if (d.area === 'saude') {
     if (condicaoDeSaude(detalhes.remedio ?? '')) return invalid('detalhes.remedio', 'Escreva só o nome do remédio ou da vacina, sem doença nem diagnóstico.');
-    if (condicaoDeSaude(d.description)) { status = 'retido'; extras.push({ kind: 'saude', label: 'doença ou diagnóstico', match: '', severity: 'hold' }); }
+    const doenca = condicaoDeSaude(d.description);
+    if (doenca) retem('saude', 'doença ou diagnóstico', doenca);
+    // "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só
+    const profissional = apontaProfissional(d.description);
+    if (profissional) retem('servidor', 'profissional de saúde que dá para reconhecer', profissional);
   }
-  // "minha filha do 3º ano" ou "a professora de licença", na descrição ou no nome da escola, aponta alguém
-  if (d.area === 'educacao' && (condicaoDeSaude(d.description) || apontaPessoaNaEscola(`${d.description} ${detalhes.escola ?? ''} ${detalhes.rota ?? ''}`))) {
-    status = 'retido';
-    extras.push({ kind: 'crianca', label: 'criança, turma ou professor que dá para reconhecer', match: '', severity: 'hold' });
+  if (d.area === 'educacao') {
+    // "minha filha do 3º ano" ou "a professora de licença", na descrição ou no nome da escola, aponta alguém
+    const textoEscola = `${d.description} ${detalhes.escola ?? ''} ${detalhes.rota ?? ''}`;
+    const doenca = condicaoDeSaude(d.description);
+    if (doenca || apontaPessoaNaEscola(textoEscola)) retem('crianca', 'criança, turma ou professor que dá para reconhecer', doenca);
+    // "a professora bateu na criança": na escola pequena, o cargo é a pessoa, e a acusação precisa de quem leia antes
+    const conduta = apontaProfissionalNaEscola(d.description);
+    if (conduta) retem('crianca', 'acusação a profissional da escola que dá para reconhecer', conduta);
   }
   // "o vizinho da casa azul", "moro sozinha": a casa de alguém
-  if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente'].includes(d.area) && apontaCasa(d.description)) { status = 'retido'; extras.push({ kind: 'casa', label: 'casa ou vizinho que dá para reconhecer', match: '', severity: 'hold' }); }
+  if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente'].includes(d.area)) {
+    const casa = apontaCasa(d.description);
+    if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
+  }
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
-  if (seg && (apontaFerido(d.description) || apontaCasa(d.description))) { status = 'retido'; extras.push({ kind: 'casa', label: 'vítima ou casa que dá para reconhecer', match: '', severity: 'hold' }); }
-  // "meu pai caiu nesse buraco": quem se feriu, no ponto exato
-  if (d.area === 'ruas' && (apontaCasa(d.description) || apontaFerido(d.description))) { status = 'retido'; extras.push({ kind: 'ferido', label: 'casa ou pessoa ferida que dá para reconhecer', match: '', severity: 'hold' }); }
+  if (seg) {
+    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description));
+    if (vitima) retem('casa', 'vítima ou casa que dá para reconhecer', vitima);
+  }
+  if (d.area === 'ruas') {
+    // "meu pai caiu nesse buraco": quem se feriu, no ponto exato
+    const ferido = achou(apontaCasa(d.description), apontaFerido(d.description));
+    if (ferido) retem('ferido', 'casa ou pessoa ferida que dá para reconhecer', ferido);
+    // "o motorista da topic estava bêbado": a linha tem poucos motoristas
+    const conduta = apontaProfissionalNaEscola(d.description);
+    if (conduta) retem('servidor', 'acusação a quem trabalha no transporte', conduta);
+  }
   // "sou pedreiro da obra": com o dia, o mestre de obras sabe quem é
-  if (d.area === 'obras' && trabalhaNaObra(d.description)) { status = 'retido'; extras.push({ kind: 'servidor', label: 'quem trabalha na obra e dá para reconhecer', match: '', severity: 'hold' }); }
-  // "a professora bateu na criança": na escola pequena, o cargo é a pessoa, e a acusação precisa de quem leia antes
-  if (d.area === 'educacao' && apontaProfissionalNaEscola(d.description)) { status = 'retido'; extras.push({ kind: 'crianca', label: 'acusação a profissional da escola que dá para reconhecer', match: '', severity: 'hold' }); }
-  // "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só
-  if (d.area === 'saude' && apontaProfissional(d.description)) { status = 'retido'; extras.push({ kind: 'servidor', label: 'profissional de saúde que dá para reconhecer', match: '', severity: 'hold' }); }
+  if (d.area === 'obras') {
+    const trabalha = trabalhaNaObra(d.description);
+    if (trabalha) retem('servidor', 'quem trabalha na obra e dá para reconhecer', trabalha);
+  }
   // numa repartição pequena, "o atendente" é uma pessoa só
-  if (d.area === 'outros' && citaServidor(`${d.description} ${detalhes.reparticao ?? ''}`)) { status = 'retido'; extras.push({ kind: 'servidor', label: 'servidor que dá para reconhecer', match: '', severity: 'hold' }); }
-  if (acusaCargo(d.description)) { status = 'retido'; extras.push({ kind: 'acusacao', label: 'crime atribuído a um cargo', match: '', severity: 'hold' }); }
+  if (d.area === 'outros') {
+    const servidor = citaServidor(`${d.description} ${detalhes.reparticao ?? ''}`);
+    if (servidor) retem('servidor', 'servidor que dá para reconhecer', servidor);
+  }
+  const acusacao = acusaCargo(d.description);
+  if (acusacao) retem('acusacao', 'crime atribuído a um cargo', acusacao);
   if (semConferir) { status = 'retido'; extras.push({ kind: 'cep', label: 'lugar sem CEP conferido', match: '', severity: 'hold' }); }
   if (unidade) detalhes.unidade = unidade.nome;
   if (hora) detalhes.hora = hora;
@@ -182,7 +209,11 @@ export async function POST(req: Request) {
       }
     }
     const [{ n }] = await tx`select count(*)::int as n from reports where ip_hash = ${hash} and created_at > now() - interval '1 hour'`;
-    if (n >= 2) return null;
+    // Muita gente divide o mesmo IP (a operadora de celular, o provedor do bairro): barrar no segundo relato calava o vizinho.
+    // Do terceiro em diante, uma pessoa olha antes de publicar; só a enxurrada é recusada.
+    if (n >= LIMITE_POR_CONEXAO) return null;
+    const muitosDaConexao = n >= 2;
+    if (muitosDaConexao) status = 'retido';
     // Teto no site todo: a cota acima é por conexão, e uma enxurrada de muitas conexões publicaria sem ninguém ver.
     // Acima dele o relato espera na fila (sem motivo de filtro: se foi só um dia cheio, sai por lote).
     const [{ publicados }] = await tx`select count(*)::int as publicados from reports where status = 'publicado' and created_at > now() - interval '1 hour'`;
@@ -210,6 +241,7 @@ export async function POST(req: Request) {
       // todos os motivos: com um só, "sem CEP" escondia o texto repetido e o caso sensível
       const motivo = [
         acimaDoTeto && 'muitos relatos na mesma hora no site: confira se é enxurrada',
+        muitosDaConexao && 'terceiro relato ou mais da mesma conexão na hora: pode ser a mesma rede, ou uma pessoa só',
         suspeito && `possível fraude: ${aparelho.alertas.join('; ') || 'sem sinais do navegador'}`,
         dup && 'texto repetido nas últimas 24h',
         ...[...f.issues, ...nb.issues, ...extras].map((i) => i.label),
@@ -219,7 +251,7 @@ export async function POST(req: Request) {
     }
     return r;
   });
-  if (!row) return NextResponse.json({ error: 'Esta conexão já enviou 2 relatos na última hora (pode ser outra pessoa na mesma rede). Seu texto continua aqui: tente mais tarde ou troque para os dados móveis.' }, { status: 429 });
+  if (!row) return NextResponse.json({ error: 'Esta conexão enviou muitos relatos na última hora (pode ser outra pessoa na mesma rede). Seu texto continua aqui: tente mais tarde ou troque de rede.' }, { status: 429 });
   const repetido = 'protocolo' in row ? row : null;
   return NextResponse.json({ protocol: repetido?.protocolo ?? protocol, status: repetido?.situacao ?? status, ...(fotosToken ? { fotos_token: fotosToken } : {}) }, { status: repetido ? 200 : 201 });
 }

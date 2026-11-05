@@ -12,8 +12,9 @@ type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } 
 const STATUS = {
   publicado: { title: 'Publicado no mapa', text: 'O relato está no mapa com localização generalizada. Dados identificáveis foram mascarados.', tone: 'text-ok' },
   retido: { title: 'Em revisão', text: 'Uma pessoa confere o texto e o lugar antes de publicar. Não há prazo garantido.', tone: 'text-amber' },
-  removido: { title: 'Removido', text: 'Este relato não está no mapa. Ele continua registrado de forma privada.', tone: 'text-accent' },
+  removido: { title: 'Removido', text: 'Este relato não está no mapa: pode ter sido por expor alguém, por não seguir as regras ou a seu pedido. Ele continua registrado de forma privada.', tone: 'text-accent' },
 } as const;
+const naoVaiAoMapa = (r: Result) => r.status === 'publicado' && r.area === 'saude' && !!r.so_mes;
 
 // Só consulta o que tem cara de protocolo. "?p=%20" ou "?p=." viravam /api/reports/,
 // que é a lista do mapa, e a página quebrava ao ler um status que não existe.
@@ -80,8 +81,12 @@ export default function ProtocolLookup() {
       {st.kind === 'ok' && (
         <div className="card rise mt-6 p-7" role="status">
           <p className="font-mono text-sm text-ink-muted">{st.r.protocol}</p>
-          <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{STATUS[st.r.status].title}</p>
-          <p className="mt-2 text-sm leading-relaxed text-ink-muted">{STATUS[st.r.status].text}</p>
+          {/* transporte de paciente e atendimento em casa não vão ao mapa: dizer "está no mapa" seria falso */}
+          <p className={`mt-3 text-2xl font-bold ${STATUS[st.r.status].tone}`}>{naoVaiAoMapa(st.r) ? 'Aceito, só no total do mês' : STATUS[st.r.status].title}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            {naoVaiAoMapa(st.r) ? 'Este tipo de relato não aparece no mapa nem nas listas, para não apontar a casa de quem está doente. Ele entra só no total do mês, na página de saúde.' : STATUS[st.r.status].text}
+            {st.r.status !== 'publicado' && <>{' '}Dúvida, ou quer pedir a exclusão? <Link href="/privacidade#pedido" className="font-semibold underline underline-offset-4">Fale pelo formulário de privacidade</Link>.</>}
+          </p>
           <p className="mt-4 text-xs text-ink-muted">
             Enviado em {quando(st.r.created_at, st.r.so_mes)}
             {st.r.moderated_at ? ` · revisado em ${quando(st.r.moderated_at, st.r.so_mes)}` : ''}
@@ -89,7 +94,7 @@ export default function ProtocolLookup() {
           {/* key: trocar de protocolo começa a caixa do zero */}
           {!st.r.area || st.r.area === 'seguranca'
             ? <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
-            : st.r.status === 'publicado' && <Resolvido key={st.r.protocol} r={st.r} />}
+            : st.r.status === 'publicado' && !naoVaiAoMapa(st.r) && <Resolvido key={st.r.protocol} r={st.r} />}
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele começa com AC- e segue com letras e números, como AC-1A2B3C4D5E6F.</p>}

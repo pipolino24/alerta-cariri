@@ -174,7 +174,7 @@ export const AREAS = {
       ruas_pavimento: { label: 'Buraco e calçamento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
       ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', orgao: 'demutran', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
       ruas_calcada: { label: 'Calçada e acessibilidade', color: '#34D399', subtypes: [{ label: 'Calçada quebrada' }, { label: 'Calçada obstruída' }, { label: 'Falta de rampa' }] },
-      ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', orgao: 'demutran', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Veículo abandonado' }] },
+      ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', orgao: 'demutran', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Ponto sem horário ou itinerário' }, { label: 'Veículo abandonado' }] },
     },
     perguntas: [
       { id: 'tamanho', rotulo: 'Qual o tamanho?', tipo: 'opcao', opcoes: ['Cabe um pé', 'Cabe um pneu', 'Maior que um carro'], tipos: ['Buraco', 'Calçamento solto ou afundado', 'Asfalto ou calçamento mal refeito'] },

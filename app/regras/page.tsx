@@ -163,7 +163,8 @@ const SECOES: Secao[] = [
           ]}
         />
         <p>
-          Cada conexão pode publicar <strong>dois relatos por hora</strong>. É o que segura envio em massa sem atrapalhar
+          Cada conexão publica direto até <strong>dois relatos por hora</strong>. Do terceiro em diante, uma pessoa olha antes de
+          publicar: muita gente divide a mesma rede, e o vizinho não pode ficar sem relatar. É o que segura envio em massa sem atrapalhar
           quem tem algo real para contar.
         </p>
       </>

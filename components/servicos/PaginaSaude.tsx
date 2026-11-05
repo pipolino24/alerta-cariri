@@ -36,7 +36,7 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
     <div className="mt-5 rounded-2xl border border-white/8 p-4">
       <p className="text-sm font-semibold">
         {hojeLinha
-          ? vezes ? `Hoje é ${DIAS_LONGOS[h]}. Em ${vezes} ${fds ? 'dos últimos' : 'das últimas'} ${SEMANAS} ${DIAS_LONGOS[h]}s houve relato de problema aqui.` : `Hoje é ${DIAS_LONGOS[h]}. Ninguém relatou problema aqui ${fds ? 'nos últimos' : 'nas últimas'} ${SEMANAS} ${DIAS_LONGOS[h]}s.`
+          ? vezes ? `Hoje é ${DIAS_LONGOS[h]}. Em ${vezes} ${fds ? 'dos últimos' : 'das últimas'} ${SEMANAS} ${DIAS_LONGOS[h]}s houve relato de problema aqui.` : `Hoje é ${DIAS_LONGOS[h]}. Ninguém relatou falta de atendimento ou remédio aqui ${fds ? 'nos últimos' : 'nas últimas'} ${SEMANAS} ${DIAS_LONGOS[h]}s.`
           : `Semana a semana, nas últimas ${SEMANAS}`}
       </p>
       <table className="mt-3 w-full border-separate border-spacing-[3px]">
@@ -375,7 +375,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           <div className="card p-6">
             <h3 className="text-lg font-semibold">Remédio de graça</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Faltou no posto? A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento oficial com foto e receita válida.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Faltou no posto? A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento oficial com foto, CPF e receita válida. Quem não pode ir pode mandar representante legal ou procurador.</p>
             <a href="https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/farmacia-popular" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Itens e farmácias</a>
           </div>
           <div className="card p-6">
@@ -477,7 +477,7 @@ export default function PaginaSaude() {
       <CabecalhoArea
         area="saude"
         erro={erro}
-        titulo={<>Seu posto está <span className="t-pulso">funcionando</span>?</>}
+        titulo={<>Seu posto está <span className="t-pulso" data-bate={comProblema > 0 || undefined}>funcionando</span>?</>}
         texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
         aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
       />

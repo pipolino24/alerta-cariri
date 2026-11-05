@@ -27,7 +27,8 @@ function ConsertoQueNaoDurou({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r:
           <button type="button" onClick={() => aoVer(novo)} className="grid w-full gap-2 py-3.5 text-left">
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-sm font-semibold">{novo.subtype} <span className="font-normal text-ink-muted">· {novo.neighborhood}</span></span>
-              <span className="shrink-0 text-sm font-bold tabular-nums">durou {dias} {dias === 1 ? 'dia' : 'dias'}</span>
+              {/* a 150 m pode ser outro buraco: "durou" só no mesmo ponto */}
+              <span className="shrink-0 text-sm font-bold tabular-nums">{m < 60 ? 'durou' : 'perto, depois de'} {dias} {dias === 1 ? 'dia' : 'dias'}</span>
             </span>
             {/* do conserto (verde) ao buraco de novo (cor da área), na escala de 6 meses */}
             <span aria-hidden="true" className="relative block h-2 rounded-full bg-white/[.06]">
@@ -47,7 +48,7 @@ export default function PaginaRuas() {
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
   // o que mais gente diz que também enfrenta, entre os que seguem abertos
-  const sentidos = rs.filter((r) => aberto(r) && r.confirmacoes + r.votos_aberto > 0).sort((a, b) => b.confirmacoes + b.votos_aberto - (a.confirmacoes + a.votos_aberto)).slice(0, 6);
+  const sentidos = rs.filter((r) => aberto(r) && r.confirmacoes + r.votos_aberto > 1).sort((a, b) => b.confirmacoes + b.votos_aberto - (a.confirmacoes + a.votos_aberto)).slice(0, 6);
   // o que está na rua há mais tempo sem conserto (ônibus que não passou é do dia, fica de fora)
   const antigos = rs.filter((r) => aberto(r) && r.subtype !== 'Ônibus ou topic não passou').sort((a, b) => idade(b) - idade(a)).slice(0, 6);
   const abertos = rs.filter((r) => aberto(r)).length;
@@ -61,7 +62,7 @@ export default function PaginaRuas() {
       <CabecalhoArea
         area="ruas"
         erro={erro}
-        titulo={<><span className="t-buraco"><span className="sr-only select-none">Buraco</span><span aria-hidden="true">{[...'Buraco'].map((c, i) => (
+        titulo={<><span className="t-buraco" data-cede={abertos > 0 || undefined}><span className="sr-only select-none">Buraco</span><span aria-hidden="true">{[...'Buraco'].map((c, i) => (
           // o buraco abre embaixo do "a" (i = 3); o "r" e o "c" tombam para ele
           <Fragment key={i}>
             {i === 3 && <span className="cova-ancora"><span className="cova" /></span>}
@@ -143,7 +144,7 @@ export default function PaginaRuas() {
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted">Ninguém confirmou um problema em aberto ainda. No mapa, abra um relato e toque em “Eu também passo por isso”.</p>)}
+        ) : <p className="text-sm text-ink-muted">Ainda não há problema em aberto com duas ou mais pessoas dizendo que enfrentam. No mapa, abra um relato e toque em “Eu também passo por isso”.</p>)}
       </Secao>
 
       <Secao rotulo="Transporte" titulo="Ônibus e topic que falham no mesmo horário" texto="Linhas (ou bairros) em que o transporte não passou por volta da mesma hora em pelo menos 3 dias.">

@@ -113,7 +113,7 @@ function comoObjeto(v: unknown): Record<string, unknown> | null {
   if (typeof v === 'string') { try { const o = JSON.parse(v); return o && typeof o === 'object' ? (o as Record<string, unknown>) : null; } catch { return null; } }
   return typeof v === 'object' ? (v as Record<string, unknown>) : null;
 }
-function comoLista(v: unknown): { label: string; match: string; kind?: string }[] {
+function comoLista(v: unknown): { label: string; match: string; kind?: string; severity?: string }[] {
   if (Array.isArray(v)) return v;
   if (typeof v === 'string') { try { const o = JSON.parse(v); return Array.isArray(o) ? o : []; } catch { return []; } }
   return [];
@@ -214,7 +214,7 @@ function EditForm({ r, onDone }: { r: Report; onDone: () => void }) {
         <div className="rounded-2xl border border-amber/30 bg-amber/[0.07] p-4 sm:col-span-2">
           <p className="text-xs font-semibold text-amber">Proteção reforçada ativa</p>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-            O mapa mostra este caso com cerca de 1,1 km de imprecisão e só o mês do fato. Reclassificar o tipo não tira
+            {r.area === 'saude' ? 'Este caso não vai ao mapa nem às listas: só entra no total do mês, sem bairro, texto nem respostas.' : 'O mapa mostra este caso com cerca de 1,1 km de imprecisão e só o mês do fato.'} Reclassificar o tipo não tira
             essa proteção. Se tirar, o ponto passa a aparecer com cerca de 110 metros e o dia exato fica visível.
           </p>
           <label className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
@@ -298,7 +298,7 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
   return (
     <div className="mt-3">
       <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-ink-muted">
-        Texto no mapa {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
+        {r.area === 'saude' && r.sensitive_lock ? 'Texto (não vai ao público: só entra no total do mês)' : 'Texto no mapa'} {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
       </p>
       <div ref={caixa} className="mt-1.5 text-sm leading-relaxed selection:bg-accent/40">
         {partes(texto).map((p, i) => {
@@ -400,7 +400,7 @@ function Cartao({
           </span>
         )}
         {(r.sensitive_lock || ehSensivel(r.category, r.subtype)) && (
-          <span title="O mapa mostra este caso com ~1,1 km de imprecisão e só o mês do fato" className="rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber">
+          <span title={r.area === 'saude' ? 'Não vai ao mapa: só entra no total do mês' : 'O mapa mostra este caso com ~1,1 km de imprecisão e só o mês do fato'} className="rounded-full bg-amber/15 px-2 py-0.5 font-semibold text-amber">
             Proteção reforçada
           </span>
         )}
@@ -706,7 +706,12 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
     let reason: string | null = null;
     // o atalho P publicava caso sensível sem pergunta nenhuma: esse existe para alguém LER antes
     const alvo = r ?? retidos.itens.find((x) => x.id === id);
-    if (action === 'publicar' && alvo && (alvo.sensitive_lock || ehSensivel(alvo.category, alvo.subtype)) && !window.confirm('Caso sensível: você leu o texto todo? Publicar?')) return;
+    if (action === 'publicar' && alvo && (alvo.sensitive_lock || ehSensivel(alvo.category, alvo.subtype)) && !window.confirm(alvo.area === 'saude' ? 'Este caso só entra no total do mês, sem bairro nem texto. Publicar?' : 'Caso sensível: você leu o texto todo? Publicar?')) return;
+    // telefone ou nome que a checagem só reteve sai sem máscara: o atalho não pode passar por cima
+    if (action === 'publicar' && alvo && !(alvo.sensitive_lock || ehSensivel(alvo.category, alvo.subtype))) {
+      const duvida = comoLista(alvo.filter_issues).filter((i) => i.severity === 'hold' && i.kind !== 'cep');
+      if (duvida.length && !window.confirm(`A checagem apontou: ${duvida.map((i) => i.label).join('; ')}. Você leu o texto? Publicar?`)) return;
+    }
     if (action === 'remover') {
       reason = window.prompt('Motivo da remoção (fica no registro):');
       if (reason === null) return;
@@ -921,6 +926,14 @@ export default function AdminDashboard({ admin }: { admin: { id: string; email: 
                 <option value="nome">Possível nome</option>
                 <option value="saude">Doença ou diagnóstico</option>
                 <option value="sensivel">Caso sensível</option>
+                <option value="ferido">Pessoa ferida ou casa</option>
+                <option value="casa">Casa ou vizinho</option>
+                <option value="servidor">Servidor ou profissional</option>
+                <option value="crianca">Criança ou escola</option>
+                <option value="acusacao">Crime atribuído a um cargo</option>
+                <option value="endereco">Endereço</option>
+                <option value="telefone">Número que parece telefone</option>
+                <option value="sem">Sem motivo de filtro (conexão, teto, texto repetido)</option>
               </select>
               <button type="button" onClick={() => setSelecao(selecao.size === retidos.itens.length ? new Set() : new Set(retidos.itens.map((r) => r.id)))}
                 className="btn-secondary !px-3 !py-1.5 text-xs">
