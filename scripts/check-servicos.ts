@@ -543,3 +543,28 @@ assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fecha
   if ([1, 3, 5].includes(new Date(`${hoje74}T12:00:00Z`).getUTCDay())) assert.equal(falha(rota(hoje74, 'manha')), Number(horaNoCrato().slice(0, 2)) >= 11);
   assert.ok(prox('Serrinha', '2026-04-14')?.dias, 'rota semanal com a próxima em feriado ainda tem próxima');
 }
+
+// Rodada 75: escola genérica não junta; turma fechada não confirma; defeito encerra a parada; ponto facultativo não prova falha
+{
+  const j75 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j75.import('react');
+  const { chaveEscola } = await j75.import<typeof import('../lib/padroes')>('../lib/padroes.ts');
+  const { ESCOLAS, semSigla } = await j75.import<typeof import('../lib/escolas')>('../lib/escolas.ts');
+  const { ehFeriado } = await j75.import<typeof import('../lib/feriados')>('../lib/feriados.ts');
+  const { agruparObras, semConfirmar } = await j75.import<typeof import('../components/servicos/obras')>('../components/servicos/obras.ts');
+  const { somaDias: soma, hojeIso: hoje75 } = await j75.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos.ts');
+  assert.notEqual(chaveEscola('Creche do bairro'), chaveEscola('Escola municipal do bairro'));
+  assert.equal(chaveEscola('EEF Pedro Felício'), chaveEscola('pedro felicio'));
+  for (const e of ESCOLAS) assert.equal(chaveEscola(e), e, `nome oficial genérico: ${e}`);
+  for (const n of ['Escola Estadual de Educação Profissional Governador Virgílio Távora', 'CEJA Gilberto Pereira da Cunha', 'Projeto Nova Vida']) assert.ok(ESCOLAS.has(semSigla(n)), n);
+  for (const d of ['2027-02-08', '2027-02-09', '2027-03-26', '2027-05-27', '2026-12-25']) assert.ok(ehFeriado(d), d);
+  assert.equal(ehFeriado('2027-02-10'), false);
+  const q = (n: number) => soma(hoje75(), -n);
+  const ob = (n: number, o: Record<string, unknown>) => ({ id: `o${n}${String(o.subtype)}`, area: 'obras', category: 'obras_andamento', subtype: 'Obra parada', neighborhood: 'Centro', lat: -7.2, lng: -39.4, occurred_on: q(n), period: 'manha', detalhes: {}, comunicado: null, ainda_acontece: null, resolvido_em: null, votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, fotos: [], ...o }) as never;
+  const comDefeito = agruparObras([ob(300, {}), ob(5, { category: 'obras_irregular', subtype: 'Defeito logo depois de entregue' })])[0];
+  assert.ok(!comDefeito.vivos.some((x: { category: string }) => x.category === 'obras_andamento'), 'defeito diz que entregaram');
+  assert.equal(semConfirmar(agruparObras([ob(520, {}), ob(2, { category: 'obras_irregular', subtype: 'Obra sem sinalização ou cercamento' })])[0]), true, 'sinalização de ontem não confirma a parada');
+  assert.equal(semConfirmar(agruparObras([ob(520, { votos_aberto: 1 })])[0]), false);
+  const sabado = (() => { let d = q(7); while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 6) d = soma(d, -1); return d; })();
+  assert.equal(agruparObras([{ ...(ob(0, { occurred_on: sabado, period: 'tarde', detalhes: { trabalhadores: 'Não' } }) as object) } as never])[0].visitas.length, 0, 'sábado à tarde não prova obra parada');
+}

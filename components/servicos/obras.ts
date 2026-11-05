@@ -41,7 +41,9 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     const fins = new Map<string, string>();
     for (const x of g) if (x.resolvido_em && x.resolvido_em > (fins.get(problema(x)) ?? '')) fins.set(problema(x), x.resolvido_em);
     const fim = [...fins.values()].sort().at(-1) ?? null;
-    const entregaFoi = fins.get('obras_andamento');
+    // "defeito logo depois de entregue" diz que entregaram: "parada há 11 meses" e "continua parada" não valem mais para o que veio antes
+    const defeito = g.filter((x) => x.subtype === 'Defeito logo depois de entregue').map((x) => somaDias(x.occurred_on, -1)).sort().at(-1);
+    const entregaFoi = [fins.get('obras_andamento'), defeito].filter((d): d is string => !!d).sort().at(-1);
     const vivo = (x: Relato) => aberto(x) && [fins.get(problema(x)), entregaFoi].every((f) => !f || x.occurred_on > f);
     // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
     // quem respondeu "Não sei" conta do dia do relato: 300 dias depois, com vizinhos dizendo que continua, a obra ficava sem tempo nenhum
@@ -54,13 +56,14 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     const r = recentes.find(vivo) ?? recentes.find((x) => x.resolvido_em) ?? recentes[0];
     const abertos = g.filter(vivo).length;
     // obra retomada e parada de novo: as visitas de antes da entrega são de outra vez
-    const entregue = abertos ? fins.get('obras_andamento') : undefined;
+    const entregue = abertos ? entregaFoi : undefined;
     // uma visita por dia (cinco vizinhos na mesma tarde são uma só), e "não vi ninguém" de domingo ou de noite não prova obra parada
     const porDia = new Map<string, boolean>();
     for (const x of g) {
       const t = x.detalhes.trabalhadores;
       if ((t !== 'Sim' && t !== 'Não') || (entregue && x.occurred_on <= entregue)) continue;
-      if (t === 'Não' && (new Date(`${x.occurred_on}T12:00:00Z`).getUTCDay() === 0 || ehFeriado(x.occurred_on) || x.period === 'noite' || x.period === 'madrugada')) continue;
+      const diaDaSemana = new Date(`${x.occurred_on}T12:00:00Z`).getUTCDay();
+      if (t === 'Não' && (diaDaSemana === 0 || (diaDaSemana === 6 && x.period !== 'manha') || ehFeriado(x.occurred_on) || x.period === 'noite' || x.period === 'madrugada')) continue;
       porDia.set(x.occurred_on, t === 'Sim' || !!porDia.get(x.occurred_on));
     }
     const visitas = [...porDia].map(([dia, sim]) => ({ dia, sim }));
@@ -97,7 +100,11 @@ export function agruparObras(relatos: Relato[]): Obra[] {
 }
 
 // relato de 520 dias atrás, sem ninguém confirmar: "abandonada há pelo menos 2 anos" afirma o que ninguém voltou para dizer
-export const semConfirmar = (o: Obra) => diasDesde(o.ultimo) > 180 && !o.vivos.some((x) => x.votos_aberto > 0);
+// Conta só o que fala do andamento: "sem sinalização" de ontem não confirma "abandonada há 2 anos".
+// ponytail: um voto antigo ainda confirma, porque a API não diz quando ele foi dado. Com a data do voto na view, troca por ela
+const doAndamento = (o: Obra) => { const a = o.vivos.filter((x) => x.category === 'obras_andamento'); return a.length ? a : o.vivos; };
+export const ultimoDoAndamento = (o: Obra) => doAndamento(o).map((x) => x.occurred_on).sort().at(-1) ?? o.ultimo;
+export const semConfirmar = (o: Obra) => o.vivos.length > 0 && diasDesde(ultimoDoAndamento(o)) > 180 && !doAndamento(o).some((x) => x.votos_aberto > 0 || x.confirmacoes > 0);
 
 // Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),
 // contados do primeiro dia útil depois do pedido (Decreto municipal 1503001/2018, art. 9º, § 3º). Sem resposta, 10 dias

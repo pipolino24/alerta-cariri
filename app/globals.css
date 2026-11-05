@@ -349,7 +349,16 @@ body {
    O selecionado precisa de um sinal além da cor de fundo que ele perdeu. */
 @media (forced-colors: active) {
   .btn-primary, .btn-secondary, .btn-area, .pill-select, .chip { border: 1px solid ButtonText; }
+  /* barra, coluna e quadradinho do calendário só existem pela cor de fundo: sem isto, o gráfico inteiro some */
+  .bar, .coluna, [style*="background"], [class*="bg-(--area)"], [class*="bg-["] { forced-color-adjust: none; }
   [aria-pressed="true"], [aria-selected="true"], [aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+/* 20rem acompanha a letra do navegador: com letra grande, o celular cabe aqui, e cortar o nome no meio não serve */
+@media (max-width: 20rem) {
+  .truncate { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+  .line-clamp-2, .line-clamp-3 { -webkit-line-clamp: unset; }
+  /* "funcionando" não cabia inteira, e a palavra quebrava no meio */
+  main h1 { font-size: 1.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -718,7 +727,7 @@ body {
 /* Obras: fita de obra embaixo de "parada". Anda um pouco e trava. */
 .t-parada { position: relative; }
 .t-parada::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -.1em; height: .14em;
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: .1em;
   background: repeating-linear-gradient(90deg, var(--area-tinta) 0 .2em, transparent .2em .4em);
   transform: skewX(-35deg); background-size: .4em 100%;
   display: none;

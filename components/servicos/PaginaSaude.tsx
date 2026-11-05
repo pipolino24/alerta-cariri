@@ -284,9 +284,9 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
           const mes = mesPorUnidade.get(x.nome) ?? [];
           return (
             <li key={x.id}>
-              <button type="button" data-unidade={x.id} onClick={() => aoEscolher(x.id)} className="group flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/[.05]">
+              <button type="button" data-unidade={x.id} onClick={() => aoEscolher(x.id)} className="group flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/[.05]">
                 <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${mes.length ? 'bg-(--area)' : 'border border-white/25'}`} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate text-sm font-medium">{x.nome}</span>
                   <span className="block truncate text-xs text-ink-muted">{aqui ? (longe(x) < Infinity ? `${x.ponto ? distancia(longe(x)) : `${distancia(Math.max(longe(x), 500))}, pelo bairro`} · ` : 'sem distância · ') : ''}{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
                 </span>

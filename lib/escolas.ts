@@ -65,8 +65,18 @@ export const ESCOLAS = new Set(['08 de marco',
 'sinobilina peixoto',
 'sonia callou',
 'teodorico teles de quental',
+'gilberto pereira da cunha',
+'circulo operario profª edilma fernandes galvao rodrigues',
+'pedro felicio cavalcanti',
+'professor jose bizerra de britto',
+'projeto nova vida',
+'professora pureza teles anexo',
+'jose rosa anexo',
+'pedro felicio anexo',
+'pedro morais de brito anexo julio joel',
+'viturino da costa',
 'viturino da costa vilar',
 'wilson goncalves']);
 
 // "Pedro Felício", "Escola Pedro Felício" e "EEIEF Pedro Felício" são a mesma escola
-export const semSigla = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,-]/g, ' ').replace(/\b(?:escola|esc|municipal|estadual|de ensino (?:fundamental|medio)|de educacao infantil(?: e (?:ensino )?fundamental)?|(?:em|de) tempo integral|eeiefti|eefti|eeief|eeif|eefm|eef|emeief|emeif|emei|emef|eemti|eem|eeep|ceja|cei|creche|comunitaria|caic|colegio)\b/g, ' ').replace(/\s+/g, ' ').trim();
+export const semSigla = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,-]/g, ' ').replace(/\b(?:escola|esc|municipal|estadual|de ensino (?:fundamental|medio)|de educacao profissional|de educacao infantil(?: e (?:ensino )?fundamental)?|(?:em|de) tempo integral|eeiefti|eefti|eeief|eeif|eefm|eef|emeief|emeif|emei|emef|eemti|eem|eeep|ceja|cei|creche|comunitaria|caic|colegio)\b/g, ' ').replace(/\s+/g, ' ').trim();

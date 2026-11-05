@@ -42,7 +42,9 @@ const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min %
 // devolve o grupo com o primeiro nome escrito.
 export const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // a chave de uma escola, com ou sem a sigla na frente
-export const chaveEscola = (t: string) => semSigla(t) || semAcento(t);
+// sem a sigla, "Creche do bairro" e "Escola municipal do bairro" viravam "do bairro": uma escola só, e o voto de uma fechava a outra
+const GENERICO = /^(?:d[aoe]s?|n[ao]s?)\b/;
+export const chaveEscola = (t: string) => { const s = semSigla(t); return s && !GENERICO.test(s) ? s : semAcento(t); };
 function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, normal: (k: string) => string = semAcento) {
   const m = new Map<string, { nome: string; rs: R[] }>();
   for (const r of relatos) {

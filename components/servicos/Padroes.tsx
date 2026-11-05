@@ -64,7 +64,7 @@ export function padroesDaArea(area: AreaId, relatos: Relato[], hoje = hojeIso())
       for (const p of achados) {
         // sem frase fixa: o problema mais citado NOS DIAS do padrão, naquele lugar
         const dias = new Set(p.dias);
-        const frase = regra.frase ?? (contar(rs.filter((r) => semAcento(regra.chave(r)?.trim() ?? '') === semAcento(p.chave) && dias.has(r.occurred_on)), (r) => r.subtype, 1)[0]?.rotulo.toLowerCase() ?? 'problema relatado');
+        const frase = regra.frase ?? (contar(rs.filter((r) => (regra.normal ?? semAcento)(regra.chave(r)?.trim() ?? '') === (regra.normal ?? semAcento)(p.chave) && dias.has(r.occurred_on)), (r) => r.subtype, 1)[0]?.rotulo.toLowerCase() ?? 'problema relatado');
         out.push({ ...p, area, frase });
       }
     }

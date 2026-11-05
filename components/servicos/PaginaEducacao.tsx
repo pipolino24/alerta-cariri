@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AREAS, ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { chaveEscola, redeDaEscola, semAcento } from '@/lib/padroes';
-import { Carregando, Barras, CabecalhoArea, Categorias, Compartilhar, Estado, LinkCobrar, NoSeuBairro, PaginaArea, PerguntasRapidas, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, contar } from './pecas';
-import { aberto, dia, diaDeAula, diasAcumulados, diasDesde, haQuanto, nomeLugar, useRelatos, type Relato } from './useRelatos';
+import { Carregando, Barras, CabecalhoArea, Categorias, Compartilhar, Copiar, Estado, LinkCobrar, NoSeuBairro, PaginaArea, PerguntasRapidas, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, contar } from './pecas';
+import { aberto, dia, diaDeAula, diasAcumulados, diasDesde, haQuanto, hojeIso, nomeLugar, useRelatos, type Relato } from './useRelatos';
 
 // Dias sem professor em marcas de giz, de cinco em cinco, como no quadro (até 30; depois o número basta).
 // Dias sem aula: turma sem professor ou escola fechada sem aviso (dias distintos, não relatos)
@@ -28,7 +29,8 @@ const faixa = (r: Relato, confirmada: boolean): [number, number] => {
 const diasSemAula = (lista: Relato[]) => {
   const sem = lista.filter((r) => SEM_AULA.has(r.subtype));
   // um relato de ontem confirma o de dois meses atrás, da mesma etapa
-  const faladas = new Set(sem.filter((r) => aberto(r) && (r.votos_aberto || diasDesde(r.occurred_on) <= 30)).map((r) => r.detalhes.etapa ?? ''));
+  // só relato da turma: "escola fechada" de anteontem não diz que a turma de 100 dias atrás segue sem professor
+  const faladas = new Set(sem.filter((r) => r.subtype === 'Turma sem professor' && aberto(r) && (r.votos_aberto || diasDesde(r.occurred_on) <= 30)).map((r) => r.detalhes.etapa ?? ''));
   const fs = sem.map((r) => faixa(r, faladas.has(r.detalhes.etapa ?? '')));
   return Array.from({ length: 30 }, (_, k) => k).filter((k) => diaDeAula(dia(k)) && fs.some(([de, ate]) => k <= de && k >= ate)).length;
 };
@@ -98,8 +100,8 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
             <article className="flex h-full w-full flex-col gap-3 rounded-3xl border border-white/8 bg-white/[.03] p-5">
               <span className="flex items-start justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{nome}</span>
-                  <span className="block truncate text-xs text-ink-muted">{[!sozinho && r.detalhes.etapa, r.neighborhood].filter(Boolean).join(' · ')}</span>
+                  <span className="block break-words text-sm font-semibold">{nome}</span>
+                  <span className="block break-words text-xs text-ink-muted">{[!sozinho && r.detalhes.etapa, r.neighborhood].filter(Boolean).join(' · ')}</span>
                 </span>
                 <Estado r={r} />
               </span>
@@ -172,7 +174,9 @@ export default function PaginaEducacao() {
   const doBairro = rs.filter((r) => nomeLugar(r.detalhes.escola) || !(r.category === 'educacao_transporte' || r.subtype === 'Falta de vaga em creche ou escola'));
   // com ou sem a sigla, com ou sem acento: "pedro felicio" acha a "EEF Pedro Felício"
   const procurada = chaveEscola(buscaEscola);
-  const achadas = procurada ? escolas.filter(([nome]) => chaveEscola(nome).includes(procurada)) : escolas;
+  // "creche" e "EEF" saem da chave: procuradas assim, nada achava, e a tela dizia que ninguém citou
+  const achadas = procurada ? escolas.filter(([nome]) => chaveEscola(nome).includes(procurada) || semAcento(nome).includes(semAcento(buscaEscola.trim()))) : escolas;
+  const fechadasHoje = new Set(rs.filter((r) => r.subtype === 'Escola fechada sem aviso' && r.occurred_on === hojeIso() && nomeLugar(r.detalhes.escola)).map((r) => chaveEscola(nomeLugar(r.detalhes.escola)!))).size;
   const citadas = escolas.filter(([nome, lista]) => !nome.startsWith('Escola não informada') && lista.some((r) => diasDesde(r.occurred_on) <= 180)).length;
 
   const secaoEscolas = (
@@ -181,7 +185,7 @@ export default function PaginaEducacao() {
           <label htmlFor="busca-escola" className="block text-sm font-semibold">Procurar uma escola</label>
           <input id="busca-escola" type="search" value={buscaEscola} onChange={(e) => setBuscaEscola(e.target.value)} placeholder="Nome da escola" autoComplete="off" className="field mb-4 max-w-sm" />
         </>}
-        {procurada && !achadas.length && <p className="text-sm text-ink-muted">Ninguém citou uma escola com esse nome.</p>}
+        {procurada && !achadas.length && <p className="text-sm text-ink-muted">Ninguém citou uma escola com esse nome. <Link href={`/relatar?${new URLSearchParams({ area: 'educacao', escola: buscaEscola.trim() })}`} className="font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Relatar esta escola</Link></p>}
         {relatos && (escolas.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(todas || procurada ? achadas : achadas.slice(0, 9)).map(([nome, lista]) => (
@@ -198,16 +202,23 @@ export default function PaginaEducacao() {
                     </p>
                   );
                 })()}
-                {lista.some((r) => aberto(r) && r.detalhes.escola) && <div className="mt-2"><LinkCobrar area="educacao" lugar={nome} /></div>}
+                <div className="mt-2 flex flex-wrap gap-x-4">
+                  {lista.some((r) => aberto(r) && r.detalhes.escola) && <LinkCobrar area="educacao" lugar={nome} />}
+                  {!nome.startsWith('Escola não informada') && <Link href={`/relatar?${new URLSearchParams({ area: 'educacao', escola: nome })}`} className="inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Relatar nesta escola</Link>}
+                </div>
                 <ul className="mt-3 space-y-1.5">
-                  {lista.slice(0, 4).map((r) => (
+                  {/* a turma numa linha só: as datas em fila ("há 7 dias", "há 14 dias") mostram o horário de um professor, que os padrões escondem de propósito */}
+                  {lista.filter((r, i, l) => r.subtype !== 'Turma sem professor' || l.findIndex((x) => x.subtype === r.subtype) === i).slice(0, 4).map((r) => {
+                    const turmas = r.subtype === 'Turma sem professor' ? lista.filter((x) => x.subtype === r.subtype).length : 0;
+                    return (
                     <li key={r.id}>
-                      <button type="button" onClick={() => ver(r)} className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition-colors hover:bg-white/5">
-                        <span className="min-w-0 break-words">{r.subtype} <span className="whitespace-nowrap text-ink-muted">· {haQuanto(r.occurred_on)}</span></span>
+                      <button type="button" onClick={() => ver(r)} className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl px-2 py-1.5 text-left text-xs transition-colors hover:bg-white/5">
+                        <span className="min-w-0 break-words">{r.subtype} <span className="text-ink-muted">· {turmas > 1 ? `${turmas} relatos, o último ${haQuanto(r.occurred_on)}` : haQuanto(r.occurred_on)}</span>{r.subtype === 'Escola fechada sem aviso' && !diaDeAula(r.occurred_on) && <span className="block text-ink-muted">Pode ser férias ou fim de semana: confira com a escola.</span>}</span>
                         <Estado r={r} />
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               </li>
             ))}
@@ -228,19 +239,23 @@ export default function PaginaEducacao() {
       <CabecalhoArea
         area="educacao"
         erro={erro}
-        atalho={relatos && escolas.length > 0 && <a href={temTurma && !poucos ? '#turmas' : '#escolas'} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">{temTurma && !poucos ? 'Ver as turmas sem professor' : 'Procurar minha escola'}</a>}
+        atalho={relatos && escolas.length > 0 && <>
+          <a href="#escolas" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Procurar minha escola</a>
+          {temTurma && !poucos && <a href="#turmas" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Ver as turmas sem professor</a>}
+        </>}
         titulo={<>Escola é direito. <span className="t-giz" data-falta={temTurma || undefined}>Falta<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8C18 4 34 9 50 6s34-3 48 1" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span> não é rotina.</>}
         texto="Turma sem professor, merenda que não chegou, transporte escolar que não passou, escola caindo aos pedaços. Nunca escreva o nome de aluno, professor ou funcionário: só o da escola."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones abaixo já valem.' : relatos ? (citadas ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses` : 'Nenhuma escola citada pelo nome nos últimos 6 meses') : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones abaixo já valem.' : relatos ? (citadas ? `${citadas} ${citadas === 1 ? 'escola citada' : 'escolas citadas'} nos últimos 6 meses${fechadasHoje ? ` · hoje, ${fechadasHoje} ${fechadasHoje === 1 ? 'relatada como fechada' : 'relatadas como fechadas'}` : ''}` : 'Nenhuma escola citada pelo nome nos últimos 6 meses') : 'carregando…'}
       />
       <PerguntasRapidas itens={[
         { pergunta: 'Meu filho está sem professor. O que faço?', resposta: <>Fale com a direção e anote desde quando. Escola do município: Secretaria de Educação, <a href={ORGAOS.educacao.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.educacao.contato}</a>. Do Estado: CREDE 18, <a href={ORGAOS.crede.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.crede.contato}</a>. Oferecer o ensino de forma irregular é responsabilidade da autoridade, e o Conselho Tutelar, <a href={ORGAOS.conselhoTutelar.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.conselhoTutelar.contato}</a>, pode requisitar o serviço.</>, fonte: 'ECA, arts. 54, § 2º, e 136, III, a.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l8069.htm' },
         { pergunta: 'A criança tem direito a vaga perto de casa?', resposta: 'Tem, com vaga na mesma escola para irmãos na mesma etapa. Desde o dia em que faz 4 anos, a vaga é na escola mais próxima.', fonte: 'ECA, art. 53; LDB, art. 4º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l8069.htm' },
-        { pergunta: 'Escola fechada ou sem professor. E os dias de aula?', resposta: 'A lei pede pelo menos 200 dias de aula por ano. Pergunte à Secretaria como a escola vai cumprir os 200 dias.', fonte: 'LDB, art. 24, I.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9394.htm' },
+        { pergunta: 'Escola fechada ou sem professor. E os dias de aula?', resposta: <>A lei pede pelo menos 200 dias de aula por ano, e cabe à escola cumprir os dias e as horas-aula. Pergunte à Secretaria como vai cumprir. <Copiar texto="Peço informar como a escola [nome da escola] vai repor os dias sem aula e cumprir os dias letivos e as horas-aula (LDB, arts. 12, III, e 24, I)." rotulo="Copiar o pedido" feito="Pedido copiado" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current" /></>, fonte: 'LDB, arts. 12, III, e 24, I.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9394.htm' },
         { pergunta: 'Quem cuida do transporte escolar?', resposta: <>Aluno de escola municipal: a Prefeitura. De escola estadual: o Estado. Para quem mora na zona rural, o governo federal ajuda a pagar (<a href="https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/programas/pnate" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">PNATE</a>), e o Conselho do Fundeb fiscaliza.</>, fonte: 'LDB, arts. 10, VII, e 11, VI.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9394.htm' },
         { pergunta: 'O que olhar no transporte?', resposta: 'Autorização afixada dentro do veículo, com a lotação. Faixa escrita ESCOLAR, cinto em todos os assentos e inspeção a cada seis meses. Motorista com mais de 21 anos, categoria D e curso próprio.', fonte: 'Código de Trânsito, arts. 136 a 138.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
-        { pergunta: 'Que documentos levar para a matrícula?', resposta: 'Aluno novo: certidão de nascimento, CPF e RG, transferência ou declaração de escolaridade, duas fotos 3x4, comprovante de residência, cartão de vacinação e cópia do cartão do SUS. Quem já estuda: comprovante de residência, vacinação e a ficha de matrícula. Confirme na Secretaria, Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h: a lista pública ainda cita a ficha de 2021.', fonte: 'Carta de Serviços, Matrícula Escolar.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=136' },
-        { pergunta: 'Merenda ruim ou faltando. A quem reclamar?', resposta: <>Qualquer pessoa pode denunciar ao FNDE, <a href="tel:0800616161" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">0800 616161</a>, de segunda a sexta, das 8h às 20h, ao Ministério Público ou ao Conselho de Alimentação Escolar.</>, fonte: 'Lei 11.947/2009, art. 10.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
+        { pergunta: 'Que documentos levar para a matrícula?', resposta: 'Aluno novo: certidão de nascimento, CPF e RG, transferência ou declaração de escolaridade, duas fotos 3x4, comprovante de residência, cartão de vacinação, cópia do cartão do SUS e do Crato Cuidando de Você, uma pasta escolar e o histórico, quando houver. Quem já estuda: comprovante de residência, vacinação, a ficha de matrícula, telefones e cópia do CPF e do RG dos pais; com 18 anos ou mais, os do estudante. Confirme na Secretaria, Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h: a lista pública ainda cita a ficha de 2021.', fonte: 'Carta de Serviços, Matrícula Escolar.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=136' },
+        { pergunta: 'Meu filho precisa de merenda especial. Tem?', resposta: 'Para quem precisa de atenção individualizada, deve haver cardápio especial, com base em recomendação médica e nutricional. Peça à escola ou à Secretaria. Não escreva a condição da criança no relato.', fonte: 'Lei 11.947/2009, art. 12, § 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
+        { pergunta: 'Merenda ruim ou faltando. A quem reclamar?', resposta: <>Dúvida: FNDE, <a href="tel:0800616161" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">0800 616161</a>, opção 1, de segunda a sexta, das 8h às 20h. Denúncia: <a href={ORGAOS.falabr.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Fala.BR</a>, Ministério Público ou Conselho de Alimentação Escolar.</>, fonte: 'Lei 11.947/2009, art. 10.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
       ]} />
 
       {poucos ? (rs.length ? <>{secaoEscolas}{secaoMapa}</> : null) : <>

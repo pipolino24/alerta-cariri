@@ -106,7 +106,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
         <img src={`/api/fotos/${r.fotos[0]}`} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
       )}
       <span className="min-w-0 flex-1">
-        <span className="flex items-start justify-between gap-2">
+        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <span className="min-w-0 break-words text-sm font-semibold">{r.subtype}</span>
           <Estado r={r} />
         </span>
@@ -234,7 +234,7 @@ export function PerguntasRapidas({ itens }: { itens: { pergunta: string; respost
         {itens.map((x) => (
           <details key={x.pergunta} className="border-t border-white/10">
             <summary className="cursor-pointer py-3 text-sm font-semibold">{x.pergunta}</summary>
-            <p className="pb-4 text-sm leading-relaxed text-ink-muted">
+            <p className="pb-4 text-sm leading-relaxed text-ink-muted [overflow-wrap:anywhere]">
               {x.resposta}{' '}
               {x.href ? <a href={x.href} target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">{x.fonte}</a> : <span className="text-xs">{x.fonte}</span>}
             </p>

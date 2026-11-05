@@ -1,6 +1,6 @@
 'use client';
 
-import { agruparObras } from './obras';
+import { agruparObras, semConfirmar } from './obras';
 import { padroesDaArea } from './Padroes';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -119,6 +119,14 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const obras = area === 'obras' ? agruparObras(relatos ?? []) : [];
   // "mais de um ano", dito depois da entrega, é da vez de antes: a folha e o cartão da obra dão o mesmo tempo
   const tetoDe = new Map(obras.flatMap((o) => o.vivos.map((r) => [r.id, o.parada ?? Infinity] as const)));
+  // o cartão diz "ninguém confirmou": a folha não afirma "em aberto há pelo menos 885 dias". Um relato novo da mesma turma confirma o antigo
+  const semNovidade = new Set(obras.filter(semConfirmar).flatMap((o) => o.vivos.map((r) => r.id)));
+  if (area === 'educacao') {
+    const turma = (r: Relato) => `${chaveEscola(nomeLugar(r.detalhes.escola) ?? r.id)}|${r.detalhes.etapa ?? ''}`;
+    const abertas = (relatos ?? []).filter((r) => r.subtype === 'Turma sem professor' && aberto(r));
+    const faladas = new Set(abertas.filter((r) => r.votos_aberto || diasDesde(r.occurred_on) <= 30).map(turma));
+    for (const r of abertas) if (!faladas.has(turma(r))) semNovidade.add(r.id);
+  }
   const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r) && (r.subtype !== 'Coleta não passou' || falhaDeColeta(r))); // coleta em dia sem rota, ou antes do fim do horário, a página diz que não é falha. Uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => chaveDe(p.chave) === chaveDe(lugar)) : [];
@@ -241,7 +249,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                   <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : contatoDe(para!)}</p>
                   <CopiarBloco area={area} comPadrao={k === destinoDoPadrao} />
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
-                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}
+                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} semNovidade={semNovidade.has(r.id)} />)}
                   </ol>
                   {/* a Carta de Serviços: "denúncias sem identificação do local [...] não poderão ser atendidas" */}
                   {!reparticao && !unidade && <p className="mt-3 text-xs text-ink-muted">Escreva à mão o endereço ou um ponto de referência de cada item: {para?.id === 'meioAmbiente' ? 'sem o local, a fiscalização não atende a denúncia.' : 'a coordenada sozinha não leva a equipe até o lugar.'}</p>}
@@ -286,7 +294,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 }
 
 // comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
-function Item({ r, n, area, comUnidade, poucos, teto = Infinity }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number }) {
+function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number; semNovidade: boolean }) {
   const acumulado = diasAcumulados(r);
   // o teto é do "há quanto tempo": sem essa resposta vale a data do relato, senão "relatado em abril; em aberto há 3 dias"
   const dias = acumulado === null ? diasDesde(r.occurred_on) : Math.min(acumulado, teto);
@@ -294,7 +302,7 @@ function Item({ r, n, area, comUnidade, poucos, teto = Infinity }: { r: Relato; 
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta
   // "está acontecendo agora? Sim" valia na hora do relato; semanas depois, na folha, parece de hoje
-  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'parada' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
+  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'parada' && q.id !== 'agora' && r.detalhes[q.id] && !['Não sei', 'Não procurei', 'Outra'].includes(r.detalhes[q.id]!));
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
   // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)
@@ -307,7 +315,7 @@ function Item({ r, n, area, comUnidade, poucos, teto = Infinity }: { r: Relato; 
         <p><span className="font-bold">{r.subtype}</span> <span className="text-ink-muted">· {(comUnidade && (r.detalhes.unidade ?? nomeLugar(r.detalhes[CAMPO_LUGAR[area] ?? '']))) || CATEGORIAS[r.category]?.label}</span></p>
         <p className="mt-0.5">
           Relatado em {dataBr(r.occurred_on)}{r.detalhes.hora ? `, ${aHora(r.detalhes.hora)}` : ''}
-          {dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
+          {semNovidade ? '; ninguém confirmou depois' : dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
         </p>
         {respostas.length > 0 && <p className="mt-1 text-ink-muted">{respostas.map((q) => `${q.rotulo.replace(/\?$/, '')}: ${r.detalhes[q.id]}`).join('. ')}.</p>}
         {r.public_summary && !discreta && <p className="mt-1 italic">“{r.public_summary}”</p>}

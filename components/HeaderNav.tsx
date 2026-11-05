@@ -51,11 +51,17 @@ export function MenuBase({ path }: { path: string }) {
   useEffect(() => {
     const header = document.querySelector('header');
     if (!header) return;
-    const apply = () => document.documentElement.style.setProperty('--chrome', `${Math.round(header.getBoundingClientRect().height)}px`);
+    // letra grande no navegador: colado no topo, o cabeçalho tomava 42% da tela do celular, e a página não tinha onde aparecer
+    const apply = () => {
+      const h = header.getBoundingClientRect().height, alto = h > innerHeight * 0.35;
+      header.classList.toggle('!static', alto);
+      document.documentElement.style.setProperty('--chrome', alto ? '0px' : `${Math.round(h)}px`);
+    };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(header);
-    return () => ro.disconnect();
+    addEventListener('resize', apply);
+    return () => { ro.disconnect(); removeEventListener('resize', apply); };
   }, []);
   useEffect(() => {
     const guardar = (e: Event) => { e.preventDefault(); setInstalar(e as PedidoInstalar); };
