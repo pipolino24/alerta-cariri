@@ -15,6 +15,7 @@ import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
 import BuscaMapa, { type Lugar } from './BuscaMapa';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
+import { useVoltarFecha } from './useVoltarFecha';
 import TourMapa from './TourMapa';
 import CanalCartao from './CanalCartao';
 import Contagem from './Contagem';
@@ -338,7 +339,9 @@ export default function Explorer() {
   const filtroSensivel = activeSubtype ? ehSensivel(categoryOf(activeSubtype) ?? '', activeSubtype) : cats.size === 1 && ehSensivel([...cats][0], '');
 
   // Guarda o recorte na URL sem recarregar a página nem empilhar histórico a cada clique.
+  const guardarUrl = useRef(() => {});
   useEffect(() => {
+    guardarUrl.current = () => {
     if (!urlLida.current) return;
     const q = new URLSearchParams();
     if (days !== 30) q.set('dias', String(days));
@@ -351,6 +354,8 @@ export default function Explorer() {
     if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
       window.history.replaceState(null, '', alvo + window.location.hash);
     }
+    };
+    guardarUrl.current();
   }, [days, cats, activeSubtype, mode, bairro, filtroSensivel]);
 
   useEffect(() => {
@@ -520,6 +525,8 @@ export default function Explorer() {
   // aberta (Tab circula), Esc fecha, e ao fechar volta para o botão "Filtros".
   const gatilhoFiltros = useRef<HTMLButtonElement>(null);
   const folhaFiltros = useRef<HTMLDivElement>(null);
+  // o filtro escolhido com a folha aberta fica no passo dela: de volta ao passo de baixo, o endereço precisa dizer o mesmo
+  useVoltarFecha(filtrosAbertos, () => setFiltrosAbertos(false), () => guardarUrl.current());
   useEffect(() => {
     if (!filtrosAbertos) return;
     const gatilho = gatilhoFiltros.current;

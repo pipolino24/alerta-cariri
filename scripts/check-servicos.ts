@@ -9,6 +9,7 @@ import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, 
 import { ehFeriado } from '../lib/feriados';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
+import { ESCOLAS, semSigla } from '../lib/escolas';
 import { UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorId } from '../lib/unidades-saude';
 import { chaveDoMesmoProblema, chaveEscola, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
@@ -151,7 +152,7 @@ assert.equal(esc[2].detalhes.canal, undefined, 'com menos de 5 relatos na escola
 // os componentes importam com "@/": este script não passa pelo tsconfig
 const jiti = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
 const { agruparObras, prazosLai } = await jiti.import<typeof import('../components/servicos/obras')>('../components/servicos/obras');
-const { aberto, dia, diaDeAula, ehDiaUtil, segueAcontecendo } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
+const { aberto, dia, diaDeAula, diasAcumulados, ehDiaUtil, segueAcontecendo } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
 // Pedido de informação: primeiro dia útil, feriado e último dia em fim de semana
 assert.deepEqual(prazosLai('2026-11-05'), { prazo: '2026-11-25', prorrogado: '2026-12-07', recurso: '2026-12-17' });
 assert.equal(prazosLai('2026-10-30').prazo, '2026-11-23'); // 02/11 é Finados: conta de 03/11 e 22/11 é domingo
@@ -176,6 +177,25 @@ const segunda = depoisDe(domingo);
 const nao = { trabalhadores: 'Não' };
 assert.deepEqual(agruparObras([relato({ occurred_on: domingo, detalhes: nao }), relato({ occurred_on: segunda, period: 'noite', detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao })])[0].visitas, [{ dia: segunda, sim: false }]);
 assert.deepEqual(agruparObras([relato({ occurred_on: '2026-10-12', detalhes: { trabalhadores: 'Não' } })])[0].visitas, []);
+// Um ano sem ninguém dizer que continua não é "em aberto"; obra tem a conta dela
+assert.equal(aberto(relato({ area: 'educacao', subtype: 'Estrutura precária', category: 'educacao_estrutura', occurred_on: dia(400) })), false);
+assert.equal(aberto(relato({ area: 'educacao', subtype: 'Estrutura precária', category: 'educacao_estrutura', occurred_on: dia(400), votos_aberto: 1 })), true);
+assert.equal(aberto(relato({ area: 'educacao', subtype: 'Estrutura precária', category: 'educacao_estrutura', occurred_on: dia(300) })), true);
+assert.equal(aberto(relato({ area: 'obras', occurred_on: dia(400) })), true);
+// Obras: "Não sei" conta do relato; sinalização sem resposta não conta tempo; um "sem placa" fechado pela entrega não diz que puseram a placa
+assert.equal(agruparObras([relato({ occurred_on: dia(300), votos_aberto: 2, detalhes: { parada: 'Não sei' } })])[0].parada, 300);
+assert.equal(agruparObras([relato({ subtype: 'Obra sem sinalização ou cercamento', category: 'obras_irregular', occurred_on: dia(20) })])[0].parada, null);
+{
+  const obra = agruparObras([
+    relato({ subtype: 'Obra sem placa', category: 'obras_irregular', occurred_on: dia(100) }),
+    relato({ occurred_on: dia(90), resolvido_em: dia(60) }),
+    relato({ occurred_on: dia(10), detalhes: { parada: 'Mais de um ano' } }),
+  ])[0];
+  assert.equal(obra.placa, undefined);
+  assert.ok(obra.parada! <= 60, String(obra.parada)); // o cartão não passa da entrega
+  const vez = obra.prazos.at(-1)!;
+  assert.equal(diasAcumulados(vez), null); // e o prazo também não diz "mais de um ano"
+}
 
 // Dia útil: feriado e fim de semana não são repartição fechada
 assert.ok(ehDiaUtil('2026-11-03'));
@@ -419,3 +439,29 @@ assert.equal(seletivaDe('Pimenta'), undefined);
 assert.equal(seletivaDe(''), undefined);
 // a página cita o prazo certo da ANEEL
 assert.match(readFileSync('components/servicos/PaginaIluminacao.tsx', 'utf8'), /até 5 anos para pedir o ressarcimento/);
+
+// Rodada 70: grafias de escola
+{
+  const { nomeLugar, padroesPorDiaDaSemana } = await import('../lib/padroes');
+  assert.equal(nomeLugar('E.E.F Pedro Felício'), 'EEF Pedro Felício');
+  assert.equal(nomeLugar('E.E.I.E.F Dom Quintino'), 'EEIEF Dom Quintino');
+  assert.equal(nomeLugar('E. E. F. Pedro Felício'), 'EEF Pedro Felício');
+  assert.equal(nomeLugar('E.E.F. Pedro Felício'), 'EEF Pedro Felício');
+  for (const t of ['EMEIF Pedro Felício', 'EMEIEF Pedro Felício', 'EMEI Pedro Felício', 'EEIF Pedro Felício', 'Esc. Pedro Felício', 'Escola de Educação Infantil e Ensino Fundamental Pedro Felício', 'E.E.F Pedro Felício']) assert.equal(chaveEscola(nomeLugar(t)!), 'pedro felicio', t);
+  assert.equal(chaveEscola('Escola de Tempo Integral 18 de Maio'), chaveEscola('EEF 18 de Maio'));
+  // três segundas, três grafias: é um padrão só
+  const segunda = (n: number) => new Date(Date.UTC(2026, 9, 5 + n * 7)).toISOString().slice(0, 10);
+  const relatos = ['EEF Pedro Felício', 'Escola Pedro Felício', 'Pedro Felício'].map((escola, i) => ({ occurred_on: segunda(i), detalhes: { escola } })) as unknown as Parameters<typeof padroesPorDiaDaSemana>[0];
+  assert.equal(padroesPorDiaDaSemana(relatos, (r) => r.detalhes.escola, '2026-10-26', { normal: chaveEscola }).length, 1);
+  assert.equal(padroesPorDiaDaSemana(relatos, (r) => r.detalhes.escola, '2026-10-26').length, 0);
+}
+// "Resolveram" escondido não reabre o relato
+{
+  const [saiu] = tirarSozinhos([{ area: 'educacao', neighborhood: 'Centro', subtype: 'Merenda ruim', category: 'educacao_merenda', ainda_acontece: null as string | null, detalhes: { escola: 'EEF X', resposta: 'Resolveram' } }]);
+  assert.equal(saiu.ainda_acontece, 'nao');
+  assert.equal((saiu.detalhes as Record<string, string>).resposta, undefined);
+  const [continua] = tirarSozinhos([{ area: 'educacao', neighborhood: 'Centro', subtype: 'Merenda ruim', category: 'educacao_merenda', ainda_acontece: 'sim' as string | null, detalhes: { escola: 'EEF X', resposta: 'Resolveram' } }]);
+  assert.equal(continua.ainda_acontece, 'sim');
+}
+// a lista de escolas está na forma que a busca compara
+for (const e of ESCOLAS) assert.equal(semSigla(e), e, e);

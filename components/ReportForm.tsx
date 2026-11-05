@@ -154,6 +154,7 @@ export default function ReportForm() {
   const camposRascunho = useRef<Record<string, string> | null>(null);
   // só desfaz no histórico o que foi empilhado nesta abertura: depois de recarregar, "Voltar" não pode sair da página
   const empilhados = useRef(0);
+  const enviado = useRef(false);
   const [ultimo, setUltimo] = useState('');
   const [cat, setCat] = useState<string>('patrimonio');
   const [subtype, setSubtype] = useState('');
@@ -207,7 +208,9 @@ export default function ReportForm() {
     // outro relato, outra marca: senão a resposta perdida do anterior devolveria o protocolo dele
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     setFotos([]); // "Trocar área" promete recomeçar: a foto do relato anterior não vai para este
-    setRecuperado(false); empilhados.current = 0; // a faixa "Recuperamos…" e o "voltar" do celular eram do relato anterior
+    setRecuperado(false); // a faixa "Recuperamos…" e o "voltar" do celular eram do relato anterior
+    enviado.current = false;
+    if (empilhados.current > 0) { const n = empilhados.current; empilhados.current = 0; history.go(-n); }
     setArea(a);
     if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
     setSubtype('');
@@ -265,6 +268,8 @@ export default function ReportForm() {
   // o "voltar" do celular volta uma etapa do relato, em vez de sair da página
   useEffect(() => {
     const voltou = (e: PopStateEvent) => {
+      // enviado, as etapas já não existem: o voltar sai do relato, em vez de três toques que não mudam nada na tela
+      if (enviado.current) { const n = empilhados.current; empilhados.current = 0; if (n > 0) history.go(-n); return; }
       const p = e.state?.passoRelato;
       empilhados.current = Math.max(0, empilhados.current - 1);
       setErrors({});
@@ -500,6 +505,7 @@ export default function ReportForm() {
       const degraus = DEGRAUS[String(body.category)];
       // repartição escrita à mão pode ser da Prefeitura, do Estado ou da União: destacar a Ouvidoria da Prefeitura num relato do INSS mandava ao lugar errado
       const orgaos = area === 'outros' && respostas.reparticao ? (['ouvidoria', 'ceara155', 'falabr'] as OrgaoId[]) : unidadeSel ? responsavelDaUnidade(unidadeSel) : area === 'ruas' && DEGRAUS_DE_FORA[primeiro] ? [...DEGRAUS_DE_FORA[primeiro]!] : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
+      enviado.current = true;
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),

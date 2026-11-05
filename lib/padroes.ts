@@ -43,14 +43,14 @@ const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min %
 export const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // a chave de uma escola, com ou sem a sigla na frente
 export const chaveEscola = (t: string) => semSigla(t) || semAcento(t);
-function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined) {
+function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, normal: (k: string) => string = semAcento) {
   const m = new Map<string, { nome: string; rs: R[] }>();
   for (const r of relatos) {
     const k = chave(r)?.trim();
     if (!k) continue;
-    const g = m.get(semAcento(k)) ?? { nome: k, rs: [] };
+    const g = m.get(normal(k)) ?? { nome: k, rs: [] };
     g.rs.push(r);
-    m.set(semAcento(k), g);
+    m.set(normal(k), g);
   }
   return new Map([...m.values()].map((g) => [g.nome, g.rs] as const));
 }
@@ -79,10 +79,10 @@ export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: 
 }
 
 // Mesmo dia da semana, nas últimas `semanas` semanas (conta em quantas daquelas segundas houve relato).
-export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { semanas = 8, minimo = 3 } = {}): Padrao[] {
+export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { semanas = 8, minimo = 3, normal }: { semanas?: number; minimo?: number; normal?: (k: string) => string } = {}): Padrao[] {
   const desde = menosDias(hoje, semanas * 7 - 1);
   const out: Padrao[] = [];
-  for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje), chave)) {
+  for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje), chave, normal)) {
     // cada dia da semana que passa do mínimo é um padrão (coleta falha às segundas E às quintas)
     for (let w = 0; w < 7; w++) {
       const grupo = rs.filter((r) => diaDaSemana(r.occurred_on) === w);
@@ -138,10 +138,11 @@ export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], rai
 // Nome de escola ou repartição escrito à mão: espaços, siglas e maiúsculas no lugar, para
 // "escola x", "ESCOLA X" e "Escola X " caírem juntas (na página e nos padrões).
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
-const SIGLA = /^(eeiefti|eefti|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
+const SIGLA = /^(eeiefti|eefti|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|eeif|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
 export const nomeLugar = (t?: string) => {
   // "E. E. F. Pedro" e "E.E.F. Pedro" são a "EEF Pedro": sem isso viravam duas escolas, com duas fichas
-  const s = t?.trim().replace(/\s+/g, ' ').replace(/(?<![A-Za-zÀ-ÿ])(?:[A-Za-z]\. ?){2,}/g, (m) => `${m.replace(/[. ]/g, '')} `).trim();
+  // "E.E.F Pedro", sem o último ponto, virava "Ee F Pedro"
+  const s = t?.trim().replace(/\s+/g, ' ').replace(/(?<![A-Za-zÀ-ÿ])(?:(?:[A-Za-z]\.)+[A-Za-z](?=\s|$) ?|(?:[A-Za-z]\. ?){2,})/g, (m) => `${m.replace(/[. ]/g, '')} `).trim();
   if (!s) return undefined;
   return s.split(' ').map((p, i) => {
     const limpa = p.replace(/\./g, '');
@@ -185,7 +186,7 @@ export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown;
     : l));
 }
 
-export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown; category?: unknown }>(linhas: T[]): T[] {
+export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown; category?: unknown; ainda_acontece?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
     const v = det(l)[campo];
@@ -206,9 +207,11 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
     const poucos = discreta(l) && (l.neighborhood === 'Outra localidade' || (noLugar.get(lugarDe(l)) ?? 0) < 5);
     if (!campos && !poucos) return l;
     const detalhes = { ...det(l) };
+    // a resposta sai, o fechamento fica: "Resolveram" era o que dizia que o relato terminou, e sem ela ele voltava a ficar aberto
+    const fechou = (l.area === 'saude' || poucos) && detalhes.resposta === 'Resolveram' && l.ainda_acontece !== 'sim';
     if (l.area === 'saude' || poucos) { delete detalhes.canal; delete detalhes.resposta; }
     for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && (l.subtype === 'Repartição fechada no horário' || l.subtype === 'Falta de acessibilidade em prédio público')) && !(c === 'etapa' && detalhes[c] === 'Ensino médio')) delete detalhes[c]; // ensino médio escolhe a CREDE na folha, e não aponta criança pequena
-    return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}) };
+    return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}), ...(fechou ? { ainda_acontece: 'nao' } : {}) };
   });
 }
 

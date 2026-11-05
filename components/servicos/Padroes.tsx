@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { AREAS, type AreaId } from '@/lib/areas';
 import { falhaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
-import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
+import { chaveEscola, nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
 import { fechadoHoje, unidadePorNome } from '@/lib/unidades-saude';
 import { diaDeAula, diaDeLinha, ehDiaUtil, hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
@@ -17,7 +17,7 @@ const postoAberto = (r: Relato) => {
 // O que procurar em cada serviço: que relatos, agrupados por quê, por hora ou dia da semana.
 // porTipo: procura o padrão de cada tipo de problema separado ("a mesma falta"): sem professor numa
 // segunda e sem merenda na outra não são "sem professor às segundas".
-type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean };
+type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean; normal?: (k: string) => string };
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 // Só em bairro da lista: num sítio, o padrão com o nome e o horário é a rotina de uma família
 const bairroOficial = (r: Relato) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined);
@@ -35,7 +35,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   limpeza: [{ tipo: 'semana', filtro: (r) => falhaDeColeta(r), chave: bairroOficial, frase: 'a coleta falhou' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
-  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
+  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), normal: chaveEscola, porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa
@@ -58,7 +58,7 @@ export function padroesDaArea(area: AreaId, relatos: Relato[], hoje = hojeIso())
     // push, não cópia: copiar a lista a cada relato era quadrático nos tipos com muitos relatos
     for (const r of todos) { const g = porTipo.get(r.subtype); if (g) g.push(r); else porTipo.set(r.subtype, [r]); }
     for (const rs of regra.porTipo ? [...porTipo.values()] : [todos]) {
-      const achados = regra.tipo === 'hora' ? padroesPorHora(rs, regra.chave, hoje) : padroesPorDiaDaSemana(rs, regra.chave, hoje);
+      const achados = regra.tipo === 'hora' ? padroesPorHora(rs, regra.chave, hoje) : padroesPorDiaDaSemana(rs, regra.chave, hoje, { normal: regra.normal });
       for (const p of achados) {
         // sem frase fixa: o problema mais citado NOS DIAS do padrão, naquele lugar
         const dias = new Set(p.dias);

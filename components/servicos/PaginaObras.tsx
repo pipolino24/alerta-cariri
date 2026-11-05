@@ -29,7 +29,7 @@ function Visitas({ visitas }: { visitas: Obra['visitas'] }) {
       <span className="flex items-center gap-1" aria-hidden="true">
         {ultimas.map((v, i) => (
           <span key={i} title={`${v.dia.split('-').reverse().join('/')}: ${v.sim ? 'havia trabalhadores' : 'ninguém trabalhando'}`}
-            className={`visita size-2.5 rounded-full border-2 border-(--area) ${v.sim ? 'bg-(--area)' : ''}`} style={{ animationDelay: `${i * 70}ms` }} />
+            className={`size-2.5 rounded-full border-2 border-(--area) ${v.sim ? 'bg-(--area)' : ''}`} />
         ))}
       </span>
       <span className="mt-1.5 block text-xs text-ink-muted">{frase}.</span>
@@ -60,10 +60,13 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   const nome = `${o.tipo ?? 'Obra pública'}, ${r.neighborhood}`;
   const andamento = o.vivos.filter((x) => x.category === 'obras_andamento').at(-1);
   const naoConfirmada = semConfirmar(o);
+  // o tempo e o voto falam do andamento da obra: "Obra sem sinalização" é só o relato mais novo
+  const estado = ESTADO_OBRA[(andamento ?? r).subtype];
+  const naLista = o.abertos > 0 && [...o.relatos].reverse().find((x) => x.detalhes.na_lista && x.detalhes.na_lista !== 'Não sei')?.detalhes.na_lista === 'Não';
   const selos = <>
     <span className="chip chip-area !bg-night/80">{r.subtype}</span>
     {o.abertos > 0 && o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
-    {r.detalhes.na_lista === 'Não' && <span className="chip !bg-night/80">quem relatou não achou na lista da Prefeitura</span>}
+    {naLista && <span className="chip !bg-night/80">quem relatou não achou na lista da Prefeitura</span>}
   </>;
   return (
     <article className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] text-left transition-[border-color] duration-300 hover:border-white/15">
@@ -83,10 +86,10 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
       <span className="flex flex-1 flex-col gap-1 p-4">
         <span className="flex items-start justify-between gap-2"><span className="text-base font-semibold">{o.tipo ?? 'Obra pública'}</span><Estado r={r} /></span>
         <span className="text-xs text-ink-muted">{r.neighborhood} · {n > 1 ? `${n} relatos, o último ${haQuanto(o.ultimo)}` : `relatada ${haQuanto(o.ultimo)}`}</span>
-        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{naoConfirmada ? `${ESTADO_OBRA[r.subtype] ?? 'Assim'} no último relato, ${haQuanto(o.ultimo)}; ninguém confirmou depois` : `${ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos ${tempo(parada)}`}</span> : null}
+        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{naoConfirmada ? `${estado ?? 'Assim'} no último relato, ${haQuanto(o.ultimo)}; ninguém confirmou depois` : `${estado ?? 'Assim'} há pelo menos ${tempo(parada)}`}</span> : null}
         {o.abertos > 0 ? <Visitas visitas={o.visitas} /> : <span className="mt-auto" />}
         {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
-        {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" sobre={nome} className="pt-3" />}
+        {andamento && <VotoSituacao id={andamento.id} continua={`Continua ${(estado ?? 'parada').toLowerCase()}`} resolveu={andamento.subtype === 'Obra atrasada' ? 'Já entregaram' : 'Voltou a andar'} sobre={nome} className="pt-3" />}
         {/* a obra contada pelos vizinhos, do relato mais novo ao mais antigo: parou, voltou, parou de novo */}
         {n > 1 && (
           <details className="pt-3 text-xs">
@@ -109,7 +112,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
           <button type="button" onClick={() => aoPedir(o)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
-        <span className="pt-2 text-xs"><Compartilhar caminho={`/obras?ver=${r.id}`} rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada && !naoConfirmada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
+        <span className="pt-2 text-xs"><Compartilhar caminho={`/obras?ver=${r.id}`} rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(estado ?? r.subtype).toLowerCase()}${parada && !naoConfirmada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
       </span>
     </article>
   );
@@ -236,13 +239,15 @@ export default function PaginaObras() {
       <CabecalhoArea
         area="obras"
         erro={erro}
-        titulo={<>Obra <span className="t-parada" data-obra={comProblema > 0 || undefined}>parada</span> também é dinheiro público.</>}
-        texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis (Lei 5.194/1966, art. 16), e valor, empresa e prazo são públicos. Fotografe a obra; da placa, anote o prazo."
+        atalho={<a href="#pedido-lai" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Pedir os dados da obra</a>}
+        titulo={<>Obra <span className="t-parada" data-obra={obras.some((o) => o.vivos.some((x) => x.category === 'obras_andamento')) || undefined}>parada</span> também é dinheiro público.</>}
+        texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis (Lei 5.194/1966, art. 16), e valor, empresa e prazo são públicos (Lei 12.527/2011, art. 8º)."
         aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos && !comProblema ? 'Ninguém relatou obra com problema em aberto.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
       />
       <PerguntasRapidas itens={[
         { pergunta: 'A Prefeitura diz que tem obra parada?', resposta: 'Em 13/05/2026, a Prefeitura publicou que não tem obra parada. Viu uma parada? Relate e peça o motivo.', fonte: 'Prefeitura do Crato, lista de obras, item 10.4.', href: 'https://crato.ce.gov.br/obras.php' },
         { pergunta: 'Obra parada precisa avisar?', resposta: 'Parada há mais de um mês, em contrato pela lei de licitações nova: precisa de aviso na obra e na internet com o motivo, o responsável e a data de volta.', fonte: 'Lei 14.133/2021, art. 115, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
+        { pergunta: 'Onde vejo o contrato da obra?', resposta: <>Na <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">lista de obras</a> (valor, medição, empresa e prazo) e nos <a href="https://crato.ce.gov.br/contratos.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">contratos da Prefeitura</a>. Pela lei de licitações nova, ela tem 25 dias úteis depois de assinar para publicar quantidades e preços, e 45 dias úteis depois de concluir para publicar o que foi feito.</>, fonte: 'Lei 14.133/2021, art. 94, § 3º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
         { pergunta: 'Preciso dizer por que quero saber? Paga?', resposta: 'Não e não. O pedido é de graça, e ninguém pode exigir o motivo.', fonte: 'Lei 12.527/2011, arts. 10, § 3º, e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm' },
         { pergunta: 'Obra nova com defeito. E agora?', resposta: 'A empresa responde por pelo menos 5 anos e tem de consertar, em contrato pela lei de licitações nova.', fonte: 'Lei 14.133/2021, art. 140, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
         { pergunta: 'Posso fotografar a placa da obra?', resposta: 'Melhor não: a placa traz nomes de pessoas, e a foto é recusada. Anote o prazo, o valor e a empresa, e fotografe a obra.', fonte: 'Lei 5.194/1966, art. 16.' },
@@ -251,18 +256,18 @@ export default function PaginaObras() {
       {poucos ? (obras.length ? <>{secaoObras}{secaoMapa}</> : null) : <>
       {secaoMapa}
 
-      {secaoObras}
-
       <Secao rotulo="Seu bairro" titulo="Obras com problema no seu bairro">
         {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Ninguém relatou obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, relate de novo e diga se viu trabalhadores: é o que mostra se a obra andou.">
+      {secaoObras}
+
+      <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra com problema a até 1 km de onde você está. Se passar por uma, relate de novo e diga se viu trabalhadores: é o que mostra se a obra andou.">
         {relatos ? <PertoDeVoce relatos={obras.map((o) => o.repr)} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
       </>}
 
-      <Secao id="pedido-lai" rotulo="Lei de Acesso à Informação" titulo="Peça os dados da obra" texto={<>A Prefeitura publica uma <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">lista de obras</a>, com valor, empresa, início, previsão e situação: comece por ela. Não achou, ou a lista não bate com o que você vê? O pedido abaixo já sai pronto{obras.length ? '; escolha uma obra acima para preenchê-lo' : ''}.</>}>
+      <Secao id="pedido-lai" rotulo="Lei de Acesso à Informação" titulo="Peça os dados da obra" texto={<>A Prefeitura publica uma <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">lista de obras</a>, com valor, medição, empresa, início, previsão e situação: comece por ela. Não achou, ou a lista não bate com o que você vê? O pedido abaixo já sai pronto{obras.length ? '; escolha uma obra acima para preenchê-lo' : ''}.</>}>
         <PedidoLai o={alvo} />
       </Secao>
 

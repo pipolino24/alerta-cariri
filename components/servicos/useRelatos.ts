@@ -206,7 +206,9 @@ const coletaVencida = (r: Relato) => {
   const p = proximaColeta(r.neighborhood, r.occurred_on);
   return !!p && diasDesde(r.occurred_on) > p.dias;
 };
-export const passou = (r: Relato) => coletaVencida(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
+// um ano sem ninguém dizer que continua: a "Estrutura precária" de dois anos atrás ia à folha da Secretaria como "em aberto há 720 dias". Obra tem a conta dela (semConfirmar)
+const esquecido = (r: Relato) => r.area !== 'obras' && diasDesde(r.occurred_on) >= 365 && !(r.votos_aberto > r.votos_resolvido);
+export const passou = (r: Relato) => coletaVencida(r) || esquecido(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
 export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
@@ -229,7 +231,7 @@ export const aberto = (r: Relato) =>
 // de um mês. Conta o mínimo de cada resposta mais os dias desde o relato (sem resposta: null).
 const MINIMO_DIAS: Record<string, number> = { 'Mais de um mês': 31, 'Mais de uma semana': 8, '3 a 7 dias': 3, '1 a 2 dias': 1 };
 // a obra: "há quanto tempo está assim?" tem as suas faixas
-const MINIMO_PARADA: Record<string, number> = { 'Mais de um ano': 365, '6 meses a 1 ano': 180, '1 a 6 meses': 30 };
+export const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
 export const diasAcumulados = (r: Relato) => { const m = MINIMO_DIAS[r.detalhes.dias] ?? MINIMO_PARADA[r.detalhes.parada]; return m === undefined ? null : m + diasDesde(r.occurred_on); };
 
 export { nomeLugar } from '@/lib/padroes';

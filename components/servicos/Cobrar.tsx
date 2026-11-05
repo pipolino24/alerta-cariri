@@ -30,6 +30,7 @@ const BALCAO: Partial<Record<OrgaoId, string>> = {
   saaec: 'Av. Teodorico Teles, 30, Centro',
   ambiental: 'Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h',
   ouvidoria: 'Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h',
+  educacao: 'Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h',
 };
 // o lugar escrito à mão de cada área (comparado sem acento, na grafia de nomeLugar)
 const CAMPO_LUGAR: Partial<Record<AreaId, string>> = { educacao: 'escola', outros: 'reparticao' };

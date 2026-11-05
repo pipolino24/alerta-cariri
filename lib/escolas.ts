@@ -9,7 +9,7 @@ export const ESCOLAS = new Set(['08 de marco',
 'arlindo mathias',
 'cel filemon fernandes teles',
 'clotario ribeiro de macedo',
-'de tempo integral 18 de maio',
+'18 de maio',
 'dom quintino',
 'dom vicente de paulo araujo matos',
 'dra artemise linhares',
@@ -45,7 +45,7 @@ export const ESCOLAS = new Set(['08 de marco',
 'nossa senhora de fatima',
 'otacilio correia lima',
 'padre frederico nierhoff',
-'pastoral do menor de educacao infantil e ensino fundamental',
+'pastoral do menor',
 'paulo limaverde',
 'pedro felicio',
 'pedro morais de brito',
@@ -69,4 +69,4 @@ export const ESCOLAS = new Set(['08 de marco',
 'wilson goncalves']);
 
 // "Pedro Felício", "Escola Pedro Felício" e "EEIEF Pedro Felício" são a mesma escola
-export const semSigla = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,-]/g, ' ').replace(/\b(?:escola|municipal|estadual|de ensino (?:fundamental|medio)|em tempo integral|eeiefti|eefti|eeief|eefm|eef|emef|eemti|eem|eeep|ceja|cei|creche|comunitaria|caic|colegio)\b/g, ' ').replace(/\s+/g, ' ').trim();
+export const semSigla = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,-]/g, ' ').replace(/\b(?:escola|esc|municipal|estadual|de ensino (?:fundamental|medio)|de educacao infantil(?: e (?:ensino )?fundamental)?|(?:em|de) tempo integral|eeiefti|eefti|eeief|eeif|eefm|eef|emeief|emeif|emei|emef|eemti|eem|eeep|ceja|cei|creche|comunitaria|caic|colegio)\b/g, ' ').replace(/\s+/g, ' ').trim();

@@ -324,8 +324,6 @@ body {
 .tour-cartao { animation: rise .45s var(--ease-out) backwards; transition: top .5s var(--ease-io), left .5s var(--ease-io), bottom .5s var(--ease-io); }
 /* células do quadro "quando acontece": acendem uma a uma */
 .celula { animation: pop .5s var(--ease-out) backwards; }
-/* Obras: as visitas aparecem uma depois da outra, como passos de quem foi conferir */
-.visita { animation: pop .4s var(--ease-out) backwards; }
 /* Iluminação: as luzes de um trecho acendem e vão se apagando uma depois da outra, até ficar só o contorno */
 .luz-apaga { background: #FDE68A; box-shadow: 0 0 8px 2px rgba(253, 230, 138, .6); animation: luz-apaga .9s ease-in forwards paused; }
 /* a seção fica longe, depois do mapa: rodando ao carregar, ninguém via as luzes apagando */
@@ -716,8 +714,10 @@ body {
 /* Educação: "Falta" sublinhada a giz, como no quadro. */
 .t-giz { position: relative; white-space: nowrap; }
 .t-giz svg { position: absolute; left: -.04em; right: -.04em; bottom: -.14em; width: calc(100% + .08em); height: .26em; overflow: visible; color: var(--area-tinta); }
-.t-giz path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: giz-sublinha .9s var(--ease-out) .7s forwards; }
-@keyframes giz-sublinha { to { stroke-dashoffset: 0; } }
+/* só com turma sem professor em aberto. Pelo recorte: pathLength com traço que não escala parava no meio da palavra a partir de 768 px */
+.t-giz:not([data-falta]) svg { display: none; }
+.t-giz svg { clip-path: inset(-50% 100% -50% -5%); animation: giz-sublinha .9s var(--ease-out) .7s forwards; }
+@keyframes giz-sublinha { to { clip-path: inset(-50% -5% -50% -5%); } }
 
 /* Ambiente: "verde" balança como planta ao vento, preso pela base. */
 .t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out 2 alternate; }
@@ -735,9 +735,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-agua::before, .t-agua::after, .t-esgoto::after, .t-pulso, .t-buraco > span[aria-hidden] > span, .t-buraco .cova, .t-passou .lixo i, .t-parada::after, .t-giz path, .t-verde, .t-carimbo { animation: none; }
+  .t-agua::before, .t-agua::after, .t-esgoto::after, .t-pulso, .t-buraco > span[aria-hidden] > span, .t-buraco .cova, .t-passou .lixo i, .t-parada::after, .t-giz svg, .t-verde, .t-carimbo { animation: none; }
   .t-esgoto .bolha { display: none; }
-  .t-giz path { stroke-dashoffset: 0; }
+  .t-giz svg { clip-path: none; }
 }
 
 
@@ -810,8 +810,9 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 .giz path {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: giz-risca 0.25s ease-out forwards;
+  animation: giz-risca 0.25s ease-out forwards paused;
 }
+.giz[data-visto] path { animation-play-state: running; }
 @keyframes giz-risca {
   to { stroke-dashoffset: 0; }
 }

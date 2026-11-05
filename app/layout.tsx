@@ -52,7 +52,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const escolhido = (await cookies()).get(CHAVE_TEMA)?.value;
   // suppressHydrationWarning: extensões (corretor, tradutor) gravam atributos no <html> antes do React
   return (
-    <html lang="pt-BR" data-theme={ehTema(escolhido) ? escolhido : undefined} className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>
+    // data-scroll-behavior: sem ele, cada link interno abria a página nova rolando até o topo por um segundo (Next 16)
+    <html lang="pt-BR" data-scroll-behavior="smooth" data-theme={ehTema(escolhido) ? escolhido : undefined} className={`${montserrat.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh flex flex-col">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 btn-primary">
           Ir para o conteúdo

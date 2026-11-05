@@ -1,13 +1,12 @@
 import { RAIO_MESMO_LUGAR, metros } from '@/lib/padroes';
 import { ehFeriado } from '@/lib/feriados';
-import { aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos';
+import { MINIMO_PARADA, aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos';
 
 // Uma obra pode ter vários relatos (cada vizinho relata a sua vez). Agrupa por distância de
 // verdade (até 160 m do primeiro relato do grupo, ver RAIO_MESMO_LUGAR) e pelo tipo de obra, quando os dois dizem o
 // tipo (quem não respondeu "Que obra é?" entra na obra que estiver ali). "Parada há pelo menos": o mínimo da
 // resposta "há quanto tempo está assim" mais os dias desde aquele relato, o maior entre os
 // relatos ainda abertos do grupo (obra resolvida não conta tempo).
-const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
 // visitas: quem relatou disse se viu trabalhadores (do mais antigo ao mais recente). É a prova de obra
 // parada que não depende da palavra de uma pessoa só: várias visitas seguidas sem ninguém trabalhando.
 // tipo, placa e faixa valem para a obra (a resposta mais recente de qualquer relato do grupo), não só
@@ -44,8 +43,9 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     const entregaFoi = fins.get('obras_andamento');
     const vivo = (x: Relato) => aberto(x) && [fins.get(problema(x)), entregaFoi].every((f) => !f || x.occurred_on > f);
     // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
-    const tempos = g.filter((r) => vivo(r) && r.detalhes.parada in MINIMO_PARADA).map((r) => {
-      const t = MINIMO_PARADA[r.detalhes.parada] + diasDesde(r.occurred_on);
+    // quem respondeu "Não sei" conta do dia do relato: 300 dias depois, com vizinhos dizendo que continua, a obra ficava sem tempo nenhum
+    const tempos = g.filter((r) => vivo(r) && (r.category === 'obras_andamento' || r.detalhes.parada in MINIMO_PARADA)).map((r) => {
+      const t = (MINIMO_PARADA[r.detalhes.parada] ?? 0) + diasDesde(r.occurred_on);
       return entregaFoi ? Math.min(t, diasDesde(entregaFoi)) : t;
     });
     // o cartão fala pelo relato aberto mais recente (ou pelo resolvido mais recente); a foto vem de qualquer um
@@ -69,14 +69,19 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     // a placa pelo que se sabe por último: "obra sem placa" aberta diz não, resolvida diz que puseram
     let placa: string | undefined;
     for (const x of recentes) {
-      if (x.subtype === 'Obra sem placa') { placa = vivo(x) ? 'Não' : 'Sim'; break; }
+      // só o conserto do próprio relato diz que puseram a placa: "sem placa" fechado pela entrega da obra não diz nada
+      if (x.subtype === 'Obra sem placa') { if (vivo(x)) { placa = 'Não'; break; } if (x.resolvido_em) { placa = 'Sim'; break; } continue; }
       if (x.detalhes.placa && x.detalhes.placa !== 'Não sei') { placa = x.detalhes.placa; break; }
     }
     // cada vez que a obra parou: um relato depois da entrega começa outra conta
     const prazos: Relato[] = [];
     let vez: Relato | null = null;
     for (const x of g.filter((y) => y.category === 'obras_andamento')) {
-      if (!vez || (vez.resolvido_em && x.occurred_on > vez.resolvido_em)) { vez = { ...x, resolvido_em: null, detalhes: { ...x.detalhes, obra: tipoObra ?? '' } }; prazos.push(vez); }
+      if (!vez || (vez.resolvido_em && x.occurred_on > vez.resolvido_em)) {
+        // depois de uma entrega, "mais de um ano" é da vez de antes: sem isto, o prazo dizia 375 dias e o cartão, 20
+        vez = { ...x, resolvido_em: null, detalhes: { ...x.detalhes, obra: tipoObra ?? '', ...(prazos.length ? { parada: '' } : {}) } };
+        prazos.push(vez);
+      }
       if (x.resolvido_em && (!vez.resolvido_em || x.resolvido_em > vez.resolvido_em)) vez.resolvido_em = x.resolvido_em;
     }
     const vivos = g.filter(vivo);

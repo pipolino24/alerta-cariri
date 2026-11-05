@@ -38,6 +38,12 @@ export function MenuBase({ path }: { path: string }) {
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
   const [instalar, setInstalar] = useState<PedidoInstalar | null>(null);
+  // O voltar do navegador devolve a rolagem de uma vez: com a animação das âncoras, era mais de um segundo de página correndo
+  useEffect(() => {
+    const voltou = () => { const h = document.documentElement; h.style.scrollBehavior = 'auto'; setTimeout(() => { h.style.scrollBehavior = ''; }, 400); };
+    addEventListener('popstate', voltou);
+    return () => removeEventListener('popstate', voltou);
+  }, []);
   // Mede o cabeçalho (com o aviso permanente, que muda de linhas conforme a largura) e guarda em --chrome:
   // o mapa ocupa o resto da tela e toda âncora para logo abaixo dele.
   useEffect(() => {

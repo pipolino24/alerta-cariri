@@ -111,7 +111,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
           <Estado r={r} />
         </span>
         <span className="mt-0.5 block break-words text-xs text-ink-muted">
-          {r.detalhes.unidade ?? nomeLugar(r.detalhes.escola) ?? r.neighborhood} · {haQuanto(r.occurred_on)}
+          {r.detalhes.unidade ?? nomeLugar(r.detalhes.escola) ?? (r.detalhes.obra && r.detalhes.obra !== 'Outra' ? `${r.detalhes.obra}, ${r.neighborhood}` : r.neighborhood)} · {haQuanto(r.occurred_on)}
         </span>
         {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {{ sim: 'já avisado', nao: 'ainda não avisado', nao_sei: 'não se sabe se avisaram' }[r.comunicado]}</span>)}
       </span>
@@ -165,7 +165,7 @@ export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React
 }
 
 // "Isso é com quem?": a pessoa diz o que é e o site mostra o órgão certo.
-export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { rotulo: string; orgaos: OrgaoId[]; nota?: string }[] }) {
+export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { rotulo: string; orgaos: OrgaoId[]; nota?: React.ReactNode }[] }) {
   const [i, setI] = useState(0);
   const o = opcoes[i];
   return (
@@ -325,7 +325,7 @@ export function Barras({ linhas, vazio = 'Sem dados no período.' }: { linhas: {
   return (
     <ul className="space-y-3.5">
       {linhas.map((l, i) => (
-        <li key={l.rotulo} className="rise" style={{ animationDelay: `${i * 45}ms` }}>
+        <li key={l.rotulo}>
           <div className="flex justify-between gap-3 text-sm"><span className="min-w-0 break-words">{l.rotulo}</span><span className="shrink-0 tabular-nums text-ink-muted">{l.n}</span></div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/7">
             <div className="bar h-full rounded-full" style={{ width: `${(l.n / max) * 100}%`, background: l.cor ?? 'var(--area)', animationDelay: `${i * 45 + 120}ms` }} />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useVoltarFecha } from '../useVoltarFecha';
 import Link from 'next/link';
 import { PRINCIPAIS, TODAS, buscar } from '@/lib/duvidas';
 import Busca from './Busca';
@@ -35,6 +36,8 @@ export default function PainelDuvidas() {
     setAberto(false);
     gatilho.current?.focus();
   }, []);
+  const saindo = useVoltarFecha(aberto, fechar);
+  const irEmbora = () => { saindo(); setAberto(false); };
 
   useEffect(() => {
     const abrir = (e: Event) => {
@@ -122,7 +125,7 @@ export default function PainelDuvidas() {
               <div className="mt-1">
                 {lista.map((d, i) => (
                   <div key={d.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}>
-                    <Pergunta d={d} aberta={abertas.has(d.id) || (achadas?.length === 1)} alternar={() => alternar(d.id)} aoNavegar={() => setAberto(false)} />
+                    <Pergunta d={d} aberta={abertas.has(d.id) || (achadas?.length === 1)} alternar={() => alternar(d.id)} aoNavegar={irEmbora} />
                   </div>
                 ))}
               </div>
@@ -132,8 +135,8 @@ export default function PainelDuvidas() {
             </div>
             {/* à direita sobra lugar para o "Sair rápido", que fica por cima do painel */}
             <div className="flex flex-wrap items-center gap-2 border-t border-white/[.07] py-4 pl-6 pr-6 [body:has(.saida-rapida)_&]:pr-40">
-              <Link href="/duvidas" onClick={() => setAberto(false)} className="btn-primary !px-4 !py-2.5 text-xs">Todas as dúvidas</Link>
-              <Link href="/ajuda" onClick={() => setAberto(false)} className="btn-secondary !px-4 !py-2.5 text-xs">Rede de apoio</Link>
+              <Link href="/duvidas" onClick={irEmbora} className="btn-primary !px-4 !py-2.5 text-xs">Todas as dúvidas</Link>
+              <Link href="/ajuda" onClick={irEmbora} className="btn-secondary !px-4 !py-2.5 text-xs">Rede de apoio</Link>
               <a href="tel:190" className="ml-auto text-xs text-ink-muted hover:text-ink">Emergência <strong className="text-ink">190</strong></a>
             </div>
           </div>
