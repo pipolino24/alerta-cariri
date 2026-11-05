@@ -204,4 +204,29 @@ assert.ok(!apontaProfissional('O médico faltou e ninguém avisou.'));
 assert.ok(!apontaProfissional('A enfermeira explicou que não tinha vacina.'));
 assert.ok(!apontaProfissional('Não tinha médico no posto hoje de manhã.'));
 
+// Iluminação e lixo: horário, data, quantidade e número de protocolo não são endereço, telefone ou CEP
+ok('A rua apagou às 19.');
+ok('Minha rua apagou ontem às 19:40.');
+ok('Na minha rua o caminhão passa às 7.');
+ok('Na rua de baixo a coleta passou em 28/10.');
+ok('Na minha rua apagou 5 noites seguidas.');
+ok('Na rua de cima 4 lâmpadas queimadas.');
+ok('Rua Santa Luzia, 3 sacos de lixo na calçada.');
+ok('Protocolo da Enel 123456789 e ninguém veio.');
+ok('Abri chamado 12345678 e nada.');
+ok('Liguei no 3521-9600 e ninguém atendeu.');
+ok('Liguei no 88 3523-1692 e disseram que vinham.');
+ok('Nos dias 12 14 16 19 a coleta não passou.');
+ok('Lixo na rua dona maria faz uma semana.');
+ok('Sem luz na José Horácio Pequeno desde ontem.');
+ok('Lixo acumulado na Duque de Caxias há dias.');
+ok('Rua sem luz na Coronel Antônio Luiz.');
+ok('O Cata Treco não veio.');
+ok('A Vigilância Sanitária não foi lá.');
+block('Lixo na Rua A, 45 em frente ao muro.', 'endereco');
+block('Poste apagado na Rua 12, 45.', 'endereco');
+block('Liguei para o 88 99999-1234 e ninguém atendeu.', 'telefone');
+block('Fala com o José que mora aqui.', 'nome');
+assert.ok(apontaCasa('Em frente à casa 45 tem entulho.'));
+
 console.log('check-filter: ok');

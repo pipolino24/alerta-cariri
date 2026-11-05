@@ -132,7 +132,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
         {abertos.length > 0 && <span className="sm:ml-auto"><Imprimir /></span>}
       </div>
 
-      <article className="papel rounded-[6px] px-5 py-8 shadow-[0_1px_2px_rgba(0,0,0,.12),0_18px_50px_-18px_rgba(0,0,0,.45)] sm:px-12 sm:py-12">
+      <article className="papel rounded-[6px] px-5 py-8 [overflow-wrap:anywhere] shadow-[0_1px_2px_rgba(0,0,0,.12),0_18px_50px_-18px_rgba(0,0,0,.45)] sm:px-12 sm:py-12">
         <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-2 border-(--area) pb-4 text-xs text-ink-muted">
           <span><span className="font-bold text-ink">Alerta Cariri</span> · relatos da comunidade do Crato</span>
           <span>Crato (CE), {hoje}</span>
@@ -157,7 +157,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
               {abertos.length > 1 ? ' O mais antigo foi relatado em ' : ' Foi relatado em '}{dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
-              {comunicados > 0 && !(abertos.length < 5 && ['educacao', 'saude', 'outros', 'ambiente'].includes(area)) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
+              {comunicados > 0 && !(abertos.length < 5 && (['educacao', 'saude', 'outros', 'ambiente'].includes(area) || abertos.some((r) => r.category === 'limpeza_descarte'))) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
               {area === 'agua' && abertos.some((r) => r.detalhes.avisado === 'Não') && ` Em ${plural(abertos.filter((r) => r.detalhes.avisado === 'Não').length, 'caso', 'casos')}, quem relatou disse que a companhia não avisou antes.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
             </p>
@@ -233,7 +233,8 @@ function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: 
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
   // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)
-  const discreta = (poucos && ['educacao', 'saude', 'outros', 'ambiente'].includes(area)) || r.detalhes.dentro === 'Sim';
+  // e no terreno baldio (o vizinho denunciado)
+  const discreta = (poucos && (['educacao', 'saude', 'outros', 'ambiente'].includes(area) || r.category === 'limpeza_descarte')) || r.detalhes.dentro === 'Sim';
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-3.5 text-sm break-inside-avoid">
       <span className="font-bold tabular-nums text-ink-muted">{n}.</span>

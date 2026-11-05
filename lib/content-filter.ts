@@ -55,7 +55,7 @@ const PLACE_BEFORE_SKIP = new Set(
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
-  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.?|tv\\.|nossa senhora)\\s+(?:(?:doutora?|dra?\\.?)\\s+)?(?:d[aeo]s?\\s+)?)$`,
+  `(?:\\b(?:${[...PLACE_WORDS].filter((w) => !PLACE_BEFORE_SKIP.has(w)).join('|')}|r\\.|av\\.?|tv\\.|nossa senhora)\\s+(?:dona\\s+)?(?:(?:doutora?|dra?\\.?)\\s+)?(?:d[aeo]s?\\s+)?)$`,
   'i',
 );
 const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
@@ -64,7 +64,7 @@ const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
 // "o Corpo de Bombeiros" eram retidos, e "A Guarda Municipal" era RECUSADO porque
 // "guarda" também é tratamento ("guarda Fulano").
 const NAO_PESSOA = new Set(
-  `policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
+  `cata treco vigilancia sanitaria policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
 ministerio publico defensoria justica tribunal prefeitura secretaria detran enel cagece correios receita caixa banco central
 brasil nordeste ceara cariri honda yamaha suzuki kawasaki shineray dafra fiat chevrolet volkswagen toyota hyundai renault ford
 jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser gol uno palio celta onix strada hilux saveiro
@@ -211,11 +211,21 @@ nunes moura pinheiro sampaio brito macedo farias feitosa tavares siqueira holand
 queiroz rangel goncalves fernandes lopes marques medeiros andrade melo mello xavier guimaraes figueiredo bastos`.split(/\s+/),
 );
 
-const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|dias?|meses|anos?|semanas?|horas?|buracos?|postes?)(?![A-Za-zÀ-ÿ])/i;
-const UNIDADE_DEPOIS = /^\s*(?:dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?)/i;
+// Telefones que a própria página mostra (os 8 últimos dígitos); scripts/check-servicos.ts confere contra os órgãos
+export const TELEFONES_PUBLICOS = new Set('20181891 20181892 31021243 31082894 35212698 35216425 35217082 35219600 35231050 35231692 35232044 35238268 35868000 82366073 93091769 93524212 93729281'.split(' '));
+// Avenidas e ruas do Crato com nome de gente, escritas sem "Rua" (as avenidas estão na programação da coleta da Prefeitura)
+const sem = (s: string) => s.replace(/[aeiouc]/g, (c) => ({ a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uúü]', c: '[cç]' })[c] ?? c);
+const RUA_CONHECIDA = new RegExp(
+  `(?<=\\b(?:na|pela|da|ate a|até a)\\s)(?:${['pedro felicio cavalcante', 'carolino sucupira', 'duque de caxias', 'perimetral dom francisco', 'teodorico teles', 'george teles sampaio', 'jose alves de figueiredo', 'jose alves de figueredo', 'manoel almino', 'padre lemos', 'jpb de menezes', 'thomaz osterne de alencar', 'thomaz osterne', 'presidente kennedy', 'jose horacio pequeno', 'coronel antonio luiz', 'barbara de alencar', 'nelson alencar', 'santos dumont', 'joao pessoa', 'tristao goncalves', 'monsenhor esmeraldo'].map(sem).join('|')})(?![A-Za-zÀ-ÿ])`,
+  'gi',
+);
+const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|às|as|até|ate|em|km|dias?|meses|anos?|semanas?|horas?|buracos?|postes?|de baixo|de cima)(?![A-Za-zÀ-ÿ])/i;
+const UNIDADE_DEPOIS = /^\s*(?:[:/]\d|noites?|l[aâ]mpadas?|sacos?|lixeiras?|pontos?|dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?)/i;
 
 export function filterText(input: string): FilterResult {
-  const text = limparEntrada(input);
+  const original = limparEntrada(input);
+  // "na José Horácio Pequeno": avenida, com nome de gente. Para a análise, é como se tivesse escrito "Rua"
+  const text = original.replace(RUA_CONHECIDA, 'rua $&');
   const flat = norm(text);
   const colapsado = colapsar(text);
   const flatColapsado = norm(colapsado);
@@ -244,8 +254,11 @@ export function filterText(input: string): FilterResult {
   }
   scan(/(?<![\w.])@[\w.]{3,}/g, 'perfil', 'perfil de rede social', 'block');
   // "minha rua há 2 meses", "a rua tem 3 buracos": tempo e quantidade não são o número da casa. Rodovia tem km, não casa
-  for (const m of text.matchAll(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda)\s+[^,\d\n]{3,40},?\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi)) {
-    if (TEMPO_NO_MEIO.test(m[0]) || UNIDADE_DEPOIS.test(text.slice((m.index ?? 0) + m[0].length))) continue;
+  // "Rua A, 45" e "Rua 12, 45": conjunto habitacional. "Minha rua" nunca é o nome de uma rua
+  for (const m of text.matchAll(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda)\s+(?:[^,\d\n]{1,40},?|\d{1,3},)\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi)) {
+    const inicio = m.index ?? 0;
+    if (/\b(?:minha|nossa|essa|esta|aquela|sua|tua|mesma|toda|toda a)\s+$/i.test(text.slice(Math.max(0, inicio - 8), inicio))) continue;
+    if (TEMPO_NO_MEIO.test(m[0]) || UNIDADE_DEPOIS.test(text.slice(inicio + m[0].length))) continue;
     push('endereco', 'endereço com número', m[0].trim(), 'block');
   }
 
@@ -256,6 +269,12 @@ export function filterText(input: string): FilterResult {
     const raw = m[0].trim();
     if (DATE_SHAPE.test(raw)) continue;
     const digits = raw.replace(/\D/g, '');
+    const antes = (m.input ?? '').slice(0, m.index ?? 0);
+    // "protocolo da Enel 123456789": a página manda guardar esse número (no texto público, sai mascarado). "dias 12 14 16 19" não é CEP
+    if (/^\d+$/.test(raw) && /(?:protocolo|chamado)\D{0,25}$/i.test(antes)) continue;
+    if (/\b(?:dias?|noites?)\s*$/i.test(antes)) continue;
+    // "liguei no 3521-9600": número do próprio órgão, que a página mostra
+    if (TELEFONES_PUBLICOS.has(digits.slice(-8))) continue;
     // 0800 é o telefone público do órgão: "liguei no 0800 da Enel" é o relato pedido
     if (/^0?800/.test(digits)) continue;
     // Celular com DDD e CPF têm 11 dígitos; o nono dígito 9 depois de um DDD válido indica telefone.
@@ -361,7 +380,7 @@ export function filterText(input: string): FilterResult {
   const severity: FilterResult['severity'] = issues.some((i) => i.severity === 'block') ? 'block' : issues.some((i) => i.severity === 'hold') ? 'hold' : 'ok';
 
   // Texto público: tira marcação HTML e mascara sobras mesmo quando aprovado.
-  const sanitized = text
+  const sanitized = original
     .replace(/<[^>]*>/g, '')
     .replace(/[<>]/g, '')
     // ⟦ ⟧ marcam trecho censurado; quem relata não pode forjar uma marca
@@ -426,7 +445,7 @@ export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
 const SERVIDOR = /\b(?:atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
-const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b|moro sozinh[oa]|meu quarto|minha sala|portao|casa (?:de|do|da|azul|verde|amarela|branca|rosa|ao lado)|numero \d+)/;
+const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b|moro sozinh[oa]|meu quarto|minha sala|portao|casa (?:\d+|de|do|da|azul|verde|amarela|branca|rosa|ao lado)|numero \d+)/;
 export const apontaCasa = (t: string) => CASA.test(norm(t));
 // "meu pai caiu nesse buraco e quebrou o braço": com o dia e o ponto, todo mundo da rua sabe quem é
 const FERIDO = /\b(?:(?:meu|minha|nosso|nossa) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|genro|nora|vizinh[oa]|amig[oa])\b.{0,60}\b(?:caiu|quebrou|machucou|feriu|bateu|atropelad\w*|acidentou|internad\w*|morreu|faleceu)|(?:quebrei|fraturei|machuquei|me feri|me machuquei) )/;

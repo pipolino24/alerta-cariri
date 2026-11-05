@@ -37,12 +37,12 @@ export default function AvisoIndependente() {
           </p>
           <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-amber hover:underline pointer-coarse:py-2.5">Toda a rede de apoio, por situação</Link>
         </div>
-        <ul className="grid flex-1 gap-2 sm:grid-cols-2" aria-label="Telefones de emergência e apoio">
+        <ul className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Telefones de emergência e apoio">
           {TELEFONES.map((t) => (
             <li key={t.n}>
               <a
                 href={t.href}
-                className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors ${t.destaque ? 'border-accent/40 bg-accent/10 hover:bg-accent/20' : 'border-white/8 bg-night/40 hover:border-white/20 hover:bg-white/[0.06]'}`}
+                className={`group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 transition-colors ${t.destaque ? 'border-accent/40 bg-accent/10 hover:bg-accent/20' : 'border-white/8 bg-night/40 hover:border-white/20 hover:bg-white/[0.06]'}`}
               >
                 <span className={`shrink-0 text-base font-semibold tabular-nums ${t.destaque ? 'text-accent' : 'text-ink'}`}>{t.n}</span>
                 <span className="min-w-0 text-xs leading-snug text-ink-muted group-hover:text-ink">{t.nome}</span>

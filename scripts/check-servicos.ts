@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { hojeNoCrato, reportInput } from '../lib/report-schema';
 import { horaNoCrato } from '../lib/cities';
-import { AREAS, CATEGORIAS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { TELEFONES_PUBLICOS } from '../lib/content-filter';
+import { AREAS, CATEGORIAS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
@@ -160,6 +161,8 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m22 = readFileSync('db/migrations/0022_saude_ruas_publico.sql', 'utf8');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m22.includes(`'${t}'`), `0022: falta o tipo sensível ${t}`);
+const m23 = readFileSync('db/migrations/0023_casa_e_poste_publico.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m23.includes(`'${t}'`), `0023: falta o tipo sensível ${t}`);
+// número do órgão citado no relato não pode ser recusado como telefone
+for (const o of Object.values(ORGAOS)) { const d = (o.contato ?? '').replace(/\D/g, ''); if (d.length >= 10 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
 

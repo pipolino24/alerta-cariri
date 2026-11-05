@@ -7,7 +7,7 @@
 /* Tela baixa: celular deitado. O aviso fixo vira uma linha só. */
 @custom-variant baixo (@media (max-height: 500px));
 /* Celular estreito: logo, Relatar e Menu ocupam a linha; o seletor de área ganha a linha de baixo, com o nome escrito. */
-@custom-variant estreito (@media (max-width: 479.98px));
+@custom-variant estreito (@media (max-width: 29.99rem));
 
 @theme {
   --color-night: #0B0E12;
@@ -357,6 +357,10 @@ body {
 .maplibregl-map .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(var(--ctrl-inv)); }
 .maplibregl-map .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--color-surface) 75%, transparent); color: var(--color-ink-muted); font-size: 0.625rem; border-radius: 9999px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--color-white) 8%, transparent); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-amber); }
+.maplibregl-map .maplibregl-ctrl-bottom-left { max-width: calc(100% - 5rem); }
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { background: color-mix(in srgb, var(--color-surface) 85%, transparent); color: var(--color-ink-muted); }
+.maplibregl-map .maplibregl-ctrl-attrib-inner { color: var(--color-ink-muted); }
+.maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(var(--ctrl-inv)); }
 /* Ponto "você está aqui" na cor de apoio da marca, com o anel de radar. */
 .maplibregl-map .maplibregl-user-location-dot, .maplibregl-map .maplibregl-user-location-dot::before { background-color: var(--color-amber); }
 .maplibregl-map .maplibregl-user-location-accuracy-circle { background-color: rgba(228, 175, 97, .12); border: 1px solid rgba(228, 175, 97, .35); }

@@ -34,7 +34,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
     <header className="entrada-cabecalho relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
       {area === 'ambiente' && <Brisa />}
       <Emblema area={area} className="size-16 text-(--area-tinta)" />
-      <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] md:text-6xl">{titulo}</h1>
+      <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] [overflow-wrap:anywhere] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>
       {erro ? (
         <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
@@ -139,18 +139,8 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio, semFoto }: { rela
 // Fotos aprovadas pela moderação, em mural. Toque amplia.
 export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React.ReactNode }) {
   const fotos = relatos.flatMap((r) => r.fotos.map((id, i) => ({ r, id, i })));
-  if (!fotos.length) {
-    return (
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="grid aspect-square place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[.02] text-white/15">
-            <Icone d="M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" className="size-6" />
-          </div>
-        ))}
-        <p className="col-span-full mt-2 text-sm text-ink-muted">{vazio}</p>
-      </div>
-    );
-  }
+  // seis caixas tracejadas ocupavam a tela do celular e pareciam foto que não carregou
+  if (!fotos.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="columns-2 gap-2 sm:columns-3 lg:columns-4">
       {fotos.slice(0, 24).map(({ r, id, i }) => (
@@ -579,6 +569,7 @@ export function LinkCobrar({ area, bairro, unidade, nomeUnidade, lugar, rotulo =
 // Sem ranking: a ordem é a dada (ou alfabética), com o seu bairro primeiro.
 const mediana = (xs: number[]) => { const o = [...xs].sort((a, b) => a - b); const m = o.length >> 1; return o.length % 2 ? o[m] : Math.round((o[m - 1] + o[m]) / 2); };
 const prazo = (d: number) => (d === 0 ? 'no mesmo dia' : d === 1 ? 'em até 1 dia' : `em até ${d} dias`);
+const em = (d: number) => (d === 0 ? 'no mesmo dia' : `em ${d} ${d === 1 ? 'dia' : 'dias'}`);
 export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Relato[]; grupo: (r: Relato) => string | undefined; ordem?: string[]; vazio: string }) {
   const [meu] = useMeuBairro();
   const m = new Map<string, { dias: number[]; abertos: number; antigo: number }>();
@@ -611,7 +602,8 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
                   {linhas.length > 1 && <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
                     <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area-tinta)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
                   </span>}
-                  <span className="min-w-0 text-sm">{g.dias.length >= 5 ? 'Metade resolvida ' : g.dias.length > 1 ? `${g.dias.length} resolvidos, o do meio ` : 'Resolvido '}<span className="font-semibold">{g.dias.length > 1 ? prazo(md) : md === 0 ? 'no mesmo dia' : `em ${md} ${md === 1 ? 'dia' : 'dias'}`}</span> <span className="text-ink-muted">({g.dias.length} {g.dias.length === 1 ? 'caso' : 'casos'})</span></span>
+                  {/* com 2 a 4 casos, "o do meio" não dizia nada: o mais demorado diz */}
+                  <span className="min-w-0 text-sm">{g.dias.length >= 5 ? 'Metade resolvida ' : g.dias.length > 1 ? `${g.dias.length} resolvidos, o mais demorado ` : 'Resolvido '}<span className="font-semibold">{g.dias.length >= 5 ? prazo(md) : em(g.dias.length > 1 ? Math.max(...g.dias) : md)}</span>{g.dias.length >= 5 && <span className="text-ink-muted"> ({g.dias.length} casos)</span>}</span>
                 </span>
               ) : <span className="text-sm text-ink-muted">Nenhum caso resolvido ainda</span>}
               {g.abertos > 0 && <span className="mt-0.5 block text-xs text-ink-muted">{g.abertos} {g.abertos === 1 ? 'segue aberto,' : 'seguem abertos, o mais antigo'} {g.antigo ? `há ${g.antigo} ${g.antigo === 1 ? 'dia' : 'dias'}` : 'de hoje'}</span>}
