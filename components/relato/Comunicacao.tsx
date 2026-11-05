@@ -12,7 +12,7 @@ export default function Comunicacao({ area, erros }: { area: AreaId; erros: Reco
   const orgaos = AREAS[area].orgaos;
   return (
     <fieldset>
-      <legend className="text-sm font-medium">Alguém comunicou o problema ao órgão responsável?</legend>
+      <legend className="text-sm font-medium">Alguém já avisou quem resolve?</legend>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
         O Alerta Cariri não envia o relato a ninguém: ele mostra o problema. Quem resolve é o órgão.
       </p>

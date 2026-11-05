@@ -295,3 +295,11 @@ for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0027:
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
 
+
+// A palavra "água" termina igual ao dado: com falta, baixa também parada e sem movimento; esgoto só sobe com esgoto em aberto
+const css = readFileSync('app/globals.css', 'utf8');
+assert.match(css, /\.t-agua\[data-seca\]::after \{ --mar: \.62em;/, 'com falta, a água da palavra fica baixa no fim');
+assert.match(css, /\.t-esgoto:not\(\[data-sobe\]\)::after/, 'sem esgoto em aberto, a palavra não mostra esgoto');
+const pAgua = readFileSync('components/servicos/PaginaAgua.tsx', 'utf8');
+assert.ok(pAgua.includes('data-seca={bairros.some(semAguaAgora)'), 'a palavra segue a mesma regra da caixa "Sem água"');
+assert.ok(readFileSync('components/servicos/PaginaEsgoto.tsx', 'utf8').includes("r.category === 'esgoto_esgoto' && aberto(r)"), 'bueiro e chuva não fazem o esgoto subir');

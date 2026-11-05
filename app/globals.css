@@ -559,8 +559,11 @@ body {
 .chip-area { color: var(--area-tinta); background: color-mix(in srgb, var(--area) 14%, transparent); }
 /* Água: cada bairro é uma caixa d'água, o nível sobe ou desce com a situação */
 .tanque-agua { position: absolute; inset: auto 0 0 0; height: var(--nivel); background: linear-gradient(to top, color-mix(in srgb, var(--cor) 50%, transparent), color-mix(in srgb, var(--cor) 22%, transparent)); border-top: 2px solid var(--cor-tinta); transform-origin: bottom; transition: height 1.2s var(--ease-out); animation: enche 1.4s var(--ease-out) backwards; }
-.tanque-agua::before { content: ''; position: absolute; left: -50%; top: -9px; width: 200%; height: 18px; background: radial-gradient(12px 9px at 12px 9px, color-mix(in srgb, var(--cor) 22%, transparent) 98%, transparent) repeat-x; background-size: 24px 18px; animation: onda 4s linear 5; }
+.tanque-agua::before { content: ''; position: absolute; left: -50%; top: -9px; width: 200%; height: 18px; background: radial-gradient(12px 9px at 12px 9px, color-mix(in srgb, var(--cor) 22%, transparent) 98%, transparent) repeat-x; background-size: 24px 18px; animation: onda 4s linear 3; }
 @keyframes enche { from { transform: scaleY(0); } }
+/* sem água, a caixa não enche: desce até o fundo (nível 8%, de 80%) */
+.tanque-agua[data-seca] { animation-name: baixa; }
+@keyframes baixa { from { transform: scaleY(10); } }
 @keyframes onda { to { transform: translateX(24px); } }
 @media (prefers-reduced-motion: reduce) { .tanque-agua, .tanque-agua::before { animation: none; } }
 /* Iluminação: página em modo noite */
@@ -598,7 +601,7 @@ body {
 
 /* Água: a palavra é um copo d'água. A superfície é uma onda que corre (máscara SVG: só a forma;
    a cor vem da área), com uma segunda onda mais clara correndo ao contrário, atrás. Enche ao
-   abrir; de vez em quando a maré baixa (falta d'água) e volta. O texto de baixo é o copo vazio. */
+   abrir; com falta relatada, desce uma vez e fica baixa. O texto de baixo é o copo vazio. */
 @property --onda { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --mar { syntax: '<length>'; inherits: false; initial-value: 0px; }
 /* inline-block: a caixa da palavra tem a altura da linha, a mesma da cópia colorida por cima; num span comum
@@ -612,29 +615,31 @@ body {
   mask-size: 1.4em 3em; mask-repeat: repeat-x;
   mask-position: var(--onda) var(--mar);
 }
-/* a água enche e ondula umas voltas; a maré só baixa se alguém relatou falta na semana (sem laço infinito, que pesa em celular barato) */
+/* a água enche e ondula umas voltas (sem laço infinito, que pesa em celular barato). Com falta hoje, fica baixa e assim termina: parada, a palavra diz o mesmo que o dado */
 .t-agua::after { --mar: -.05em; color: var(--area-tinta); animation: onda-agua 1.8s linear 4, mare-enche 1.6s var(--ease-out) .3s both; }
-.t-agua[data-seca]::after { animation: onda-agua 1.8s linear 4, mare-enche 1.6s var(--ease-out) .3s both, mare 12s ease-in-out 2.2s 3; }
+/* a parte seca da palavra continua legível: 3:1 de contraste, nos dois temas */
+.t-agua[data-seca] { color: color-mix(in srgb, var(--color-ink) 50%, transparent); }
+.t-agua[data-seca]::after { --mar: .62em; animation: onda-agua 1.8s linear 4, mare-baixa 2.4s var(--ease-out) .2s backwards; }
 .t-agua::before { --mar: -.12em; color: color-mix(in srgb, var(--area-tinta) 45%, transparent); animation: onda-agua-volta 2.7s linear 3, mare-enche 1.6s var(--ease-out) .2s both; }
-.t-agua[data-seca]::before { animation: onda-agua-volta 2.7s linear 3, mare-enche 1.6s var(--ease-out) .2s both, mare-atras 12s ease-in-out 2.2s 3; }
+.t-agua[data-seca]::before { --mar: .55em; animation: onda-agua-volta 2.7s linear 3, mare-baixa-atras 2.4s var(--ease-out) .2s backwards; }
 /* nomes próprios: "onda" é a das caixas d'água (.tanque-agua) */
 @keyframes onda-agua { from { --onda: 0em; } to { --onda: 1.4em; } }
 @keyframes onda-agua-volta { from { --onda: 1.4em; } to { --onda: 0em; } }
 /* .95em: abaixo das letras (copo vazio); -.05em: a onda roçando o alto das letras (cheio) */
 @keyframes mare-enche { from { --mar: .95em; } to { --mar: -.05em; } }
-@keyframes mare { 0%, 55%, 100% { --mar: -.05em; } 68%, 78% { --mar: .8em; } }
-@keyframes mare-atras { 0%, 55%, 100% { --mar: -.12em; } 68%, 78% { --mar: .72em; } }
+@keyframes mare-baixa { from { --mar: -.05em; } }
+@keyframes mare-baixa-atras { from { --mar: -.12em; } }
 
 /* Esgoto: o esgoto sobe pela metade de baixo das letras, grosso e lento (onda larga e
    devagar), e bolhas sobem e estouram. */
 .t-esgoto { position: relative; display: inline-block; white-space: nowrap; }
 .t-esgoto::after { --mar: .5em; mask-size: 2.6em 3em; color: color-mix(in oklab, var(--area) 72%, #4d4a1f); }
-/* o esgoto só sobe se há problema em aberto, e por algumas voltas */
-.t-esgoto[data-sobe]::after { animation: onda-lenta 6s linear 3, lodo 7s ease-in-out 3; }
-.t-esgoto:not([data-sobe]) .bolha { display: none; }
+/* o esgoto só sobe se há esgoto em aberto (bueiro e chuva não contam), e por algumas voltas */
+.t-esgoto[data-sobe]::after { animation: onda-lenta 6s linear 2, lodo 6s ease-in-out 2; }
+.t-esgoto:not([data-sobe])::after, .t-esgoto:not([data-sobe]) .bolha { display: none; }
 @keyframes onda-lenta { from { --onda: 0em; } to { --onda: 2.6em; } }
 @keyframes lodo { 0%, 100% { --mar: .55em; } 50% { --mar: .36em; } }
-.t-esgoto .bolha { position: absolute; bottom: .3em; width: .17em; height: .17em; border-radius: 50%; border: .035em solid color-mix(in oklab, var(--area) 72%, #4d4a1f); background: color-mix(in oklab, var(--area) 30%, transparent); opacity: 0; animation: bolha 3.4s ease-in .6s 6; }
+.t-esgoto .bolha { position: absolute; bottom: .3em; width: .17em; height: .17em; border-radius: 50%; border: .035em solid color-mix(in oklab, var(--area) 72%, #4d4a1f); background: color-mix(in oklab, var(--area) 30%, transparent); opacity: 0; animation: bolha 3.4s ease-in .6s 2; }
 .t-esgoto .bolha:nth-of-type(1) { left: 16%; }
 .t-esgoto .bolha:nth-of-type(2) { left: 50%; width: .12em; height: .12em; animation-delay: 1.8s; }
 .t-esgoto .bolha:nth-of-type(3) { left: 79%; animation-delay: 2.7s; }

@@ -421,4 +421,13 @@ assert.ok(citaServidor('A moça do balcão me destratou'));
 for (const t of ['Levaram o estepe e o macaco do carro.', 'Mataram um macaco-prego a pauladas.']) ok(t);
 naoPassa('Bar do Kleber fica aberto até tarde.');
 
+// Água e esgoto, décima terceira volta: endereço com número, cargo da empresa, escrita de celular
+naoPassa('Rua São Pedro, 245');
+assert.ok(acusaCargo('o presidente da saaec roubou'));
+for (const t of ['o visinho joga esgoto na rua', 'casa n 45 tem vazamento']) assert.ok(apontaCasa(t), t);
+assert.ok(apontaTrabalhador('o pipeiro cobrou 50 reais'));
+for (const t of ['sem agua desde out 2026', 'tem merda correndo na rua', 'a rua nao tem agua desde o dia 3', 'meu vizinho tbm ta sem agua', 'liguei pro numero 3523-2044', 'o tecnico ta vendo o vazamento', 'liguei no decon (88) 98861-3672']) ok(t);
+assert.ok(!apontaCasa('meu vizinho tbm ta sem agua'));
+assert.ok(!apontaTrabalhador('o tecnico ta vendo o vazamento'));
+
 console.log('check-filter: ok');

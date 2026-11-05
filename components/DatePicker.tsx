@@ -66,16 +66,19 @@ export default function DatePicker({ id, name, value, onChange, min, max, maxTod
   const limitMax = () => (maxToday ? localToday() : max);
   const within = (iso: string) => (!min || iso >= min) && (!limitMax() || iso <= limitMax()!);
 
+  // só marca quando o valor muda de fato: sair do campo vazio não muda nada, o efeito não roda, e a marca presa
+  // fazia o próximo "Hoje" ser tratado como mudança daqui. A data ficava vazia, com "Preencha este campo"
+  const avisar = (iso: string) => { mudancaDaqui.current = iso !== value; onChange(iso); };
+
   function validate(t: string) {
     const el = input.current;
     if (!el) return;
-    mudancaDaqui.current = true;
-    if (!t) { el.setCustomValidity(''); onChange(''); return; }
+    if (!t) { el.setCustomValidity(''); avisar(''); return; }
     const iso = textToIso(t);
-    if (!iso) { el.setCustomValidity('Data inválida. Use dd/mm/aaaa.'); onChange(''); return; }
-    if (!within(iso)) { el.setCustomValidity(iso > (limitMax() ?? '9999') ? 'A data não pode ser no futuro.' : foraDoIntervalo ?? 'Data fora do intervalo aceito.'); onChange(''); return; }
+    if (!iso) { el.setCustomValidity('Data inválida. Use dd/mm/aaaa.'); avisar(''); return; }
+    if (!within(iso)) { el.setCustomValidity(iso > (limitMax() ?? '9999') ? 'A data não pode ser no futuro.' : foraDoIntervalo ?? 'Data fora do intervalo aceito.'); avisar(''); return; }
     el.setCustomValidity('');
-    onChange(iso);
+    avisar(iso);
   }
 
   function openCalendar() {

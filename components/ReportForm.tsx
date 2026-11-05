@@ -72,9 +72,21 @@ const preencher = (el: FieldEl, v: string) => {
   el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
 };
 
+// o que falta em cada campo: "Preencha este campo", no CEP, não dizia que dá para marcar "Não sei o CEP"
+const FALTA: Record<string, string> = {
+  cep: 'Digite o CEP, ou marque "Não sei o CEP".',
+  bairro: 'Escolha o bairro.',
+  subtype: 'Escolha o problema.',
+  description: 'Conte em poucas palavras o que está acontecendo.',
+  occurred_on: 'Digite a data ou toque em Hoje.',
+  hora: 'Informe a hora, mesmo aproximada.',
+  period: 'Escolha o período do dia.',
+};
+
 function validityMessage(el: FieldEl) {
   const v = el.validity;
   if (v.valid) return '';
+  if (v.valueMissing && FALTA[el.name]) return FALTA[el.name];
   if (v.valueMissing) return 'Preencha este campo.';
   if (v.tooShort) return `Escreva pelo menos ${(el as HTMLTextAreaElement).minLength} caracteres.`;
   if (v.tooLong) return `No máximo ${(el as HTMLTextAreaElement).maxLength} caracteres.`;
@@ -752,14 +764,14 @@ export default function ReportForm() {
           <Field id="subtype" label="Qual é o problema" error={errors.subtype} hint={legal ? `Referência jurídica: ${legal}. A administração pode reclassificar.` : seg ? 'Classificação preliminar; a administração pode reclassificar.' : 'Escolha o mais parecido; a administração pode ajustar.'}>
             <select id="subtype" name="subtype" required className="field" value={subtype} onChange={(e) => { setCat((e.target.selectedOptions[0].parentElement as HTMLElement).dataset.cat ?? cat); setSubtype(e.target.value); }} {...a11y('subtype', 'subtype-dica')}>
               <option value="" disabled>Selecione</option>
-              {Object.entries(A!.categorias as Record<string, { label: string; subtypes: readonly { label: string }[] }>).map(([id, c]) => (
-                <optgroup key={id} label={c.label} data-cat={id}>{c.subtypes.map((t) => <option key={t.label} value={t.label}>{t.label}</option>)}</optgroup>
+              {Object.entries(A!.categorias as Record<string, { label: string; subtypes: readonly { label: string; tela?: string }[] }>).map(([id, c]) => (
+                <optgroup key={id} label={c.label} data-cat={id}>{c.subtypes.map((t) => <option key={t.label} value={t.label}>{t.tela ?? t.label}</option>)}</optgroup>
               ))}
             </select>
           </Field>
         </div>
         {!seg && <PerguntasArea area={area} tipo={subtype} respostas={respostas} aoMudar={(id, v) => setRespostas((r) => ({ ...r, [id]: v }))} erros={errors} />}
-        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
+        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Não escreva nome, telefone nem endereço: o site recusa.${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
           <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
         {/* foto de porta, de medidor ou de ambulância desfaria o ponto a ~1 km */}

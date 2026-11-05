@@ -80,7 +80,7 @@ export type Pergunta = {
 
 // `orgao`: quando a categoria tem responsável próprio, diferente do primeiro da área (bueiro é da
 // Prefeitura, não da concessionária de esgoto; falta de energia é da Enel, não da Seinfra).
-export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string }[]; orgao?: OrgaoId };
+export type Categoria = { label: string; color: string; subtypes: readonly { label: string; legal?: string; tela?: string }[]; orgao?: OrgaoId };
 export type Aviso = { tipos: readonly string[]; texto: string; ligar: string; rotulo?: string };
 
 export type Area = {
@@ -117,7 +117,7 @@ export const AREAS = {
     categorias: {
       agua_falta: { label: 'Falta e pressão', color: '#38BDF8', subtypes: [{ label: 'Falta d’água' }, { label: 'Água fraca' }, { label: 'Rodízio sem aviso' }] },
       agua_qualidade: { label: 'Qualidade', color: '#A3E635', subtypes: [{ label: 'Água suja ou barrenta' }, { label: 'Cheiro ou gosto ruim' }] },
-      agua_rede: { label: 'Rede e ligação', color: '#818CF8', subtypes: [{ label: 'Vazamento na rua' }, { label: 'Vazamento no hidrômetro' }, { label: 'Buraco deixado pela companhia' }, { label: 'Carro-pipa não veio' }, { label: 'Problema na cisterna ou poço comunitário' }] },
+      agua_rede: { label: 'Rede e ligação', color: '#818CF8', subtypes: [{ label: 'Vazamento na rua' }, { label: 'Vazamento no hidrômetro', tela: 'Vazamento no relógio da água (hidrômetro)' }, { label: 'Buraco deixado pela companhia' }, { label: 'Carro-pipa não veio' }, { label: 'Problema na cisterna ou poço comunitário' }] },
     },
     perguntas: [
       { id: 'alcance', rotulo: 'Quem está sem água ou é afetado?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'] },

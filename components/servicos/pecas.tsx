@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
 import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
@@ -9,7 +9,7 @@ import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema, { Brisa } from './Emblema';
 import { abrirFotos } from './fotos';
-import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, segueAcontecendo, useMeuBairro, type Relato } from './useRelatos';
+import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, hojeIso, passou, segueAcontecendo, somaDias, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
   return (
@@ -39,7 +39,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
       {erro ? (
         <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
       ) : aoVivo && (
-        <p role="status" className="mt-5 flex items-center gap-2 text-sm text-ink">
+        <p role="status" className="mt-5 flex min-h-10 items-center gap-2 text-sm text-ink">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--area)" />
           {aoVivo}
         </p>
@@ -192,11 +192,67 @@ export function QuemResolve({ pergunta, opcoes }: { pergunta: string; opcoes: { 
 // Tarifa social (Lei 14.898/2024, arts. 2º, 4º, 5º e 6º): vale para a conta de água e de esgoto.
 export function TarifaSocial() {
   return (
-    <div className="card p-6">
+    <div id="tarifa-social" className="card scroll-mt-24 p-6">
       <h3 className="text-lg font-semibold">Tarifa social: 50% de desconto</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para famílias com renda de até meio salário mínimo por pessoa, inscritas no CadÚnico ou com alguém que recebe o BPC. O desconto vale sobre os primeiros 15 m³ de consumo da casa.</p>
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">A inclusão deve ser automática. Se o desconto não veio, leve à SAAEC o documento do responsável pela família e o comprovante do CadÚnico ou do BPC. Com os documentos entregues, não dar o desconto é cobrança indevida.</p>
       <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei federal 14.898/2024</a>
+    </div>
+  );
+}
+
+// O que quem acabou de ficar sem o serviço pergunta primeiro. Fechadas, para não empurrar o mapa; cada resposta diz de onde veio.
+export function PerguntasRapidas({ itens }: { itens: { pergunta: string; resposta: React.ReactNode; fonte: string; href?: string }[] }) {
+  return (
+    <section aria-labelledby="perguntas-rapidas" className="mx-auto mt-6 max-w-6xl px-5">
+      <h2 id="perguntas-rapidas" className="text-sm font-semibold">Perguntas rápidas</h2>
+      <div className="mt-2 grid gap-x-8 md:grid-cols-2">
+        {itens.map((x) => (
+          <details key={x.pergunta} className="border-t border-white/10">
+            <summary className="cursor-pointer py-3 text-sm font-semibold">{x.pergunta}</summary>
+            <p className="pb-4 text-sm leading-relaxed text-ink-muted">
+              {x.resposta}{' '}
+              {x.href ? <a href={x.href} target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">{x.fonte}</a> : <span className="text-xs">{x.fonte}</span>}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// O prazo de 72 horas do serviço: quando vence e o passo seguinte. Fica só neste aparelho.
+export function Prazo72Horas({ chave, rotulo, venceu }: { chave: string; rotulo: string; venceu: React.ReactNode }) {
+  const id = useId();
+  const [dia, setDia] = useState('');
+  const [hoje, setHoje] = useState('');
+  /* eslint-disable react-hooks/set-state-in-effect -- data do aparelho, lida depois da montagem (o servidor está em UTC) */
+  useEffect(() => {
+    setHoje(hojeIso());
+    try { setDia(localStorage.getItem(chave) ?? ''); } catch { /* sem armazenamento */ }
+  }, [chave]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  const vale = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2020-01-01' && (!hoje || d <= hoje);
+  const escolher = (v: string) => {
+    setDia(v);
+    // o "0002-11-02" do meio da digitação não apaga a data guardada
+    try { if (!v) localStorage.removeItem(chave); else if (vale(v)) localStorage.setItem(chave, v); } catch { /* só nesta visita */ }
+  };
+  const valido = vale(dia);
+  const vence = valido ? somaDias(dia, 3) : '';
+  const br = (iso: string) => iso.split('-').reverse().join('/');
+  return (
+    <div className="mt-8 max-w-xl">
+      <label htmlFor={id} className="text-sm font-semibold">{rotulo}</label>
+      <input id={id} type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
+      {/* a barra enche com os dias que já passaram dos 3 */}
+      {valido && <span aria-hidden="true" className="mt-3 block h-1.5 max-w-xs overflow-hidden rounded-full bg-white/[.07]"><span className="bar block h-full rounded-full bg-(--area)" style={{ width: `${Math.max(4, (Math.min(3, diasDesde(dia)) / 3) * 100)}%` }} /></span>}
+      <p role="status" className="mt-2 text-sm leading-relaxed">
+        {dia && !valido && 'Confira a data: precisa ser de hoje para trás.'}
+        {valido && (hoje <= vence
+          ? <>O prazo de 72 horas vence em <span className="font-semibold">{br(vence)}</span>.</>
+          : <>O prazo de 72 horas venceu em <span className="font-semibold">{br(vence)}</span>. {venceu}</>)}
+      </p>
     </div>
   );
 }
