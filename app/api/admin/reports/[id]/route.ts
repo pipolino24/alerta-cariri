@@ -8,6 +8,7 @@ import { CATEGORIAS } from '@/lib/areas';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
 import { censurar, descensurar, proximoN, type Censura } from '@/lib/tarja';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('remover'), reason: z.string().trim().max(300).nullable().optional() }),
@@ -44,7 +45,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ('response' in auth) return auth.response;
   const { id } = await params;
   if (!ehUuid(id)) return NextResponse.json({ error: 'Relato inválido' }, { status: 400 });
-  const parsed = input.safeParse(await req.json().catch(() => null));
+  const parsed = input.safeParse(await lerJson(req));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Ação inválida' }, { status: 400 });
   const admin = auth.admin.id;
   const d = parsed.data;

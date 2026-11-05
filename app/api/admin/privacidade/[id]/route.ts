@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.object({ note: z.string().trim().max(1000).optional().default('') });
 
@@ -13,7 +14,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ('response' in auth) return auth.response;
   const { id } = await params;
   if (!ehUuid(id)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
-  const parsed = input.safeParse(await req.json().catch(() => ({})));
+  const parsed = input.safeParse((await lerJson(req)) ?? {});
   if (!parsed.success) return NextResponse.json({ error: 'Anotação muito longa' }, { status: 400 });
 
   const rows = await sql`

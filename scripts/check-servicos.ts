@@ -9,8 +9,9 @@ import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, 
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
-import { chaveDoMesmoProblema, tirarSozinhos } from '../lib/padroes';
+import { chaveDoMesmoProblema, juntarRaros, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
+import { situacaoDo } from '../lib/ajuda';
 import { createJiti } from 'jiti';
 import type { Relato } from '../components/servicos/useRelatos';
 import sharp from 'sharp';
@@ -249,6 +250,20 @@ assert.ok(LUGARES_DA_COLETA.includes('Dom Quintino') && !LUGARES_DA_COLETA.inclu
   assert.equal((tirarSozinhos(Array.from({ length: 6 }, () => esc('', 'Outra localidade')))[0] as { public_summary: unknown }).public_summary, null);
 }
 assert.ok(!diaDeAula('2026-11-02')); // segunda, Finados
+// Caso sensível raro perde o bairro; a partir de 3 no mês, no bairro e na categoria, fica; o que tem período não muda
+{
+  const s = (neighborhood: string, occurred_on = '2026-08-01') => ({ period: null, occurred_on, neighborhood, category: 'sexual', lat: -7.2345, lng: -39.4095 });
+  const [um] = juntarRaros([s('Seminário')]);
+  assert.equal(um.neighborhood, 'Outra localidade');
+  assert.equal(um.lat, -7.2);
+  assert.equal(juntarRaros([s('Centro'), s('Centro'), s('Centro')])[0].neighborhood, 'Centro');
+  assert.equal(juntarRaros([s('Centro'), s('Centro'), s('Centro', '2026-09-01')])[0].neighborhood, 'Outra localidade');
+  assert.equal(juntarRaros([{ ...s('Centro'), period: 'noite' }])[0].neighborhood, 'Centro');
+}
+// Golpe e ameaça têm caminho próprio
+assert.equal(situacaoDo('patrimonio', 'Golpe').id, 'golpe');
+assert.equal(situacaoDo('pessoa', 'Perseguição').id, 'ameaca');
+assert.ok(ORGAOS.semace && ORGAOS.icmbio);
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

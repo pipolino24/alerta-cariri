@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.object({ resolution: z.enum(['mantido', 'removido']) });
 
@@ -15,7 +16,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ('response' in auth) return auth.response;
   const { id } = await params;
   if (!ehUuid(id)) return NextResponse.json({ error: 'Relato inválido' }, { status: 400 });
-  const parsed = input.safeParse(await req.json().catch(() => null));
+  const parsed = input.safeParse(await lerJson(req));
   if (!parsed.success) return NextResponse.json({ error: 'Decisão inválida' }, { status: 400 });
   const admin = auth.admin.id;
 

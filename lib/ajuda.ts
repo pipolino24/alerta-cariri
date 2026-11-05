@@ -7,7 +7,7 @@
 // imprensa local (O Povo: 153 da Prefeitura do Crato e Delegacia Regional).
 // O Ceará não usa o 197 da Polícia Civil de outros estados: não pôr.
 // ponytail: lista manual; revisar a cada trimestre e mudar CONFERIDO_EM.
-export const CONFERIDO_EM = '4 de novembro de 2026';
+export const CONFERIDO_EM = '5 de novembro de 2026';
 
 export type Canal = {
   nome: string;
@@ -95,6 +95,13 @@ export const CANAIS = {
     extra: { rotulo: 'WhatsApp (85) 3101-0181', href: wa('85 3101-0181') },
     nota: 'Anônimo. Aceita texto, áudio, foto e vídeo pelo WhatsApp.',
   },
+  // portal da Polícia Civil, lido em 05/11/2026: "registre BO e solicite medidas protetivas". O envio não foi testado
+  espacoLilas: {
+    nome: 'Espaço Lilás · Delegacia Eletrônica',
+    contato: 'BO e medida protetiva pela internet',
+    href: 'https://delegaciaeletronica.pc.ce.gov.br/espaco-lilas',
+    nota: 'Da Polícia Civil do Ceará, para mulheres: registre o boletim e peça medida protetiva sem ir à delegacia.',
+  },
   boOnline: {
     nome: 'Delegacia Eletrônica do Ceará',
     contato: 'BO pela internet',
@@ -135,19 +142,41 @@ export const SITUACOES = [
     id: 'mulher',
     titulo: 'Violência contra a mulher',
     quando: 'Violência doméstica, ameaça ou perseguição por companheiro ou ex, descumprimento de medida protetiva.',
-    canais: ['mulher', 'ddmCrato', 'casaCratense', 'casaMulher', 'pm'],
+    canais: ['mulher', 'espacoLilas', 'ddmCrato', 'casaCratense', 'casaMulher', 'pm'],
     passos: [
-      'Na delegacia, dá para pedir medida protetiva de urgência. Não precisa de advogado nem de boletim de ocorrência.',
+      'Na delegacia ou no Espaço Lilás, dá para pedir medida protetiva de urgência. Não precisa de advogado nem de boletim de ocorrência.',
       'O juiz tem até 48 horas para decidir, e a medida vale enquanto houver risco.',
       'Se a medida protetiva for descumprida, ligue 190 na hora: descumprir é crime.',
       'Sem poder falar? Um X vermelho na palma da mão, mostrado a quem atende, é pedido de socorro (Sinal Vermelho, Lei 14.188/2021). Depende de o lugar ter aderido, principalmente farmácias.',
     ],
   },
   {
+    id: 'ameaca',
+    titulo: 'Ameaça ou perseguição',
+    quando: 'Alguém ameaça, vigia ou persegue você, por perto ou pelo celular.',
+    canais: ['pm', 'boOnline', 'espacoLilas', 'ddmCrato', 'mulher', 'delegaciaCrato'],
+    passos: [
+      'Risco agora: 190. Não vá a um encontro para resolver.',
+      'Guarde as mensagens, os áudios e os prints, com data. São a sua prova.',
+      'Se quem ameaça é companheiro ou ex, conte como violência contra a mulher: dá para pedir medida protetiva.',
+    ],
+  },
+  {
+    id: 'golpe',
+    titulo: 'Golpe, Pix ou cartão',
+    quando: 'Caiu num golpe, fez um Pix enganado ou o cartão foi usado sem você saber.',
+    canais: ['boOnline', 'defensoria'],
+    passos: [
+      'Pix em golpe: peça a devolução (MED) no aplicativo ou no telefone do banco. O prazo é de até 80 dias, e no mesmo dia a chance é maior. Guarde o protocolo (Procon Ceará, 2026).',
+      'Cartão: bloqueie no aplicativo do banco e conteste a compra.',
+      'Depois registre o boletim: estelionato é aceito pela internet.',
+    ],
+  },
+  {
     id: 'sexual',
     titulo: 'Violência sexual',
     quando: 'Estupro, abuso, importunação ou assédio sexual, contra qualquer pessoa.',
-    canais: ['mulher', 'ddmCrato', 'casaCratense', 'direitos', 'conselhoTutelar', 'pm'],
+    canais: ['mulher', 'ddmCrato', 'casaCratense', 'direitos', 'conselhoTutelar', 'pm', 'cvv'],
     passos: [
       'Procure um serviço de saúde o quanto antes, de preferência em até 72 horas: há remédios que previnem HIV e gravidez.',
       'O atendimento de saúde é obrigatório e não depende de boletim de ocorrência.',
@@ -166,14 +195,20 @@ export const SITUACOES = [
     titulo: 'Registrar boletim pela internet',
     quando: 'Furto, roubo sem ferimento, golpe, ameaça, dano, injúria, maus-tratos a animais.',
     canais: ['boOnline', 'delegacia'],
-    passos: ['Guarde o que puder servir de prova: prints de conversa, fotos, nota fiscal, nomes de quem viu.'],
+    passos: [
+      'Carro ou moto levados agora: ligue 190 primeiro, com a placa e a direção em que foram. O boletim vem depois.',
+      'Guarde o que puder servir de prova: prints de conversa, fotos, nota fiscal, nomes de quem viu.',
+    ],
   },
   {
     id: 'celular',
     titulo: 'Celular roubado ou furtado',
     quando: 'Para bloquear o aparelho, a linha e os aplicativos de banco antes que usem.',
     canais: ['celular', 'boOnline'],
-    passos: ['Com o boletim em mãos, a operadora também bloqueia o aparelho pelo IMEI.'],
+    passos: [
+      'Com o boletim em mãos, a operadora também bloqueia o aparelho pelo IMEI.',
+      'Vai comprar um usado? O Celular Seguro consulta o IMEI antes.',
+    ],
   },
   {
     id: 'presencial',
@@ -186,6 +221,7 @@ export const SITUACOES = [
     titulo: 'Passar uma informação sem se identificar',
     quando: 'Tráfico, armas, tiros, facção, corrupção, crime ambiental.',
     canais: ['denuncia'],
+    passos: ['Fogo agora: 193. Tiros ou flagrante: 190, sem se expor.'],
   },
   {
     id: 'transito',
@@ -219,8 +255,9 @@ const POR_TIPO: Record<string, SituacaoId> = {
   'Tentativa de homicídio': 'presencial',
   Agressão: 'presencial',
   'Cárcere privado': 'presencial',
-  Perseguição: 'presencial',
-  Ameaça: 'bo',
+  Perseguição: 'ameaca',
+  Ameaça: 'ameaca',
+  Golpe: 'golpe',
   Feminicídio: 'mulher',
   'Violência doméstica': 'mulher',
   'Descumprimento de medida protetiva': 'mulher',

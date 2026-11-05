@@ -48,8 +48,8 @@ export const mesSeguinte = (mes: string) => proximo(mes, 1);
 // congelado até uma hora, e o mês que acabou de virar seguia "parcial" depois da meia-noite.
 export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
   'use cache';
-  // relato tirado do ar some do boletim em até uma hora
-  cacheLife('hours');
+  // relato tirado do ar some do boletim em até uma hora: o perfil 'hours' só expirava em um dia
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
   const ini = `${mes}-01`;
   const fim = `${mesSeguinte(mes)}-01`;
   const antes = `${mesAnterior(mes)}-01`;

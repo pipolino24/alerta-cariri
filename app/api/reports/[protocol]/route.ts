@@ -5,6 +5,7 @@ import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
 import { clientIp, limited, redeIp } from '@/lib/rate-limit';
 import { hojeNoCrato, isIsoDate } from '@/lib/report-schema';
 import { FORMATO_PROTOCOLO } from '@/lib/uuid';
+import { lerJson } from '@/lib/corpo';
 
 // Consulta de andamento por protocolo (relato sem conta).
 export async function GET(req: Request, { params }: { params: Promise<{ protocol: string }> }) {
@@ -46,7 +47,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ protoc
   }
   const { protocol } = await params;
   const p = protocol.toUpperCase();
-  const d = pedido.safeParse(await req.json().catch(() => null));
+  const d = pedido.safeParse(await lerJson(req));
   if (!FORMATO_PROTOCOLO.test(p) || !d.success) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   let rows;
   if ('police_report' in d.data) {

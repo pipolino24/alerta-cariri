@@ -40,6 +40,9 @@ const O = {
   zoonoses: { id: 'zoonoses', nome: 'Centro de Zoonoses', esfera: 'municipal', contato: '(88) 99309-1769', href: 'tel:+5588993091769', nota: 'Raiva, leishmaniose e outras doenças transmitidas por animais (ligado à Secretaria de Saúde).' },
   endemias: { id: 'endemias', nome: 'Núcleo de Controle de Endemias', esfera: 'municipal', contato: '(88) 3521-2698', href: 'tel:+558835212698', nota: 'Foco de mosquito e escorpião. Av. Thomaz Osterne de Alencar, s/n, Palmeiral. Depois do pedido, a visita é em até 2 dias úteis.' },
   causaAnimal: { id: 'causaAnimal', nome: 'Causa Animal · Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 99352-4212', href: 'tel:+5588993524212', extra: { rotulo: 'bemestaranimal.crato@gmail.com', href: 'mailto:bemestaranimal.crato@gmail.com' }, nota: 'Animal abandonado, maltratado ou solto na via.' },
+  // telefone da lista do ICMBio de 2021: ninguém discou
+  icmbio: { id: 'icmbio', nome: 'ICMBio · Flona e APA do Araripe', esfera: 'federal', contato: '(88) 3523-2018', href: 'tel:+558835232018', extra: { rotulo: 'Fala.BR', href: 'https://falabr.cgu.gov.br/' }, nota: 'Dentro de unidade de conservação federal, a denúncia é com o ICMBio. O telefone é de uma lista de 2021: se não atender, use o Fala.BR.' },
+  semace: { id: 'semace', nome: 'Semace · Disque Natureza', esfera: 'estadual', contato: '0800 275 2233', href: 'tel:08002752233', nota: 'Órgão ambiental do Ceará, para o que não é impacto só local: desmatamento, poluição, empreendimento.' },
   linhaVerde: { id: 'linhaVerde', nome: 'Ibama · central de atendimento', esfera: 'federal', contato: '0800 061 8080', href: 'tel:08000618080', nota: 'Denúncia ambiental. Segunda a sexta, das 7h às 19h, exceto feriados.' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura.' },
   enelOuvidoria: { id: 'enelOuvidoria', nome: 'Ouvidoria da Enel Ceará', esfera: 'concessionaria', contato: '0800 280 4100', href: 'tel:08002804100', nota: 'Quando a central não resolve. Leve o protocolo do atendimento.' },
@@ -289,6 +292,7 @@ export const AREAS = {
     avisos: [
       { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
       { tipos: ['Som alto recorrente'], texto: 'Som alto agora? Quem atende na hora é a polícia.', ligar: '190' },
+      { tipos: ['Escorpião ou animal peçonhento'], texto: 'Alguém foi picado? Ligue para o SAMU antes de relatar.', ligar: '192' },
       { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, não chegue perto e ligue para os Bombeiros.', ligar: '193' },
     ],
   },

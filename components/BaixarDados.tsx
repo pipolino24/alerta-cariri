@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { baixar, paraCsv } from '@/lib/exportar';
 import { hojeNoCrato } from '@/lib/cities';
 
-// O último ano inteiro do Crato, direto da mesma API pública do mapa.
+// Os últimos 12 meses do Crato, direto da mesma API pública do mapa. Começa no dia 1º: cortado no meio, o primeiro
+// mês do CSV contava menos que o boletim do mesmo mês
 const hoje = () => hojeNoCrato();
-const haUmAno = () => hojeNoCrato(-365);
+const haUmAno = () => { const [a, m] = hojeNoCrato().split('-').map(Number); return m === 12 ? `${a}-01-01` : `${a - 1}-${String(m + 1).padStart(2, '0')}-01`; };
 
 export default function BaixarDados() {
   const [estado, setEstado] = useState<'' | 'baixando' | 'erro'>('');
@@ -16,7 +17,7 @@ export default function BaixarDados() {
       const r = await fetch(`/api/reports?${new URLSearchParams({ from: haUmAno(), to: hoje(), area: 'todas' })}`);
       if (!r.ok) throw new Error(String(r.status));
       const fc = await r.json();
-      baixar(`alerta-cariri_crato_365-dias_${hoje()}.csv`, paraCsv(fc.features), 'text/csv;charset=utf-8');
+      baixar(`alerta-cariri_crato_12-meses_${hoje()}.csv`, paraCsv(fc.features), 'text/csv;charset=utf-8');
       setEstado('');
     } catch {
       setEstado('erro');
@@ -25,7 +26,7 @@ export default function BaixarDados() {
   return (
     <div>
       <button type="button" disabled={estado === 'baixando'} onClick={pegar} className="btn-primary text-xs">
-        Contagens dos últimos 365 dias · CSV
+        Contagens dos últimos 12 meses · CSV
       </button>
       <p role="status" className="mt-2 text-xs">
         {estado === 'baixando' ? 'Preparando o arquivo…' : estado === 'erro' ? 'Não deu para baixar agora. Tente de novo em instantes.' : ''}

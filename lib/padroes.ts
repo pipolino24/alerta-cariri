@@ -169,6 +169,18 @@ const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade'
 // Resposta de escala: conta quem respondeu, não quem disse o mesmo. Por valor, 6 "menos de 1 hora" e 1 "mais de um dia" davam "0 de 6"
 const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou']);
 const minimoDe = (campo: string) => (POR_CAMPO.has(campo) ? 5 : 2);
+// Caso sensível sozinho no mês, no bairro e na categoria: o CSV dizia "<3", e o mapa dizia "1 caso, Seminário, em agosto".
+// Abaixo de 3 ele perde o bairro e vai para a zona da cidade (~11 km). A conta é sobre o que a própria resposta traz: um filtro mais
+// estreito só esconde mais. Só o caso sensível não tem período.
+export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown; neighborhood?: unknown; category?: unknown; lat?: unknown; lng?: unknown }>(linhas: T[]): T[] {
+  const chave = (l: T) => `${String(l.occurred_on).slice(0, 7)}|${String(l.neighborhood)}|${String(l.category)}`;
+  const n = new Map<string, number>();
+  for (const l of linhas) if (!l.period) n.set(chave(l), (n.get(chave(l)) ?? 0) + 1);
+  return linhas.map((l) => (!l.period && (n.get(chave(l)) ?? 0) < 3
+    ? { ...l, neighborhood: 'Outra localidade', lat: Math.round(Number(l.lat) * 10) / 10, lng: Math.round(Number(l.lng) * 10) / 10 }
+    : l));
+}
+
 export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown; category?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {

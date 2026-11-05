@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { SUBTIPOS_SENSIVEIS_SQL } from '@/lib/categories';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.object({
   ids: z.array(z.string().uuid()).min(1).max(100),
@@ -14,7 +15,7 @@ const input = z.object({
 export async function PATCH(req: Request) {
   const auth = await requireAdmin();
   if ('response' in auth) return auth.response;
-  const parsed = input.safeParse(await req.json().catch(() => null));
+  const parsed = input.safeParse(await lerJson(req));
   if (!parsed.success) return NextResponse.json({ error: 'Seleção inválida' }, { status: 400 });
   const { ids, action, reason } = parsed.data;
   const admin = auth.admin.id;

@@ -4,6 +4,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { currentUser } from '@/lib/auth';
 import { veioDoLinkDoEmail } from '@/lib/sessao';
 import { clientKey, limited } from '@/lib/rate-limit';
+import { lerJson } from '@/lib/corpo';
 
 const entrada = z.object({ password: z.string().min(8).max(200), atual: z.string().max(200).optional() });
 
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   }
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'O link venceu. Peça outro pelo e-mail.' }, { status: 401 });
-  const d = entrada.safeParse(await req.json().catch(() => null));
+  const d = entrada.safeParse(await lerJson(req));
   if (!d.success) return NextResponse.json({ error: 'A senha precisa de pelo menos 8 caracteres.' }, { status: 400 });
   const sb = await supabaseServer();
   if (!(await veioDoLinkDoEmail())) {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { pedidoInput } from '@/lib/privacidade-schema';
 import { chaveIp, clientIp, limited } from '@/lib/rate-limit';
+import { lerJson } from '@/lib/corpo';
 
 // Pedido de privacidade (LGPD, art. 18). Cai na aba Privacidade do painel.
 // O texto não passa pelo filtro de conteúdo: aqui a pessoa precisa poder
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (limited(`privacidade:${chaveIp(ip)}`, 5, 60 * 60 * 1000)) {
     return NextResponse.json({ error: 'Muitos pedidos em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
-  const parsed = pedidoInput.safeParse(await req.json().catch(() => null));
+  const parsed = pedidoInput.safeParse(await lerJson(req));
   if (!parsed.success) {
     return NextResponse.json(
       { error: 'Dados inválidos', issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) },

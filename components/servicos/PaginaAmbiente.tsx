@@ -163,10 +163,10 @@ export default function PaginaAmbiente() {
           pergunta="Do que se trata?"
           opcoes={[
             { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'servicos', 'bombeiros'], nota: 'Vistoria de árvore é com o Meio Ambiente, em até 15 dias úteis; arborização de rua, com Serviços Públicos. A Enel poda quando há risco para a rede elétrica. Corte de árvore sem autorização é infração ambiental.' },
-            { rotulo: 'Mata, Chapada ou Flona', orgaos: ['linhaVerde', 'mpce'], nota: 'Fogo agora: 193. Desmatamento, caça ou ocupação na Chapada do Araripe: Ibama, e o Ministério Público do Crato.' },
+            { rotulo: 'Mata, Chapada ou Flona', orgaos: ['icmbio', 'linhaVerde', 'semace', 'mpce'], nota: 'Fogo agora: 193. Flagrante de desmatamento ou caça: 190, que aciona a Polícia Militar Ambiental. Dentro da Flona ou da APA do Araripe, a denúncia é com o ICMBio; fora delas, com o Ibama ou a Semace. O Ministério Público do Crato também recebe.' },
             { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto também pode ser perturbação do sossego, a qualquer hora: aí é caso de polícia (190).' },
-            { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro.' },
-            { rotulo: 'Animal solto ou abandonado', orgaos: ['causaAnimal', 'zoonoses'], nota: 'Animal abandonado, maltratado ou solto na via é com a Causa Animal. Suspeita de raiva: Zoonoses. Acidente com animal na pista: 153.' },
+            { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro. O Hospital Regional do Cariri, em Juazeiro do Norte, tem o soro antiescorpiônico.' },
+            { rotulo: 'Animal solto ou abandonado', orgaos: ['causaAnimal', 'zoonoses'], nota: 'Animal abandonado ou solto na via é com a Causa Animal. Maltratar animal é crime, com pena maior para cão e gato (Lei 14.064/2020): no flagrante, 190; depois, boletim pela internet. Suspeita de raiva: Zoonoses. Acidente com animal na pista: 153.' },
           ]}
         />
       </Secao>

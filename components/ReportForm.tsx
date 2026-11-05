@@ -482,7 +482,8 @@ export default function ReportForm() {
       // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
       const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
       const degraus = DEGRAUS[String(body.category)];
-      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : area === 'ruas' && DEGRAUS_DE_FORA[primeiro] ? [...DEGRAUS_DE_FORA[primeiro]!] : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
+      // repartição escrita à mão pode ser da Prefeitura, do Estado ou da União: destacar a Ouvidoria da Prefeitura num relato do INSS mandava ao lugar errado
+      const orgaos = area === 'outros' && respostas.reparticao ? (['ouvidoria', 'ceara155', 'falabr'] as OrgaoId[]) : unidadeSel ? responsavelDaUnidade(unidadeSel) : area === 'ruas' && DEGRAUS_DE_FORA[primeiro] ? [...DEGRAUS_DE_FORA[primeiro]!] : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
@@ -549,7 +550,7 @@ export default function ReportForm() {
             anote o protocolo dele. Se não resolverem, cada um destes é um degrau acima:
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {st.orgaos.slice(0, 4).map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0} />)}
+            {st.orgaos.slice(0, 4).map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0 && st.area !== 'outros'} />)}
           </div>
         </section>
       </div>

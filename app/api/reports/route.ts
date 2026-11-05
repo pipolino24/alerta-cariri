@@ -4,11 +4,11 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
-import { tirarSozinhos } from '@/lib/padroes';
+import { juntarRaros, tirarSozinhos } from '@/lib/padroes';
 import { currentUser } from '@/lib/auth';
 import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
@@ -67,8 +67,11 @@ export async function POST(req: Request) {
 
   // Publicação sem revisão prévia: o filtro bloqueia dados pessoais e ofensas; casos em dúvida ficam retidos.
   const f = filterText(d.description);
-  if (f.severity === 'block') return invalid('description', describeIssues(f.issues));
-  let status: 'publicado' | 'retido' = f.severity === 'hold' ? 'retido' : 'publicado';
+  // "me chamaram de macaco na fila": em caso sensível o texto não vai ao mapa e passa por revisão. A vítima de racismo não
+  // pode ser recusada por contar o que ouviu; o resto do bloqueio (telefone, CPF) continua
+  const contaOfensa = ehSensivel(d.category, d.subtype) && f.issues.filter((i) => i.severity === 'block').every((i) => i.kind === 'ofensa' || i.kind === 'palavrao');
+  if (f.severity === 'block' && !contaOfensa) return invalid('description', describeIssues(f.issues));
+  let status: 'publicado' | 'retido' = f.severity === 'ok' ? 'publicado' : 'retido';
 
   // O bairro escolhido na lista é seguro; localidade digitada à mão passa pelo mesmo filtro.
   // bairro da lista: gravado com a grafia oficial, para "centro" e "Centro" serem o mesmo bairro
@@ -147,7 +150,7 @@ export async function POST(req: Request) {
   if (d.area === 'iluminacao' && detalhes.plaqueta && /\bminha (?:porta|casa|frente)\b/i.test(d.description)) retem('casa', 'poste na frente da casa de quem relatou', 'minha porta');
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
-    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description));
+    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description), apontaCrianca(d.description), apontaDono(d.description));
     if (vitima) retem('casa', 'vítima ou casa que dá para reconhecer', vitima);
   }
   if (d.area === 'ruas') {
@@ -163,8 +166,16 @@ export async function POST(req: Request) {
     const trabalha = trabalhaNaObra(d.description);
     if (trabalha) retem('servidor', 'quem trabalha na obra e dá para reconhecer', trabalha);
   }
+  // "a dona da pousada desmatou a nascente": num lugar pequeno, é ela
+  if (d.area === 'ambiente') {
+    const dono = apontaDono(d.description);
+    if (dono) retem('casa', 'dono que dá para reconhecer', dono);
+  }
   // numa repartição pequena, "o atendente" é uma pessoa só
   if (d.area === 'outros') {
+    // "sou HIV positivo e a perícia me expôs": com a repartição e o dia, é a pessoa
+    const doenca = achou(condicaoDeSaude(d.description), apontaPaciente(d.description));
+    if (doenca) retem('saude', 'doença ou diagnóstico', doenca);
     const servidor = citaServidor(`${d.description} ${detalhes.reparticao ?? ''}`);
     if (servidor) retem('servidor', 'servidor que dá para reconhecer', servidor);
   }
@@ -338,7 +349,7 @@ export async function GET(req: Request) {
   return NextResponse.json(
     {
       type: 'FeatureCollection',
-      features: tirarSozinhos([...rows]).map(({ lat, lng, ...p }) => ({
+      features: tirarSozinhos(juntarRaros([...rows])).map(({ lat, lng, ...p }) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [lng, lat] },
         properties: p,

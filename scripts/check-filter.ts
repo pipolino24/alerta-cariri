@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -412,5 +412,13 @@ for (const t of ['Não tem vigia e roubaram o material', 'Falta pedreiro para co
 ok('O Professor de Matemática não veio.');
 ok('Valor total da obra na placa: 12.009.410,98.');
 naoPassa('A Engª Zefinha é a responsável.');
+
+// Segurança, ambiente e repartição, terceira volta
+for (const t of ['Minha filha de 9 anos foi assaltada voltando da escola', 'O adolescente foi agredido na saída do colégio']) assert.ok(apontaCrianca(t), t);
+for (const t of ['Um homem foi assaltado na praça', 'Levaram a moto da escola']) assert.ok(!apontaCrianca(t), t);
+assert.ok(apontaDono('A dona da pousada desmatou a nascente'));
+assert.ok(citaServidor('A moça do balcão me destratou'));
+for (const t of ['Levaram o estepe e o macaco do carro.', 'Mataram um macaco-prego a pauladas.']) ok(t);
+naoPassa('Bar do Kleber fica aberto até tarde.');
 
 console.log('check-filter: ok');

@@ -971,7 +971,7 @@ export default function Explorer() {
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Agrupamentos mostram quantos relatos há na área; o calor mostra volume, nunca gravidade.</li>
-              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km), sem o texto e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km; poucos no bairro, sem o bairro), sem o texto e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Mais relatos em um bairro pode significar mais participação, não mais crime. E sem relato não quer dizer sem crime.</li>
             </ul>
           </div>

@@ -18,8 +18,9 @@ export default function ProximoPasso({ category, subtype, boletim }: { category:
       </h2>
       {!registrou && (
         <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-          Para o caso ser investigado e entrar nas estatísticas oficiais, ele precisa de um boletim de ocorrência. Para
-          este tipo de caso:
+          {s.id === 'anonimo'
+            ? 'Para o caso ser investigado, o caminho mais seguro é a denúncia anônima: ninguém pergunta o seu nome.'
+            : 'Para o caso ser investigado e entrar nas estatísticas oficiais, ele precisa de um boletim de ocorrência. Para este tipo de caso:'}
         </p>
       )}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/admin-auth';
 import { nascimentoValido } from '@/lib/auth';
 import { sql } from '@/lib/db';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.object({
   name: z.string().trim().max(80).optional().default(''),
@@ -13,7 +14,7 @@ const input = z.object({
 export async function PUT(req: Request) {
   const auth = await requireUser();
   if ('response' in auth) return auth.response;
-  const parsed = input.safeParse(await req.json().catch(() => null));
+  const parsed = input.safeParse(await lerJson(req));
   if (!parsed.success) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const { name, birth_date, phone } = parsed.data;
   await sql`

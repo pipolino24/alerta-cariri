@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabaseServer } from '@/lib/supabase/server';
 import { nascimentoValido } from '@/lib/auth';
 import { clientKey, limited } from '@/lib/rate-limit';
+import { lerJson } from '@/lib/corpo';
 
 const entrada = z.object({
   email: z.string().trim().email().max(200),
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   if (limited(`cadastro:${clientKey(req)}`, 5, 60 * 60 * 1000)) {
     return NextResponse.json({ error: 'Muitos cadastros em pouco tempo. Tente mais tarde.' }, { status: 429 });
   }
-  const d = entrada.safeParse(await req.json().catch(() => null));
+  const d = entrada.safeParse(await lerJson(req));
   if (!d.success) return NextResponse.json({ error: 'Confira os dados: e-mail válido e senha com pelo menos 8 caracteres.' }, { status: 400 });
   const { email, password, name, birth } = d.data;
   const { data, error } = await (await supabaseServer()).auth.signUp({

@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { ehUuid } from '@/lib/uuid';
 import { MAX_BYTES, TIPOS_ACEITOS, reprocessar } from '@/lib/fotos';
+import { lerJson } from '@/lib/corpo';
 
 // A imagem para o moderador (qualquer status que ainda tenha bytes).
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if ('response' in auth) return auth.response;
   const { id } = await params;
   if (!ehUuid(id)) return NextResponse.json({ error: 'Foto inválida' }, { status: 400 });
-  const d = acao.safeParse(await req.json().catch(() => null));
+  const d = acao.safeParse(await lerJson(req));
   if (!d.success) return NextResponse.json({ error: 'Ação inválida' }, { status: 400 });
   const status = { aprovar: 'aprovada', recusar: 'recusada', quarentena: 'quarentena' }[d.data.acao];
   const [f] = await sql`

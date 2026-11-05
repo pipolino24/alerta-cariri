@@ -5,6 +5,7 @@ import { hojeNoCrato } from '@/lib/report-schema';
 import { chaveIp, clientIp, foraDoBrasil, limited, redeHash } from '@/lib/rate-limit';
 import { ehUuid } from '@/lib/uuid';
 import { chaveDoMesmoProblema } from '@/lib/padroes';
+import { lerJson } from '@/lib/corpo';
 
 const pedido = z.object({ voto: z.enum(['aberto', 'resolvido']) });
 
@@ -14,7 +15,7 @@ const pedido = z.object({ voto: z.enum(['aberto', 'resolvido']) });
 // no 4G, não fecha a reclamação de ninguém); a maioria virando de novo reabre. A palavra de quem relatou (pelo protocolo) e a da moderação não são desfeitas aqui.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = pedido.safeParse(await req.json().catch(() => null));
+  const d = pedido.safeParse(await lerJson(req));
   if (!ehUuid(id) || !d.success) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   const ip = clientIp(req);
   if (limited(`situacao:${chaveIp(ip)}`, 30, 60 * 60 * 1000)) {

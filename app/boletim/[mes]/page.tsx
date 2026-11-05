@@ -66,6 +66,18 @@ function Numero({ i, rotulo, valor, nota }: { i: number; rotulo: string; valor: 
 
 // Nota de interpretação escrita a partir dos números, sempre no mesmo tom: o que
 // foi relatado, nunca "o crime aumentou". Bairro não aparece por nome.
+// "menos de 3" não protege se a diferença para o total entrega o número: 12 relatos, 7 e 4 nas outras, então 1 de violência sexual.
+// As pequenas viram "Demais categorias", junto com a menor seguinte, até somar 3.
+function semDeduzir<C extends { n: number }>(categorias: C[]): (C | { demais: true; n: number })[] {
+  const visiveis = [...categorias].sort((x, y) => y.n - x.n);
+  const pequenas = visiveis.filter((c) => c.n < K);
+  if (!pequenas.length) return visiveis;
+  const grandes = visiveis.filter((c) => c.n >= K);
+  let n = pequenas.reduce((t, c) => t + c.n, 0);
+  while (n < K && grandes.length) n += grandes.pop()!.n;
+  return [...grandes, { demais: true, n }];
+}
+
 function nota(b: Boletim) {
   const frases: string[] = [];
   const quando = b.fechado ? `Em ${nomeDoMes(b.mes).toLowerCase()}` : `De 1º/${b.mes.slice(5)} até ${dia(b.ate)}`;
@@ -208,9 +220,9 @@ async function Conteudo({ params }: Props) {
             <section className="card p-7">
               <h2 className="text-lg font-semibold">Por categoria</h2>
               <Barras
-                linhas={b.categorias.map((c) => ({
-                  chave: c.id, rotulo: CATEGORIES[c.id].label, cor: CATEGORIES[c.id].color, n: c.n, texto: c.n < K ? `menos de ${K}` : undefined,
-                }))}
+                linhas={semDeduzir(b.categorias).map((c) => ('demais' in c
+                  ? { chave: 'demais', rotulo: 'Demais categorias', cor: '#8A939C', n: c.n, texto: c.n < K ? `menos de ${K}` : undefined }
+                  : { chave: c.id, rotulo: CATEGORIES[c.id].label, cor: CATEGORIES[c.id].color, n: c.n }))}
               />
             </section>
             <section className="card p-7">
@@ -267,7 +279,7 @@ async function Conteudo({ params }: Props) {
             'Mais relatos pode ser mais participação, não mais crime. Por isso o boletim não diz "aumentou" nem "diminuiu".',
             'Bairro nenhum é citado por nome nem comparado com outro: um bairro onde se relata mais aparece mais, aconteça o que acontecer.',
             'Não some com números da SSPDS ou da polícia: o mesmo fato pode estar nas duas bases.',
-            'Um relato tirado do ar pela moderação sai daqui também, em até uma hora. O boletim de um mês pode mudar um pouco depois de fechado.',
+            'O boletim de um mês pode mudar depois de fechado: entra o relato que a moderação aprovou ou que chegou atrasado, e sai, em até uma hora, o que foi tirado do ar.',
           ].map((t) => (
             <li key={t} className="flex gap-3"><span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />{t}</li>
           ))}

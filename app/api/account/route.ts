@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/admin-auth';
 import { sql, transacao } from '@/lib/db';
+import { lerJson } from '@/lib/corpo';
 
 const input = z.object({
   confirmacao: z.literal('EXCLUIR'),
@@ -14,7 +15,7 @@ const input = z.object({
 export async function DELETE(req: Request) {
   const auth = await requireUser();
   if ('response' in auth) return auth.response;
-  const parsed = input.safeParse(await req.json().catch(() => null));
+  const parsed = input.safeParse(await lerJson(req));
   if (!parsed.success) return NextResponse.json({ error: 'Confirme digitando EXCLUIR.' }, { status: 400 });
   const id = auth.user.id;
   // Sem esta trava, o último administrador podia se apagar e deixar o painel sem dono.
