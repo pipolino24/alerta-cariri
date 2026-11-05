@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AttributionControl, GeolocateControl, Map as MLMap, Marker, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
-import { cuidarDaFicha } from '@/lib/popup';
+import { cuidarDaFicha, soltarFicha } from '@/lib/popup';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { AREAS, CATEGORIAS, type AreaId } from '@/lib/areas';
 import { CITY } from '@/lib/cities';
@@ -272,7 +272,7 @@ export default function MapaServico({
       el.addEventListener('animationend', () => marcador.remove(), { once: true });
     };
     addEventListener(MUDOU, acendeu);
-    return () => { removeEventListener(MUDOU, acendeu); popup?.remove(); pronto.current = false; mapa.current = null; m.remove(); };
+    return () => { removeEventListener(MUDOU, acendeu); soltarFicha(); popup?.remove(); pronto.current = false; mapa.current = null; m.remove(); };
   }, [cor, noite, claro]);
 
   useEffect(() => {

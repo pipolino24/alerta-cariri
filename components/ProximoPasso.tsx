@@ -11,8 +11,8 @@ export default function ProximoPasso({ category, subtype, boletim }: { category:
   const filtrados: CanalId[] = registrou ? s.canais.filter((c) => c !== 'boOnline' && c !== 'delegacia') : [...s.canais];
   const canais = filtrados.length ? filtrados : (['defensoria'] as CanalId[]);
   return (
-    <section aria-labelledby="proximo-passo" className="rise relative mt-10 border-t border-white/10 pt-8 text-left" style={{ animationDelay: '500ms' }}>
-      <p className="eyebrow">Próximo passo · {s.titulo}</p>
+    <section aria-labelledby="proximo-passo" className="relative mt-10 border-t border-white/10 pt-8 text-left">
+      <p className="text-sm font-semibold text-amber">Próximo passo · {s.titulo}</p>
       <h2 id="proximo-passo" className="mt-2 text-xl font-semibold tracking-[-0.01em]">
         {registrou ? 'Você já registrou o boletim. Se precisar de apoio:' : 'Este relato não chega à polícia.'}
       </h2>

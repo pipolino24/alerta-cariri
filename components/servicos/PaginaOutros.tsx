@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AREAS, ORGAOS } from '@/lib/areas';
+import { REPARTICAO_SENSIVEL, AREAS, ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
-import { semAcento } from '@/lib/padroes';
+import { acimaDoAcaso, semAcento } from '@/lib/padroes';
 import { aberto, diaUtil, diasDesde, ehDiaUtil, haQuanto, hojeIso, nomeLugar, somaDias, useRelatos, type Relato } from './useRelatos';
 
 // Quanto a Ouvidoria tem para responder: 30 dias, prorrogáveis uma vez por igual período, com justificativa (Lei 13.460/2017, art. 16).
@@ -58,7 +58,7 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   // lembrada neste aparelho: quem depende do CRAS volta a olhar o mesmo CRAS
   const [guardada, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
   // celular dividido: abrir já em "CREAS" ou "CAPS AD" conta da família o que ela talvez não queira contar
-  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', /creas|caps|conselho tutelar|delegacia|mulher|ddm|deam|\bcrm\b|defensoria|juizado|hospital/i.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
+  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', REPARTICAO_SENSIVEL.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
   const grafia = new Map<string, string>();
   for (const r of relatos) { const n = nomeLugar(r.detalhes.reparticao); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   const nomes = [...grafia.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -75,7 +75,8 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   const porDia = Array.from({ length: 7 }, (_, d) => dias.filter((x) => new Date(x + 'T12:00:00Z').getUTCDay() === d).length);
   const max = Math.max(...porDia);
   // a partir de 3 dias: "mais às segundas" com 2 dias já é o horário de alguém
-  const piores = max >= 3 ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
+  // o mesmo teste dos padrões: "mais às segundas e às terças" com 3, 3, 2, 2 e 2 é acaso
+  const piores = max >= 3 && acimaDoAcaso(max, dias.length, 1 / 7) ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
   // "Ninguém relatou fechada" no domingo soa como "está aberta"
   const semExpediente = !ehDiaUtil(hojeIso());
   // só dia útil, como a conta das 8 semanas: "a última vez foi há 3 dias. Nenhum relato nas últimas 8 semanas" vinha de um feriado
@@ -111,7 +112,8 @@ function SemAcessibilidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: R
   const predios = new Map<string, Relato[]>();
   for (const r of relatos) {
     if (r.subtype !== 'Falta de acessibilidade em prédio público' || !aberto(r)) continue;
-    const k = semAcento(nomeLugar(r.detalhes.reparticao) ?? r.neighborhood);
+    // sem o nome, cada relato é um cartão: dois prédios do Centro viravam um, e "já adaptaram" fechava só um deles
+    const k = semAcento(nomeLugar(r.detalhes.reparticao) ?? r.id);
     predios.set(k, [...(predios.get(k) ?? []), r]);
   }
   if (!predios.size) return null;
@@ -172,6 +174,8 @@ export default function PaginaOutros() {
         { pergunta: 'Podem recusar minha reclamação?', resposta: 'Não, e têm de dar comprovante.', fonte: 'Lei 13.460/2017, arts. 11 e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
         { pergunta: 'A repartição tem de informar o horário?', resposta: 'Tem: no próprio lugar e na internet.', fonte: 'Lei 13.460/2017, art. 6º, VI.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
         { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa e quem anda com dificuldade. Mais de 80 anos vêm antes dos demais idosos. Sem fila própria, é logo depois do atendimento em andamento. Doador de sangue vem depois de todos esses, com comprovante de até 120 dias.', fonte: 'Lei 10.048/2000, arts. 1º e 2º; Estatuto da Pessoa Idosa, art. 3º, § 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
+        { pergunta: 'Onde faço o CadÚnico?', resposta: <>Rua Nossa Senhora de Fátima, s/n, Centro, de segunda a sexta, das 8h às 17h, ou <a href="tel:+558835218117" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 3521-8117</a>. Vai o responsável pela família, com CPF ou título de eleitor. O cadastro é de graça e abre a porta do Bolsa Família, do BPC e da tarifa social.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=133' },
+        { pergunta: 'Identidade e certidão pagam?', resposta: <>A primeira identidade é de graça, e a nova, para quem tem a antiga, conta como primeira. O registro de nascimento e de óbito, e a primeira certidão de cada um, também. Para agendar no Crato: <a href="https://servicos.crato.ce.gov.br/agendamento-cidadao" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">agendamento do cidadão</a>.</>, fonte: 'Lei 7.116/1983, art. 2º, § 3º; Decreto 10.977/2022, art. 26, § 4º; Lei 9.534/1997, art. 1º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/decreto/d10977.htm' },
         { pergunta: 'Prédio público sem rampa pode?', resposta: 'Não. Prédio público já existente deve garantir acessibilidade.', fonte: 'Lei 13.146/2015, art. 57.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm' },
       ]} />
       {poucos ? (relatos?.length ? (

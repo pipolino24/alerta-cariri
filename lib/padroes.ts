@@ -39,7 +39,7 @@ export const aHora = (hora: string) => `${parseInt(hora, 10) <= 1 ? 'à' : 'às'
 export const porVolta = (hora: string) => `por volta ${parseInt(hora, 10) <= 1 ? 'da' : 'das'} ${hora}`;
 // O mínimo de 3 dias sozinho não bastava: com 20 dias de relato espalhados, todo dia da semana junta 3, e o site dizia
 // "padrão às terças" em 100% dos casos. Precisa passar do que o acaso daria (2,3 desvios acima). Rodízio de segunda, quarta e sexta passa.
-const acimaDoAcaso = (vezes: number, total: number, chance: number) => vezes >= total * chance + 2.3 * Math.sqrt(total * chance * (1 - chance));
+export const acimaDoAcaso = (vezes: number, total: number, chance: number) => vezes >= total * chance + 2.3 * Math.sqrt(total * chance * (1 - chance));
 const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
 
 // Agrupa sem diferença de acento e maiúscula ("São José" e "sao jose" são o mesmo lugar) e
@@ -195,9 +195,9 @@ export const nomeRemedio = (t?: string) => {
 // Repartição pequena tem um servidor só: "Junta Militar, demora no atendimento, 03/11" é essa pessoa. O nome só sai com dois
 // relatos. "Fechada no horário" fala do prédio, e o aviso de hoje precisa do nome.
 // "Foi encaminhado", de um relato só, com o dia: o livro de encaminhamentos do posto diz quem é.
-const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera', 'atendido', 'aviso_desmarcou'], educacao: ['etapa', 'rota'], outros: ['espera', 'reparticao'] };
+const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera', 'atendido', 'aviso_desmarcou'], educacao: ['etapa', 'rota'], outros: ['espera', 'reparticao'], ambiente: ['quando_som'] };
 // Resposta de escala: conta quem respondeu, não quem disse o mesmo. Por valor, 6 "menos de 1 hora" e 1 "mais de um dia" davam "0 de 6"
-const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou']);
+const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou', 'quando_som']);
 const minimoDe = (campo: string) => (POR_CAMPO.has(campo) ? 5 : 2);
 // Caso sensível sozinho no mês, no bairro e no tipo: o CSV dizia "<3", e o mapa dizia "1 caso, Seminário, em agosto". A conta é por
 // tipo: a tela mostra o tipo, e "Ameaça, Violência doméstica e Homicídio" no mesmo bairro eram três casos sozinhos que passavam por categoria.

@@ -338,7 +338,8 @@ export default function Explorer() {
   const key = `${days}|${[...cats].join(',')}|${activeSubtype}`;
   const loading = cats.size > 0 && key !== loadedKey;
   // filtro em caso sensível: o link diria "violência doméstica, Novo Crato: 1 caso", e quem filtra pode estar procurando saída
-  const filtroSensivel = activeSubtype ? ehSensivel(categoryOf(activeSubtype) ?? '', activeSubtype) : cats.size === 1 && ehSensivel([...cats][0], '');
+  // (a categoria em que todo tipo é sensível também: "discriminação" não é só um filtro qualquer)
+  const filtroSensivel = activeSubtype ? ehSensivel(categoryOf(activeSubtype) ?? '', activeSubtype) : cats.size > 0 && [...cats].every((c) => ehSensivel(c, '') || CATEGORIES[c].subtypes.every((s) => ehSensivel(c, s.label)));
 
 
   useEffect(() => {
@@ -391,7 +392,7 @@ export default function Explorer() {
 
   const sub = estat?.subnotificacao;
   const catDoFiltro = activeSubtype ? subtypeCat : cats.size === 1 ? [...cats][0] : null;
-  const ajudaDoFiltro = catDoFiltro && ehSensivel(catDoFiltro, activeSubtype) ? situacaoDo(catDoFiltro, activeSubtype).id : null;
+  const ajudaDoFiltro = catDoFiltro && filtroSensivel ? situacaoDo(catDoFiltro, activeSubtype).id : null;
   // Bairros do recorte, em ordem alfabética e sem contagem: o site não faz ranking de bairros.
   const bairrosDoRecorte = useMemo(() => {
     // todos os bairros, com ou sem relato: faltar na lista soaria como "ali não acontece nada"
@@ -465,6 +466,8 @@ export default function Explorer() {
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [contaveis]);
+  // na barra, "Violência sexual 0" ao lado de "mais 3 casos sensíveis" dizia que não houve nenhum
+  const sensPorCat = useMemo(() => { const m = new Map<CategoryId, number>(); for (const f of shown?.features ?? []) if (!f.properties.period) m.set(f.properties.category as CategoryId, (m.get(f.properties.category as CategoryId) ?? 0) + 1); return m; }, [shown]);
   const ranked = useMemo(() => [...perCat.entries()].sort((a, b) => b[1] - a[1]), [perCat]);
   const bairros = useMemo(() => new Set(contaveis.map((f) => f.properties.neighborhood).filter((n) => n !== OUTRA_LOCALIDADE)).size, [contaveis]);
   const porPeriodo = useMemo(() => {
@@ -643,7 +646,7 @@ export default function Explorer() {
                   >
                     <span aria-hidden="true" className="size-2 rounded-full transition-colors" style={{ background: on ? CATEGORIES[id].color : '#3A444E' }} />
                     {CATEGORIES[id].label}
-                    {on && !activeSubtype && <span className="tabular-nums text-ink-muted">{n}</span>}
+                    {on && !activeSubtype && <span className="tabular-nums text-ink-muted">{n || (sensPorCat.get(id) ? `${sensPorCat.get(id)} no mês` : 0)}</span>}
                   </button>
                 );
               })}
@@ -787,7 +790,7 @@ export default function Explorer() {
                       {/* o rótulo quebra em duas linhas em vez de cortar: "Dignidade sexu…" não ajuda ninguém */}
                       <span aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full" style={{ background: on ? CATEGORIES[id].color : '#3A444E' }} />
                       <span className="min-w-0 flex-1">{CATEGORIES[id].label}</span>
-                      {on && !activeSubtype && <span className="shrink-0 tabular-nums text-ink-muted">{n}</span>}
+                      {on && !activeSubtype && <span className="shrink-0 tabular-nums text-ink-muted">{n || (sensPorCat.get(id) ? `${sensPorCat.get(id)} no mês` : 0)}</span>}
                     </button>
                   );
                 })}
@@ -809,7 +812,7 @@ export default function Explorer() {
           {frase && <p className="mt-3 text-sm font-semibold">{frase}</p>}
           {data?.truncado && <p className="mt-3 text-sm">Neste período há mais relatos do que a página carrega: mapa, contas e planilha usam só os mais recentes. Para o total, escolha um período menor ou veja o <Link href="/boletim" className="font-semibold underline underline-offset-4">boletim de cada mês</Link>.</p>}
           {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
-          {ajudaDoFiltro && <SaidaRapida />}
+          {filtroSensivel && <SaidaRapida />}
           {ajudaDoFiltro && <p className="mt-3 text-sm print:hidden">Você ou alguém perto passa por isso? <Link href={`/ajuda#${ajudaDoFiltro}`} className="font-semibold underline underline-offset-4">Onde buscar ajuda</Link></p>}
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">

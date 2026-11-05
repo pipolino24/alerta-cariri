@@ -321,7 +321,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0032_turma_em_sitio.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0033_agressao_e_ambiente_em_sitio.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -370,7 +370,7 @@ assert.ok(chaveEscola('Escola'));
 assert.match(css, /\.t-parada\[data-obra\]::after \{ display: block;/, 'sem obra com problema, sem fita');
 
 // Som na área de Segurança sai a ~1 km, como em Ambiente; e a repartição sem rampa não perde o nome
-assert.ok(m26.includes("'Perturbação do sossego', 'Maus-tratos a animais', 'Arrombamento'"), '0028: sossego, maus-tratos e arrombamento a ~1 km');
+assert.ok(m26.includes("'Perturbação do sossego', 'Maus-tratos a animais', 'Arrombamento', 'Agressão', 'Atropelamento'"), '0033: sossego, maus-tratos, arrombamento, agressão e atropelamento a ~1 km');
 assert.ok(!css.includes('.folha-vento {'), 'a brisa sem dado nenhum saiu');
 
 // Rodada 68: a Sexta-feira Santa muda de data; os outros dias perto dela seguem normais
@@ -712,4 +712,35 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.ok(m26.includes("category = 'educacao_ensino' and coalesce(detalhes->>'escola', '') = ''"));
   // risco na obra
   assert.ok(AREAS.obras.avisos!.some((a) => a.ligar === '153'));
+}
+
+// Rodada 81: ambiente, outros e segurança
+{
+  const j81 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j81.import('react');
+  const { fichaServico } = await j81.import<typeof import('../components/servicos/ficha')>('../components/servicos/ficha.ts');
+  const { SITUACOES, CANAIS } = await j81.import<typeof import('../lib/ajuda')>('../lib/ajuda.ts');
+  const f81 = (o: Record<string, string>) => fichaServico({ area: 'ambiente', category: 'ambiente_vegetacao', subtype: 'Queimada', neighborhood: 'Centro', occurred_on: '2026-11-05', period: 'manha', detalhes: '{}', fotos: '[]', votos_aberto: '0', votos_resolvido: '0', ...o });
+  assert.match(f81({}), /tel:193/);
+  assert.match(f81({ subtype: 'Escorpião ou animal peçonhento', category: 'ambiente_animais' }), /tel:192/);
+  assert.doesNotMatch(f81({ subtype: 'Som alto recorrente', category: 'ambiente_poluicao' }), /popup-perigo/);
+  const fo = f81({ area: 'outros', category: 'outros_atendimento', subtype: 'Demora ou descaso no atendimento' });
+  assert.match(fo, /depende da repartição/);
+  assert.doesNotMatch(fo, /Ouvidoria da Prefeitura do Crato ·/);
+  // canais e situações
+  assert.ok(SITUACOES.some((s) => s.id === 'desaparecido'));
+  assert.ok(SITUACOES.find((s) => s.id === 'celular')!.canais.includes('meuCelular'));
+  assert.ok(CANAIS.meuCelular.href.startsWith('https://meu-celular.'));
+  // discreto: o horário do som de um relato só não sai
+  const som = tirarSozinhos([{ area: 'ambiente', neighborhood: 'Centro', subtype: 'Som alto recorrente', detalhes: { quando_som: 'De madrugada' } }]) as { detalhes: Record<string, string> }[];
+  assert.equal(som[0].detalhes.quando_som, undefined);
+  // Semace com o telefone da página oficial
+  assert.equal(ORGAOS.semace.contato, '(85) 3125-8612');
+  assert.ok(TELEFONES_PUBLICOS.has('31258612'));
+  // sítio em ambiente e outros
+  assert.ok(m26.includes("area in ('ambiente', 'outros')) and fora_da_lista"));
+  // o voltar do celular
+  assert.ok(readFileSync('components/HeaderNav.tsx', 'utf8').includes('useVoltarFecha(open'));
+  assert.ok(readFileSync('components/SeletorArea.tsx', 'utf8').includes('useVoltarFecha(aberto'));
+  assert.ok(readFileSync('lib/popup.ts', 'utf8').includes('passoDaFicha(pop)'));
 }

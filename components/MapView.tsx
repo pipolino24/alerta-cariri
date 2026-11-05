@@ -15,7 +15,7 @@ import {
   type MapLayerMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { cuidarDaFicha, focarFicha } from '@/lib/popup';
+import { cuidarDaFicha, focarFicha, soltarFicha } from '@/lib/popup';
 import { CATEGORIES, PERIODS, ehSensivel, legalOf } from '@/lib/categories';
 import { situacaoDo } from '@/lib/ajuda';
 import { CITY, hojeNoCrato } from '@/lib/cities';
@@ -527,6 +527,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       irPara.current = () => {};
       popup.current = null;
       map.current = null;
+      soltarFicha();
       m.remove();
     };
   }, []);

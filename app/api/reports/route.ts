@@ -4,8 +4,8 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
-import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
+import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, doenteEmCasa, pessoaExposta, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
+import { AREAS, AREA_IDS, CATEGORIAS, REPARTICAO_SENSIVEL, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
 import { juntarRaros, tirarSozinhos, totaisDaSaude } from '@/lib/padroes';
@@ -177,13 +177,14 @@ export async function POST(req: Request) {
   }
   // "a dona da pousada desmatou a nascente": num lugar pequeno, é ela
   if (d.area === 'ambiente') {
-    const dono = apontaDono(d.description);
-    if (dono) retem('casa', 'dono que dá para reconhecer', dono);
+    // "escorpião picou minha filha de 5 anos", "o fiscal é grosso", "paredão toda sexta das 22h às 3h": a casa, a criança, o servidor e a rotina do vizinho
+    const dono = achou(apontaDono(d.description), apontaCrianca(d.description), doenteEmCasa(d.description), casaDaVitima(d.description), apontaTrabalhador(d.description), d.subtype === 'Som alto recorrente' ? horaNoTexto(d.description) : '');
+    if (dono) retem('casa', 'pessoa ou casa que dá para reconhecer', dono);
   }
   // numa repartição pequena, "o atendente" é uma pessoa só
   if (d.area === 'outros') {
     // "sou HIV positivo e a perícia me expôs": com a repartição e o dia, é a pessoa
-    const doenca = achou(condicaoDeSaude(d.description), apontaPaciente(d.description), beneficioDeAlguem(d.description), deficienciaOuDoenca(d.description));
+    const doenca = achou(condicaoDeSaude(d.description), apontaPaciente(d.description), beneficioDeAlguem(d.description), deficienciaOuDoenca(d.description), pessoaExposta(d.description), apontaVitima(d.description), apontaCrianca(d.description), apontaPessoaNaEscola(d.description) ? 'criança ou família' : '', REPARTICAO_SENSIVEL.exec(detalhes.reparticao ?? '')?.[0] ?? '');
     if (doenca) retem('saude', 'doença, deficiência ou benefício de alguém', doenca);
     const servidor = citaServidor(`${d.description} ${detalhes.reparticao ?? ''}`);
     if (servidor) retem('servidor', 'servidor que dá para reconhecer', servidor);

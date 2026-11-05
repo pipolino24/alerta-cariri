@@ -183,7 +183,7 @@ const cronico = (r: Relato) => !FALTA_DAGUA.has(r.subtype) && ['3 a 7 dias', 'Ma
 // foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
 // animal abandonado e som alto: de março, em novembro, não são "aberto há 240 dias" sem ninguém dizer que continuam
 // vazamento na rua e bueiro entupido de abril seguiam "em aberto" 300 dias depois
-const DE_UM_MES = new Set(['Vazamento na rua', 'Bueiro entupido', 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente',
+const DE_UM_MES = new Set(['Outro serviço público', 'Vazamento na rua', 'Bueiro entupido', 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente',
   // o alagamento de agosto seguia em "bueiro sem tampa, ligue 153" em novembro, e na folha da Prefeitura. Quem ainda passa por isso relata de novo
   'Alagamento', 'Mau cheiro', 'Esgoto transbordando ou voltando', 'Água suja ou barrenta', 'Cheiro ou gosto ruim', 'Carro-pipa não veio',
   // semáforo apagado em março seguia "+240 dias" na lista e na folha

@@ -111,7 +111,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
           <Estado r={r} />
         </span>
         <span className="mt-0.5 block break-words text-xs text-ink-muted">
-          {r.detalhes.unidade ?? nomeLugar(r.detalhes.escola) ?? (r.detalhes.obra && r.detalhes.obra !== 'Outra' ? `${r.detalhes.obra}, ${r.neighborhood}` : r.neighborhood)} · {haQuanto(r.occurred_on)}
+          {r.detalhes.unidade ?? nomeLugar(r.detalhes.escola) ?? nomeLugar(r.detalhes.reparticao) ?? (r.detalhes.obra && r.detalhes.obra !== 'Outra' ? `${r.detalhes.obra}, ${r.neighborhood}` : r.neighborhood)} · {haQuanto(r.occurred_on)}
         </span>
         {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {{ sim: 'já avisado', nao: 'ainda não avisado', nao_sei: 'não se sabe se avisaram' }[r.comunicado]}</span>)}
       </span>

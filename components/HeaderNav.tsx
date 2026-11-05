@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useVoltarFecha } from './useVoltarFecha';
 import { usePathname } from 'next/navigation';
 import PainelDuvidas from './duvidas/PainelDuvidas';
 import TrocarTema from './TrocarTema';
@@ -37,6 +38,9 @@ export function MenuBase({ path }: { path: string }) {
   // undefined no servidor: nada aparece até o navegador saber se há sessão
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
+  // o voltar do celular fecha o menu, em vez de sair da página
+  const saindo = useVoltarFecha(open, () => setOpen(false));
+  const irPeloMenu = (href: string) => () => { if (href !== path) saindo(); setOpen(false); };
   const [instalar, setInstalar] = useState<PedidoInstalar | null>(null);
   // o iPhone não oferece o pedido de instalar: lá o caminho é pelo botão de compartilhar do Safari
   const [noIphone, setNoIphone] = useState(false);
@@ -138,15 +142,15 @@ export function MenuBase({ path }: { path: string }) {
       {open && (
         <nav id="menu-mobile" aria-label="Principal (celular)" className="absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-var(--chrome)-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
+            <Link key={l.href} replace href={l.href} onClick={irPeloMenu(l.href)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}
             </Link>
           ))}
           <TrocarTema naLinha className="sm:hidden" />
-          <Link href="/duvidas" onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 md:hidden ${cls('/duvidas')}`}>
+          <Link replace href="/duvidas" onClick={irPeloMenu('/duvidas')} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 md:hidden ${cls('/duvidas')}`}>
             Dúvidas
           </Link>
-          <Link href={user ? '/conta' : '/entrar'} onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/8">
+          <Link replace href={user ? '/conta' : '/entrar'} onClick={irPeloMenu(user ? '/conta' : '/entrar')} className="block rounded-xl px-4 py-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/8">
             {user ? 'Minha conta' : 'Entrar'}
           </Link>
           {instalar && (

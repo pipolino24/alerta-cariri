@@ -22,6 +22,14 @@ export const votosTexto = (r: number, a: number) =>
 
 // Ficha de serviço público: onde, quando, as respostas, se chegou ao órgão, fotos,
 // e quem passa no lugar pode dizer se continua ou se já resolveram.
+// quem abre a ficha vai "passar por lá"
+const PERIGO: Record<string, string> = {
+  'Fio caído ou baixo': 'Não chegue perto: pode estar energizado. Risco agora, ligue <a href="tel:193">193</a>.',
+  Queimada: 'Fogo agora, perto de casas ou da mata: ligue <a href="tel:193">193</a>.',
+  'Árvore caída': 'Na fiação ou na rua, sem chegar perto: ligue <a href="tel:193">193</a>.',
+  'Escorpião ou animal peçonhento': 'Picou alguém: ligue <a href="tel:192">192</a>.',
+};
+
 export function fichaServico(p: Record<string, string | null>) {
   const area = ehAreaId(p.area) ? p.area : 'outros';
   const a = AREAS[area];
@@ -43,13 +51,14 @@ export function fichaServico(p: Record<string, string | null>) {
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';
   // o mesmo da folha de cobrança: a unidade tem o seu responsável; repartição escrita à mão, o site não sabe de quem é
   const unidade = unidadePorNome(det.unidade);
-  const quem = det.reparticao ? null : ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : p.category === 'iluminacao_publica' ? 'iluminacaoPublica' : orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
+  // sem o nome (saiu por ser um relato só), o site não sabe de quem é a repartição: a Ouvidoria da Prefeitura num caso do INSS mandava ao lugar errado
+  const semDono = !!det.reparticao || area === 'outros';
+  const quem = semDono ? null : ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : p.category === 'iluminacao_publica' ? 'iluminacaoPublica' : orgaoDoRelato(area, { subtype: p.subtype ?? '', category: p.category, detalhes: det })];
   return (
     `<div class="popup-ficha" style="--cat:${cat?.color ?? a.cor}">` +
     `<p class="popup-kicker">${esc(a.curto)} · ${esc(cat?.label)}</p>` +
     `<p class="popup-title">${esc(p.subtype)}</p>` + estado +
-    // quem abre a ficha vai "passar por lá": fio caído pode estar energizado
-    (p.subtype === 'Fio caído ou baixo' && !p.resolvido_em ? `<p class="popup-perigo">Não chegue perto: pode estar energizado. Risco agora, ligue <a href="tel:193">193</a>.</p>` : '') +
+    (PERIGO[p.subtype ?? ''] && !p.resolvido_em ? `<p class="popup-perigo">${PERIGO[p.subtype ?? '']}</p>` : '') +
     `<dl class="popup-dados">` +
     (det.unidade ? `<dt>Unidade</dt><dd>${esc(det.unidade)}</dd>` : '') +
     `<dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(quando)}</dd>` +
@@ -61,7 +70,7 @@ export function fichaServico(p: Record<string, string | null>) {
     `<div class="popup-situacao"><p class="popup-sit-q">Passou por lá?</p>` +
     `<div class="popup-sit-bts"><button type="button" class="popup-sit" data-voto="aberto">Continua assim</button><button type="button" class="popup-sit popup-sit-ok" data-voto="resolvido">Já resolveram</button></div>` +
     `<span class="popup-sit-n" role="status">${votosTexto(Number(p.votos_resolvido) || 0, Number(p.votos_aberto) || 0)}</span></div>` +
-    (quem ? `<p class="popup-orgao">Quem resolve: <a href="${esc(quem.href ?? '/ajuda')}">${esc(quem.nome)} · ${esc(quem.contato)}</a></p>` : '') +
+    (quem ? `<p class="popup-orgao">Quem resolve: <a href="${esc(quem.href ?? '/ajuda')}">${esc(quem.nome)} · ${esc(quem.contato)}</a></p>` : semDono ? `<p class="popup-orgao">Quem resolve depende da repartição. Da Prefeitura: Ouvidoria. Do Estado: 155. Federal: Fala.BR.</p>` : '') +
     `<p class="popup-note">Relato de morador, não confirmado pelo órgão. Local aproximado. <button type="button" class="popup-flag">Este relato está errado?</button></p>` +
     `</div>`
   );

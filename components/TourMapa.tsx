@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useVoltarFecha } from './useVoltarFecha';
 import { abrirDuvida } from './duvidas/PainelDuvidas';
 
 // Tour guiado: um holofote desliza de um controle a outro e um cartão explica o que
@@ -46,6 +47,9 @@ export default function TourMapa() {
     const volta = anterior.current?.isConnected ? anterior.current : document.querySelector<HTMLElement>('[aria-label^="Como usar o mapa"]');
     volta?.focus?.();
   }, []);
+
+  // o voltar do celular sai do tour, em vez de sair da página
+  const saindo = useVoltarFecha(ativo, fechar);
 
   const comecar = useCallback(() => {
     anterior.current = document.activeElement as HTMLElement | null;
@@ -169,7 +173,7 @@ export default function TourMapa() {
         </div>
         <div className="mt-5 flex items-center justify-between gap-2">
           {ultimo ? (
-            <button type="button" onClick={() => { fechar(); abrirDuvida(); }} className="text-xs font-semibold text-amber underline underline-offset-4">Abrir as dúvidas</button>
+            <button type="button" onClick={() => { saindo(); fechar(); abrirDuvida(); }} className="text-xs font-semibold text-amber underline underline-offset-4">Abrir as dúvidas</button>
           ) : <span />}
           <div className="flex gap-2">
             {i > 0 && <button type="button" onClick={() => ir(i - 1)} className="btn-secondary !px-4 !py-2.5 text-xs">Voltar</button>}

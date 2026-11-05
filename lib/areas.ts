@@ -43,7 +43,7 @@ const O = {
   causaAnimal: { id: 'causaAnimal', nome: 'Causa Animal · Secretaria de Meio Ambiente', esfera: 'municipal', contato: '(88) 99352-4212', href: 'tel:+5588993524212', extra: { rotulo: 'bemestaranimal.crato@gmail.com', href: 'mailto:bemestaranimal.crato@gmail.com' }, nota: 'Animal abandonado, maltratado ou solto na via.' },
   // telefone da lista do ICMBio de 2021: ninguém discou
   icmbio: { id: 'icmbio', nome: 'ICMBio · Flona e APA do Araripe', esfera: 'federal', contato: '(88) 3523-2018', href: 'tel:+558835232018', extra: { rotulo: 'Fala.BR', href: 'https://falabr.cgu.gov.br/' }, nota: 'Dentro de unidade de conservação federal, a denúncia é com o ICMBio. O telefone é de uma lista de 2021: se não atender, use o Fala.BR.' },
-  semace: { id: 'semace', nome: 'Semace · Disque Natureza', esfera: 'estadual', contato: '0800 275 2233', href: 'tel:08002752233', nota: 'Órgão ambiental do Ceará, para o que não é impacto só local: desmatamento, poluição, empreendimento.' },
+  semace: { id: 'semace', nome: 'Semace · órgão ambiental do Ceará', esfera: 'estadual', contato: '(85) 3125-8612', href: 'tel:+558531258612', extra: { rotulo: 'Denúncia pela internet', href: 'https://denuncia.semace.ce.gov.br/' }, nota: 'Órgão ambiental do Ceará, para o que não é impacto só local: desmatamento, poluição, empreendimento.' },
   linhaVerde: { id: 'linhaVerde', nome: 'Ibama · central de atendimento', esfera: 'federal', contato: '0800 061 8080', href: 'tel:08000618080', nota: 'Denúncia ambiental. Segunda a sexta, das 7h às 19h, exceto feriados.' },
   enel: { id: 'enel', nome: 'Enel Ceará · energia', esfera: 'concessionaria', contato: '0800 285 0196', href: 'tel:08002850196', extra: { rotulo: 'WhatsApp (21) 99601-9608', href: 'https://wa.me/5521996019608' }, nota: 'Falta de luz e fio da rede elétrica. A lâmpada do poste é com a Prefeitura. Pessoa com deficiência auditiva: 0800 280 1887.' },
   enelOuvidoria: { id: 'enelOuvidoria', nome: 'Ouvidoria da Enel Ceará', esfera: 'concessionaria', contato: '0800 280 4100', href: 'tel:08002804100', nota: 'Quando a central não resolve. Leve o protocolo do atendimento.' },
@@ -298,7 +298,7 @@ export const AREAS = {
     perguntas: [
       { id: 'agora', rotulo: 'Está acontecendo agora?', tipo: 'opcao', opcoes: SIM_NAO },
       { id: 'risco', rotulo: 'Há risco para casas, fiação ou pessoas?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Árvore caída', 'Árvore com risco de cair', 'Poda perto da fiação', 'Queimada'] },
-      { id: 'quando_som', rotulo: 'Quando acontece?', tipo: 'opcao', opcoes: ['Dias de semana', 'Fins de semana', 'Todos os dias', 'De madrugada'], tipos: ['Som alto recorrente'] },
+      { id: 'quando_som', rotulo: 'Quando acontece?', tipo: 'opcao', discreto: true, opcoes: ['Dias de semana', 'Fins de semana', 'Todos os dias', 'De madrugada'], tipos: ['Som alto recorrente'] },
     ],
     // Enel: a poda perto da fiação é dela (e quem ligou para ela pode dizer isso no relato). No fim: o
     // "próximo passo" depois do relato mostra os 4 primeiros, e a Enel só vale para a poda
@@ -367,6 +367,8 @@ export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
   ambiente_animais: ['causaAnimal', 'endemias', 'zoonoses', 'ouvidoria'],
 };
 // Quem responde por um relato, pelo que ele diz: a mesma resposta na folha de cobrança e na tela do "relato enviado".
+// Repartição que diz o que a pessoa foi buscar: quem vai ao CREAS, à delegacia da mulher ou ao CAPS. Nem o nome fica guardado no aparelho, e o relato passa pela moderação
+export const REPARTICAO_SENSIVEL = /creas|caps|conselho tutelar|delegacia|mulher|ddm|deam|\bcrm\b|defensoria|juizado|hospital/i;
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // o pedido da Operação Carro-Pipa só pode ser feito pela Defesa Civil municipal (MIDR); a folha ia para a SAAEC
   if (area === 'agua' && r.subtype === 'Carro-pipa não veio') return 'defesaCivil';

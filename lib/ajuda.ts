@@ -97,6 +97,18 @@ export const CANAIS = {
     nota: 'Anônimo. Aceita texto, áudio, foto e vídeo pelo WhatsApp. Também pelo site E-Denúncias, disquedenuncia181.sspds.ce.gov.br, com anexo.',
   },
   // portal da Polícia Civil, lido em 05/11/2026: "registre BO e solicite medidas protetivas". O envio não foi testado
+  meuCelular: {
+    nome: 'Meu Celular · Governo do Ceará',
+    contato: 'meu-celular.sspds.ce.gov.br',
+    href: 'https://meu-celular.sspds.ce.gov.br/',
+    nota: 'Cadastre o aparelho antes, de graça. Em roubo ou furto, crie um alerta: você recebe e-mail se ele for encontrado.',
+  },
+  desaparecidos: {
+    nome: 'Pessoas desaparecidas · Governo do Ceará',
+    contato: 'spca.sspds.ce.gov.br',
+    href: 'https://spca.sspds.ce.gov.br/web/desaparecidos/',
+    nota: 'A lista oficial do Estado. Aqui no site não publicamos nomes.',
+  },
   espacoLilas: {
     nome: 'Espaço Lilás · Delegacia Eletrônica',
     contato: 'BO e medida protetiva pela internet',
@@ -143,7 +155,7 @@ export const SITUACOES = [
     id: 'roubado',
     titulo: 'Fui roubado agora',
     quando: 'Assalto ou furto de celular, carteira ou cartão. Primeiro, fique em lugar seguro.',
-    canais: ['pm', 'celular', 'boOnline'],
+    canais: ['pm', 'celular', 'meuCelular', 'boOnline'],
     passos: [
       'Em perigo ou ferido: 190 ou 192, antes de tudo.',
       'Celular: de outro aparelho, peça à operadora o bloqueio da linha. Basta o número (Anatel).',
@@ -170,9 +182,22 @@ export const SITUACOES = [
     quando: 'Alguém ameaça, vigia ou persegue você, por perto ou pelo celular.',
     canais: ['pm', 'boOnline', 'espacoLilas', 'ddmCrato', 'mulher', 'delegaciaCrato'],
     passos: [
+      'Para a polícia seguir com a ameaça ou a perseguição, é preciso o seu pedido (representação), em até 6 meses depois de saber quem foi, ou 12 meses em violência doméstica contra a mulher. Ameaça a mulher por ser mulher não depende desse pedido (Código Penal, arts. 103, 147 e 147-A).',
       'Risco agora: 190. Não vá a um encontro para resolver.',
       'Guarde as mensagens, os áudios e os prints, com data. São a sua prova.',
       'Se quem ameaça é companheiro ou ex, conte como violência contra a mulher: dá para pedir medida protetiva.',
+    ],
+  },
+  {
+    id: 'desaparecido',
+    titulo: 'Pessoa desaparecida',
+    quando: 'Alguém sumiu e você não consegue falar com a pessoa.',
+    canais: ['pm', 'boOnline', 'conselhoTutelar', 'desaparecidos'],
+    passos: [
+      'Avise a polícia agora, pelo 190: a lei trata a busca como urgente, e não manda esperar nenhum prazo (Lei 13.812/2019, arts. 3º e 8º).',
+      'Criança ou adolescente: a investigação começa logo depois do aviso, e o Conselho Tutelar é informado (ECA, art. 208, § 2º; Lei 13.812/2019, art. 8º, § 3º).',
+      'A pessoa voltou? Avise a polícia também (art. 8º, § 4º).',
+      'Não relate aqui nem ponha o nome neste site.',
     ],
   },
   {
@@ -194,7 +219,7 @@ export const SITUACOES = [
     passos: [
       'Procure um serviço de saúde o quanto antes, de preferência em até 72 horas: há remédios que previnem HIV e gravidez.',
       'O atendimento de saúde é obrigatório e não depende de boletim de ocorrência.',
-      'É bom saber antes de ir: o serviço de saúde tem de comunicar à polícia, em até 24 horas, os casos de violência contra a mulher (Lei 13.931/2019).',
+      'O atendimento nos hospitais do SUS é de graça. É bom saber antes de ir: o hospital tem de comunicar à polícia, em até 24 horas, os casos de violência sexual, contra qualquer pessoa (Lei 12.845/2013, art. 3º, IX).',
       'Contra criança ou adolescente, o Disque 100 recebe a denúncia, inclusive anônima. Quem sabe de violência contra criança tem o dever de avisar um canal de denúncia, o Conselho Tutelar ou a polícia (Lei 13.431/2017, art. 13).',
     ],
   },
@@ -218,7 +243,7 @@ export const SITUACOES = [
     id: 'celular',
     titulo: 'Celular roubado ou furtado',
     quando: 'Para bloquear o aparelho, a linha e os aplicativos de banco antes que usem.',
-    canais: ['celular', 'boOnline'],
+    canais: ['celular', 'meuCelular', 'boOnline'],
     passos: [
       'Peça à operadora o bloqueio da linha: basta o número do celular, não precisa do IMEI (Anatel). A polícia também pode bloquear ao registrar a ocorrência.',
       'No Celular Seguro, com a conta gov.br e a linha no seu CPF: o modo recuperação bloqueia a linha e os bancos parceiros; o bloqueio total bloqueia também o aparelho, e aí é mais difícil recuperá-lo. Nada se desfaz pelo aplicativo, e o alerta não substitui o boletim.',

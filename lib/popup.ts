@@ -10,7 +10,25 @@ export function focarFicha(pop: Popup) {
   titulo?.focus({ preventScroll: true });
 }
 
+// No celular, o voltar fecha a ficha, em vez de sair da página. Um passo só, mesmo trocando de ficha: tocar noutro ponto não empilha "voltar".
+let passo = false;
+let aberta: Popup | null = null;
+const voltou = () => { passo = false; aberta?.remove(); };
+function passoDaFicha(pop: Popup) {
+  if (!passo) { history.pushState(history.state, ''); passo = true; addEventListener('popstate', voltou, { once: true }); }
+  aberta = pop;
+  pop.once('close', () => {
+    if (aberta !== pop) return;
+    aberta = null;
+    // depois do que estiver rodando: trocar de ficha fecha uma e abre outra na mesma hora, e o passo continua
+    queueMicrotask(() => { if (!aberta && passo) { passo = false; removeEventListener('popstate', voltou); history.back(); } });
+  });
+}
+// O mapa está saindo da tela (navegou, trocou de tema): um back() aqui correria com a navegação. O passo fica para trás.
+export function soltarFicha() { if (passo) removeEventListener('popstate', voltou); passo = false; aberta = null; }
+
 export function cuidarDaFicha(m: MLMap, pop: Popup, origem?: Element | null) {
+  passoDaFicha(pop);
   focarFicha(pop);
   pop.getElement()?.addEventListener('keydown', (e) => { if (e.key === 'Escape') pop.remove(); });
   pop.once('close', () => { if (document.activeElement === document.body && origem instanceof HTMLElement && origem.isConnected) origem.focus({ preventScroll: true }); });

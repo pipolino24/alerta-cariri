@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AREAS, AREA_IDS, areaDaRota, rotaDaArea } from '@/lib/areas';
 import IconeArea from './IconeArea';
+import { useVoltarFecha } from './useVoltarFecha';
 
 // grade 2×2 cheia, no mesmo desenho dos pictogramas das áreas
 const GRADE = 'M4 4h7v7H4Zm9 0h7v7h-7ZM4 13h7v7H4Zm9 0h7v7h-7Z';
@@ -22,6 +23,7 @@ export function SeletorBase({ path }: { path: string }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const saindo = useVoltarFecha(aberto, () => setAberto(false));
 
   useEffect(() => {
     if (!aberto) return;
@@ -67,8 +69,9 @@ export function SeletorBase({ path }: { path: string }) {
               return (
                 <li key={a}>
                   <Link
+                    replace
                     href={rotaDaArea(a)}
-                    onClick={() => setAberto(false)}
+                    onClick={() => { if (!aqui) saindo(); setAberto(false); }}
                     aria-current={aqui ? 'page' : undefined}
                     style={{ '--cor': x.cor } as React.CSSProperties}
                     className={`item-area flex h-full items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/6 ${aqui ? 'bg-white/8' : ''}`}

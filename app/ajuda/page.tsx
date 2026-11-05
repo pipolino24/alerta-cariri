@@ -66,7 +66,7 @@ const SECOES: Secao[] = [
       <Lista
         itens={[
           <>O botão <strong>Sair rápido</strong>, no canto da tela, troca esta página por uma busca qualquer. Esc duas vezes faz o mesmo.</>,
-          'Abra o site numa aba anônima: ao fechar, nada fica no histórico.',
+          'Abra o site numa aba anônima: ao fechar, nada fica no histórico. O Sair rápido troca só a página da tela: as que você abriu antes seguem no histórico do navegador. Se precisar, apague.',
           'Ligações e conversas de WhatsApp ficam no histórico do aparelho. Apague se precisar.',
         ]}
       />

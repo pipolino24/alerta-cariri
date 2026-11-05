@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { remedioQueAponta, beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { doenteEmCasa, pessoaExposta, remedioQueAponta, beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -532,5 +532,15 @@ for (const t of ['menina de cadeira de rodas', 'A cuidadora da criança faltou',
 for (const t of ['o menino com TEA ficou sem mediador', 'criança com TDAH sem apoio', 'uma aluna com microcefalia']) assert.ok(condicaoDeSaude(t), t);
 for (const t of ['A escola não tem rampa para cadeira de rodas', 'As crianças da escola ficaram sem aula', 'Falta merenda há 3 dias']) { assert.ok(!apontaPessoaNaEscola(t), t); assert.ok(!condicaoDeSaude(t), t); }
 for (const t of ['Escola da Dona Maria', 'Escola do Seu Raimundo', 'Creche da Tia Rosa']) assert.equal(filtrarNomeDeLugar(t).severity, 'hold', t);
+
+// outros: quem foi buscar ajuda
+for (const t of ['Sou mulher trans', 'Saí da cadeia e não me atendem', 'Sou moradora de rua']) assert.ok(pessoaExposta(t), t);
+for (const t of ['Fui denunciar meu marido e não me atenderam', 'Um homem bateu na mulher dele na praça', 'Espancaram um rapaz gay na praça', 'Atropelaram minha avó']) assert.ok(apontaVitima(t), t);
+for (const t of ['A delegada me mandou embora', 'A tabeliã cobrou a mais', 'O oficial do cartório pediu dinheiro por fora', 'A secretária não veio trabalhar de novo', 'A moça ficou no celular', 'O homem que atende estava bêbado']) assert.ok(citaServidor(t), t);
+assert.ok(!citaServidor('A delegacia estava fechada no horário'));
+// ambiente
+for (const t of ['Minha mãe pegou dengue', 'Meu neto foi picado']) assert.ok(doenteEmCasa(t), t);
+assert.ok(!doenteEmCasa('Tem muito foco de dengue na rua'));
+for (const t of ['Bar sem alvará, o dono é vereador', 'O sargento da rua liga o som']) assert.ok(apontaDono(t), t);
 
 console.log('check-filter: ok');
