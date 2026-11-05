@@ -2,7 +2,22 @@
 // Só lê. Imprime protocolo, data de envio e o tipo do problema; nunca o texto, para o terminal não virar outra cópia do dado.
 // Uso: node --env-file-if-exists=.env.local --experimental-strip-types scripts/db-reavaliar-filtro.mts [dias]
 import postgres from 'postgres';
-import { filterText } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, condicaoDeSaude, filterText, trabalhaNaObra } from '../lib/content-filter.ts';
+
+// As regras de cada área, as mesmas da API: sem elas, "o professor passa a mão nas meninas" não aparece aqui.
+const POR_AREA: Record<string, ((t: string) => string | boolean)[]> = {
+  educacao: [apontaProfissionalNaEscola, apontaPessoaNaEscola, condicaoDeSaude],
+  saude: [condicaoDeSaude, apontaProfissional],
+  obras: [trabalhaNaObra, apontaCasa],
+  outros: [citaServidor],
+  ruas: [apontaFerido, apontaCasa, apontaProfissionalNaEscola],
+  seguranca: [apontaFerido, apontaCasa],
+  agua: [apontaCasa, apontaTrabalhador],
+  esgoto: [apontaCasa, apontaTrabalhador],
+  limpeza: [apontaCasa, apontaTrabalhador],
+  iluminacao: [apontaCasa, apontaTrabalhador],
+  ambiente: [apontaCasa],
+};
 
 const dias = Number(process.argv[2] ?? 30);
 const bruta = process.env.DATABASE_URL ?? 'postgres://localhost:5432/alertacariri';
@@ -18,13 +33,19 @@ try {
     order by created_at desc`;
   const achados = rows.flatMap((r) => {
     const f = filterText(r.public_summary);
-    return f.severity === 'ok' ? [] : [{ ...r, severity: f.severity, kinds: [...new Set(f.issues.map((i) => i.kind))].join(',') }];
+    const regras = [...(POR_AREA[r.area] ?? []), acusaCargo].filter((regra) => regra(r.public_summary)).map((regra) => regra.name);
+    if (f.severity === 'ok' && !regras.length) return [];
+    return [{ ...r, severity: f.severity, kinds: [...new Set(f.issues.map((i) => i.kind)), ...regras].join(',') }];
   });
-  const recusa = achados.filter((a) => a.severity === 'block');
+  // os de demonstração não vieram de ninguém: só a contagem, para não esconder os reais no limite da lista
+  const demo = achados.filter((a) => a.protocol.startsWith('AC-DEMO')).length;
+  const reais = achados.filter((a) => !a.protocol.startsWith('AC-DEMO'));
+  const recusa = reais.filter((a) => a.severity === 'block');
   console.log(`relatos publicados nos últimos ${dias} dias: ${rows.length}`);
-  console.log(`o filtro atual recusaria: ${recusa.length}; mandaria à moderação: ${achados.length - recusa.length}`);
+  console.log(`de demonstração com alerta: ${demo}`);
+  console.log(`reais: o filtro atual recusaria ${recusa.length}; mandaria à moderação ${reais.length - recusa.length}`);
   for (const a of recusa) console.log(`recusaria  ${a.protocol}  ${a.dia}  ${a.area}  ${a.kinds}`);
-  for (const a of achados.filter((x) => x.severity !== 'block').slice(0, 40)) console.log(`moderação  ${a.protocol}  ${a.dia}  ${a.area}  ${a.kinds}`);
+  for (const a of reais.filter((x) => x.severity !== 'block').slice(0, 40)) console.log(`moderação  ${a.protocol}  ${a.dia}  ${a.area}  ${a.kinds}`);
 } catch (e) {
   console.error(`falhou: ${(e as Error).message}`);
   process.exitCode = 1;
