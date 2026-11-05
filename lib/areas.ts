@@ -201,7 +201,7 @@ export const AREAS = {
     fotos: true,
     categorias: {
       iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado' }] },
-      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando' }, { label: 'Fio caído ou baixo' }, { label: 'Poste batido ou torto' }] },
+      iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando', tela: 'Energia fraca ou indo e voltando' }, { label: 'Fio caído ou baixo' }, { label: 'Poste batido ou torto' }] },
     },
     perguntas: [
       { id: 'postes', rotulo: 'Quantos postes?', tipo: 'opcao', opcoes: ['1', '2 a 5', 'A rua toda'], tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Rua sem iluminação', 'Luminária ou poste danificado'] },

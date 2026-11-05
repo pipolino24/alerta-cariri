@@ -7,30 +7,33 @@ import { horaNoCrato } from '@/lib/cities';
 import { NO_ESCURO, consertosQueVoltaram, numeroPoste } from '@/lib/padroes';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
-import { AlertaRisco, Carregando, CabecalhoArea, CartaoRelato, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
+import { AlertaRisco, Carregando, CabecalhoArea, CartaoRelato, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PerguntasRapidas, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, soUmaCasa, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 // Mesmo poste, de novo: relatos com o mesmo número de plaqueta. É mais preciso que a distância: dois
 // postes vizinhos não se misturam.
-function MesmoPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
+// AB-1043 e CD-1043 são postes diferentes: as letras entram na conta
+const poste = (t?: string) => { const n = numeroPoste(t); return n.length >= 3 ? `${t!.replace(/[^A-Za-z]/g, '').toUpperCase()}${n}` : ''; };
+// quantas vezes APAGOU: um relato novo só abre outra vez depois que o anterior foi resolvido (a mesma regra do
+// "conserto que não durou"). Vizinhos relatando a mesma lâmpada ainda apagada, em dias seguidos, são uma vez só.
+const noites = (rs: Relato[]) => {
+  let vezes = 0, fim: string | null = null;
+  for (const r of [...rs].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
+    if (!vezes || (fim && r.occurred_on > fim)) { vezes++; fim = null; }
+    if (r.resolvido_em && (!fim || r.resolvido_em > fim)) fim = r.resolvido_em;
+  }
+  return vezes;
+};
+function postesQueVoltam(relatos: Relato[]) {
   const m = new Map<string, Relato[]>();
   for (const r of relatos) {
-    const n = numeroPoste(r.detalhes.plaqueta);
+    const n = poste(r.detalhes.plaqueta);
     // mesmo número em bairros diferentes é engano de digitação, não o mesmo poste
-    if (n.length >= 3) { const k = `${n}|${r.neighborhood}`, g = m.get(k); if (g) g.push(r); else m.set(k, [r]); }
+    if (n) { const k = `${n}|${r.neighborhood}`, g = m.get(k); if (g) g.push(r); else m.set(k, [r]); }
   }
-  // conta as vezes que APAGOU: um relato novo só abre outra vez depois que o anterior foi
-  // resolvido (a mesma regra do "conserto que não durou"). Vizinhos relatando a mesma lâmpada
-  // ainda apagada, em dias seguidos, são uma vez só.
-  const noites = (rs: Relato[]) => {
-    let vezes = 0, fim: string | null = null;
-    for (const r of [...rs].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-      if (!vezes || (fim && r.occurred_on > fim)) { vezes++; fim = null; }
-      if (r.resolvido_em && (!fim || r.resolvido_em > fim)) fim = r.resolvido_em;
-    }
-    return vezes;
-  };
-  const postes = [...m.entries()].filter(([, rs]) => noites(rs) > 1).sort((a, b) => noites(b[1]) - noites(a[1])).slice(0, 6);
+  return [...m.entries()].filter(([, rs]) => noites(rs) > 1).sort((a, b) => noites(b[1]) - noites(a[1])).slice(0, 6);
+}
+function MesmoPoste({ postes, aoVer }: { postes: [string, Relato[]][]; aoVer: (r: Relato) => void }) {
   if (!postes.length) return null;
   return (
     <ul className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -58,9 +61,8 @@ function MesmoPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
 
 // Sem plaqueta: relatado perto de um ponto que já tinha sido consertado. Dois vizinhos relatando a mesma lâmpada,
 // que nunca acendeu, em dias diferentes não são "apagou de novo" (a mesma regra de MesmoPoste).
-function ApagouDeNovo({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
-  const pares = useMemo(() => consertosQueVoltaram(relatos).slice(0, 6), [relatos]);
-  if (!pares.length) return <p className="text-sm text-ink-muted">Ninguém relatou poste apagando de novo perto de um conserto. Quando acender, diga no mapa: é assim que esta conta aparece.</p>;
+function ApagouDeNovo({ pares, aoVer }: { pares: ReturnType<typeof consertosQueVoltaram<Relato>>; aoVer: (r: Relato) => void }) {
+  if (!pares.length) return null;
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {pares.map(({ novo, dias }) => (
@@ -79,8 +81,8 @@ const PLAQUETA = (AREAS.iluminacao.perguntas as readonly Pergunta[]).find((p) =>
 const ACESA = 'Lâmpada acesa de dia';
 // o mesmo poste: pela plaqueta no bairro (como em MesmoPoste); sem plaqueta, pelo ponto público do mapa
 const ponto = (r: Relato) => {
-  const n = numeroPoste(r.detalhes.plaqueta);
-  return n.length >= 3 ? `${n}|${r.neighborhood}` : `${r.lat},${r.lng}`;
+  const n = poste(r.detalhes.plaqueta);
+  return n ? `${n}|${r.neighborhood}` : `${r.lat},${r.lng}`;
 };
 // o relato abre com a plaqueta como foi digitada, se o servidor aceita; senão, só os números; senão, sem
 const RELATAR_POSTE = (digitado: string, numeros: string) => {
@@ -133,7 +135,8 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
 // toda apagou. Um poste queimado é incômodo; um trecho inteiro é onde a rua fica perigosa à noite.
 // Conta PONTOS distintos do mapa (o ponto público é arredondado): dois vizinhos relatando o mesmo poste
 // são um ponto só. A ordem é de tempo (o relato mais recente primeiro), nunca ranking de bairro.
-const peso = (r: Relato) => (r.subtype === 'Rua sem iluminação' || r.detalhes.postes === 'A rua toda' ? 3 : r.detalhes.postes === '2 a 5' ? 2 : 1);
+// "Rua sem iluminação" com "1 poste" respondido é um poste: o que a pessoa disse vale mais que o tipo
+const peso = (r: Relato) => (r.detalhes.postes === 'A rua toda' || (r.subtype === 'Rua sem iluminação' && !r.detalhes.postes) ? 3 : r.detalhes.postes === '2 a 5' ? 2 : 1);
 function trechosDe(relatos: Relato[]) {
   const grupos: Relato[][] = [];
   for (const r of [...relatos].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))) {
@@ -141,13 +144,13 @@ function trechosDe(relatos: Relato[]) {
     if (g) g.push(r); else grupos.push([r]);
   }
   // relato com plaqueta e outro sem, no mesmo ponto do mapa, são o mesmo poste: por célula, as plaquetas diferentes dela (no mínimo uma)
-  const pontosDe = (g: Relato[]) => { const m = new Map<string, Set<string>>(); for (const r of g) { const c = `${r.lat},${r.lng}`; const s = m.get(c) ?? new Set<string>(); if (numeroPoste(r.detalhes.plaqueta).length >= 3) s.add(numeroPoste(r.detalhes.plaqueta)); m.set(c, s); } return [...m.values()].reduce((t, s) => t + Math.max(1, s.size), 0); };
+  const pontosDe = (g: Relato[]) => { const m = new Map<string, Set<string>>(); for (const r of g) { const c = `${r.lat},${r.lng}`; const s = m.get(c) ?? new Set<string>(); if (poste(r.detalhes.plaqueta)) s.add(poste(r.detalhes.plaqueta)); m.set(c, s); } return [...m.values()].reduce((t, s) => t + Math.max(1, s.size), 0); };
   return grupos.map((g) => ({ g, pontos: pontosDe(g), ruaToda: g.some((r) => peso(r) === 3) }))
     .filter((t) => t.pontos >= 2 || t.g.some((r) => peso(r) >= 2)).slice(0, 6);
 }
 function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const trechos = trechosDe(relatos);
-  if (!trechos.length) return <p className="text-sm text-ink-muted">Ninguém relatou trecho com vários pontos apagados.</p>;
+  if (!trechos.length) return null;
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {trechos.map(({ g, pontos, ruaToda }, i) => {
@@ -164,7 +167,7 @@ function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Rel
               </span>
               <span className="text-sm font-semibold">{bairros.slice(0, 2).join(' e ')}{bairros.length > 2 ? ` e mais ${bairros.length - 2}` : ''}</span>
               <span className="text-xs text-ink-muted">
-                {ruaToda ? 'Quem relatou disse que a rua toda está apagada' : pontos === 1 ? 'Quem relatou disse que de 2 a 5 postes estão apagados' : `${pontos} pontos apagados a menos de 300 m um do outro`}, o último {haQuanto(g[0].occurred_on)}. Ver no mapa
+                {ruaToda ? 'Quem relatou disse que a rua toda está apagada' : pontos === 1 ? 'Quem relatou disse que de 2 a 5 postes estão apagados' : `${pontos} pontos apagados perto um do outro`}, o último {haQuanto(g[0].occurred_on)}. Ver no mapa
               </span>
             </button>
           </li>
@@ -207,13 +210,13 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
       {/* montado desde o início e fora do bloco do bairro: uma região de aviso que nasce junto com o
           texto não é anunciada pelo leitor de tela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
-        {meu && (erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : agora.length ? `${quando} ${verbo} aqui, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : hoje.length ? `Hoje a energia caiu aqui e já voltou, ${hoje.length === 1 ? 'diz quem relatou' : 'dizem os vizinhos'}` : 'Ninguém relatou queda de energia aqui hoje')}
+        {meu && (erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : agora.length ? `${quando} ${verbo} aqui, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : hoje.length ? `Hoje a energia ${hoje.every((r) => r.subtype === 'Energia oscilando') ? 'oscilou aqui e já parou' : 'caiu aqui e já voltou'}, ${hoje.length === 1 ? 'diz quem relatou' : 'dizem os vizinhos'}` : 'Ninguém relatou queda de energia aqui hoje')}
       </p>
       {meu && (
         <div key={meu}>
-          {relatos && (
+          {relatos && dias > 0 && (
             <p className="mt-1 text-sm text-ink-muted">
-              {dias ? `Nas últimas 4 semanas, relataram queda ou oscilação aqui em ${dias} ${dias === 1 ? 'dia' : 'dias'}${quaseSempre ? `, quase sempre ${hora.quando}` : ''}.` : 'Ninguém relatou queda aqui nas últimas 4 semanas.'}
+              Nas últimas 4 semanas, relataram queda ou oscilação aqui em {dias} {dias === 1 ? 'dia' : 'dias'}{quaseSempre ? `, quase sempre ${hora.quando}` : ''}.
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -225,13 +228,13 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
               : <Link href={`/relatar?${new URLSearchParams({ area: 'iluminacao', bairro: meu, tipo: 'Falta de energia' })}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Relatar a queda</Link>)}
           </div>
           {/* quase toda queda passava em 7 dias sem ninguém fechar: com o voto, o prazo da Enel sai de dado de verdade */}
-          {agora[0] && <VotoSituacao key={agora[0].id} id={agora[0].id} continua="Continua sem energia" resolveu="A energia voltou" className="mt-4 max-w-sm" />}
+          {agora[0] && <VotoSituacao key={agora[0].id} id={agora[0].id} continua={verbo === 'oscilou' ? 'Continua oscilando' : 'Continua sem energia'} resolveu={verbo === 'oscilou' ? 'Parou de oscilar' : 'A energia voltou'} className="mt-4 max-w-sm" />}
         </div>
       )}
       {/* Antes de relatar um bairro sem luz: um disjuntor ou um corte não é queda do bairro (REN 1.000/2021, art. 362) */}
       <div className="mt-5 rounded-2xl border border-white/8 p-4 text-sm leading-relaxed">
         <p className="font-semibold">Só na sua casa?</p>
-        <p className="mt-1 text-ink-muted">Olhe o disjuntor e pergunte a um vizinho. Se for só a sua e a conta estiver em dia, ligue para a Enel: corte indevido volta em até 4 horas. Depois de pagar uma conta atrasada, a religação normal leva até 24 horas na cidade e 48 na zona rural.</p>
+        <p className="mt-1 text-ink-muted">Olhe o disjuntor e pergunte a um vizinho. Se for só a sua, ligue para a Enel. Cortaram sem você dever: a luz volta em até 4 horas. Pagou conta atrasada: até 24 horas na cidade e 48 no sítio.</p>
         <a href="https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf" target="_blank" rel="noopener noreferrer" className="mt-1 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">ANEEL, REN 1.000/2021, art. 362</a>
       </div>
     </div>
@@ -287,13 +290,35 @@ export default function PaginaIluminacao() {
       </Secao>
   );
   const secaoTrechos = (
-      <Secao rotulo="Trechos" titulo="Trechos no escuro" texto="Vários pontos apagados perto um do outro, ou uma rua inteira sem luz. É onde andar à noite fica perigoso, e o que mais pesa num pedido de conserto à Seinfra.">
+      <Secao rotulo="Trechos" titulo="Trechos no escuro" texto="Vários pontos apagados perto um do outro, ou uma rua inteira sem luz. É onde andar à noite fica perigoso.">
         <div ref={trechosRef} data-visto={trechosVistos || undefined}>
           {relatos ? <TrechosNoEscuro relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && aberto(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
         </div>
       </Secao>
   );
   const pontosAbertos = new Set(rs.filter((r) => r.category === 'iluminacao_publica' && aberto(r)).map(ponto)).size;
+  const postesDeNovo = useMemo(() => postesQueVoltam((relatos ?? []).filter((r) => NO_ESCURO.has(r.subtype))), [relatos]);
+  // o poste com plaqueta já está em "Mesmo poste", não aparece duas vezes
+  const paresDeNovo = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => NO_ESCURO.has(r.subtype) && numeroPoste(r.detalhes.plaqueta).length < 3)).slice(0, 6), [relatos]);
+  const padroes = useMemo(() => padroesDaArea('iluminacao', relatos ?? []), [relatos]);
+  const secaoPlaqueta = (
+      <Secao rotulo="Plaqueta" titulo="Ache a plaqueta do poste" texto="Se o poste tiver uma plaqueta, anote o número. Para abrir o chamado, diga também a rua, o número mais perto e um ponto de referência.">
+        <div className="card flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center">
+          <svg viewBox="0 0 120 160" className="h-40 w-auto shrink-0 text-ink-muted" aria-hidden="true">
+            <path d="M52 156V40a14 14 0 0 1 14-14h34v8H66a6 6 0 0 0-6 6v116Z" fill="currentColor" opacity=".55" />
+            <path d="M88 34h28l-6 14H94Z" fill="#FDE68A" />
+            <rect x="44" y="96" width="24" height="16" rx="2" fill="#FDE68A" />
+            <path d="M48 101h16M48 106h10" stroke="#0B0E12" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M36 150h40" stroke="currentColor" strokeWidth="6" strokeLinecap="round" opacity=".55" />
+          </svg>
+          <ol className="space-y-2 text-sm leading-relaxed">
+            <li><span className="font-semibold">1.</span> Procure a placa pequena com números presa ao poste.</li>
+            <li><span className="font-semibold">2.</span> Anote o que estiver escrito nela. Se for o poste da sua porta, pode deixar em branco: o número fica público.</li>
+            <li><span className="font-semibold">3.</span> No relato, escreva o número no campo da plaqueta.</li>
+          </ol>
+        </div>
+      </Secao>
+  );
 
   return (
     <PaginaArea area="iluminacao" className="noite">
@@ -301,14 +326,21 @@ export default function PaginaIluminacao() {
       <CabecalhoArea
         area="iluminacao"
         erro={erro}
-        titulo={<>A rua <span className={relatos && pontosAbertos ? 'lampada' : 'lampada lampada-firme'}>apagou</span>?</>}
+        titulo={<>A rua <span className="lampada" data-apagou={rs.some((r) => NO_ESCURO.has(r.subtype) && aberto(r)) || undefined}>apagou</span>?</>}
         texto="Lâmpada de poste queimada, rua inteira no escuro, luz acesa de dia, fio caído. No Crato, a lâmpada do poste é com a Prefeitura; a falta de luz em casa, com a Enel."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (pontosAbertos ? `${pontosAbertos} ${pontosAbertos === 1 ? 'ponto' : 'pontos'} de iluminação em aberto` : 'Ninguém relatou ponto de iluminação em aberto.') : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (pontosAbertos ? `${pontosAbertos} ${pontosAbertos === 1 ? 'lugar' : 'lugares'} com a luz da rua com problema` : 'Ninguém relatou problema na luz da rua agora.') : 'carregando…'}
       />
 
       <AlertaRisco itens={[
         { texto: 'Fio caído ou poste batido?', numero: '0800', tel: '08002850196', quem: 'a Enel, 0800 285 0196' },
         { texto: 'Alguém levou choque ou há fogo?', numero: '193', quem: 'os Bombeiros' },
+      ]} />
+      <PerguntasRapidas itens={[
+        { pergunta: 'Quem troca a lâmpada do poste?', resposta: 'A Prefeitura, não a Enel. O município cuida da iluminação e cobra a contribuição que vem na conta de luz.', fonte: 'ARCE, perguntas frequentes.', href: 'https://www.arce.ce.gov.br/coordenadorias/energia/perguntas-frequentes/' },
+        { pergunta: 'Faltou muita energia. Tenho direito a algo?', resposta: 'A conta mostra o tempo sem energia (DIC), quantas vezes faltou (FIC) e a maior falta seguida (DMIC). Passou do limite, vem um crédito na conta seguinte.', fonte: 'ARCE, perguntas frequentes.', href: 'https://www.arce.ce.gov.br/coordenadorias/energia/perguntas-frequentes/' },
+        { pergunta: 'Luz fraca ou indo e voltando. E agora?', resposta: 'Reclame à Enel. Ela tem 15 dias para ir medir, e 30 dias para medir por uma semana e entregar o resultado.', fonte: 'ANEEL, REN 1.000/2021, art. 438, § 1º.', href: 'https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf' },
+        { pergunta: 'Queimou aparelho na queda de energia?', resposta: 'Peça o ressarcimento à Enel em até 90 dias. Ela vem olhar o aparelho em 1 dia útil, se for geladeira ou remédio, e em 10 dias nos outros. A resposta vem em 15 dias; aprovado, o pagamento sai em 20 dias.', fonte: 'ANEEL, REN 1.000/2021, arts. 613, 617 e 618.', href: 'https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf' },
+        { pergunta: 'Família de baixa renda paga menos?', resposta: 'Pela Tarifa Social, os primeiros 80 kWh do mês saem de graça para a família no CadÚnico com renda de até meio salário mínimo por pessoa, ou que tem alguém recebendo o BPC. Não aparece na conta? Peça à Enel, com o NIS.', fonte: 'Lei 15.235/2025, art. 3º.', href: 'https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-15-235-2025.pdf' },
       ]} />
 
       {fios.length > 0 && (
@@ -327,6 +359,7 @@ export default function PaginaIluminacao() {
           </Secao>
           {temTrecho && secaoTrechos}
           </>}
+          {secaoPlaqueta}
           {/* a escolha do bairro, o telefone da Enel e o "só na sua casa?" valem mesmo sem relato nenhum */}
           {secaoEnergia}
         </>
@@ -335,6 +368,8 @@ export default function PaginaIluminacao() {
         <MapaServico relatos={relatos} erro={erro} area="iluminacao" foco={foco} variante="noite" />
         {legendaNoite}
       </Secao>
+
+      {(!relatos || temTrecho) && secaoTrechos}
 
       <Secao rotulo="No escuro há mais tempo" titulo="Noites sem luz, contadas" texto="Desde o dia do relato, enquanto ninguém disser que voltou. O chamado na Prefeitura tem prazo de até 5 dias úteis; rua inteira no escuro tem urgência. Passou do prazo: leve o número do chamado à Seinfra, Rua Dom Pedro II, 203, Centro.">
         {!relatos ? <Carregando erro={erro} className="h-32" /> : (escuro.length ? (
@@ -366,8 +401,6 @@ export default function PaginaIluminacao() {
 
       {secaoEnergia}
 
-      {secaoTrechos}
-
       <Secao rotulo="Perto de você" titulo="No escuro, perto de você" texto="Poste apagado, rua sem luz, fio caído: o que está em aberto a até 1 km de onde você está agora.">
         {relatos ? <PertoDeVoce relatos={rs.filter((r) => r.subtype !== 'Lâmpada acesa de dia' && !soUmaCasa(r))} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
@@ -376,42 +409,26 @@ export default function PaginaIluminacao() {
         {relatos ? <BuscaPoste relatos={rs.filter((r) => r.category === 'iluminacao_publica')} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
+      {secaoPlaqueta}
+
       <Secao rotulo="Seu bairro" titulo="Apagou no seu bairro?">
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou iluminação ou energia em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      <Secao rotulo="Postes que voltam" titulo="Postes que apagam de novo" texto="Primeiro, o mesmo poste que voltou a apagar (pelo número da plaqueta); depois, pontos relatados perto de um que já tinha sido consertado. Lâmpada trocada que volta a queimar pode ser problema na fiação ou na luminária, não só na lâmpada.">
-        {/* só o que apaga; e o poste com plaqueta já está em "Mesmo poste", não aparece duas vezes */}
-        {relatos && <MesmoPoste relatos={rs.filter((r) => NO_ESCURO.has(r.subtype))} aoVer={ver} />}
-        {relatos ? <ApagouDeNovo relatos={rs.filter((r) => NO_ESCURO.has(r.subtype) && numeroPoste(r.detalhes.plaqueta).length < 3)} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || postesDeNovo.length > 0 || paresDeNovo.length > 0) && <Secao rotulo="Postes que voltam" titulo="Postes que apagam de novo" texto="Primeiro, o mesmo poste que voltou a apagar (pelo número da plaqueta); depois, pontos relatados perto de um que já tinha sido consertado. Lâmpada trocada que volta a queimar pode ser problema na fiação ou na luminária, não só na lâmpada.">
+        {relatos && <MesmoPoste postes={postesDeNovo} aoVer={ver} />}
+        {relatos ? <ApagouDeNovo pares={paresDeNovo} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
-      <Secao rotulo="Energia" titulo="Quedas de energia que se repetem" texto="Bairros em que a energia cai ou oscila por volta da mesma hora em pelo menos 3 dos últimos 30 dias. Energia nas casas é com a Enel; esse histórico ajuda a reclamar na Ouvidoria da Enel e na ANEEL.">
-        {relatos ? <PadroesDaArea area="iluminacao" relatos={rs} vazio="Ninguém relatou queda se repetindo na mesma hora." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || padroes.length > 0) && <Secao rotulo="Energia" titulo="Quedas de energia que se repetem" texto="Bairros em que a energia cai ou oscila por volta da mesma hora em pelo menos 3 dos últimos 30 dias. Energia nas casas é com a Enel; esse histórico ajuda a reclamar na Ouvidoria da Enel e na ANEEL.">
+        {relatos ? <PadroesDaArea area="iluminacao" relatos={rs} vazio="" /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva para voltar" texto="Do relato até a luz voltar, entre os casos já resolvidos. Lâmpada do poste é da Prefeitura; energia nas casas, da Enel. Lâmpada se conta em dias e queda em horas: não são comparáveis.">
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva para voltar" texto="Do relato até a luz voltar, entre os casos já resolvidos.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       </>}
-
-      <Secao rotulo="Plaqueta" titulo="Ache a plaqueta do poste" texto="Se o poste tiver uma plaqueta, anote o número. Para abrir o chamado, diga também a rua, o número mais perto e um ponto de referência.">
-        <div className="card flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center">
-          <svg viewBox="0 0 120 160" className="h-40 w-auto shrink-0 text-ink-muted" aria-hidden="true">
-            <path d="M52 156V40a14 14 0 0 1 14-14h34v8H66a6 6 0 0 0-6 6v116Z" fill="currentColor" opacity=".55" />
-            <path d="M88 34h28l-6 14H94Z" fill="#FDE68A" />
-            <rect x="44" y="96" width="24" height="16" rx="2" fill="#FDE68A" />
-            <path d="M48 101h16M48 106h10" stroke="#0B0E12" strokeWidth="2.4" strokeLinecap="round" />
-            <path d="M36 150h40" stroke="currentColor" strokeWidth="6" strokeLinecap="round" opacity=".55" />
-          </svg>
-          <ol className="space-y-2 text-sm leading-relaxed">
-            <li><span className="font-semibold">1.</span> Procure a placa pequena com números presa ao poste.</li>
-            <li><span className="font-semibold">2.</span> Anote o que estiver escrito nela. Se for o poste da sua porta, pode deixar em branco: o número fica público.</li>
-            <li><span className="font-semibold">3.</span> No relato, escreva o número no campo da plaqueta.</li>
-          </ol>
-        </div>
-      </Secao>
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Lâmpada ou energia?">
         <QuemResolve
@@ -422,16 +439,6 @@ export default function PaginaIluminacao() {
             { rotulo: 'Fio caído ou poste batido', orgaos: ['enel', 'bombeiros'], nota: 'Não chegue perto: pode estar energizado. Ligue para a Enel e, com alguém ferido ou fogo, para o 193. Relate depois.' },
           ]}
         />
-        <div className="mt-8 card p-6">
-          <h3 className="text-lg font-semibold">Conta de luz com desconto</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-muted">Pela Tarifa Social, os primeiros 80 kWh do mês saem de graça para a família no CadÚnico com renda de até meio salário mínimo por pessoa, ou que tem alguém recebendo o BPC. Não aparece na conta? Peça à Enel, com o NIS.</p>
-          <a href="https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-15-235-2025.pdf" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Lei 15.235/2025, art. 3º</a>
-        </div>
-        <div className="mt-4 card p-6">
-          <h3 className="text-lg font-semibold">Queimou aparelho na queda de energia?</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-muted">Peça o ressarcimento à Enel. A verificação sai em 1 dia útil para geladeira ou remédio, e em 10 dias para os outros aparelhos. Pedindo em até 90 dias, a resposta vem em 15 dias; aprovado, o pagamento sai em 20 dias.</p>
-          <a href="https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">ANEEL, REN 1.000/2021, arts. 613, 617 e 618</a>
-        </div>
       </Secao>
     </PaginaArea>
   );

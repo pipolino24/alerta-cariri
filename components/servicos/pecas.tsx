@@ -140,7 +140,7 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio, semFoto }: { rela
 export function MuralFotos({ relatos, vazio }: { relatos: Relato[]; vazio: React.ReactNode }) {
   const fotos = relatos.flatMap((r) => r.fotos.map((id, i) => ({ r, id, i })));
   // seis caixas tracejadas ocupavam a tela do celular e pareciam foto que não carregou
-  if (!fotos.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
+  if (!fotos.length) return vazio ? <p className="text-sm text-ink-muted">{vazio}</p> : null;
   return (
     <ul className="columns-2 gap-2 sm:columns-3 lg:columns-4">
       {fotos.slice(0, 24).map(({ r, id, i }) => (
@@ -331,22 +331,23 @@ export function contar<T = Relato>(itens: T[], chave: (x: T) => string | undefin
 export { metros } from '@/lib/padroes';
 
 // minDias e semDatas: som alto aponta um vizinho; com datas e a partir de 2 dias, seria a rotina dele numa lista pública
+// distância de verdade (uma grade fixa separava vizinhos a 111 m e juntava pontos a 157 m):
+// cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
+export function pontosQueVoltam(relatos: Relato[], minDias = 2) {
+  const grupos: Relato[][] = [];
+  for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
+    const g = grupos.find((g) => metros(g[0], r) <= 200);
+    if (g) g.push(r);
+    else grupos.push([r]);
+  }
+  // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
+  return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size >= minDias).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
+}
 export function PontosQueVoltam({ relatos, aoVer, vazio, minDias = 2, semDatas = false }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string; minDias?: number; semDatas?: boolean }) {
   const [expandido, setExpandido] = useState('');
-  // distância de verdade (uma grade fixa separava vizinhos a 111 m e juntava pontos a 157 m):
-  // cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
   // memo: abrir um grupo não refaz a conta (milhões de medidas de distância com milhares de relatos)
-  const lista = useMemo(() => {
-    const grupos: Relato[][] = [];
-    for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-      const g = grupos.find((g) => metros(g[0], r) <= 200);
-      if (g) g.push(r);
-      else grupos.push([r]);
-    }
-    // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
-    return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size >= minDias).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);
-  }, [relatos, minDias]);
-  if (!lista.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
+  const lista = useMemo(() => pontosQueVoltam(relatos, minDias), [relatos, minDias]);
+  if (!lista.length) return vazio ? <p className="text-sm text-ink-muted">{vazio}</p> : null;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
       {lista.map((g) => {

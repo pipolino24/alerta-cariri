@@ -34,13 +34,14 @@ export const diaDeColeta = (bairro: string, iso: string) => !rotasDe(bairro).len
 // O que é falha da coleta, e não só um relato. Fica de fora: feriado (a programação não diz se passa), dia sem rota,
 // relato de antes de o horário acabar (Pimenta passa até as 22h: "não passou" de manhã não é falha) e o que "já passou" no
 // mesmo dia (atrasou). Fora da programação não dá para saber a rota: só domingo fica de fora.
+// Relato da manhã com "aqui também não passou" depois: o vizinho confirmou, e a falha conta.
 // ponytail: "não passou ontem", relatado de manhã com a data de ontem, sai da conta; pedir a hora tornaria o relato mais longo
 const FIM_DO_PERIODO: Record<string, number> = { madrugada: 6, manha: 12, tarde: 18, noite: 24 };
-export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurred_on: string; period: string | null; resolvido_em: string | null }) => {
+export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurred_on: string; period: string | null; resolvido_em: string | null; confirmacoes?: number }) => {
   if (r.subtype !== 'Coleta não passou' || ehFeriado(r.occurred_on) || r.resolvido_em === r.occurred_on) return false;
   if (!rotasDe(r.neighborhood).length) return diaDe(r.occurred_on) !== 0;
   const rs = rotasDoDia(r.neighborhood, r.occurred_on);
-  return rs.length > 0 && (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > Math.max(...rs.map((x) => x.ate));
+  return rs.length > 0 && ((r.confirmacoes ?? 0) > 0 || (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > Math.max(...rs.map((x) => x.ate)));
 };
 // A próxima coleta depois de hoje. Feriado não entra, e no Centro cada rua tem a sua
 export function proximaColeta(bairro: string, hoje: string) {

@@ -22,6 +22,7 @@ export async function reprocessar(entrada: Buffer) {
   const { data, info } = await sharp(entrada, { limitInputPixels: 40_000_000, failOn: 'error' })
     .rotate()
     .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#fff' }) // PNG transparente não vira preto no JPEG
     .jpeg({ quality: 80, mozjpeg: true })
     .timeout({ seconds: 5 })
     .toBuffer({ resolveWithObject: true });

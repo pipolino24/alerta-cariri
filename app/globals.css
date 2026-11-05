@@ -576,9 +576,9 @@ body {
   --brilho: 0 0 24px var(--area), 0 0 60px color-mix(in srgb, var(--area) 50%, transparent);
   --apagada: color-mix(in srgb, var(--area) 18%, #3a3f46);
   color: var(--acesa); text-shadow: var(--brilho);
-  /* duas vezes e para: em laço, repintava o tempo todo com o título já fora da tela */
-  animation: falha-energia 9s steps(1, end) .4s 2;
 }
+/* só com poste apagado em aberto: falha duas vezes e fica fraca. Parada, a palavra diz o mesmo que o dado. 45% mantém 3:1 no fundo da noite */
+.lampada[data-apagou] { color: color-mix(in srgb, var(--area) 45%, #3a3f46); text-shadow: none; animation: falha-energia 5.5s steps(1, end) .4s 2; }
 @keyframes falha-energia {
   /* logo ao abrir, duas piscadas (a primeira em menos de um segundo) */
   0%, 3%, 4.6%, 6.4%, 100% { color: var(--acesa); text-shadow: var(--brilho); }
@@ -592,8 +592,6 @@ body {
 }
 .noite-cartao { background: linear-gradient(135deg, color-mix(in srgb, var(--area) 7%, transparent), color-mix(in srgb, var(--color-white) 2%, transparent)); transition: border-color .3s ease, box-shadow .3s ease, transform .3s var(--ease-out); }
 .noite-cartao:hover { border-color: color-mix(in srgb, var(--area) 40%, transparent); }
-/* sem ponto apagado na cidade, a palavra fica acesa: a falha de energia só aparece quando há o que contar */
-.lampada-firme { animation: none; }
 @media (prefers-reduced-motion: reduce) { .lampada { animation: none; } }
 
 /* Título de cada área: uma palavra com animação própria, ligada ao assunto.
@@ -696,29 +694,20 @@ body {
 /* Lixo: papel amassado, lata e saquinho caem na calçada embaixo de "passou"; depois o traço
    (o caminhão da coleta) passa da esquerda para a direita e recolhe cada um quando chega nele. */
 .t-passou { position: relative; }
-.t-passou::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -.04em; height: .09em; border-radius: 1em;
-  background: var(--area-tinta);
-  clip-path: inset(0 100% 0 0);
-}
-/* o caminhão só cruza a palavra se alguém relatou coleta perdida na semana */
-.t-passou[data-perdida]::after { animation: passa 8s var(--ease-io) 1s 2; }
+/* o lixo só aparece se disseram que o caminhão não passou na semana: cai uma vez e fica */
 .t-passou:not([data-perdida]) .lixo { display: none; }
-@keyframes passa { 0%, 38% { clip-path: inset(0 100% 0 0); } 46% { clip-path: inset(0 0 0 0); } 54%, 100% { clip-path: inset(0 0 0 100%); } }
 .t-passou .lixo { position: absolute; inset: 0; pointer-events: none; }
 /* papel amassado (claro), latinha (vermelha) e saquinho (escuro), sobre o traço, longe da perna do "p" */
-.t-passou .lixo i { position: absolute; bottom: -.03em; display: block; width: .24em; height: .22em; border-radius: 45% 55% 40% 60%; background: color-mix(in srgb, var(--color-ink) 10%, #F9FAFB); box-shadow: inset 0 0 0 .03em color-mix(in srgb, var(--color-ink) 50%, transparent); opacity: 0; animation: lixo-cai 8s ease-in 1s 2; }
+.t-passou .lixo i { position: absolute; bottom: -.03em; display: block; width: .24em; height: .22em; border-radius: 45% 55% 40% 60%; background: color-mix(in srgb, var(--color-ink) 10%, #F9FAFB); box-shadow: inset 0 0 0 .03em color-mix(in srgb, var(--color-ink) 50%, transparent); animation: lixo-cai 2.4s ease-in 1s backwards; }
 .t-passou .lixo i:nth-child(1) { left: 30%; }
 .t-passou .lixo i:nth-child(2) { left: 58%; width: .15em; height: .27em; border-radius: .04em; background: #DC2626; box-shadow: inset 0 .05em 0 #FCA5A5; animation-delay: 1.25s; }
 .t-passou .lixo i:nth-child(3) { left: 84%; width: .27em; height: .22em; border-radius: .12em .12em .04em .04em; background: color-mix(in srgb, var(--color-ink) 72%, #1F2937); box-shadow: none; animation-delay: 1.5s; }
 @keyframes lixo-cai {
   0% { transform: translateY(-.9em) rotate(-140deg); opacity: 0; }
-  5% { opacity: 1; }
-  12% { transform: translateY(0) rotate(0); }
-  14% { transform: translateY(-.06em); }
-  16%, 39% { transform: none; opacity: 1; }
-  /* o caminhão chega: sobe para a caçamba e some */
-  47%, 100% { transform: translate(.35em, -.45em) scale(.3); opacity: 0; }
+  12% { opacity: 1; }
+  40% { transform: translateY(0) rotate(0); }
+  48% { transform: translateY(-.06em); }
+  56%, 100% { transform: none; opacity: 1; }
 }
 
 /* Obras: fita de obra embaixo de "parada". Anda um pouco e trava. */
@@ -753,9 +742,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-agua::before, .t-agua::after, .t-esgoto::after, .t-pulso, .t-buraco > span[aria-hidden] > span, .t-buraco .cova, .t-passou::after, .t-parada::after, .t-giz path, .t-verde, .t-carimbo { animation: none; }
-  .t-esgoto .bolha, .t-passou .lixo { display: none; }
-  .t-passou::after { clip-path: none; }
+  .t-agua::before, .t-agua::after, .t-esgoto::after, .t-pulso, .t-buraco > span[aria-hidden] > span, .t-buraco .cova, .t-passou .lixo i, .t-parada::after, .t-giz path, .t-verde, .t-carimbo { animation: none; }
+  .t-esgoto .bolha { display: none; }
   .t-giz path { stroke-dashoffset: 0; }
 }
 

@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -147,7 +147,8 @@ export async function POST(req: Request) {
     if (quem) retem('casa', 'quem jogou, ou a hora em que alguém olhava', quem);
   }
   // o poste da minha porta, com o número da plaqueta: é a casa
-  if (d.area === 'iluminacao' && detalhes.plaqueta && /\bminha (?:porta|casa|frente)\b/i.test(d.description)) retem('casa', 'poste na frente da casa de quem relatou', 'minha porta');
+  if (d.area === 'iluminacao' && detalhes.plaqueta && /\b(?:minha|meu) (?:porta|casa|ksa|frente|port[aã]o|cal[cç]ada)\b|\b(?:de|da) (?:casa|ksa)\b/i.test(d.description)) retem('casa', 'poste na frente da casa de quem relatou', 'minha porta');
+  if (detalhes.plaqueta && plaquetaSuspeita(detalhes.plaqueta)) retem('nome_possivel', 'plaqueta que pode dizer um nome, uma casa ou a placa de um carro', detalhes.plaqueta);
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
     const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description), apontaCrianca(d.description), apontaDono(d.description));

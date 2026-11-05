@@ -7,8 +7,7 @@ import { horaNoCrato } from '@/lib/cities';
 import { ehFeriado } from '@/lib/feriados';
 import { LINK_COLETA, rotasDe, rotasDoDia, rotasEmTexto, falhaDeColeta, proximaColeta, LUGARES_DA_COLETA } from '@/lib/coleta';
 import MapaServico, { useVer } from './MapaDinamico';
-import { PadroesDaArea } from './Padroes';
-import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao } from './pecas';
+import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PerguntasRapidas, PontosQueVoltam, Secao, TempoDeResposta, VotoSituacao, pontosQueVoltam } from './pecas';
 import { aberto, diasAcumulados, diasDesde, hojeIso, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -41,7 +40,6 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
       {meu && !linhas.some(([b]) => b === meu) && <p className="text-sm text-ink-muted">Ninguém relatou coleta perdida aí nas últimas 8 semanas.</p>}
     </div>
   );
-  if (!linhas.length) return <>{seletor}<Vazio area="limpeza" texto="Ninguém relatou coleta perdida nas últimas 8 semanas. O caminhão não passou? Relate o dia: o padrão aparece aqui." /></>;
   return (
     <div className="card relative overflow-x-auto p-4 sm:p-5">
       {seletor}
@@ -81,7 +79,9 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   const rotasHoje = rotasDoDia(meu, hoje);
   // feriado: a programação não diz se passa. "A coleta não passou aqui" como botão principal diria que é falha
   const feriado = ehFeriado(hoje);
-  const foraDoDia = rotas.length > 0 && (!rotasHoje.length || feriado);
+  // fora da programação não se sabe a rota, mas domingo e feriado também não são falha (ver falhaDeColeta)
+  const domingoSemRota = !rotas.length && new Date(`${hoje}T12:00:00Z`).getUTCDay() === 0;
+  const foraDoDia = feriado || domingoSemRota || (rotas.length > 0 && !rotasHoje.length);
   const ateHoje = rotasHoje.length ? Math.max(...rotasHoje.map((r) => r.ate)) : 0;
   const aindaVai = rotasHoje.length > 0 && !feriado && Number(horaNoCrato().slice(0, 2)) < ateHoje;
   const perdidas = (relatos ?? []).filter((r) => r.subtype === 'Coleta não passou' && r.neighborhood === meu);
@@ -111,7 +111,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
         {/* o caminhão só atravessa quando há o que dizer: a coleta atrasou e passou */}
-        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje ${feriado ? 'é feriado' : 'não é dia de coleta aqui'}, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém relatou coleta perdida hoje'}</span>}
+        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje ${feriado ? 'é feriado' : domingoSemRota ? 'é domingo' : 'não é dia de coleta aqui'}, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém disse hoje que o caminhão não passou'}</span>}
       </p>
       {meu && (
         <div key={meu}>
@@ -120,8 +120,8 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
               ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : aindaVai ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? ` A próxima é ${proxima.dias === 1 ? 'amanhã' : NO_DIA[proxima.diaDaSemana]}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} As avenidas (Padre Cícero, Duque de Caxias, Thomaz Osterne, Perimetral e outras) têm rota própria: veja a programação.</>
               : <>Este bairro não aparece na programação publicada. Pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>.</>}
           </p>
-          {relatos && <p className="mt-1 text-sm text-ink-muted">
-            {dias.length ? `Nas últimas 8 semanas, relataram coleta perdida aqui em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Ninguém relatou coleta perdida aqui nas últimas 8 semanas.'}
+          {relatos && dias.length > 0 && <p className="mt-1 text-sm text-ink-muted">
+            Nas últimas 8 semanas, disseram que o caminhão não passou aqui em {dias.length} {dias.length === 1 ? 'dia' : 'dias'}{piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.
           </p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             {!relatos ? null : deHoje.length && (foraDoDia || aindaVai)
@@ -145,7 +145,6 @@ const acumulando = (r: Relato) => diasAcumulados(r) ?? 0;
 function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const lista = relatos.filter((r) => aberto(r) && diasAcumulados(r) !== null)
     .sort((a, b) => acumulando(b) - acumulando(a)).slice(0, 6);
-  if (!lista.length) return <p className="text-sm text-ink-muted">Ninguém informou há quanto tempo um problema segue em aberto.</p>;
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
@@ -162,14 +161,19 @@ export default function PaginaLimpeza() {
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
   const descarte = rs.filter((r) => r.category === 'limpeza_descarte');
-  const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r)).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
+  // o de hoje que já passou é atraso, como diz a caixa "A coleta passou hoje?"
+  const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r) && (r.occurred_on !== hojeIso() || aberto(r))).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
+  const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r));
+  const temVolta = useMemo(() => { const d = (relatos ?? []).filter((r) => r.category === 'limpeza_descarte'); return pontosQueVoltam(d).length > 0 || d.some((r) => r.fotos.length > 0); }, [relatos]);
+  // dois vizinhos relatando a mesma pilha de pneus são um ponto só
+  const pontosDePneu = (lista: Relato[]) => new Set(lista.map((r) => `${r.lat},${r.lng}`)).size;
   // pneu jogado junta água da chuva: é criadouro do mosquito da dengue, não só lixo
   const pneus = descarte.filter((r) => r.detalhes.material === 'Pneus' && aberto(r));
   // até 4 relatos, uma lista e o mapa: a coleta de hoje e a programação ficam no topo porque valem mesmo sem relato nenhum
   const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
 
   const secaoPneus = pneus.length > 0 && (
-        <Secao rotulo="Pneus" titulo={`${pneus.length} ${pneus.length === 1 ? 'ponto' : 'pontos'} com pneus jogados`} texto={`Pneu largado junta água da chuva e vira criadouro do mosquito da dengue. Além da limpeza, vale avisar o Núcleo de Controle de Endemias, ${ORGAOS.endemias.contato}.`}>
+        <Secao rotulo="Pneus" titulo={`${pontosDePneu(pneus)} ${pontosDePneu(pneus) === 1 ? 'ponto' : 'pontos'} com pneus jogados`} texto={`Pneu largado junta água da chuva e vira criadouro do mosquito da dengue. Além da limpeza, vale avisar o Núcleo de Controle de Endemias, ${ORGAOS.endemias.contato}.`}>
           <ListaRelatos relatos={pneus} aoVer={ver} max={6} />
         </Secao>
   );
@@ -180,9 +184,15 @@ export default function PaginaLimpeza() {
         area="limpeza"
         erro={erro}
         titulo={<>O lixo <span className="t-passou" data-perdida={perdidas > 0 || undefined}>passou<span aria-hidden="true" className="lixo"><i /><i /><i /></span></span> na sua rua?</>}
-        texto="Coleta que não veio, entulho na calçada, terreno virando lixão, mato tomando a praça. Coleta, varrição e capina são serviços da Prefeitura."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. A programação da coleta e os telefones abaixo já valem.' : relatos ? (perdidas ? `${perdidas} ${perdidas === 1 ? 'coleta perdida relatada' : 'coletas perdidas relatadas'} nos últimos 7 dias` : 'Ninguém relatou coleta perdida nos últimos 7 dias.') : 'carregando…'}
+        texto="Coleta que não veio, entulho na calçada, terreno virando lixão, mato tomando a praça. Recolher o lixo, varrer a rua e cortar o mato são serviços da Prefeitura."
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. A programação da coleta e os telefones abaixo já valem.' : relatos ? (perdidas ? `Na última semana, disseram ${perdidas === 1 ? '1 vez' : `${perdidas} vezes`} que o caminhão não passou` : 'Na última semana, ninguém disse que o caminhão não passou.') : 'carregando…'}
       />
+      <PerguntasRapidas itens={[
+        { pergunta: 'Terreno baldio sujo é problema de quem?', resposta: 'Do dono ou de quem usa. A lei do Crato não permite terreno coberto de mato ou com lixo dentro da cidade.', fonte: 'Lei municipal 2.280/2005, arts. 185 e 198.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Pode deixar entulho na calçada?', resposta: 'Não. É proibido deixar lixo, entulho, galhos ou animal morto na calçada, na rua, na praça ou à beira do riacho. Quem faz obra deve manter limpo o trecho da rua.', fonte: 'Lei municipal 2.280/2005, arts. 180 e 194.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Pode queimar lixo no quintal?', resposta: 'Se incomodar a vizinhança, não, nem no próprio quintal. A lei federal também proíbe queimar lixo a céu aberto.', fonte: 'Lei municipal 2.280/2005, art. 191; Lei 12.305/2010, art. 47.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm' },
+        { pergunta: 'O que faço com sofá, geladeira e pneu?', resposta: <>O caminhão Cata Treco, da Prefeitura, recolhe. Ponha na frente de casa só no dia marcado para a sua localidade; a rota sai nas notícias da Prefeitura, ou pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.servicos.contato}</a>. Pneu, pilha, bateria, lâmpada fluorescente e eletrônico também podem voltar a quem vende, que deve receber.</>, fonte: 'Cata Treco, notícia de fevereiro de 2026; Lei 12.305/2010, art. 33.', href: 'https://crato.ce.gov.br/informa.php?id=5349' },
+      ]} />
 
       <Secao rotulo="Hoje" titulo="A coleta passou hoje?" texto="Se o caminhão não veio, diga. Vários vizinhos no mesmo dia mostram que não foi uma casa esquecida, foi a rua.">
         {/* a programação é da Prefeitura: "que dia passa?" não depende de os relatos carregarem */}
@@ -196,6 +206,12 @@ export default function PaginaLimpeza() {
           {secaoPneus}
         </>
       ) : null) : <>
+      <Secao id="mapa-area" rotulo="Mapa" titulo="Lixo, entulho e mato">
+        <MapaServico relatos={relatos} erro={erro} area="limpeza" foco={foco} />
+      </Secao>
+
+      {secaoPneus}
+
       <Secao rotulo="Perto de você" titulo="Lixo perto de você" texto="Entulho, lixo jogado, terreno sujo, mato alto: o que está em aberto a até 1 km de onde você está. Para quem organiza mutirão ou quer cobrar a limpeza de um ponto.">
         {relatos ? <PertoDeVoce relatos={rs.filter((r) => r.subtype !== 'Coleta não passou')} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
@@ -204,28 +220,18 @@ export default function PaginaLimpeza() {
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou lixo, entulho ou mato em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      <Secao rotulo="Semana da coleta" titulo="Em que dia o caminhão falha" texto="Cada linha é um bairro; cada coluna, um dia da semana. Número alto no mesmo dia da semana é rota com problema, não azar.">
-        {relatos ? <SemanaColeta relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
-      </Secao>
-
-      <Secao rotulo="Padrões" titulo="Onde a coleta falhou no mesmo dia da semana" texto="Bairros em que a coleta não passou no mesmo dia da semana em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="limpeza" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
-      <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="Problemas em aberto, do que está acumulando há mais tempo para o mais recente: o tempo que quem relatou informou, mais os dias desde o relato.">
+      {(!relatos || rs.some((r) => aberto(r) && diasAcumulados(r) !== null)) && <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="Do mais antigo para o mais novo. Soma o tempo que a pessoa disse que já vinha com os dias desde o relato.">
         {relatos ? <Acumulado relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      </Secao>}
 
-      <Secao id="mapa-area" rotulo="Mapa" titulo="Lixo, entulho e mato">
-        <MapaServico relatos={relatos} erro={erro} area="limpeza" foco={foco} />
-      </Secao>
+      {(!relatos || temSemana) && <Secao rotulo="Semana da coleta" titulo="Em que dia o caminhão falha" texto="Cada linha é um bairro; cada coluna, um dia da semana. Número alto no mesmo dia da semana: o caminhão costuma falhar nesse dia.">
+        {relatos ? <SemanaColeta relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
+      </Secao>}
 
-      {secaoPneus}
-
-      <Secao rotulo="Descarte irregular" titulo="Onde o lixo volta a aparecer" texto="Lugar relatado em dias diferentes. Descarte irregular é infração ambiental.">
-        {relatos ? <PontosQueVoltam relatos={descarte} aoVer={ver} vazio="Ninguém relatou o mesmo ponto de descarte em dias diferentes." /> : <Carregando erro={erro} className="h-32" />}
-        {relatos && <div className="mt-6"><MuralFotos relatos={descarte} vazio="Sem fotos aprovadas de descarte irregular ainda." /></div>}
-      </Secao>
+      {(!relatos || temVolta) && <Secao rotulo="Descarte irregular" titulo="Onde o lixo volta a aparecer" texto="Lixo relatado aqui em dias diferentes. A lei do Crato proíbe jogar lixo na rua.">
+        {relatos ? <PontosQueVoltam relatos={descarte} aoVer={ver} vazio="" /> : <Carregando erro={erro} className="h-32" />}
+        {relatos && <div className="mt-6"><MuralFotos relatos={descarte} vazio="" /></div>}
+      </Secao>}
 
       <Secao rotulo="Prazo" titulo="Quanto tempo o lixo fica" texto="Do relato até alguém dizer que limparam, entre os casos já resolvidos. Coleta perdida que passou no dia seguinte não entra: só o que foi marcado como resolvido.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.limpeza.categorias[r.category as keyof typeof AREAS.limpeza.categorias]?.label} ordem={Object.values(AREAS.limpeza.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
@@ -235,17 +241,11 @@ export default function PaginaLimpeza() {
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem">
         <EscadaReclamacao area="limpeza" passos={[
-          { orgao: 'servicos', quando: 'Coleta, varrição e capina: Secretaria de Serviços Públicos.' },
-          { orgao: 'meioAmbiente', quando: 'Descarte irregular e terreno sujo: fiscalização ambiental.' },
+          { orgao: 'servicos', quando: 'Recolher o lixo, varrer a rua e cortar o mato: Secretaria de Serviços Públicos.' },
+          { orgao: 'meioAmbiente', quando: 'Lixo jogado e terreno sujo: fiscalização ambiental.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias.' },
         ]} />
         <p className="mt-4 text-sm leading-relaxed text-ink-muted">Mato alto e lixo acumulado também vão pelo aplicativo Crato Conectado, no canal Resolve aí, com foto ou vídeo: <a href="https://conectado.crato.ce.gov.br/app" target="_blank" rel="noopener noreferrer" className="font-semibold">conectado.crato.ce.gov.br/app</a>.</p>
-        <div className="mt-8 card p-6">
-          <h3 className="text-lg font-semibold">O que fazer com o sofá, a geladeira e o pneu</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-muted">Móvel velho, eletrodoméstico fora de uso, pneu e outros volumes grandes: o caminhão Cata Treco, da Prefeitura, recolhe. Ponha na frente de casa só no dia marcado para a sua localidade; a rota sai nas notícias da Prefeitura, ou pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>. Pneu, pilha, bateria, lâmpada fluorescente e eletrônico também podem voltar a quem vende, que deve receber.</p>
-          <a href="https://crato.ce.gov.br/informa.php?id=5349" target="_blank" rel="noopener noreferrer" className="mt-3 mr-4 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Cata Treco, notícia de fevereiro de 2026</a>
-          <a href="https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei 12.305/2010, art. 33</a>
-        </div>
       </Secao>
     </PaginaArea>
   );

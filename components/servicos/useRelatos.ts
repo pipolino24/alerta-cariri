@@ -174,6 +174,8 @@ const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exa
   'Semáforo com defeito',
   // a estrada ruim das chuvas de março e o entulho na calçada não são "aberto há 240 dias" em novembro
   'Estrada de terra intransitável', 'Calçada obstruída', 'Veículo abandonado',
+  // o mato de março já foi cortado ou cresceu de novo: quem ainda passa por isso relata de novo
+  'Rua sem varrição', 'Mato alto na rua ou praça',
   // o fio caído de abril, sem ninguém dizer que continua, seguia em "Perigo" em novembro
   'Fio caído ou baixo', 'Poste batido ou torto']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia

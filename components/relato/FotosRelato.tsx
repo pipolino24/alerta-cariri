@@ -14,7 +14,11 @@ async function preparar(arquivo: File): Promise<FotoPronta> {
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * escala);
   c.height = Math.round(img.height * escala);
-  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  const ctx = c.getContext('2d')!;
+  // print em PNG com fundo transparente viraria foto preta
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
   img.close();
   let q = 0.82;
   let blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', q));
@@ -45,7 +49,7 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
     setPreparando(false);
     if (entrada.current) entrada.current.value = '';
   }
-  const tirar = (i: number) => { const url = fotos[i].url; URL.revokeObjectURL(url); aoMudar((atual) => atual.filter((f) => f.url !== url)); };
+  const tirar = (i: number) => { setErro(''); const url = fotos[i].url; URL.revokeObjectURL(url); aoMudar((atual) => atual.filter((f) => f.url !== url)); };
 
   return (
     <div>

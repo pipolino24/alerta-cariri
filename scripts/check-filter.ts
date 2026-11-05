@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -445,5 +445,18 @@ assert.ok(!apontaCasaNaRua('cadeirante nao consegue passar nessa calcada'));
 for (const t of ['sou cadeirante e nao passo aqui', 'minha mae e cadeirante']) assert.ok(apontaCasaNaRua(t), t);
 assert.equal(filterText('na rua coronel antonio luiz tem buraco').severity, 'hold');
 assert.notEqual(filtrarNomeDeLugar('Topic do Pedro').severity, 'ok');
+
+// Iluminação e lixo, décima terceira volta: plaqueta, trabalhador, quem joga, número da casa, rotina
+for (const t of ['JOAO 12', 'ANA 123', 'CASA 12', 'ABC1D23']) assert.ok(plaquetaSuspeita(t), t);
+for (const t of ['CRT-10432', 'AB-1043', '10432', 'P 123']) assert.ok(!plaquetaSuspeita(t), t);
+for (const t of ['o eletrecista da enel me xingou', 'o homi da enel foi ignorante', 'o moço da enel tava bebo', 'o lixero me xingou', 'o gari tava bebo', 'o rapaz do lixo me xingou']) assert.ok(apontaTrabalhador(t), t);
+assert.ok(!apontaTrabalhador('um motorista bateu no poste e fugiu'));
+for (const t of ['chego da faculdade as 22h e a rua ta toda escura', 'minha mae mora sozinha e a rua ta escura', 'lixo na frente do 123', 'entulho do lado do 45']) assert.ok(apontaCasa(t), t);
+for (const t of ['o rapaz do carro preto largou entulho aqui', 'ele jogo lixo ai']) assert.ok(apontaQuemJoga(t), t);
+for (const t of ['o povo joga lixo aqui', 'o lixo ta queimando no terreno']) assert.ok(!apontaQuemJoga(t), t);
+assert.ok(horaNoTexto('vi as 10 da noite jogando'));
+assert.ok(!horaNoTexto('as 5 lampadas da rua apagaram'));
+naoPassa('o terreno do zeca ta cheio de lixo');
+for (const t of ['poste CRT 1043 apagado', 'poste de numero 1043 apagado', 'poste nro 1043 apagado', 'Crato Conectado nao respondeu', 'perguntei ao vizinho e a casa dele tbm ta sem luz']) ok(t);
 
 console.log('check-filter: ok');

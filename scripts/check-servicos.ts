@@ -315,3 +315,19 @@ assert.equal(chaveRemedio('losartana 50'), chaveRemedio('Losartana 50mg'));
 for (const u of UNIDADES.filter((x) => !/\bDr\./.test(x.nome))) assert.notEqual(filterText(`${u.nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()} sem medico`).severity, 'block', u.nome);
 assert.match(css, /\.t-buraco\[data-cede\] \.cova \{ transform: scaleX\(1\);/, 'com buraco em aberto, o buraco da palavra fica aberto');
 assert.ok(readFileSync('components/servicos/PaginaRuas.tsx', 'utf8').includes("r.category === 'ruas_pavimento' && aberto(r)) || undefined"), 'ônibus e placa não abrem o buraco');
+
+// PNG com fundo transparente fica branco, não preto
+{
+  const transp = await sharp({ create: { width: 40, height: 30, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+  const st = await sharp((await reprocessar(transp)).dados).stats();
+  assert.ok(st.channels[0].mean > 250, 'PNG transparente virou preto');
+}
+
+// Coleta: relato da manhã, antes de a rota acabar, só vira falha com um vizinho confirmando depois (Pimenta passa até as 22h)
+{
+  const manha = { subtype: 'Coleta não passou', neighborhood: 'Pimenta', occurred_on: '2026-11-03', period: 'manha', resolvido_em: null };
+  assert.equal(falhaDeColeta(manha), false);
+  assert.equal(falhaDeColeta({ ...manha, confirmacoes: 1 }), true);
+}
+assert.match(css, /\.lampada\[data-apagou\] \{ color: color-mix/, 'com poste apagado, a palavra termina fraca');
+assert.ok(!css.includes('.t-passou::after'), 'o caminhão não apaga mais o lixo da palavra');
