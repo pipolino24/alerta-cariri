@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { hojeNoCrato, reportInput } from '../lib/report-schema';
 import { horaNoCrato } from '../lib/cities';
 import { TELEFONES_PUBLICOS } from '../lib/content-filter';
-import { AREAS, CATEGORIAS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
@@ -149,7 +149,7 @@ assert.equal(esc[2].detalhes.canal, 'crede', 'só na saúde sai o canal');
 // os componentes importam com "@/": este script não passa pelo tsconfig
 const jiti = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
 const { agruparObras, prazosLai } = await jiti.import<typeof import('../components/servicos/obras')>('../components/servicos/obras');
-const { aberto, dia, diaDeAula, ehDiaUtil } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
+const { aberto, dia, diaDeAula, ehDiaUtil, segueAcontecendo } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
 // Pedido de informação: primeiro dia útil, feriado e último dia em fim de semana
 assert.deepEqual(prazosLai('2026-11-05'), { prazo: '2026-11-25', prorrogado: '2026-12-07', recurso: '2026-12-17' });
 assert.equal(prazosLai('2026-10-30').prazo, '2026-11-23'); // 02/11 é Finados: conta de 03/11 e 22/11 é domingo
@@ -184,6 +184,20 @@ for (const d of ['2026-11-02', '2026-11-07', '2026-11-08']) assert.ok(!ehDiaUtil
   assert.equal((a.detalhes as Record<string, string>).reparticao, 'INSS');
   assert.equal((b.detalhes as Record<string, string>).reparticao, 'INSS');
 }
+// Evento vence: o voto dá mais prazo, não prazo infinito; o que é fixo (esgoto a céu aberto) não vence sozinho
+const falta = { subtype: 'Falta d’água', category: 'agua_falta' };
+assert.ok(!aberto(relato({ ...falta, occurred_on: dia(8) })));
+assert.ok(aberto(relato({ ...falta, occurred_on: dia(20), votos_aberto: 3 })));
+assert.ok(!aberto(relato({ ...falta, occurred_on: dia(90), votos_aberto: 3 })));
+assert.ok(!aberto(relato({ subtype: 'Alagamento', category: 'esgoto_drenagem', occurred_on: dia(40) })));
+assert.ok(aberto(relato({ subtype: 'Esgoto a céu aberto', category: 'esgoto_esgoto', occurred_on: dia(90) })));
+// "Ainda acontece" é de agora, não do dia em que foi dito
+assert.ok(segueAcontecendo(relato({ occurred_on: dia(2) })));
+assert.ok(!segueAcontecendo(relato({ occurred_on: dia(10) })));
+assert.ok(segueAcontecendo(relato({ occurred_on: dia(10), votos_aberto: 2, votos_resolvido: 1 })));
+// O degrau depois de relatar
+assert.equal(DEGRAUS.esgoto_esgoto?.[1], 'arce');
+assert.equal(DEGRAUS.esgoto_drenagem?.[1], 'seinfra');
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

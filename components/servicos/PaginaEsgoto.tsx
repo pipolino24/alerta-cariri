@@ -179,11 +179,13 @@ function Prazo72Horas() {
     try { setDia(localStorage.getItem(CHAVE_72H) ?? ''); } catch { /* sem armazenamento */ }
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
+  const vale = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2020-01-01' && (!hoje || d <= hoje);
   const escolher = (v: string) => {
     setDia(v);
-    try { if (v) localStorage.setItem(CHAVE_72H, v); else localStorage.removeItem(CHAVE_72H); } catch { /* só nesta visita */ }
+    // o "0002-11-02" do meio da digitação não apaga a data guardada
+    try { if (!v) localStorage.removeItem(CHAVE_72H); else if (vale(v)) localStorage.setItem(CHAVE_72H, v); } catch { /* só nesta visita */ }
   };
-  const valido = /^\d{4}-\d{2}-\d{2}$/.test(dia) && !Number.isNaN(Date.parse(dia)) && dia >= '2020-01-01' && (!hoje || dia <= hoje);
+  const valido = vale(dia);
   const vence = valido ? somaDias(dia, 3) : '';
   const br = (iso: string) => iso.split('-').reverse().join('/');
   return (
@@ -191,6 +193,7 @@ function Prazo72Horas() {
       <label htmlFor="dia-72h" className="text-sm font-semibold">Pediu a desobstrução à Ambiental? Quando?</label>
       <input id="dia-72h" type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
       <p role="status" className="mt-2 text-sm leading-relaxed">
+        {dia && !valido && 'Confira a data: precisa ser de hoje para trás.'}
         {valido && (hoje <= vence
           ? <>O prazo de 72 horas vence em <span className="font-semibold">{br(vence)}</span>.</>
           : <>O prazo de 72 horas venceu em <span className="font-semibold">{br(vence)}</span>. Com o protocolo, reclame à ARCE: {ORGAOS.arce.contato}.</>)}
@@ -336,7 +339,7 @@ export default function PaginaEsgoto() {
         <div className="mt-8">
           {/* com "Bueiro e chuva" escolhido acima, "primeiro a concessionária" mandava ligar para a empresa errada */}
           <p className="mb-3 text-sm font-semibold">Se for esgoto, a quem reclamar em ordem</p>
-          <EscadaReclamacao passos={[
+          <EscadaReclamacao area="esgoto" passos={[
             { orgao: 'ambiental', quando: 'Primeiro: a concessionária, 24 horas. Anote o protocolo.' },
             { orgao: 'arce', quando: 'A desobstrução de rede ou ramal tem prazo de 72 horas nos indicadores da concessão (Resolução ARCE 16/2025). Passou disso: a agência que regula.' },
             { orgao: 'ouvidoria', quando: 'A Prefeitura é a dona do contrato e também responde.' },

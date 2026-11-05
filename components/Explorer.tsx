@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import SaidaRapida from '@/components/SaidaRapida';
+import { SemMapa } from './servicos/MapaDinamico';
 import { situacaoDo } from '@/lib/ajuda';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, ehSensivel, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY, hojeNoCrato } from '@/lib/cities';
@@ -647,7 +648,9 @@ export default function Explorer() {
 
         <div data-tour="mapa" className="relative min-h-0 flex-1 overflow-hidden bg-surface">
           <div className="absolute inset-0">
-            <MapView key={tema} data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
+            <SemMapa key={tema} texto="Não deu para abrir o mapa agora. Os números logo abaixo mostram os mesmos relatos.">
+              <MapView data={shown} mode={effectiveMode} foco={foco} caixa={caixa} destino={destino} />
+            </SemMapa>
           </div>
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* sem relato não é sem crime: o mapa vazio não pode parecer boa notícia */}

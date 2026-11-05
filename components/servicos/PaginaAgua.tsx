@@ -30,14 +30,17 @@ function situacao(nome: string, rs: Relato[]): Bairro {
   // o voto vai para o relato ABERTO mais recente (o mais recente pode já estar resolvido)
   const alvo = rs.filter(aberto).reduce<Relato | undefined>((a, b) => (!a || b.occurred_on > a.occurred_on || (b.occurred_on === a.occurred_on && (b.detalhes.hora ?? '') > (a.detalhes.hora ?? '')) ? b : a), undefined);
   const alcance = ALCANCE.filter((a) => rs.some((r) => r.detalhes.alcance === a)).at(-1) ?? '';
-  return { nome, ultimo, alvo, n: rs.length, pior: seca ? 'Falta d’água' : (alvo ?? ultimo).subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
+  // o tipo que foi relatado: "rodízio sem aviso" não vira "falta d'água" na caixa
+  const faltando = rs.filter((r) => (r.subtype === 'Falta d’água' || r.subtype === 'Rodízio sem aviso') && aberto(r));
+  return { nome, ultimo, alvo, n: rs.length, pior: (faltando.find((r) => r === alvo) ?? faltando[0] ?? alvo ?? ultimo).subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
 }
 
 // Quadro "tem água?": cada bairro com falta relatada na última semana, do relato mais
 // recente para o mais antigo (ordem de tempo, nunca ranking de bairro).
 function quadro(relatos: Relato[]): Bairro[] {
   const m = new Map<string, Relato[]>();
-  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 7 && !soUmaCasa(r)) { const g = m.get(r.neighborhood); if (g) g.push(r); else m.set(r.neighborhood, [r]); }
+  // o que tem voto de "continua" segue no quadro: a folha dizia "em aberto há 20 dias" e a caixa, "ninguém relatou"
+  for (const r of relatos) if (FALTA.has(r.subtype) && (diasDesde(r.occurred_on) < 7 || aberto(r)) && !soUmaCasa(r)) { const g = m.get(r.neighborhood); if (g) g.push(r); else m.set(r.neighborhood, [r]); }
   return [...m.entries()].map(([nome, rs]) => situacao(nome, rs))
     .sort((a, b) => (b.ultimo.occurred_on + (b.ultimo.detalhes.hora ?? '')).localeCompare(a.ultimo.occurred_on + (a.ultimo.detalhes.hora ?? '')));
 }
@@ -52,7 +55,8 @@ function Tanque({ b, aoVer }: { b: Bairro; aoVer: (r: Relato) => void }) {
     <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] p-4" style={{ '--nivel': `${s.nivel}%`, '--cor': s.cor } as React.CSSProperties}>
       <span aria-hidden="true" className="tanque-agua" />
       <div className="relative">
-        <p className="text-xs font-bold" style={{ color: tinta(s.cor) }}>{s.rotulo}</p>
+        {/* "sem água" é de hoje: o rodízio de ontem, sem ninguém dizer que continua, é "faltou água" */}
+        <p className="text-xs font-bold" style={{ color: tinta(s.cor) }}>{b.status === 'seca' && !(b.alvo && (b.alvo.occurred_on === hojeIso() || b.alvo.votos_aberto > b.alvo.votos_resolvido)) ? 'Faltou água' : s.rotulo}</p>
         <p className="mt-1 text-base font-bold leading-tight">{b.nome}</p>
         <p className="mt-1 text-xs leading-snug text-ink-muted">
           {b.pior}{b.alcance && `, ${b.alcance.toLowerCase()}`}
@@ -187,7 +191,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   const [bairro, escolher] = useMeuBairro();
   const dias = DIAS_30();
   const meus = relatos.filter((r) => r.neighborhood === bairro && FALTA.has(r.subtype) && !soUmaCasa(r));
-  const semana = meus.filter((r) => diasDesde(r.occurred_on) < 7);
+  const semana = meus.filter((r) => diasDesde(r.occurred_on) < 7 || aberto(r));
   const agora = semana.length ? situacao(bairro, semana) : null;
   const cheios = new Set(meus.filter((r) => diasDesde(r.occurred_on) < 30).map((r) => r.occurred_on));
   return (
@@ -200,10 +204,10 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       {bairro && (
         <div key={bairro} className="entrada-cabecalho mt-5">
           <p className="text-lg font-bold">
-            {agora ? (agora.status === 'voltou' ? 'A água voltou' : agora.status === 'seca' ? 'Falta d’água relatada' : 'Água fraca relatada') : 'Ninguém relatou falta aqui na última semana'}
+            {agora ? (agora.status === 'voltou' ? 'A água voltou' : agora.status === 'seca' ? 'Falta d’água relatada' : 'Água fraca relatada') : 'Nenhuma falta de rua ou bairro relatada aqui na última semana'}
           </p>
           <p className="mt-1 text-sm text-ink-muted">
-            {cheios.size ? `${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30.` : 'Ninguém relatou falta aqui nos últimos 30 dias.'}
+            {cheios.size ? `${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30.` : 'Nenhuma falta de rua ou bairro nos últimos 30 dias.'}
             {meus[0] && ` Último relato ${haQuanto(meus[0].occurred_on)}.`}
           </p>
           <Previsao relatos={relatos} bairro={bairro} />
@@ -272,7 +276,7 @@ export default function PaginaAgua() {
         erro={erro}
         titulo={<>Tem <span className="t-agua" data-texto="água" data-seca={semAgua > 0 || undefined}>água</span> na sua rua?</>}
         texto="Quem mora aqui avisa quando a água falta, chega fraca ou vem suja. Abaixo, bairro a bairro, onde faltou na última semana e onde já voltou."
-        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : bairros.length ? 'Nos bairros relatados na última semana, a água já voltou.' : 'Ninguém relatou falta d’água na última semana.') : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : bairros.length ? 'Nos bairros relatados na última semana, a água já voltou.' : 'Nenhuma rua ou bairro com falta d’água relatada na última semana.') : 'carregando…'}
       />
 
       {poucos ? (
@@ -292,7 +296,7 @@ export default function PaginaAgua() {
         {erro ? <p className="text-sm text-ink-muted">Não deu para carregar agora. Tente de novo em instantes.</p>
           : relatos === null ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="shimmer h-48 rounded-2xl" />)}</div>
           : bairros.length ? <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">{bairros.map((b) => <li key={b.nome} className="min-w-0"><Tanque b={b} aoVer={ver} /></li>)}</ul>
-          : <Vazio area="agua" texto="Ninguém relatou falta d’água na última semana. Ficou sem água? Avise: um relato ajuda a mostrar se é só na sua casa ou no bairro todo." />}
+          : <Vazio area="agua" texto="Nenhuma rua ou bairro com falta d’água relatada na última semana. Ficou sem água? Avise: um relato ajuda a mostrar se é só na sua casa ou no bairro todo." />}
       </Secao>
 
       <Secao id="mapa-area" rotulo="Mapa" titulo="Onde a comunidade relatou">
@@ -331,7 +335,7 @@ export default function PaginaAgua() {
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem" texto="A SAAEC é o serviço de água do próprio município. Se ela não resolver, suba um degrau.">
-        <EscadaReclamacao passos={[
+        <EscadaReclamacao area="agua" passos={[
           { orgao: 'saaec', quando: 'Primeiro: avise a SAAEC e anote o protocolo.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta em alguns dias: Ouvidoria da Prefeitura, com o protocolo.' },
           { orgao: 'arce', quando: 'Se nada mudar: a ARCE, agência reguladora do Ceará, recebe reclamação de saneamento.' },

@@ -373,4 +373,13 @@ for (const t of ['Secretaria Municipal de Finanças', 'Guarda Municipal']) asser
 for (const t of ['Queimada na Chapada do Araripe, muita fumaça.', 'Liguei para o Meio Ambiente e para a Causa Animal.', 'Macaco caído na fiação da rua.', 'Manifestação 2026-1234567 sem resposta.']) ok(t);
 naoPassa('Esse macaco não presta.');
 
+// Água e esgoto: quem está doente, casa vazia, conta e cargo ficam com a moderadora; canos e litros não são endereço
+for (const t of ['Meu pai faz hemodiálise', 'Estou grávida', 'A casa fica vazia de dia', 'Eu moro só']) assert.ok(apontaCasa(t), t);
+assert.equal(filterText('Minha matrícula é 4521').severity, 'block');
+naoPassa('A caixa do João transbordou.');
+for (const t of ['O funcionário da Ambiental me xingou', 'O técnico pediu 50 reais']) assert.ok(apontaTrabalhador(t), t);
+assert.ok(!apontaTrabalhador('A água está ruim e o técnico não veio'));
+assert.ok(!apontaCasa('A casa de bomba está parada'));
+for (const t of ['Na Rua Santa Luzia, 3 canos estourados.', 'Essa água dá bicha.', 'Falta de Água desde ontem.', 'Tarifa Social não veio na conta.', 'Carro Pipa não passou.', 'Liguei e deram a OS 12345678.']) ok(t);
+
 console.log('check-filter: ok');

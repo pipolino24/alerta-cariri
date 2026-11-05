@@ -148,8 +148,8 @@ export const haQuanto = (iso: string) => { const n = diasDesde(iso); return n ==
 // Aberto: não resolvido e não "já se resolveu" (dito por quem relatou), a menos que pelo menos
 // três pessoas (redes) votem que continua, à frente de quem votou que resolveu (um voto só não reabre).
 // Falhas de um dia (o ônibus não passou, a coleta não passou, fechado no horário) quase nunca
-// são "resolvidas" por alguém: depois de 7 dias deixam de contar como abertas, a menos que
-// votem que continua. Viram histórico (padrões, calendário), não pendência.
+// são "resolvidas" por alguém: depois de 7 dias deixam de contar como abertas, ou de 30 se
+// votaram que continua. Viram histórico (padrões, calendário), não pendência.
 const DE_UM_DIA = new Set(['Ônibus ou topic não passou', 'Coleta não passou', 'Transporte escolar não passou', 'Unidade fechada no horário', 'Repartição fechada no horário', 'Escola fechada sem aviso', 'Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Demora no atendimento', 'Não conseguiu ficha ou vaga', 'Transporte de paciente não veio', 'Demora ou descaso no atendimento', 'Falta de energia', 'Energia oscilando', 'Falta de merenda',
   // ambiente: o fogo, a fumaça e o animal na pista são daquele dia; meses depois não são perigo perto de você
   'Queimada', 'Fumaça ou cheiro forte', 'Animal solto na via', 'Animal morto na via',
@@ -166,7 +166,9 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
 // foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
 // animal abandonado e som alto: de março, em novembro, não são "aberto há 240 dias" sem ninguém dizer que continuam
-const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente']);
+const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente',
+  // o alagamento de agosto seguia em "bueiro sem tampa, ligue 153" em novembro, e na folha da Prefeitura. Quem ainda passa por isso relata de novo
+  'Alagamento', 'Mau cheiro', 'Esgoto transbordando ou voltando', 'Água suja ou barrenta', 'Cheiro ou gosto ruim', 'Carro-pipa não veio']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia
 // "388 dias" e ia assim para a folha da Secretaria. Nem com voto: três "continua" de outubro não falam do ano novo, e
 // quem ainda está sem professor relata de novo. A vaga pedida de outubro em diante é da matrícula do ano seguinte: vale até o fim dele
@@ -176,7 +178,10 @@ const anoAnterior = (r: Relato) => {
   const paraOAnoSeguinte = r.subtype === 'Falta de vaga em creche ou escola' && r.occurred_on.slice(5, 7) >= '10';
   return +r.occurred_on.slice(0, 4) + (paraOAnoSeguinte ? 1 : 0) < +hojeIso().slice(0, 4);
 };
-export const passou = (r: Relato) => anoAnterior(r) || (!continua(r) && (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
+// o voto dá mais prazo, não prazo infinito: não se sabe quando foi dado, e três "continua" de agosto mandavam à SAAEC "há 90 dias" em novembro
+export const passou = (r: Relato) => anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
+// "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
+export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 // ponytail: feriados de data fixa, nacionais e do Ceará. Carnaval, Sexta-feira Santa, Corpus Christi e feriado municipal ficam de fora
 const FERIADOS = new Set(['01-01', '03-19', '03-25', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AttributionControl,
   Map as MLMap,
@@ -10,7 +10,7 @@ import {
   type MapMouseEvent,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
+import { CARIRI_BOUNDS, MAP_LOCALE, aoFalharEstilo, estiloMapa } from '@/lib/map';
 import { temaAtual } from './useTema';
 
 // ponytail: o Turbopack não resolve a URL do module worker do MapLibre; servimos a cópia de public/maplibre (postinstall).
@@ -31,6 +31,7 @@ export default function PickMap({
   active?: boolean;
   onPick: (p: Point) => void;
 }) {
+  const [semEstilo, setSemEstilo] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const marker = useRef<Marker | null>(null);
@@ -52,6 +53,7 @@ export default function PickMap({
       locale: MAP_LOCALE,
       attributionControl: false,
     });
+    aoFalharEstilo(m, () => setSemEstilo(true));
     m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
     // O rótulo vai no canvas, que é quem recebe o foco e as setas do MapLibre. No contêiner
     // havia uma parada de Tab a mais onde as setas não faziam nada.
@@ -103,6 +105,7 @@ export default function PickMap({
 
   // Teclado: o mapa recebe foco e Enter marca o ponto no centro da visão.
   // Sem isto, marcar o local só era possível com mouse ou toque — e o ponto é obrigatório.
+  if (semEstilo) throw new Error('estilo do mapa não carregou');
   return (
     <div className="mapa-mira relative">
       <div

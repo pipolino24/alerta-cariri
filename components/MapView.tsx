@@ -21,7 +21,7 @@ import { situacaoDo } from '@/lib/ajuda';
 import { CITY, hojeNoCrato } from '@/lib/cities';
 import { coletarDoNavegador } from '@/lib/device';
 import { TARJA } from '@/lib/tarja';
-import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
+import { CARIRI_BOUNDS, MAP_LOCALE, aoFalharEstilo, estiloMapa } from '@/lib/map';
 import { temaAtual } from './useTema';
 import { FLAG_REASONS } from '@/lib/flags';
 
@@ -85,6 +85,7 @@ const comHtml = (pop: Popup, html: string) => {
 };
 
 export default function MapView({ data, mode, foco, caixa, destino }: { data: ReportFC | null; mode: Mode; foco?: Foco | null; caixa?: Caixa | null; destino?: Destino | null }) {
+  const [semEstilo, setSemEstilo] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const popup = useRef<Popup | null>(null);
@@ -124,6 +125,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       locale: MAP_LOCALE,
       attributionControl: false,
     });
+    aoFalharEstilo(m, () => setSemEstilo(true));
     m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
     // Só em desenvolvimento: deixa os testes de ponta a ponta clicarem num ponto.
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __mapa?: MLMap }).__mapa = m;
@@ -580,6 +582,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
     irPara.current(destino);
   }, [destino]);
 
+  if (semEstilo) throw new Error('estilo do mapa não carregou');
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div ref={el} className="h-full w-full" role="region" aria-label="Mapa de relatos" />

@@ -4,7 +4,7 @@ import { responsavelDaUnidade, unidadePorNome } from '@/lib/unidades-saude';
 import { PERIODS } from '@/lib/categories';
 import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe } from '@/lib/areas';
 import { TARJA } from '@/lib/tarja';
-import { aberto, passou, type Relato } from './useRelatos';
+import { aberto, passou, segueAcontecendo, type Relato } from './useRelatos';
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -37,7 +37,7 @@ export function fichaServico(p: Record<string, string | null>) {
     ? `<p class="popup-estado popup-estado-ok">Resolvido em ${esc(dataBr(p.resolvido_em))}</p>`
     : passou(rel) ? ''
     : !aberto(rel) ? `<p class="popup-estado popup-estado-calmo">Já se resolveu, diz quem relatou</p>`
-    : p.ainda_acontece === 'sim' || votos.aberto > votos.resolvido ? `<p class="popup-estado">Ainda acontece</p>` : '';
+    : segueAcontecendo(rel) ? `<p class="popup-estado">Ainda acontece</p>` : '';
   const canal = det.canal ? (det.canal in ORGAOS ? ORGAOS[det.canal as keyof typeof ORGAOS].nome : 'outro órgão') : '';
   const comunicado = p.comunicado === 'sim' ? `Sim${canal ? `, ${esc(canal)}` : ''}${det.resposta ? ` · ${esc(det.resposta.toLowerCase())}` : ''}`
     : p.comunicado === 'nao' ? 'Ainda não' : 'Não sabe';

@@ -9,7 +9,7 @@ import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema, { Brisa } from './Emblema';
 import { abrirFotos } from './fotos';
-import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, useMeuBairro, type Relato } from './useRelatos';
+import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, passou, segueAcontecendo, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
   return (
@@ -83,7 +83,7 @@ export function Estado({ r }: { r: Relato }) {
   if (r.resolvido_em) return <span className="chip chip-ok">Resolvido</span>;
   if (passou(r)) return null; // falha de um dia já antiga: ninguém disse que resolveu, só ficou no histórico
   if (!aberto(r)) return <span className="chip">Já se resolveu</span>;
-  if (r.ainda_acontece === 'sim' || r.votos_aberto > r.votos_resolvido) return <span className="chip chip-area">Continua</span>;
+  if (segueAcontecendo(r)) return <span className="chip chip-area">Continua</span>;
   return <span className="chip">Em aberto</span>;
 }
 
@@ -202,8 +202,9 @@ export function TarifaSocial() {
 }
 
 // Escada de reclamação: a quem ir primeiro e a quem subir quando não resolvem.
-export function EscadaReclamacao({ passos }: { passos: { orgao: OrgaoId; quando: string }[] }) {
-  return (
+// area: o documento para cobrar também aqui. Com poucos relatos, as seções que levavam a ele nem aparecem
+export function EscadaReclamacao({ passos, area }: { passos: { orgao: OrgaoId; quando: string }[]; area?: AreaId }) {
+  return (<>
     <ol className="relative grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {passos.map((p, i) => (
         <li key={p.orgao} className="relative">
@@ -216,6 +217,8 @@ export function EscadaReclamacao({ passos }: { passos: { orgao: OrgaoId; quando:
         </li>
       ))}
     </ol>
+    {area && <p className="mt-4"><LinkCobrar area={area} rotulo="Montar o documento para cobrar" /></p>}
+  </>
   );
 }
 
@@ -378,7 +381,7 @@ export function VotoSituacao({ id, continua = 'Continua', resolveu = 'Já resolv
     if (ocupado) return;
     setOcupado(true);
     const secao = raiz.current?.closest('section');
-    const r = await fetch(`/api/situacao/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto }) }).catch(() => null);
+    const r = await fetch(`/api/situacao/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto }), signal: AbortSignal.timeout?.(15_000) }).catch(() => null); // no 3G parado, o botão ficava apagado para sempre
     const j = await r?.json().catch(() => null);
     setOcupado(false);
     if (r?.ok && j) {
@@ -428,7 +431,10 @@ export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo', sobre
   const [feito, setFeito] = useState(false);
   async function enviar() {
     const url = `${location.origin}${caminho}`;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ text: texto, url }).catch(() => {});
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      // desistir não é falha; aparelho que recusa o compartilhar cai no copiar, em vez de sumir sem aviso
+      try { await navigator.share({ text: texto, url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    }
     const tudo = `${texto} ${url}`;
     const ok = await navigator.clipboard?.writeText(tudo).then(() => true, () => false);
     if (ok) { setFeito(true); setTimeout(() => setFeito(false), 2400); }
@@ -529,7 +535,7 @@ export function EuTambem({ r, rotulo = 'Eu também passo por isso', className = 
   async function confirmar() {
     if (travado) return;
     setSt({ fase: 'enviando' });
-    const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST' }).catch(() => null);
+    const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST', signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
     const j = await resp?.json().catch(() => null);
     if (resp?.ok && typeof j?.n === 'number') {
       avisarMudanca(r.id, { confirmacoes: j.n });

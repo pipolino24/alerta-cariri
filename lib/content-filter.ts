@@ -51,7 +51,7 @@ const PLACE_WORDS = new Set(
 // desarmar a checagem quando vêm antes do nome.
 const PLACE_BEFORE_SKIP = new Set(
   // (as siglas em minúsculas também: "a cei maria me bateu". Em maiúsculas, valem: ver SIGLA_ANTES)
-  'linha meio causa casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja ubs usf psf upa caps eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic'.split(' '),
+  'caixa linha meio causa casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja ubs usf psf upa caps eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic'.split(' '),
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
@@ -64,7 +64,7 @@ const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
 // "o Corpo de Bombeiros" eram retidos, e "A Guarda Municipal" era RECUSADO porque
 // "guarda" também é tratamento ("guarda Fulano").
 const NAO_PESSOA = new Set(
-  `ouvidoria transparente cata treco vigilancia sanitaria policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
+  `agua social pipa aberto tratamento demutran companhia empresa ouvidoria transparente cata treco vigilancia sanitaria policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
 ministerio publico defensoria justica tribunal prefeitura secretaria detran enel cagece correios receita caixa banco central
 brasil nordeste ceara cariri honda yamaha suzuki kawasaki shineray dafra fiat chevrolet volkswagen toyota hyundai renault ford
 jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser gol uno palio celta onix strada hilux saveiro
@@ -225,7 +225,7 @@ const RUA_CONHECIDA = new RegExp(
   'gi',
 );
 const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|às|as|até|ate|em|km|dias?|meses|anos?|semanas?|horas?|buracos?|postes?|de baixo|de cima)(?![A-Za-zÀ-ÿ])/i;
-const UNIDADE_DEPOIS = /^\s*(?:[:/]\d|noites?|l[aâ]mpadas?|sacos?|lixeiras?|pontos?|dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?)/i;
+const UNIDADE_DEPOIS = /^\s*(?:[:/]\d|noites?|l[aâ]mpadas?|sacos?|lixeiras?|pontos?|dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?|canos?|bueiros?|litros?|quarteir|ruas?|fam[ií]lias?|fossas?)/i;
 
 // quem abre a frase de um relato sem ser nome de ninguém
 const QUEM_COMUM = new Set('ele ela eles elas alguem ninguem quem dois duas tres um uma homem mulher rapaz moca moco menino menina jovem adolescente bandido bandidos ladrao ladroes assaltante assaltantes motoqueiro motoqueiros criminoso criminosos suspeito suspeitos vizinho vizinha policial cara sujeito individuo marido esposa namorado namorada ex'.split(' '));
@@ -247,7 +247,7 @@ export function filterText(input: string): FilterResult {
 
   // Dados que identificam alguém: bloqueio.
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
-  scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
+  scan(/\b(?:https?:\/\/|www\.)\S+|\b(?!saaeccrato\.com\.br|ambientalcrato\.com\.br|\w+\.crato\.ce\.gov\.br|crato\.ce\.gov\.br)\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
   // "das 6h30" e "ano 2025" têm a forma de placa, e recusavam "a topic das 6h30 não passou"
   scan(/(?<![A-Za-zÀ-ÿ0-9])(?![a-z]{3}\s+\d[hmx:]\d{2}\b)(?!(?:diz|pac|ldb|tce|ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom|tem|foi|deu|dei|vem|vai|uns|era|mas|nem|mil|sei|vou|ver|dar|ser|bem|mal|meu|seu|teu|sua|ela|ele|ali|aos|sim)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
   if (colapsado !== text) {
@@ -300,7 +300,7 @@ export function filterText(input: string): FilterResult {
     if (partes.length >= 2 && partes.every((p) => { const [d, me] = p.split('-'); return /^\d{1,2}-\d{1,2}$/.test(p) && +d >= 1 && +d <= 31 && +me >= 1 && +me <= 12; })) continue;
     const antes = (m.input ?? '').slice(0, m.index ?? 0);
     // "protocolo da Enel 123456789": a página manda guardar esse número (no texto público, sai mascarado). "dias 12 14 16 19" não é CEP
-    if ((/^\d+$/.test(raw) || /^(?:19|20)\d{2}[-.]\d{5,}$/.test(raw)) && /(?:protocolo|chamado|manifesta[cç][aã]o)\D{0,25}$/i.test(antes)) continue;
+    if ((/^\d+$/.test(raw) || /^(?:19|20)\d{2}[-.]\d{5,}$/.test(raw)) && (/(?:protocolo|chamado|atendimento|manifesta[cç][aã]o)\D{0,25}$/i.test(antes) || /\b(?:OS|ordem de servi[cç]o)\s*(?:n[ºo°.]*\s*)?$/.test(antes))) continue;
     if (/\b(?:dias?|noites?)\s*$/i.test(antes) && raw.split(/\D+/).every((n) => +n >= 1 && +n <= 31)) continue;
     // valor e número de contrato vêm na placa da obra: "R$ 12.009.410,98" não é CEP, "Contrato 0045/2024" não é telefone
     if (!/\s/.test(raw) && (/^\d+$/.test(raw) || (digits.length < 10 && !/^\d{4}[.-](?!(?:19|20)\d{2}$)\d{4}$/.test(raw)) || digits.length > 11 || /^(?:19|20)\d{2}\D/.test(raw)) && /(?:R\$|\b(?:lei|decreto|portaria|contrato|licita[cç][aã]o|preg[aã]o|edital|processo|licitat[oó]rio|concorr[eê]ncia|pre[cç]os|conv[eê]nio|termo|of[ií]cio|servi[cç]o|art|rrt))\s*(?:n[ºo°.]*\s*)?$/i.test(antes)) continue;
@@ -326,6 +326,12 @@ export function filterText(input: string): FilterResult {
     push('telefone', 'número de telefone', m[0], /^(?:55)?(?:88|9)/.test(todos) ? 'block' : 'hold');
   }
 
+  // a matrícula abre a segunda via da conta: nome e endereço de alguém
+  for (const m of flat.matchAll(/\bmatricula\b\D{0,20}(?!(?:19|20)\d{2}\b)\d{3,}/g)) push('matricula', 'matrícula da conta', m[0], 'block');
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ])(?:ao|no|do|n[ºo°])\s+\d{1,5}\s+d[aeo]\s+(?:rua|av\.?|avenida|travessa)\b/gi)) push('endereco', 'endereço com número', m[0], 'hold');
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ])[OoAa]\s+([A-ZÀ-Ú][a-zà-ÿ]+)(?:\s+d[aeo]\s+\S+)?\s+(?:jog\w*|quebr\w*|fur\w*|cort\w*|fez|faz|pux\w*|desvi\w*|roub\w*|entup\w*)\b/g)) {
+    if (!QUEM_COMUM.has(norm(m[1])) && !naoEhPessoa(m[1]) && !isPlaceWord(m[1]) && !isPlaceName(m[1])) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
+  }
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
   for (const m of [...text.matchAll(HONORIFIC), ...[...text.matchAll(CARGO)].filter((c) => pareceNome(c[1]))]) {
     if (naoEhPessoa(m[1]) || /^padre\s+c[ií]cero$/i.test(m[0].trim())) continue; // a avenida e o santo do Cariri, não uma pessoa do bairro
@@ -420,6 +426,7 @@ export function filterText(input: string): FilterResult {
       const letters = hit.replace(/[^a-z]/g, '');
       // na Chapada, macaco é bicho: "macaco caído na fiação" é o relato pedido. Xingamento continua barrado
       if (/^macac[oa]s?$/.test(letters) && BICHO_MACACO.test(flat)) continue;
+      if (letters === 'bicha' && /\b(?:da|com|pega\w*|tem)\s+bicha\b/.test(flat) && /\bagua\b/.test(flat)) continue; // no Cariri, verme
       const slur = SLURS.has(letters) || FUZZY_PROFANITY.some((w) => SLURS.has(w) && letters.startsWith(w.slice(0, 5)));
       push(slur ? 'ofensa' : 'palavrao', slur ? 'termo ofensivo' : 'palavrão', hit, 'block');
     }
@@ -504,7 +511,7 @@ export const acusaCargo = (t: string) => ACUSACAO.exec(norm(t))?.[0] ?? ''; // o
 const SERVIDOR = /\b(?:assistente social|coordenador[a]?|diretor[a]?|secretario(?! d[aeo]\b)|secretaria(?= .{0,30}\b(?:me|nos|tratou|destratou|xingou|gritou|humilhou)\b)|(?<!(?:sem|tinha|tem|falta de|nenhuma?|so tinha uma?|so uma?|apenas uma?) )atendente|recepcionista|guarda(?!-)(?! municipal(?! me\b))|perito|(?<!(?:nenhum|sem|tinha|tem|faltam?|falta de|poucos|so tinha um|so um|apenas um) )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
-const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|(?:primeira|segunda|terceira|quarta|quinta|ultima) casa|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa|obra|quadra|praca)\b)(?! (?:principal|de ferro)\b)|(?<!(?:cair|caindo|caiu)(?: \w+){0,3} )casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante|apoio|cidadao|idoso)\b)|azul|verde|amarela|branca|rosa|ao lado)|(?<!(?:onibus|linha|poste|plaqueta|topic) )numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
+const CASA = /\b(?:acamad\w*|cadeirante|hemodialise|dialise|gravida|autis\w*|(?:meu|minha) (?:pai|mae|filh[oa]|avo|marido|esposa)\b.{0,40}\b(?:diarreia|doente|vomit\w*|hepatite|leptospirose|internad\w*)|moro so\b|casa (?:fica |esta |ta )?vazia|(?:fez|faz) (?:um )?gato\b|clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|(?:primeira|segunda|terceira|quarta|quinta|ultima) casa|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa|obra|quadra|praca)\b)(?! (?:principal|de ferro)\b)|(?<!(?:cair|caindo|caiu)(?: \w+){0,3} )casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante|apoio|cidadao|idoso|bomba|bombas|maquinas)\b)|azul|verde|amarela|branca|rosa|ao lado)|(?<!(?:onibus|linha|poste|plaqueta|topic) )numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
 export const apontaCasa = (t: string) => CASA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 const VITIMA = /\b(?:apanhei|(?:ele|ela) me (?:bateu|espancou|agrediu|empurrou)|fui (?:agredid[oa]|espancad[oa]|esfaquead[oa]|balead[oa]|estuprad[oa]|abusad[oa])|(?:meu|minha) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|mulher|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|companheir[oa]|ex|ex-\w+|padrasto|madrasta|noiv[oa]|chefe|patr[aã]o|patroa|genro|nora|amig[oa])\b.{0,60}\b(?:me (?:deu|bateu|espancou|agrediu|empurrou|enforcou|esfaqueou|estuprou|abusou)|agrediu|espancou|bateu|balead\w*|esfaquead\w*|facada|abusad\w*|estuprad\w*|assassinad\w*|morto|morta)\b|(?:mataram|atiraram n[ao]s?|balearam|esfaquearam|espancaram) (?:(?:o|a) )?(?:meu|minha)\b|\b(?:dono|dona|gerente|vigia|porteir[oa]|mototaxista)\b d[aeo] \w+.{0,40}\b(?:balead\w*|esfaquead\w*|assassinad\w*|morto|morta|apanhou|agredid\w*)\b)/;
 export const apontaVitima = (t: string) => VITIMA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
@@ -516,8 +523,10 @@ const CARGO_SAUDE = String.raw`(?:medic[oa]|doutor[a]?|dr\.?|dra\.?|enfermeir[oa
 const CONDUTA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|negligen\w*|pessim\w*|ruim|mal atendid\w*|atendeu mal|vend\w*|roub\w*|desvi\w*|cobr\w*|atestado|empurr\w*|bateu|agred\w*|abus\w*|err\w*)`;
 const PROFISSIONAL = new RegExp(String.raw`\b${CARGO_SAUDE}\b.{0,60}\b${CONDUTA}|\b${CONDUTA}\b.{0,40}\b${CARGO_SAUDE}\b`);
 export const apontaProfissional = (t: string) => PROFISSIONAL.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
-const CARGO_RUA = String.raw`(?:gari|lixeir[oa]|coletor[a]?|varredor[a]?|tecnic[oa]|eletricista|leiturista|fiscal|motorista)`;
-const RUA_CONDUTA = new RegExp(String.raw`\b${CARGO_RUA}\b.{0,60}\b${CONDUTA}|\b${CONDUTA}\b.{0,40}\b${CARGO_RUA}\b`);
+const CARGO_RUA = String.raw`(?:gari|lixeir[oa]|coletor[a]?|varredor[a]?|tecnic[oa]|eletricista|leiturista|fiscal|motorista|encanador|funcionari[oa]|atendente|operador[a]?|(?:rapaz|moco|moca|homem|mulher|cara) d[ao] (?:saaec|ambiental|enel))`;
+const CONDUTA_RUA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|mal atendid\w*|atendeu mal|vend\w*|roub\w*|desvi\w*|cobr\w*|ped\w* (?:dinheiro|\d+ reais|propina)|empurr\w*|bateu|agred\w*|abus\w*)`;
+const CONDUTA_ANTES = String.raw`(?:grosseir\w*|grosso|grossa|xing\w*|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|empurr\w*|agred\w*|abus\w*)`;
+const RUA_CONDUTA = new RegExp(String.raw`\b${CARGO_RUA}\b.{0,60}\b${CONDUTA_RUA}|\b${CONDUTA_ANTES}\b.{0,40}\b${CARGO_RUA}\b`);
 export const apontaTrabalhador = (t: string) => RUA_CONDUTA.exec(norm(t))?.[0] ?? '';
 // "a professora bateu na criança", "o motorista do ônibus estava bêbado": na escola pequena, o cargo é a pessoa. "O professor faltou" é o relato pedido
 const CARGO_ESCOLA = String.raw`(?:professor[a]?|prof\.?|diretor[a]?|coordenador[a]?|merendeir[a]|motorista|cobrador[a]?|monitor[a]?|cuidador[a]?|porteir[oa]|vigia|tia|tio|zelador[a]?|faxineir[oa]|auxiliar|secretari[oa] da escola)`;

@@ -334,6 +334,9 @@ export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), 
 
 // A escada depois do relato, onde a lista da área misturaria os caminhos: queimada não sobe para Endemias, nem queda de energia para a Seinfra.
 export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
+  // depois de relatar bueiro, a tela mostrava a Ambiental em segundo; no esgoto, a ARCE ficava de fora
+  esgoto_esgoto: ['ambiental', 'arce', 'ouvidoria', 'mpce'],
+  esgoto_drenagem: ['servicos', 'seinfra', 'defesaCivil', 'ouvidoria'],
   iluminacao_publica: ['iluminacaoPublica', 'seinfra', 'ouvidoria', 'mpce'],
   iluminacao_energia: ['enel', 'enelOuvidoria', 'arceEnergia'],
   ambiente_vegetacao: ['meioAmbiente', 'servicos', 'bombeiros', 'ouvidoria'],
@@ -344,6 +347,8 @@ export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
 export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: string | null; detalhes: Record<string, string | undefined> }): OrgaoId => {
   // o pedido da Operação Carro-Pipa só pode ser feito pela Defesa Civil municipal (MIDR); a folha ia para a SAAEC
   if (area === 'agua' && r.subtype === 'Carro-pipa não veio') return 'defesaCivil';
+  // cisterna ou poço comunitário não é da rede da SAAEC: sem fonte de quem responde, a Ouvidoria recebe e encaminha
+  if (area === 'agua' && r.subtype === 'Problema na cisterna ou poço comunitário') return 'ouvidoria';
   // linha entre cidades é do Estado: a ouvidoria da ARCE recebe (a do Demutran é a de dentro do Crato)
   if (area === 'ruas' && r.subtype === 'Ônibus ou topic não passou' && r.detalhes.abrangencia?.startsWith('Entre')) return 'arce';
   if (area === 'ambiente' && (r.subtype === 'Foco de mosquito' || r.subtype === 'Escorpião ou animal peçonhento')) return 'endemias';

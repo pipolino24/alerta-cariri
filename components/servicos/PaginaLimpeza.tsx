@@ -229,7 +229,7 @@ export default function PaginaLimpeza() {
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem">
-        <EscadaReclamacao passos={[
+        <EscadaReclamacao area="limpeza" passos={[
           { orgao: 'servicos', quando: 'Coleta, varrição e capina: Secretaria de Serviços Públicos.' },
           { orgao: 'meioAmbiente', quando: 'Descarte irregular e terreno sujo: fiscalização ambiental.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias.' },

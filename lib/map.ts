@@ -1,4 +1,4 @@
-import type { LngLatBoundsLike } from 'maplibre-gl';
+import type { LngLatBoundsLike, Map as MLMap } from 'maplibre-gl';
 
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 // Estilo do mapa conforme o tema da página.
@@ -23,4 +23,12 @@ export const MAP_LOCALE: Record<string, string> = {
   'Map.Title': 'Mapa',
   'Popup.Close': 'Fechar',
   'Marker.Title': 'Marcador no mapa',
+};
+
+// O estilo do mapa não veio (sem conexão, bloqueado no aparelho): a caixa ficava branca, sem nenhum aviso.
+// Só conta o erro de antes do estilo chegar: bloco solto que falha depois não tira o mapa da tela.
+export const aoFalharEstilo = (m: MLMap, falhou: () => void) => {
+  let chegou = false;
+  m.once('style.load', () => { chegou = true; });
+  m.on('error', () => { if (!chegou) falhou(); });
 };

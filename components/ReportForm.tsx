@@ -727,7 +727,7 @@ export default function ReportForm() {
             </p>
           )}
           <div className={`overflow-hidden rounded-2xl border transition-colors ${errors.location ? 'border-accent' : 'border-white/10'}`}>
-            <SemMapa aoFalhar={() => setMapaFalhou(true)} texto="Não deu para abrir o mapa neste aparelho. Toque em &quot;Estou no local&quot; ou escolha o bairro: o ponto vem daí.">
+            <SemMapa aoFalhar={() => setMapaFalhou(true)} texto="Não deu para abrir o mapa agora. Toque em &quot;Estou no local&quot; ou escolha o bairro: o ponto vem daí.">
               <PickMap key={tema} center={mapCenter} zoom={mapZoom} point={pt} active={step === 0} onPick={(p) => { pontoPor.current = 'mapa'; setPt(p); clearErr('location'); }} />
             </SemMapa>
           </div>

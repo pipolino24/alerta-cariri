@@ -28,7 +28,7 @@ export class SemMapa extends Component<{ children: ReactNode; aoTentar?: () => v
     if (!this.state.erro) return this.props.children;
     return (
       <div role="note" data-sem-mapa className="grid min-h-[200px] place-items-center gap-3 rounded-3xl border border-white/8 bg-white/[.03] p-6 text-center text-sm text-ink-muted">
-        <span>{this.props.texto ?? 'Não deu para abrir o mapa neste aparelho. As listas da página mostram os mesmos relatos.'}</span>
+        <span>{this.props.texto ?? 'Não deu para abrir o mapa agora. As listas da página mostram os mesmos relatos.'}</span>
         {/* conexão que caiu no meio do download: tentar de novo pode bastar */}
         {/* depois de uma nova tentativa que falhou, só recarregar a página resolve */}
         {this.state.tentativas < 1

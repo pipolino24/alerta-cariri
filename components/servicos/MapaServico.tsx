@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AttributionControl, GeolocateControl, Map as MLMap, Marker, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
 import { cuidarDaFicha } from '@/lib/popup';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -8,7 +8,7 @@ import { AREAS, CATEGORIAS, type AreaId } from '@/lib/areas';
 import { CITY } from '@/lib/cities';
 import { FLAG_REASONS } from '@/lib/flags';
 import { coletarDoNavegador } from '@/lib/device';
-import { CARIRI_BOUNDS, MAP_LOCALE, estiloMapa } from '@/lib/map';
+import { CARIRI_BOUNDS, MAP_LOCALE, aoFalharEstilo, estiloMapa } from '@/lib/map';
 import { useTema } from '../useTema';
 import BuscaMapa, { type Lugar } from '../BuscaMapa';
 import { dataBr, esc, fichaServico, tambemTexto, votosTexto } from './ficha';
@@ -52,6 +52,7 @@ export default function MapaServico({
   relatos: Relato[] | null; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
   unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; focoUnidade?: string; className?: string;
 }) {
+  const [semEstilo, setSemEstilo] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const mapa = useRef<MLMap | null>(null);
   const pronto = useRef(false);
@@ -84,6 +85,7 @@ export default function MapaServico({
       container: el.current!, style: estiloMapa(claro), center: vista.current?.center ?? CITY.center, zoom: vista.current?.zoom ?? 12.6, minZoom: 10, maxBounds: CARIRI_BOUNDS,
       cooperativeGestures: !mouse, locale: MAP_LOCALE, attributionControl: false,
     });
+    aoFalharEstilo(m, () => setSemEstilo(true));
     m.on('moveend', () => { const c = m.getCenter(); vista.current = { center: [c.lng, c.lat], zoom: m.getZoom() }; });
     if (lugar.current) marca.current = novaMarca(lugar.current).addTo(m);
     m.addControl(new AttributionControl({ compact: true }), 'bottom-left');
@@ -302,6 +304,7 @@ export default function MapaServico({
     m.flyTo({ center: [l.lng, l.lat], zoom: l.zoom, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200 });
   };
 
+  if (semEstilo) throw new Error('estilo do mapa não carregou');
   return (
     <>
       <div className={`relative overflow-hidden rounded-3xl border border-white/10 bg-surface ${noite ? 'mapa-noite' : ''} ${className}`}>

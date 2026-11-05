@@ -200,7 +200,7 @@ export default function PaginaOutros() {
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Os canais que valem para tudo" texto="Com medo de represália? A Ouvidoria da Prefeitura aceita manifestação anônima, com protocolo e senha para acompanhar.">
-        <EscadaReclamacao passos={[
+        <EscadaReclamacao area="outros" passos={[
           { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias, prorrogáveis uma vez por mais 30.' },
           { orgao: 'ceara155', quando: 'Órgão do Governo do Estado: Ceará Transparente.' },
           { orgao: 'falabr', quando: 'INSS, Receita, Correios e outros órgãos federais: Fala.BR.' },

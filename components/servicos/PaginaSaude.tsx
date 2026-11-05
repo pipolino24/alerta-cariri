@@ -365,7 +365,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
           ))}
         </div>
         <div className="mt-10">
-          <EscadaReclamacao passos={[
+          <EscadaReclamacao area="saude" passos={[
             { orgao: 'saudeMunicipal', quando: 'Primeiro: a Secretaria Municipal de Saúde, que cuida do posto.' },
             { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias para responder.' },
             { orgao: 'sus136', quando: 'Também vale o 136, canal federal que encaminha ao município.' },

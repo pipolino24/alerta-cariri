@@ -291,7 +291,7 @@ export default function PaginaObras() {
 
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem cobrar">
-        <EscadaReclamacao passos={[
+        <EscadaReclamacao area="obras" passos={[
           { orgao: 'seinfra', quando: 'Obra da Prefeitura: a secretaria que contratou, que aparece na lista de obras. Em geral, a Infraestrutura.' },
           { orgao: 'ouvidoria', quando: 'Peça informação sobre prazo e valor. A Lei de Acesso à Informação garante a resposta.' },
           { orgao: 'tce', quando: 'Dinheiro público mal usado: Tribunal de Contas.' },
