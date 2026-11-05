@@ -516,4 +516,10 @@ assert.ok(!apontaCondutor('O motorista desvia do buraco'));
 // linha entre cidades não é nome de alguém
 for (const t of ['Crato x Nova Olinda', 'Crato-Farias Brito', 'Juazeiro/Crato']) assert.equal(filtrarNomeDeLugar(t).severity, 'ok', t);
 
+// acusação a quem trabalha na rua
+for (const t of ['O técnico da Enel é um ladrão', 'O funcionário da Enel é corrupto', 'A equipe da Enel estava bêbada', 'O lixeiro é ladrão']) assert.ok(apontaTrabalhador(t), t);
+assert.ok(!apontaTrabalhador('A equipe da Enel veio e consertou'));
+for (const t of ['Esse terreno é da família Alencar', 'Moro ao lado do terreno']) assert.ok(apontaDono(t), t);
+assert.ok(!apontaDono('O terreno está cheio de mato'));
+
 console.log('check-filter: ok');

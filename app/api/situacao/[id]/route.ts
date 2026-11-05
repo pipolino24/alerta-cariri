@@ -51,13 +51,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // seguia pelos outros, sem ninguém para fechar. Fechado pela comunidade, fecha os do mesmo problema relatados
   // até a data do conserto (ver chaveDoMesmoProblema). Quem relatou e a moderação não entram nisso.
   // Só no voto que FECHA: rodando a cada voto, refechava o relato que o próprio autor tinha acabado de reabrir.
-  const [este] = await sql`select area, subtype, neighborhood, detalhes, protocol, resolvido_em::text, resolvido_por from reports where id = ${id}`;
+  const [este] = await sql`select area, subtype, neighborhood, occurred_on::text, detalhes, protocol, resolvido_em::text, resolvido_por from reports where id = ${id}`;
   const fechouAgora = antes?.resolvido_por !== 'comunidade' && este.resolvido_por === 'comunidade' && este.resolvido_em;
   const chave = fechouAgora ? chaveDoMesmoProblema(este as never) : null;
   let tambem: string[] = [];
   if (chave) {
     const outros = await sql`
-      select id, area, subtype, neighborhood, detalhes from reports
+      select id, area, subtype, neighborhood, occurred_on::text, detalhes from reports
       where area = ${este.area} and status = 'publicado' and resolvido_em is null and id <> ${id} and occurred_on <= ${este.resolvido_em}::date`;
     tambem = outros.filter((o) => chaveDoMesmoProblema(o as never) === chave).map((o) => o.id as string);
     if (tambem.length) {

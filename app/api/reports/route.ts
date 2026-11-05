@@ -265,7 +265,8 @@ export async function POST(req: Request) {
     const [r] = await tx`
       insert into reports ${tx({
         ...d,
-        period: d.period ?? periodoDaHora(hora!),
+        // o dia já passou, e a coleta não veio: vale o dia inteiro, em qualquer período que a pessoa marque (ver falhaDeColeta)
+        period: d.subtype === 'Coleta não passou' && d.occurred_on < hojeNoCrato() ? 'noite' : d.period ?? periodoDaHora(hora!),
         police_report: seg ? d.police_report : null,
         comunicado: seg ? null : d.comunicado,
         ainda_acontece: seg ? null : d.ainda_acontece ?? null,

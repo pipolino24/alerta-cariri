@@ -6,7 +6,7 @@ import { AREAS, ORGAOS } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
 import { ehFeriado } from '@/lib/feriados';
 import { LINK_COLETA, LINK_SELETIVA, rotasDe, rotasDoDia, rotasEmTexto, falhaDeColeta, proximaColeta, seletivaDe, LUGARES_DA_COLETA } from '@/lib/coleta';
-import { acharBairro } from '@/lib/bairros';
+import { acharBairro, bairroOuDistrito } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
 import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PerguntasRapidas, PontosQueVoltam, Secao, TempoDeResposta, VotoSituacao, pontosQueVoltam } from './pecas';
 import { aberto, diasAcumulados, diasDesde, hojeIso, useChegadaDoBairro, useMeuBairro, useRelatos, type Relato } from './useRelatos';
@@ -97,8 +97,12 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   const passouDepois = relatadosHoje.length > 0 && !deHoje.length && !foraDoDia;
   // relato da manhã numa rota que vai até as 15h, lido às 16h: "não passou" é mais do que alguém disse, e o topo da página não conta como falha
   const falhou = deHoje.some(falhaDeColeta);
+  // a falha da última coleta: de manhã, a caixa dizia "ninguém disse hoje", e quem também ficou sem coleta não tinha como somar
+  const anterior = deHoje.length ? undefined : perdidas.filter((r) => r.occurred_on < hoje && diasDesde(r.occurred_on) <= 3 && aberto(r) && falhaDeColeta(r)).sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))[0];
   const seletiva = seletivaDe(meu);
   const horaAgora = Number(horaNoCrato().slice(0, 2));
+  // duas rotas no dia: às 13h, as ruas da noite ainda não perderam nada
+  const soPrimeiraRota = falhou && rotasHoje.length > 1 && horaAgora < Math.max(...rotasHoje.map((r) => r.ate));
   const foraDoExpediente = feriado || [0, 6].includes(new Date(`${hoje}T12:00:00Z`).getUTCDay()) || horaAgora < 8 || horaAgora >= 17;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   const proxima = proximaColeta(meu, hoje);
@@ -122,7 +126,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
         {/* o caminhão só atravessa quando há o que dizer: a coleta atrasou e passou */}
-        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje ${feriado ? 'é feriado' : domingoSemRota ? 'é domingo' : 'não é dia de coleta aqui'}, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length && !falhou ? `Antes de o horário acabar, ${pessoas === 1 ? '1 pessoa disse' : `${pessoas} pessoas disseram`} que não tinha passado` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém disse hoje que o caminhão não passou'}</span>}
+        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje ${feriado ? 'é feriado' : domingoSemRota ? 'é domingo' : 'não é dia de coleta aqui'}, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length && !falhou ? `Antes de o horário acabar, ${pessoas === 1 ? '1 pessoa disse' : `${pessoas} pessoas disseram`} que não tinha passado` : deHoje.length ? `Hoje a coleta não passou${soPrimeiraRota ? ' nas ruas do primeiro horário' : ''}, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém disse hoje que o caminhão não passou'}</span>}
       </p>
       {meu && (
         <div key={meu}>
@@ -135,6 +139,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
           {relatos && dias.length > 0 && <p className="mt-1 text-sm text-ink-muted">
             Nas últimas 8 semanas, disseram que o caminhão não passou aqui em {dias.length} {dias.length === 1 ? 'dia' : 'dias'}{piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.
           </p>}
+          {anterior && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"><p className="text-sm">Disseram que o caminhão não passou aqui {NO_DIA[new Date(`${anterior.occurred_on}T12:00:00Z`).getUTCDay()]}.</p><EuTambem r={anterior} rotulo="Aqui também não passou" /></div>}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             {!relatos ? null : deHoje.length && (foraDoDia || aindaVai)
               // dia sem rota, ou antes de o horário acabar: "aqui também não passou" e o aviso aos vizinhos diriam que houve falha
@@ -142,7 +147,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
               : deHoje.length
               ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
                 {/* o vizinho que ainda não pôs o lixo para fora fica sabendo antes */}
-                {falhou && <Compartilhar caminho={`/limpeza${acharBairro(meu) ? `?${new URLSearchParams({ bairro: meu })}` : ''}`} texto={`${meu}: a coleta de lixo não passou hoje (${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`}). Se a sua também não passou, diga no Alerta Cariri:`} />}</>
+                {falhou && !soPrimeiraRota && <Compartilhar caminho={`/limpeza${acharBairro(meu) ? `?${new URLSearchParams({ bairro: meu })}` : ''}`} texto={`${meu}: a coleta de lixo não passou hoje (${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`}). Se a sua também não passou, diga no Alerta Cariri:`} />}</>
               : !passouDepois && <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className={foraDoDia || aindaVai ? 'inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4' : 'btn-area'}>{foraDoDia || aindaVai ? 'Relatar mesmo assim' : 'A coleta não passou aqui'}</Link>}
             {/* relatar aqui não chama o caminhão: quem resolve é a Secretaria */}
             <a href={ORGAOS.servicos.href} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a Secretaria, {ORGAOS.servicos.contato}</a>
@@ -153,14 +158,19 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
           {deHoje[0] && !foraDoDia && <VotoSituacao key={deHoje[0].id} id={deHoje[0].id} continua="Ainda não passou" resolveu="Já passou" className="mt-4 max-w-sm" />}
         </div>
       )}
+      {/* na primeira visita, "os telefones abaixo já valem" apontava para uma caixa sem nenhum */}
+      {!meu && <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2"><a href={ORGAOS.servicos.href} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a Secretaria, {ORGAOS.servicos.contato}</a><a href={LINK_COLETA} target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold text-ink-muted underline decoration-white/25 underline-offset-4">Programação de 2024, a que a Prefeitura publica</a></div>}
     </div>
   );
 }
 
 const acumulando = (r: Relato) => diasAcumulados(r) ?? 0;
+// só o que fica parado: "coleta não passou" e "mato alto" não são lixo parado. O que alguém confirmou vem antes: 5 dos 6 cartões diziam "ninguém confirmou"
+const parado = (r: Relato) => r.category === 'limpeza_descarte' && aberto(r) && diasAcumulados(r) !== null;
+const confirmado = (r: Relato) => diasDesde(r.occurred_on) <= 30 || r.votos_aberto > 0 || r.confirmacoes > 0;
 function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
-  const lista = relatos.filter((r) => aberto(r) && diasAcumulados(r) !== null)
-    .sort((a, b) => acumulando(b) - acumulando(a)).slice(0, 6);
+  const lista = relatos.filter(parado)
+    .sort((a, b) => Number(confirmado(b)) - Number(confirmado(a)) || acumulando(b) - acumulando(a)).slice(0, 6);
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
@@ -180,7 +190,9 @@ export default function PaginaLimpeza() {
   // o de hoje que já passou é atraso, como diz a caixa "A coleta passou hoje?"
   const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r) && (r.occurred_on !== hojeIso() || aberto(r))).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
   const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r) && acharBairro(r.neighborhood));
-  const temVolta = useMemo(() => pontosQueVoltam((relatos ?? []).filter((r) => r.category === 'limpeza_descarte')).length > 0, [relatos]);
+  // num sítio, "lixo jogado, 5 relatos" aponta a família e o ponto vem a ~1 km: 200 metros não dizem nada
+  const descarteNaCidade = useMemo(() => (relatos ?? []).filter((r) => r.category === 'limpeza_descarte' && bairroOuDistrito(r.neighborhood)), [relatos]);
+  const temVolta = useMemo(() => pontosQueVoltam(descarteNaCidade).length > 0, [descarteNaCidade]);
   // pneu jogado junta água da chuva: é criadouro do mosquito da dengue, não só lixo
   // um cartão por ponto: "1 ponto" em cima de dois cartões
   const pneus = [...new Map(descarte.filter((r) => r.detalhes.material === 'Pneus' && aberto(r)).map((r) => [`${r.lat},${r.lng}`, r])).values()];
@@ -209,12 +221,13 @@ export default function PaginaLimpeza() {
 
       <PerguntasRapidas itens={[
         { pergunta: 'O caminhão não passou. E o meu lixo?', resposta: 'Recolha o saco e guarde até a próxima coleta: deixar lixo na calçada é proibido, e queimar também. Avise a Secretaria e relate aqui.', fonte: 'Lei municipal 2.280/2005, arts. 180 e 191; Lei 12.305/2010, art. 47.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
-        { pergunta: 'Vi lixo sendo jogado. Como denuncio?', resposta: <>À Secretaria de Meio Ambiente, em <a href="mailto:protocolo.meioambiente@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">protocolo.meioambiente@crato.ce.gov.br</a> ou na Rua Coronel Segundo Chaves, 255, das 8h às 17h. Conforme o tipo, pode ser anônima. Diga o endereço ou um ponto de referência e qual o dano: sem o local, não é atendida. A resposta leva de 5 a 90 dias, conforme o caso.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=48' },
-        { pergunta: 'Terreno baldio sujo é problema de quem?', resposta: 'Do dono ou de quem usa. A lei do Crato não permite terreno coberto de mato ou com lixo dentro da cidade.', fonte: 'Lei municipal 2.280/2005, arts. 185 e 198.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
-        { pergunta: 'Pode deixar entulho na calçada?', resposta: 'Não. É proibido deixar lixo, entulho, galhos ou animal morto na calçada, na rua, na praça ou à beira do riacho. Quem faz obra deve manter limpo o trecho da rua.', fonte: 'Lei municipal 2.280/2005, arts. 180 e 194.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Vi lixo sendo jogado. Como denuncio?', resposta: <>À Secretaria de Meio Ambiente, em <a href="mailto:protocolo.meioambiente@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">protocolo.meioambiente@crato.ce.gov.br</a> ou na Rua Coronel Secundo Chaves, 255, das 8h às 17h. Conforme o tipo, pode ser anônima. Diga o endereço ou um ponto de referência e qual o dano: sem o local, não é atendida. A resposta leva de 5 a 90 dias, conforme o caso.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=48' },
+        { pergunta: 'Terreno baldio sujo é problema de quem?', resposta: <>Do dono ou de quem usa: a lei do Crato não permite terreno coberto de mato ou com lixo dentro da cidade. Quem fiscaliza é o Controle Urbano: <a href="mailto:controleurbano@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">controleurbano@crato.ce.gov.br</a> ou no CAC, Rua José Carvalho, 348, Centro. A denúncia pode ser anônima, e leva em torno de 15 a 20 dias úteis.</>, fonte: 'Lei municipal 2.280/2005, arts. 185 e 198; Carta de Serviços.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=230' },
+        { pergunta: 'Pode deixar entulho na calçada?', resposta: 'Não. É proibido deixar lixo, entulho, galhos ou animal morto na calçada, na rua, na praça ou à beira do riacho. Quem faz obra deve manter limpo o trecho da rua. Entulho de obra e de poda é de quem gerou, que deve levar a lugar autorizado; o Cata Treco é para móveis e eletrodomésticos.', fonte: 'Lei municipal 2.280/2005, arts. 180, 183 e 194; Secretaria de Serviços Públicos, 05/06/2026.', href: 'https://crato.ce.gov.br/informa/5598' },
+        { pergunta: 'Animal morto na rua: quem recolhe?', resposta: <>O Centro de Zoonoses recebe carcaça de animal doméstico: <a href="tel:+5588993091769" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 99309-1769</a>. A Carta de Serviços não diz quem busca o animal na rua: pergunte a eles ou à Secretaria de Serviços Públicos.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=221' },
         { pergunta: 'Pode queimar lixo no quintal?', resposta: 'Se incomodar a vizinhança, não, nem no próprio quintal. A lei federal também proíbe queimar lixo a céu aberto.', fonte: 'Lei municipal 2.280/2005, art. 191; Lei 12.305/2010, art. 47.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm' },
-        { pergunta: 'O que faço com sofá, geladeira e pneu?', resposta: <>O caminhão Cata Treco, da Prefeitura, recolhe. Ponha na frente de casa só no dia marcado para a sua localidade; o cronograma sai toda semana nos canais da Prefeitura, ou pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.servicos.contato}</a>. Pneu, pilha, bateria, lâmpada fluorescente e eletrônico também podem voltar a quem vende, que deve receber.</>, fonte: 'Carta de Serviços, Cata Treco; Lei 12.305/2010, art. 33.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=184' },
-        { pergunta: 'Coleta seletiva: o que separar?', resposta: <>Papel, papelão, plástico, metal e embalagem longa vida, limpos e secos. Não misture comida, fralda, absorvente, papel higiênico nem papel engordurado. Pilha, bateria, lâmpada e eletrônico têm outro destino. A associação de recicladores (AARC) passa em algumas ruas: <a href={LINK_SELETIVA} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">veja as rotas</a>.</>, fonte: 'Prefeitura, notícia de 21/10/2026.', href: 'https://crato.ce.gov.br/informa.php?id=5868' },
+        { pergunta: 'O que faço com sofá, geladeira e pneu?', resposta: <>O caminhão Cata Treco, da Prefeitura, recolhe. Ponha na frente de casa só no dia marcado para a sua localidade; o cronograma sai toda semana <a href="https://crato.ce.gov.br/informa.php?descr=cata+treco" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">nas notícias da Prefeitura</a>, ou pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.servicos.contato}</a>. Pneu, pilha, bateria, lâmpada fluorescente e eletrônico também podem voltar a quem vende, que deve receber.</>, fonte: 'Carta de Serviços, Cata Treco; Lei 12.305/2010, art. 33.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=184' },
+        { pergunta: 'Coleta seletiva: o que separar?', resposta: <>Papel, papelão, plástico, metal e embalagem longa vida, limpos e secos. Não misture comida, fralda, absorvente, papel higiênico nem papel engordurado. Pilha e lâmpada: Secretaria de Meio Ambiente, Rua Coronel Secundo, 255. Óleo de cozinha: CAC, Rua José Carvalho, 348 (<a href="https://crato.ce.gov.br/informa.php?id=4261" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">lista de 2024</a>). A associação de recicladores (AARC) passa em algumas ruas: <a href={LINK_SELETIVA} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">veja as rotas</a>.</>, fonte: 'Prefeitura, notícia de 21/10/2026.', href: 'https://crato.ce.gov.br/informa.php?id=5868' },
       ]} />
 
       {poucos ? (rs.length ? (
@@ -238,7 +251,7 @@ export default function PaginaLimpeza() {
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou lixo, entulho ou mato em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      {(!relatos || rs.some((r) => aberto(r) && diasAcumulados(r) !== null)) && <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="Do mais antigo para o mais novo. Soma o tempo que a pessoa disse que já vinha com os dias desde o relato.">
+      {(!relatos || rs.some(parado)) && <Secao rotulo="Acumulado" titulo="Lixo parado há mais tempo" texto="O que alguém confirmou no último mês vem primeiro. Soma o tempo que a pessoa disse que já vinha com os dias desde o relato.">
         {relatos ? <Acumulado relatos={rs} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
@@ -247,7 +260,7 @@ export default function PaginaLimpeza() {
       </Secao>}
 
       {(!relatos || temVolta) && <Secao rotulo="Descarte irregular" titulo="Onde o lixo volta a aparecer" texto="Lixo relatado aqui em dias diferentes. A lei do Crato proíbe jogar lixo na rua.">
-        {relatos ? <PontosQueVoltam relatos={descarte} aoVer={ver} vazio="" /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PontosQueVoltam relatos={descarteNaCidade} aoVer={ver} vazio="" /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
       {descarte.some((r) => r.fotos.length > 0) && <Secao rotulo="Fotos" titulo="O que os moradores fotografaram" texto="Toda foto passa pela moderação antes de aparecer. Rosto e placa de carro não são publicados.">
@@ -263,7 +276,8 @@ export default function PaginaLimpeza() {
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem">
         <EscadaReclamacao area="limpeza" passos={[
           { orgao: 'servicos', quando: 'Recolher o lixo, varrer a rua e cortar o mato: Secretaria de Serviços Públicos.' },
-          { orgao: 'meioAmbiente', quando: 'Lixo jogado e terreno sujo: fiscalização ambiental.' },
+          { orgao: 'meioAmbiente', quando: 'Lixo jogado: fiscalização ambiental.' },
+          { orgao: 'controleUrbano', quando: 'Terreno baldio sujo, com mato ou sem muro: Controle Urbano.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias.' },
         ]} />
         <p className="mt-4 text-sm leading-relaxed text-ink-muted">Mato alto e lixo acumulado também vão pelo aplicativo Crato Conectado, no canal Resolve aí, com foto ou vídeo: <a href="https://conectado.crato.ce.gov.br/app" target="_blank" rel="noopener noreferrer" className="font-semibold">conectado.crato.ce.gov.br/app</a>. <a href="https://crato.ce.gov.br/informa/4784/prefeitura-lan-a-aplicativo-crato-conectado-inicia" target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">Notícia da Prefeitura, 22/06/2025.</a></p>

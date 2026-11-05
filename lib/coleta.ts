@@ -36,7 +36,7 @@ export const diaDeColeta = (bairro: string, iso: string) => !rotasDe(bairro).len
 // relato de antes de o horário acabar (Pimenta passa até as 22h: "não passou" de manhã não é falha) e o que "já passou" no
 // mesmo dia (atrasou). Fora da programação não dá para saber a rota: só domingo fica de fora.
 // Relato da manhã com "aqui também não passou" depois: o vizinho confirmou, e a falha conta.
-// ponytail: "não passou ontem", relatado de manhã com a data de ontem, sai da conta; pedir a hora tornaria o relato mais longo
+// ("não passou ontem" chega aqui como noite: o servidor grava assim, porque o dia já acabou)
 const FIM_DO_PERIODO: Record<string, number> = { madrugada: 6, manha: 12, tarde: 18, noite: 24 };
 // "Ainda acontece? Não, já se resolveu", sem vizinho confirmando: atrasou, como o voto "já passou"
 export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurred_on: string; period: string | null; resolvido_em: string | null; confirmacoes?: number; ainda_acontece?: string | null }) => {
@@ -65,7 +65,7 @@ export function proximaColeta(bairro: string, hoje: string) {
 const OUTRA_GRAFIA = new Set(['Parque Granjeiro', 'Ossean Araripe', 'Gizelia Pinheiro']);
 export const LUGARES_DA_COLETA = [...new Set(TABELA.flatMap(([, l]) => l))].filter((l) => !OUTRA_GRAFIA.has(l));
 // no Centro cada rua tem a sua rota: a lista inteira não ajudaria ninguém
-export const rotasEmTexto = (rs: readonly Rota[]) => (rs.length > 2 ? 'varia de rua para rua' : rs.map((r) => `${r.quando}, das ${r.de}h às ${r.ate}h`).join('; '));
+export const rotasEmTexto = (rs: readonly Rota[]) => (rs.length > 2 ? 'varia de rua para rua' : rs.map((r) => `${rs.length > 1 ? r.quando.replace(/^só /, '') : r.quando}, das ${r.de}h às ${r.ate}h`).join('; '));
 
 // Coleta seletiva: rotas da Associação de Agentes Recicladores do Crato (AARC), de outubro de 2026. Só algumas ruas de cada bairro: o PDF diz quais.
 export const LINK_SELETIVA = 'https://www.crato.ce.gov.br/arquivos/3628/Outros___0000001.pdf';

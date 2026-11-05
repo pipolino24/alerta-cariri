@@ -271,8 +271,10 @@ export const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem ilumina�
 
 // Vários vizinhos relatando a mesma coisa são vários relatos: esta chave diz quando é a mesma (o mesmo poste, a
 // mesma turma), para o voto que fecha um fechar os outros. Sem chave, cada relato fecha sozinho.
-export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighborhood: string; detalhes: Record<string, string | undefined> }) {
+export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighborhood: string; occurred_on?: string; detalhes: Record<string, string | undefined> }) {
   if (r.area === 'iluminacao') {
+    // a queda do bairro naquele dia é uma só: com 5 relatos, fechar um deixava "a energia caiu aqui, dizem 4 pessoas", e seriam 15 pessoas para zerar
+    if ((r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && r.occurred_on && r.detalhes.alcance !== 'Só a minha casa') return `energia|${r.neighborhood}|${r.occurred_on}`;
     // "AB-1043" e "CD-1043" são dois postes: com letra, sem o número só não dá para dizer que é o mesmo, e cada relato fecha sozinho
     const n = numeroPoste(r.detalhes.plaqueta);
     return n.length >= 3 && !/[A-Za-z]/.test(r.detalhes.plaqueta ?? '') ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;

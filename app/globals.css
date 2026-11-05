@@ -496,7 +496,11 @@ body {
   @page { margin: 14mm; }
   /* no tema escuro, a margem da folha saía preta: é o color-scheme que pinta o fundo da página */
   :root, :root[data-theme] { color-scheme: light !important; }
-  :root { --color-night: #fff; --color-surface: #fff; --color-ink: #111; --color-ink-muted: #4a4f55; }
+  /* a folha é sempre a do tema claro: no escuro, link e título saíam em âmbar e coral claros sobre o branco, e as linhas sumiam */
+  :root { --color-night: #fff; --color-surface: #fff; --color-ink: #111; --color-ink-muted: #4a4f55; --color-line: #DEDAD2; --color-accent: #B4301A; --color-amber: #93570A; --color-white: #0E1317; --color-on-accent: #fff; --tinta: 56%; --color-ok: #1A6B2E; --ctrl-inv: 0; --eyebrow-forte: #7A4806; --foco-forte: #B4301A; }
+  /* a folga da tela (pb-24) virava uma folha em branco no fim */
+  main .pb-24 { padding-bottom: 0 !important; }
+  main .pt-16 { padding-top: 0 !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html, body { background: #fff !important; color: #111 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   /* só na home (que tem #numeros): nas outras páginas as seções SÃO o conteúdo (termos, conta) */
@@ -509,7 +513,7 @@ body {
   .caminho-risco { stroke-dashoffset: 0; }
   .papel { box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
   /* a página da noite tem paleta própria: no papel, a tinta clara sobre fundo branco sumia */
-  .noite { --color-ink: #111; --color-ink-muted: #444; --color-white: #000; background: #fff !important; }
+  .noite { --color-ink: #111; --color-ink-muted: #444; --color-white: #000; --color-accent: #B4301A; --color-amber: #93570A; --tinta: 56%; background: #fff !important; }
   .estrelas { display: none; }
 }
 

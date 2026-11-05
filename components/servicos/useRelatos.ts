@@ -107,8 +107,10 @@ export function useRelatos(area: AreaId, dias = 180) {
           const todos = deFeatures(fc).map((r) => (Date.now() - (mudancas[r.id]?.em ?? 0) < 120_000 ? { ...r, ...mudancas[r.id].patch } : r));
           setProtegidos(todos.filter((r) => !r.period));
           setRelatos(todos.filter((r) => r.period && (r.occurred_on >= desde || !!r.resolvido_em || aberto(r))).map((r) => {
-            const k = semAcento(r.neighborhood.trim());
-            if (!grafia.has(k)) grafia.set(k, r.neighborhood);
+            // "Distrito de Ponta da Serra", digitado, contava no topo e não na caixa do bairro
+            const nome = semDistrito(r.neighborhood.trim());
+            const k = semAcento(nome);
+            if (!grafia.has(k)) grafia.set(k, nome);
             return { ...r, neighborhood: grafia.get(k)! };
           }));
           setErro(false);

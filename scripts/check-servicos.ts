@@ -317,7 +317,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0030_saude_e_veiculo_em_sitio.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0031_descarte_e_plaqueta_em_sitio.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -651,4 +651,32 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   // o sítio some da saúde sem unidade e do veículo abandonado, nas duas cláusulas
   assert.ok(m26.includes("(area = 'saude' and detalhes->>'unidade' is null)"));
   assert.equal((m26.match(/'Veículo abandonado'/g) ?? []).length, 3);
+}
+
+// Rodada 79: iluminação e lixo
+{
+  const j79 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j79.import('react');
+  const { rotasEmTexto } = await j79.import<typeof import('../lib/coleta')>('../lib/coleta.ts');
+  // a queda do bairro no dia é uma só; a de uma casa, não
+  const q = (o: Record<string, unknown>) => chaveDoMesmoProblema({ area: 'iluminacao', subtype: 'Falta de energia', neighborhood: 'Centro', occurred_on: '2026-11-05', detalhes: {}, ...o } as never);
+  assert.equal(q({}), q({ subtype: 'Energia oscilando' }));
+  assert.notEqual(q({}), q({ occurred_on: '2026-11-04' }));
+  assert.equal(q({ detalhes: { alcance: 'Só a minha casa' } }), null);
+  // terreno baldio vai ao Controle Urbano; lixo jogado segue no Meio Ambiente
+  assert.equal(orgaoDoRelato('limpeza', { subtype: 'Terreno baldio sujo ou com mato', category: 'limpeza_descarte', detalhes: {} }), 'controleUrbano');
+  assert.equal(orgaoDoRelato('limpeza', { subtype: 'Entulho', category: 'limpeza_descarte', detalhes: {} }), 'meioAmbiente');
+  // energia fraca pergunta há quantos dias; o poste danificado avisa do choque
+  assert.ok(perguntasDe('iluminacao', 'Energia oscilando').some((p) => p.id === 'dias'));
+  assert.ok(AREAS.iluminacao.avisos!.some((a) => a.tipos.includes('Luminária ou poste danificado')));
+  // duas rotas não dizem "só"
+  assert.ok(!/só/.test(rotasEmTexto([{ quando: 'só às terças', de: 7, ate: 15 }, { quando: 'só aos sábados', de: 7, ate: 15 }] as never)));
+  assert.match(rotasEmTexto([{ quando: 'só às terças', de: 7, ate: 15 }] as never), /^só/);
+  // sítio: descarte e plaqueta
+  assert.ok(m26.includes("or category = 'limpeza_descarte') and fora_da_lista"));
+  assert.ok(m26.includes("then 'plaqueta' else ''"));
+  // no papel, a folha é a do tema claro, sem sobra em branco
+  const css79 = readFileSync('app/globals.css', 'utf8');
+  const imp = css79.slice(css79.indexOf('@media print'));
+  assert.ok(imp.includes('--color-amber: #93570A') && imp.includes('--color-white: #0E1317') && imp.includes('main .pb-24'));
 }

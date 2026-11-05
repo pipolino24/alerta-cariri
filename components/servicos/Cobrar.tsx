@@ -35,6 +35,7 @@ const BALCAO: Partial<Record<OrgaoId, string>> = {
   seinfra: 'Rua Dom Pedro II, 203, Centro',
   meioAmbiente: 'Rua Coronel Secundo Chaves, 255, Centro, das 8h às 17h',
   ambiental: 'Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h',
+  servicos: 'Rua José Carvalho, 384, Centro, de segunda a sexta, das 8h às 17h',
   saudeMunicipal: 'Rua Sete de Setembro, 150, São Miguel',
   demutran: 'Av. Perimetral Dom Francisco, 220',
   controleUrbano: 'CAC, Rua José Carvalho, 348, Centro',
@@ -128,6 +129,8 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const tetoDe = new Map(obras.flatMap((o) => o.vivos.map((r) => [r.id, o.parada ?? Infinity] as const)));
   // o cartão diz "ninguém confirmou": a folha não afirma "em aberto há pelo menos 885 dias". Um relato novo da mesma turma confirma o antigo
   const semNovidade = new Set(obras.filter(semConfirmar).flatMap((o) => o.vivos.map((r) => r.id)));
+  // o poste de 100 dias e o entulho de 170, sem ninguém confirmar: a página já diz "ninguém confirmou"
+  if (area === 'iluminacao' || area === 'limpeza') for (const r of relatos ?? []) if (diasDesde(r.occurred_on) > 30 && !r.votos_aberto && !r.confirmacoes) semNovidade.add(r.id);
   if (area === 'educacao') {
     const turma = (r: Relato) => `${chaveEscola(nomeLugar(r.detalhes.escola) ?? r.id)}|${r.detalhes.etapa ?? ''}`;
     const abertas = (relatos ?? []).filter((r) => r.subtype === 'Turma sem professor' && aberto(r));
@@ -289,10 +292,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           {area === 'outros' && ' Prédio público já existente deve garantir acessibilidade em todas as dependências (Lei 13.146/2015, art. 57).'}
           {area === 'obras' && ' Valor, empresa, etapas e prazos de obra pública devem estar na internet (Lei 12.527/2011, art. 8º, § 1º, IV e V). Lista da Prefeitura: crato.ce.gov.br/obras.php.'}
           {area === 'educacao' && ' O ano letivo tem no mínimo 200 dias de trabalho escolar (LDB, art. 24, I), e a criança tem direito a escola pública perto de casa (ECA, art. 53, V; LDB, art. 4º, X).'}
-          {area === 'iluminacao' && ' A Enel deve resolver reclamação em até 5 dias úteis, ou 10 com visita técnica (ANEEL, REN 1.000/2021, art. 408). O chamado de lâmpada de poste tem até 5 dias úteis (Carta de Serviços da Prefeitura).'}
+          {area === 'iluminacao' && ' A Enel deve resolver reclamação em até 5 dias úteis, ou 10 com visita técnica (ANEEL, REN 1.000/2021, art. 408). O chamado de lâmpada de poste tem até 5 dias úteis (Carta de Serviços da Prefeitura). Número do chamado: ____________.'}
           {area === 'saude' && ' Com dificuldade temporária de atender, a direção e a equipe devem acolher, dar informações claras e encaminhar (Portaria de Consolidação 1/2017, art. 3º, § 5º).'}
           {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º). Obstáculo que não pode ser retirado deve ser sinalizado de imediato (art. 94). A Seinfra informa visita em até 5 dias úteis (Carta de Serviços). Consertar a calçada é obrigação do dono do imóvel; intimado e sem fazer no prazo, a Prefeitura conserta e cobra (Lei municipal 2.280/2005, art. 93).'}
-          {area === 'limpeza' && ' Varrer as ruas, capinar e recolher o lixo são dever da Prefeitura, e terreno com mato ou lixo não é permitido na cidade (Lei municipal 2.280/2005, arts. 175, 178 e 198).'}
+          {area === 'limpeza' && ' Varrer as ruas, capinar e recolher o lixo são dever da Prefeitura, e terreno com mato ou lixo não é permitido na cidade. A autoridade que sabe de uma infração deve apurar de imediato (Lei municipal 2.280/2005, arts. 175, 178, 198 e 258).'}
           {area === 'agua' && ' Corte planejado precisa ser avisado 72 horas antes, e o prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede (Resolução ARIS-CE 13/2022, alterada pela 34/2023, art. 232 e Anexo IV).'}
           {area === 'esgoto' && ' Nos indicadores da concessão, a desobstrução de rede ou ramal de esgoto tem prazo de 72 horas (Resolução ARCE 16/2025).'}
           {' '}Mapa e relatos atualizados: {ENDERECO}/{area}.

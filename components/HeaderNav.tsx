@@ -106,10 +106,11 @@ export function MenuBase({ path }: { path: string }) {
         ))}
       </nav>
       <div className="flex items-center gap-2">
+        {/* de 768 a 880 px, com "Iluminação" no seletor e "Tema escuro", o topo passava da tela: a conta fica no Menu */}
         {user ? (
-          <Link href="/conta" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink md:inline">Minha conta</Link>
+          <Link href="/conta" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink min-[880px]:inline">Minha conta</Link>
         ) : user === false ? (
-          <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink md:inline">Entrar</Link>
+          <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink min-[880px]:inline">Entrar</Link>
         ) : null}
         {/* celular: as dúvidas vão para o menu, o espaço do topo é do seletor de área */}
         <TrocarTema className="max-sm:hidden" comNome />

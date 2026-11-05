@@ -211,7 +211,7 @@ export const AREAS = {
     icone: 'M5.6 21V6.8A3 3 0 0 1 8.6 3.8H16v2.8H8.8a.4.4 0 0 0-.4.4V21H5.6Zm-2.1-1.4h7.4V22H3.5Zm8.6-12.3h9.2L19.4 12h-5.4Z',
     fotos: true,
     categorias: {
-      iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado' }] },
+      iluminacao_publica: { label: 'Iluminação das ruas', color: '#FDE68A', subtypes: [{ label: 'Lâmpada apagada à noite' }, { label: 'Lâmpada acesa de dia' }, { label: 'Rua sem iluminação' }, { label: 'Luminária ou poste danificado', tela: 'Luminária ou braço danificado' }] },
       iluminacao_energia: { label: 'Energia elétrica', color: '#F59E0B', orgao: 'enel', subtypes: [{ label: 'Falta de energia' }, { label: 'Energia oscilando', tela: 'Energia fraca ou indo e voltando' }, { label: 'Fio caído ou baixo' }, { label: 'Poste batido ou torto' }] },
     },
     perguntas: [
@@ -220,9 +220,11 @@ export const AREAS = {
       { id: 'plaqueta', rotulo: 'Número da plaqueta do poste', tipo: 'texto', ajuda: 'Se o poste tiver uma placa com números. O número fica público e mostra o poste exato: se for o da sua porta, pode deixar em branco.', tipos: ['Lâmpada apagada à noite', 'Lâmpada acesa de dia', 'Luminária ou poste danificado'],
         formato: { padrao: /^(?=(?:\D*\d){1,7}\D*$)(?=(?:[^A-Za-z]*[A-Za-z]){0,4}[^A-Za-z]*$)[A-Za-z0-9 .\-/]{1,15}$/, erro: 'Use só o número da plaqueta: até 7 números e até 4 letras (ponto e traço podem).' } },
       { id: 'alcance', rotulo: 'Quem está sem energia?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: ['Falta de energia', 'Energia oscilando'] },
+      // energia fraca de meses não é queda de um dia: sem esta resposta, o relato saía do "em aberto" em 2 dias
+      { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'], tipos: ['Energia oscilando'] },
     ],
     orgaos: ['seinfra', 'iluminacaoPublica', 'ouvidoria', 'enel', 'enelOuvidoria', 'arceEnergia'],
-    avisos: [{ tipos: ['Fio caído ou baixo', 'Poste batido ou torto'], texto: 'Pode dar choque. Não chegue perto e ligue para a Enel, 0800 285 0196. Alguém levou choque ou há fogo: 193.', ligar: '08002850196', rotulo: '0800' }],
+    avisos: [{ tipos: ['Fio caído ou baixo', 'Poste batido ou torto', 'Luminária ou poste danificado'], texto: 'Pode dar choque. Não chegue perto e ligue para a Enel, 0800 285 0196. Alguém levou choque ou há fogo: 193.', ligar: '08002850196', rotulo: '0800' }],
   },
   limpeza: {
     rotulo: 'Limpeza e lixo', curto: 'Lixo', cor: '#4ADE80',
@@ -239,7 +241,7 @@ export const AREAS = {
       { id: 'material', rotulo: 'Que material?', tipo: 'opcao', opcoes: ['Lixo de casa', 'Entulho de obra', 'Galhos e mato', 'Móveis', 'Pneus', 'Outro'], tipos: ['Lixo jogado em local irregular', 'Entulho', 'Terreno baldio sujo ou com mato'] },
       { id: 'recorrente', rotulo: 'Acontece sempre nesse lugar?', tipo: 'opcao', opcoes: SIM_NAO },
     ],
-    orgaos: ['servicos', 'meioAmbiente', 'ouvidoria'],
+    orgaos: ['servicos', 'meioAmbiente', 'controleUrbano', 'ouvidoria'],
   },
   obras: {
     rotulo: 'Obras públicas', curto: 'Obras', cor: '#D97706',
@@ -371,6 +373,8 @@ export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: str
   if (area === 'agua' && r.subtype === 'Problema na cisterna ou poço comunitário') return 'ouvidoria';
   // linha entre cidades é do Estado: a ouvidoria da ARCE recebe (a do Demutran é a de dentro do Crato)
   if (area === 'ruas' && r.subtype === 'Ônibus ou topic não passou' && r.detalhes.abrangencia?.startsWith('Entre')) return 'arce';
+  // quem fiscaliza terreno baldio é o Controle Urbano (Carta de Serviços, cod=230): ia para o protocolo do Meio Ambiente
+  if (area === 'limpeza' && r.subtype === 'Terreno baldio sujo ou com mato') return 'controleUrbano';
   if (area === 'ambiente' && (r.subtype === 'Foco de mosquito' || r.subtype === 'Escorpião ou animal peçonhento')) return 'endemias';
   // a poda perto da fiação é da Enel (a página do Ambiente diz isso), não do Meio Ambiente
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
