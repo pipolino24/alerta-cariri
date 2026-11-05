@@ -606,7 +606,8 @@ body {
 @property --mar { syntax: '<length>'; inherits: false; initial-value: 0px; }
 /* inline-block: a caixa da palavra tem a altura da linha, a mesma da cópia colorida por cima; num span comum
    ela tinha a altura da fonte (~1,22em) e a cópia ficava ~0,11em acima das letras em tela larga */
-.t-agua { position: relative; display: inline-block; white-space: nowrap; color: color-mix(in srgb, var(--color-ink) 16%, transparent); }
+/* a parte seca da palavra continua legível: 3:1 de contraste, nos dois temas */
+.t-agua { position: relative; display: inline-block; white-space: nowrap; color: color-mix(in srgb, var(--color-ink) 50%, transparent); }
 .t-agua::before, .t-agua::after, .t-esgoto::after {
   content: attr(data-texto); /* navegador mais antigo: usa esta (sem o texto alternativo vazio) */
   content: attr(data-texto) / "";
@@ -617,8 +618,6 @@ body {
 }
 /* a água enche e ondula umas voltas (sem laço infinito, que pesa em celular barato). Com falta hoje, fica baixa e assim termina: parada, a palavra diz o mesmo que o dado */
 .t-agua::after { --mar: -.05em; color: var(--area-tinta); animation: onda-agua 1.8s linear 4, mare-enche 1.6s var(--ease-out) .3s both; }
-/* a parte seca da palavra continua legível: 3:1 de contraste, nos dois temas */
-.t-agua[data-seca] { color: color-mix(in srgb, var(--color-ink) 50%, transparent); }
 .t-agua[data-seca]::after { --mar: .62em; animation: onda-agua 1.8s linear 4, mare-baixa 2.4s var(--ease-out) .2s backwards; }
 .t-agua::before { --mar: -.12em; color: color-mix(in srgb, var(--area-tinta) 45%, transparent); animation: onda-agua-volta 2.7s linear 3, mare-enche 1.6s var(--ease-out) .2s both; }
 .t-agua[data-seca]::before { --mar: .55em; animation: onda-agua-volta 2.7s linear 3, mare-baixa-atras 2.4s var(--ease-out) .2s backwards; }
