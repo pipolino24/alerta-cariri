@@ -169,7 +169,7 @@ const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade'
 // Resposta de escala: conta quem respondeu, não quem disse o mesmo. Por valor, 6 "menos de 1 hora" e 1 "mais de um dia" davam "0 de 6"
 const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou']);
 const minimoDe = (campo: string) => (POR_CAMPO.has(campo) ? 5 : 2);
-export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown }>(linhas: T[]): T[] {
+export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown; category?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
     const v = det(l)[campo];
@@ -178,17 +178,20 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
   };
   const n = new Map<string, number>();
   for (const l of linhas) for (const c of DISCRETOS[String(l.area)] ?? []) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
-  // Com menos de 5 relatos no posto, a folha já esconde o texto e o "já avisado"; a ficha e a lista mostravam, e a equipe lê as duas
-  const postoDe = (l: T) => semAcento(det(l).unidade ?? String(l.neighborhood));
-  const noPosto = new Map<string, number>();
-  for (const l of linhas) if (l.area === 'saude') noPosto.set(postoDe(l), (noPosto.get(postoDe(l)) ?? 0) + 1);
+  // Com menos de 5 relatos no posto ou no bairro, a folha já esconde o texto e o "já avisado"; a ficha e a lista mostravam, e quem
+  // é apontado lê as duas: a equipe do posto, o dono do terreno ("Já avisaram? Sim, Meio Ambiente")
+  const discreta = (l: T) => l.area === 'saude' || l.category === 'limpeza_descarte';
+  const lugarDe = (l: T) => semAcento(det(l).unidade ?? String(l.neighborhood));
+  const noLugar = new Map<string, number>();
+  for (const l of linhas) if (discreta(l)) noLugar.set(lugarDe(l), (noLugar.get(lugarDe(l)) ?? 0) + 1);
   return linhas.map((l) => {
     const campos = DISCRETOS[String(l.area)];
-    if (!campos) return l;
+    const poucos = discreta(l) && (noLugar.get(lugarDe(l)) ?? 0) < 5;
+    if (!campos && !poucos) return l;
     const detalhes = { ...det(l) };
-    if (l.area === 'saude') { delete detalhes.canal; delete detalhes.resposta; }
-    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
-    return { ...l, detalhes, ...(l.area === 'saude' && (noPosto.get(postoDe(l)) ?? 0) < 5 ? { public_summary: null, comunicado: null } : {}) };
+    if (l.area === 'saude' || poucos) { delete detalhes.canal; delete detalhes.resposta; }
+    for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
+    return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}) };
   });
 }
 
@@ -218,8 +221,9 @@ export const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem ilumina�
 // mesma turma), para o voto que fecha um fechar os outros. Sem chave, cada relato fecha sozinho.
 export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighborhood: string; detalhes: Record<string, string | undefined> }) {
   if (r.area === 'iluminacao') {
+    // "AB-1043" e "CD-1043" são dois postes: com letra, sem o número só não dá para dizer que é o mesmo, e cada relato fecha sozinho
     const n = numeroPoste(r.detalhes.plaqueta);
-    return n.length >= 3 ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
+    return n.length >= 3 && !/[A-Za-z]/.test(r.detalhes.plaqueta ?? '') ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
   }
   // "Já chegou" de três pessoas fechava só o relato mais novo do remédio: o cartão seguia dizendo que faltava
   if (r.area === 'saude' && (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina')) {

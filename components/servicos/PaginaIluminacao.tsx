@@ -140,7 +140,9 @@ function trechosDe(relatos: Relato[]) {
     const g = grupos.find((g) => metros(g[0], r) <= 300);
     if (g) g.push(r); else grupos.push([r]);
   }
-  return grupos.map((g) => ({ g, pontos: new Set(g.map(ponto)).size, ruaToda: g.some((r) => peso(r) === 3) }))
+  // relato com plaqueta e outro sem, no mesmo ponto do mapa, são o mesmo poste: por célula, as plaquetas diferentes dela (no mínimo uma)
+  const pontosDe = (g: Relato[]) => { const m = new Map<string, Set<string>>(); for (const r of g) { const c = `${r.lat},${r.lng}`; const s = m.get(c) ?? new Set<string>(); if (numeroPoste(r.detalhes.plaqueta).length >= 3) s.add(numeroPoste(r.detalhes.plaqueta)); m.set(c, s); } return [...m.values()].reduce((t, s) => t + Math.max(1, s.size), 0); };
+  return grupos.map((g) => ({ g, pontos: pontosDe(g), ruaToda: g.some((r) => peso(r) === 3) }))
     .filter((t) => t.pontos >= 2 || t.g.some((r) => peso(r) >= 2)).slice(0, 6);
 }
 function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
@@ -359,7 +361,7 @@ export default function PaginaIluminacao() {
               );
             })}
           </ul>
-        ) : <Vazio area="iluminacao" texto="Ninguém relatou rua apagada em aberto. A sua está no escuro? Quem conserta é a Prefeitura: abra o chamado no 0800 799 8580 e relate aqui, para ficar à vista." />)}
+        ) : <Vazio area="iluminacao" texto="Ninguém relatou rua apagada em aberto. A sua está no escuro? Quem conserta é a Prefeitura: abra o chamado pelo WhatsApp (85) 4042-1754 e relate aqui, para ficar à vista." />)}
       </Secao>
 
       {secaoEnergia}

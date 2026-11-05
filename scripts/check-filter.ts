@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -393,5 +393,15 @@ assert.ok(apontaProfissionalNaEscola('O motorista fica no celular dirigindo'));
 assert.ok(apontaProfissionalNaEscola('O agente de trânsito me xingou'));
 assert.ok(apontaDono('A dona da farmácia jogou entulho'));
 for (const t of ['A obra parou na José Marrocos.', 'Fui à Policlínica Aderson Tavares Bezerra e estava fechada.']) ok(t);
+
+// Lixo e luz: quem jogou, a hora em que alguém olhava e a rotina de quem está em casa ficam com a moderadora
+for (const t of ['O morador da esquina queima lixo', 'Um homem jogou entulho aqui']) assert.ok(apontaQuemJoga(t), t);
+for (const t of ['Lixo jogado na calçada', 'Jogaram um sofá']) assert.ok(!apontaQuemJoga(t), t);
+assert.ok(horaNoTexto('Vi às 23h40 um carro parado'));
+assert.ok(!horaNoTexto('Entulho na calçada faz uma semana'));
+for (const t of ['Tenho insulina na geladeira e a energia caiu', 'Meu pai usa aparelho para respirar', 'Fico sozinha em casa', 'Minha filha chega da faculdade às 22h']) assert.ok(apontaCasa(t), t);
+assert.ok(apontaTrabalhador('O lixeiro pede caixinha'));
+naoPassa('Terreno baldio do Wilame cheio de lixo.');
+for (const t of ['Tem bosta de cavalo na rua toda.', 'Mandei e-mail para servicospublicos@crato.ce.gov.br e nada.', 'Mandei WhatsApp para a Enel.']) ok(t);
 
 console.log('check-filter: ok');

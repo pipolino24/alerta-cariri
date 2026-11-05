@@ -492,8 +492,8 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
 
 // Opções de bairro: a lista oficial e, à parte, distritos e sítios que aparecem nos relatos (posto
 // da zona rural, lugar digitado). O bairro guardado em outra página também fica valendo aqui.
-export function OpcoesBairro({ relatos, atual }: { relatos: Relato[]; atual: string }) {
-  const outros = [...new Set(relatos.map((r) => r.neighborhood))].filter((n) => n && n !== OUTRA_LOCALIDADE && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+export function OpcoesBairro({ relatos, atual, extras = [] }: { relatos: Relato[]; atual: string; extras?: readonly string[] }) {
+  const outros = [...new Set([...relatos.map((r) => r.neighborhood), ...extras])].filter((n) => n && n !== OUTRA_LOCALIDADE && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
     <>
       {BAIRROS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}

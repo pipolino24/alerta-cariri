@@ -1,3 +1,4 @@
+import { ehFeriado } from './feriados';
 import { semAcento } from './padroes';
 
 // Programação da coleta domiciliar publicada pela Prefeitura em 28/03/2024, a que a página da Secretaria de Serviços
@@ -30,5 +31,29 @@ const diaDe = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
 export const rotasDoDia = (bairro: string, iso: string) => rotasDe(bairro).filter((r) => r.dias.includes(diaDe(iso)));
 // fora da programação não é falha de rota: "não passa às terças" em bairro sem rota na terça não vira padrão
 export const diaDeColeta = (bairro: string, iso: string) => !rotasDe(bairro).length || rotasDoDia(bairro, iso).length > 0;
+// O que é falha da coleta, e não só um relato. Fica de fora: feriado (a programação não diz se passa), dia sem rota,
+// relato de antes de o horário acabar (Pimenta passa até as 22h: "não passou" de manhã não é falha) e o que "já passou" no
+// mesmo dia (atrasou). Fora da programação não dá para saber a rota: só domingo fica de fora.
+// ponytail: "não passou ontem", relatado de manhã com a data de ontem, sai da conta; pedir a hora tornaria o relato mais longo
+const FIM_DO_PERIODO: Record<string, number> = { madrugada: 6, manha: 12, tarde: 18, noite: 24 };
+export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurred_on: string; period: string | null; resolvido_em: string | null }) => {
+  if (r.subtype !== 'Coleta não passou' || ehFeriado(r.occurred_on) || r.resolvido_em === r.occurred_on) return false;
+  if (!rotasDe(r.neighborhood).length) return diaDe(r.occurred_on) !== 0;
+  const rs = rotasDoDia(r.neighborhood, r.occurred_on);
+  return rs.length > 0 && (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > Math.max(...rs.map((x) => x.ate));
+};
+// A próxima coleta depois de hoje. Feriado não entra, e no Centro cada rua tem a sua
+export function proximaColeta(bairro: string, hoje: string) {
+  if (rotasDe(bairro).length > 2) return null;
+  for (let n = 1; n <= 8; n++) {
+    const iso = new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+    const [rota] = rotasDoDia(bairro, iso);
+    if (rota && !ehFeriado(iso)) return { dias: n, diaDaSemana: diaDe(iso), rota };
+  }
+  return null;
+}
+// Lugares da programação que não estão na lista de bairros (distritos e sítios): sem isto, a programação só aparecia depois de alguém relatar
+const OUTRA_GRAFIA = new Set(['Parque Granjeiro', 'Ossean Araripe', 'Gizelia Pinheiro']);
+export const LUGARES_DA_COLETA = [...new Set(TABELA.flatMap(([, l]) => l))].filter((l) => !OUTRA_GRAFIA.has(l));
 // no Centro cada rua tem a sua rota: a lista inteira não ajudaria ninguém
 export const rotasEmTexto = (rs: readonly Rota[]) => (rs.length > 2 ? 'varia de rua para rua' : rs.map((r) => `${r.quando}, das ${r.de}h às ${r.ate}h`).join('; '));

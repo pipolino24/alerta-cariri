@@ -5,7 +5,7 @@ import { horaNoCrato } from '../lib/cities';
 import { TELEFONES_PUBLICOS } from '../lib/content-filter';
 import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
-import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
+import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
@@ -213,6 +213,30 @@ assert.equal(DEGRAUS.esgoto_drenagem?.[1], 'seinfra');
 for (const q of ['muriti 2', 'ponta-da-serra', 'granjeiro']) assert.ok(UNIDADES.some(buscaUnidade(q)), q);
 // Remédio: o voto que fecha um fecha o mesmo remédio da mesma unidade
 assert.equal(chaveDoMesmoProblema({ area: 'saude', subtype: 'Falta de remédio', neighborhood: 'Centro', detalhes: { unidade: 'USF X', remedio: 'Losartana 50mg' } }), chaveDoMesmoProblema({ area: 'saude', subtype: 'Falta de remédio', neighborhood: 'Centro', detalhes: { unidade: 'USF X', remedio: 'losartana' } }));
+// Coleta: feriado, dia sem rota, antes do horário e o que já passou não são falha
+const coleta = (neighborhood: string, occurred_on: string, period: string, resolvido_em: string | null = null) => ({ subtype: 'Coleta não passou', neighborhood, occurred_on, period, resolvido_em });
+assert.ok(!falhaDeColeta(coleta('Vila Alta', '2026-12-25', 'tarde'))); // sexta, feriado
+assert.ok(falhaDeColeta(coleta('Vila Alta', '2027-01-08', 'tarde'))); // sexta, depois das 15h
+assert.ok(!falhaDeColeta(coleta('Pimenta', '2026-11-09', 'manha'))); // rota de 12h às 22h
+assert.ok(falhaDeColeta(coleta('Pimenta', '2026-11-09', 'noite')));
+assert.ok(!falhaDeColeta(coleta('Vila Alta', '2026-11-09', 'tarde', '2026-11-09'))); // atrasou, já passou
+assert.ok(!falhaDeColeta(coleta('Batateiras', '2026-11-08', 'tarde'))); // fora da programação, domingo
+assert.ok(falhaDeColeta(coleta('Batateiras', '2026-11-09', 'manha')));
+// Próxima coleta: de sábado para a segunda; feriado não entra; no Centro, cada rua tem a sua
+assert.equal(proximaColeta('Vila Alta', '2026-11-07')?.dias, 2);
+assert.equal(proximaColeta('Vila Alta', '2026-12-23')?.diaDaSemana, 1); // 25/12 é sexta e feriado: fica para a segunda, 28/12
+assert.equal(proximaColeta('Centro', '2026-11-07'), null);
+assert.ok(LUGARES_DA_COLETA.includes('Dom Quintino') && !LUGARES_DA_COLETA.includes('Ossean Araripe'));
+// Descarte com poucos relatos: sem texto nem "já avisado"; plaqueta com letra não fecha outro poste
+{
+  const d = (i: number) => ({ id: String(i), area: 'limpeza', category: 'limpeza_descarte', neighborhood: 'Pimenta', subtype: 'Entulho', public_summary: 'texto', comunicado: 'sim', detalhes: { canal: 'meioAmbiente' } });
+  const [um] = tirarSozinhos([d(1)]) as { public_summary: unknown; comunicado: unknown; detalhes: Record<string, string> }[];
+  assert.equal(um.public_summary, null);
+  assert.equal(um.detalhes.canal, undefined);
+  assert.equal((tirarSozinhos(Array.from({ length: 5 }, (_, i) => d(i)))[0] as { public_summary: unknown }).public_summary, 'texto');
+  assert.equal(chaveDoMesmoProblema({ area: 'iluminacao', subtype: 'Lâmpada apagada à noite', neighborhood: 'Centro', detalhes: { plaqueta: 'AB-1043' } }), null);
+  assert.ok(chaveDoMesmoProblema({ area: 'iluminacao', subtype: 'Lâmpada apagada à noite', neighborhood: 'Centro', detalhes: { plaqueta: '1043' } }));
+}
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

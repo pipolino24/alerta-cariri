@@ -346,6 +346,12 @@ body {
   .eyebrow { color: var(--eyebrow-forte); }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--foco-forte); outline-offset: 2px; }
 }
+/* Cores forçadas do sistema (alto contraste do Windows): o fundo some, e botão sem borda vira texto solto.
+   O selecionado precisa de um sinal além da cor de fundo que ele perdeu. */
+@media (forced-colors: active) {
+  .btn-primary, .btn-secondary, .btn-area, .pill-select, .chip { border: 1px solid ButtonText; }
+  [aria-pressed="true"], [aria-selected="true"], [aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }

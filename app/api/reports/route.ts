@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -132,6 +132,14 @@ export async function POST(req: Request) {
     const trabalhador = apontaTrabalhador(d.description);
     if (trabalhador) retem('servidor', 'acusação a quem trabalha no serviço', trabalhador);
   }
+  // "a dona da farmácia jogou entulho", "o morador da esquina queima lixo": o dono do terreno sabe quem olhava.
+  // A hora no texto devolvia o que a hora apagada protege ("vi às 23h40 um homem jogando")
+  if (d.area === 'limpeza') {
+    const quem = achou(apontaDono(d.description), d.category === 'limpeza_descarte' ? apontaQuemJoga(d.description) : '', d.category === 'limpeza_descarte' ? horaNoTexto(d.description) : '');
+    if (quem) retem('casa', 'quem jogou, ou a hora em que alguém olhava', quem);
+  }
+  // o poste da minha porta, com o número da plaqueta: é a casa
+  if (d.area === 'iluminacao' && detalhes.plaqueta && /\bminha (?:porta|casa|frente)\b/i.test(d.description)) retem('casa', 'poste na frente da casa de quem relatou', 'minha porta');
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
     const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description));

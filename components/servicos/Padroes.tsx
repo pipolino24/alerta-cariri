@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { AREAS, type AreaId } from '@/lib/areas';
-import { diaDeColeta } from '@/lib/coleta';
+import { falhaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
@@ -32,7 +32,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   // Hospital e CAPS III, que abrem todo dia, seguem contando
   saude: [{ tipo: 'semana', filtro: (r) => (r.category === 'saude_atendimento' || r.category === 'saude_insumos') && postoAberto(r), chave: (r) => r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem energia ou com energia oscilando' }],
-  limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: bairroOficial, frase: 'a coleta falhou' }],
+  limpeza: [{ tipo: 'semana', filtro: (r) => falhaDeColeta(r), chave: bairroOficial, frase: 'a coleta falhou' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
   educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],

@@ -55,7 +55,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Ir para o conteúdo
         </a>
 
-        <header className="sticky top-0 z-40 border-b border-white/5 bg-night/70 backdrop-blur-xl">
+        {/* janela estreita e baixa (zoom de 400% no PC): fixo, o cabeçalho ocupava 157 px de 256 e quase não sobrava página */}
+        <header className="sticky top-0 z-40 border-b border-white/5 bg-night/70 backdrop-blur-xl [@media(max-height:500px)_and_(max-width:29.99rem)]:static">
           <div className="relative flex items-center justify-between gap-x-2 px-3 sm:px-5 min-[30rem]:h-16 estreito:flex-wrap estreito:py-1.5 min-[30rem]:baixo:h-12">
             <div className="flex items-center gap-2 sm:gap-4 estreito:contents">
               <Link href="/" aria-label="Alerta Cariri, página inicial">

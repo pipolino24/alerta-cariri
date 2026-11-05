@@ -1,5 +1,6 @@
 'use client';
 
+import { ehFeriado } from '@/lib/feriados';
 import { semAcento } from '@/lib/padroes';
 import { startTransition, useEffect, useState } from 'react';
 import type { AreaId } from '@/lib/areas';
@@ -170,7 +171,9 @@ const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exa
   // o alagamento de agosto seguia em "bueiro sem tampa, ligue 153" em novembro, e na folha da Prefeitura. Quem ainda passa por isso relata de novo
   'Alagamento', 'Mau cheiro', 'Esgoto transbordando ou voltando', 'Água suja ou barrenta', 'Cheiro ou gosto ruim', 'Carro-pipa não veio',
   // semáforo apagado em março seguia "+240 dias" na lista e na folha
-  'Semáforo com defeito']);
+  'Semáforo com defeito',
+  // o fio caído de abril, sem ninguém dizer que continua, seguia em "Perigo" em novembro
+  'Fio caído ou baixo', 'Poste batido ou torto']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia
 // "388 dias" e ia assim para a folha da Secretaria. Nem com voto: três "continua" de outubro não falam do ano novo, e
 // quem ainda está sem professor relata de novo. A vaga pedida de outubro em diante é da matrícula do ano seguinte: vale até o fim dele
@@ -185,11 +188,9 @@ export const passou = (r: Relato) => anoAnterior(r) || (DE_UM_MES.has(r.subtype)
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
 export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-// ponytail: feriados de data fixa, nacionais e do Ceará. Carnaval, Sexta-feira Santa, Corpus Christi e feriado municipal ficam de fora
-const FERIADOS = new Set(['01-01', '03-19', '03-25', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
-export const ehDiaUtil = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !FERIADOS.has(iso.slice(5));
+export const ehDiaUtil = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !ehFeriado(iso);
 // Dia em que a linha costuma rodar: sábado conta, domingo e feriado não
-export const diaDeLinha = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() !== 0 && !FERIADOS.has(iso.slice(5));
+export const diaDeLinha = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay() !== 0 && !ehFeriado(iso);
 export const diaUtil = (iso: string) => { let d = iso; while (!ehDiaUtil(d)) d = somaDias(d, 1); return d; };
 // Dia com aula, por aproximação: o calendário da rede do Crato não está publicado.
 // ponytail: tira fim de semana, janeiro e julho; recesso de dezembro e sábado letivo ficam como estão. Troca pelo calendário se a Secretaria publicar

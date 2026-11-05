@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
-import { LINK_COLETA, diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '@/lib/coleta';
+import { ehFeriado } from '@/lib/feriados';
+import { LINK_COLETA, rotasDe, rotasDoDia, rotasEmTexto, falhaDeColeta, proximaColeta, LUGARES_DA_COLETA } from '@/lib/coleta';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, EuTambem, ListaRelatos, PertoDeVoce, MuralFotos, NoSeuBairro, OpcoesBairro, PaginaArea, PontosQueVoltam, Secao, TempoDeResposta, Vazio, VotoSituacao } from './pecas';
@@ -21,7 +22,7 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
   const linhas = useMemo(() => {
     const dias = new Map<string, Set<string>[]>();
     for (const r of relatos) {
-      if (r.subtype !== 'Coleta não passou' || diasDesde(r.occurred_on) >= 56 || !diaDeColeta(r.neighborhood, r.occurred_on)) continue;
+      if (diasDesde(r.occurred_on) >= 56 || !falhaDeColeta(r)) continue;
       const l = dias.get(r.neighborhood) ?? Array.from({ length: 7 }, () => new Set<string>());
       l[new Date(r.occurred_on + 'T12:00:00').getDay()].add(r.occurred_on);
       dias.set(r.neighborhood, l);
@@ -71,24 +72,28 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
 // A coleta passou hoje? No seu bairro: se alguém já disse que não, um toque soma ("aqui também");
 // se ninguém disse, o link abre o relato já com o tipo e o bairro. Embaixo, o histórico do bairro.
 const SEMANA_LONGA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
+const NO_DIA = ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado'];
 function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: boolean; aoVer: (r: Relato) => void }) {
   const [meu, escolher] = useMeuBairro();
   const hoje = hojeIso();
   // a programação da Prefeitura: fora do dia, ou antes de o horário acabar, "não passou" ainda não é falha
   const rotas = rotasDe(meu);
   const rotasHoje = rotasDoDia(meu, hoje);
-  const foraDoDia = rotas.length > 0 && !rotasHoje.length;
+  // feriado: a programação não diz se passa. "A coleta não passou aqui" como botão principal diria que é falha
+  const feriado = ehFeriado(hoje);
+  const foraDoDia = rotas.length > 0 && (!rotasHoje.length || feriado);
   const ateHoje = rotasHoje.length ? Math.max(...rotasHoje.map((r) => r.ate)) : 0;
-  const aindaVai = rotasHoje.length > 0 && Number(horaNoCrato().slice(0, 2)) < ateHoje;
+  const aindaVai = rotasHoje.length > 0 && !feriado && Number(horaNoCrato().slice(0, 2)) < ateHoje;
   const perdidas = (relatos ?? []).filter((r) => r.subtype === 'Coleta não passou' && r.neighborhood === meu);
   const relatadosHoje = perdidas.filter((r) => r.occurred_on === hoje);
   // o caminhão pode passar à tarde: com a votação fechando o relato, hoje deixa de dizer "não passou"
   const deHoje = relatadosHoje.filter(aberto).sort((a, b) => b.confirmacoes - a.confirmacoes);
   const passouDepois = relatadosHoje.length > 0 && !deHoje.length && !foraDoDia;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
+  const proxima = proximaColeta(meu, hoje);
   // histórico: dias distintos com falha nas últimas 8 semanas e o dia da semana que mais aparece
   // dia sem rota não conta como falha: "falhou mais às terças" ao lado de "segunda, quarta e sexta"
-  const dias = [...new Set(perdidas.filter((r) => diasDesde(r.occurred_on) < 56 && diaDeColeta(meu, r.occurred_on)).map((r) => r.occurred_on))];
+  const dias = [...new Set(perdidas.filter((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r)).map((r) => r.occurred_on))];
   const porDia = Array.from({ length: 7 }, (_, d) => dias.filter((x) => new Date(x + 'T12:00:00Z').getUTCDay() === d).length);
   const max = Math.max(...porDia);
   // "às segundas", "aos sábados"; empate vira lista: "às segundas, às quartas e aos sábados"
@@ -100,19 +105,19 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
         <label htmlFor="bairro-hoje" className="text-sm font-semibold">Seu bairro</label>
         <select id="bairro-hoje" value={meu} onChange={(e) => escolher(e.target.value)} className="field !mt-0 !w-auto max-w-full min-w-0 !py-1.5 text-sm">
           <option value="">Escolha</option>
-          <OpcoesBairro relatos={relatos ?? []} atual={meu} />
+          <OpcoesBairro relatos={relatos ?? []} atual={meu} extras={LUGARES_DA_COLETA} />
         </select>
       </div>
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
         {/* o caminhão só atravessa quando há o que dizer: a coleta atrasou e passou */}
-        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje não é dia de coleta aqui, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém relatou coleta perdida hoje'}</span>}
+        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje ${feriado ? 'é feriado' : 'não é dia de coleta aqui'}, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém relatou coleta perdida hoje'}</span>}
       </p>
       {meu && (
         <div key={meu}>
           <p className="mt-1 text-sm">
             {rotas.length
-              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : ' Hoje não é dia de coleta aqui.') : aindaVai ? ` O horário de hoje vai até as ${ateHoje}h.` : ''} As avenidas (Padre Cícero, Duque de Caxias, Thomaz Osterne, Perimetral e outras) têm rota própria: veja a programação.</>
+              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : aindaVai ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? ` A próxima é ${proxima.dias === 1 ? 'amanhã' : NO_DIA[proxima.diaDaSemana]}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} As avenidas (Padre Cícero, Duque de Caxias, Thomaz Osterne, Perimetral e outras) têm rota própria: veja a programação.</>
               : <>Este bairro não aparece na programação publicada. Pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>.</>}
           </p>
           {relatos && <p className="mt-1 text-sm text-ink-muted">
@@ -157,7 +162,7 @@ export default function PaginaLimpeza() {
   const [foco, ver] = useVer();
   const rs = relatos ?? [];
   const descarte = rs.filter((r) => r.category === 'limpeza_descarte');
-  const perdidas = new Set(rs.filter((r) => r.subtype === 'Coleta não passou' && diasDesde(r.occurred_on) < 7 && diaDeColeta(r.neighborhood, r.occurred_on)).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
+  const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r)).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
   // pneu jogado junta água da chuva: é criadouro do mosquito da dengue, não só lixo
   const pneus = descarte.filter((r) => r.detalhes.material === 'Pneus' && aberto(r));
   // até 4 relatos, uma lista e o mapa: a coleta de hoje e a programação ficam no topo porque valem mesmo sem relato nenhum
@@ -234,6 +239,7 @@ export default function PaginaLimpeza() {
           { orgao: 'meioAmbiente', quando: 'Descarte irregular e terreno sujo: fiscalização ambiental.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias.' },
         ]} />
+        <p className="mt-4 text-sm leading-relaxed text-ink-muted">Mato alto e lixo acumulado também vão pelo aplicativo Crato Conectado, no canal Resolve aí, com foto ou vídeo: <a href="https://conectado.crato.ce.gov.br/app" target="_blank" rel="noopener noreferrer" className="font-semibold">conectado.crato.ce.gov.br/app</a>.</p>
         <div className="mt-8 card p-6">
           <h3 className="text-lg font-semibold">O que fazer com o sofá, a geladeira e o pneu</h3>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">Móvel velho, eletrodoméstico fora de uso, pneu e outros volumes grandes: o caminhão Cata Treco, da Prefeitura, recolhe. Ponha na frente de casa só no dia marcado para a sua localidade; a rota sai nas notícias da Prefeitura, ou pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>. Pneu, pilha, bateria, lâmpada fluorescente e eletrônico também podem voltar a quem vende, que deve receber.</p>

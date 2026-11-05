@@ -169,7 +169,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             {/* na terça cedo, antes do relato de hoje: "às terças, 6 de 8" não dizia nada, porque nada estava aberto naquela hora */}
             {!abertos.length && <>
               <p className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
-              <h2 className="mt-6 text-base font-bold">Para: {ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : A.orgaos[0]].nome}</h2>
+              <h2 className="mt-6 text-base font-bold">Para: {ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : A.orgaos[0]].nome}</h2>
             </>}
             {abertos.length > 0 && <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
