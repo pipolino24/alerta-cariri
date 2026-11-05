@@ -209,7 +209,7 @@ const TURNO: Record<PeriodId, [string, string]> = {
 
 // Dia da semana × período do dia. Os sensíveis ficam de fora como na linha do tempo:
 // não têm dia nem período publicados.
-function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis: boolean }) {
+function QuandoAcontece({ features }: { features: ReportFC['features'] }) {
   const { grade, max, total, pico } = useMemo(() => {
     const grade = PERIOD_IDS.map(() => new Array<number>(7).fill(0));
     let total = 0;
@@ -252,11 +252,10 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
                   <td key={d} className="p-0">
                     <div
                       title={`${SEMANA_LONGA[d]}, ${TURNO[p][0].toLowerCase()}: ${n} relato${n === 1 ? '' : 's'}`}
-                      className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${vis ? 'celula' : 'opacity-0'} ${pico && i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
+                      className={`grid h-10 place-items-center rounded-md text-xs font-semibold tabular-nums ${pico && i === pico[0] && d === pico[1] ? 'ring-1 ring-accent' : ''}`}
                       style={{
                         background: n ? `rgba(255,90,61,${0.14 + 0.76 * forca})` : 'color-mix(in srgb, var(--color-white) 3.5%, transparent)',
                         color: forca > 0.85 ? '#0B0E12' : undefined, // texto escuro só no laranja quase cheio
-                        animationDelay: `${(i * 7 + d) * 16}ms`,
                       }}
                     >
                       {n || <span className="sr-only">0</span>}
@@ -886,7 +885,7 @@ export default function Explorer() {
             <span className="rotulo">dia da semana × período</span>
           </div>
           {shown ? (
-            <QuandoAcontece key={`q|${loadedKey}|${numerosVis}`} features={shown.features} vis={numerosVis} />
+            <QuandoAcontece features={shown.features} />
           ) : semDados('h-48')}
         </div>
 

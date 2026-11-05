@@ -51,6 +51,7 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: tinta('#5EEAD4') }} />só quando chove</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-white/15" />não respondeu</span>
       </p>
+      <p className="mt-2 text-xs text-ink-muted">Bueiro sem relação com a chuva e rua sem rede ficam fora, por isso o total pode ser menor que o de relatos.</p>
     </div>
   );
 }
@@ -62,7 +63,8 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
 // Mau cheiro em dia de chuva não é alagamento.
 // Casa por dentro e sítio vêm numa grade de ~1 km: casas a 1 km pareciam "a menos de 200 metros". Ficam fora das distâncias.
 const pontoLargo = (r: Relato) => r.detalhes.dentro === 'Sim' || !acharBairro(r.neighborhood);
-const deChuva = (r: Relato) => (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não' && r.subtype !== 'Mau cheiro' && !pontoLargo(r);
+// Só drenagem: esgoto que transborda quando chove é a rede da Ambiental, não alagamento.
+export const deChuva = (r: Relato) => r.category === 'esgoto_drenagem' && (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não' && r.subtype !== 'Mau cheiro' && !pontoLargo(r);
 function pontos(rs: Relato[]) {
   const ancoras: Relato[] = [];
   for (const r of rs) if (!ancoras.some((a) => metros(a, r) <= 200)) ancoras.push(r);
@@ -121,6 +123,7 @@ function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato)
               {dias.slice(-8).map((d, i) => (
                 <svg key={d} viewBox="0 0 24 24" className="gota size-4" style={{ color: tinta('#5EEAD4'), animationDelay: `${i * 90}ms` }} fill="currentColor"><title>{d.split('-').reverse().join('/')}</title><path d={GOTA} /></svg>
               ))}
+              {dias.length > 8 && <span className="ml-1 text-xs font-semibold text-ink-muted">+{dias.length - 8}</span>}
             </span>
             <span className="text-sm font-semibold">{r.neighborhood}</span>
             <span className="text-xs text-ink-muted">Alagou em {dias.length} chuvas diferentes, a última {haQuanto(dias.at(-1)!)}. Ver no mapa</span>
@@ -143,7 +146,7 @@ function JaAvisaram({ relatos }: { relatos: Relato[] }) {
     const rs = abertos.filter((r) => r.category === cat);
     const avisados = rs.filter((r) => r.comunicado === 'sim');
     const com = (...respostas: (string | undefined)[]) => avisados.filter((r) => respostas.includes(r.detalhes.resposta)).length;
-    return { nome, n: rs.length, avisados: avisados.length, mais: Math.max(0, ...avisados.map((r) => diasDesde(r.occurred_on))), semResposta: com('Ainda não', undefined), semSolucao: com('Sim, mas não resolveu'), prazo: com('Sim, deram prazo') };
+    return { nome, n: rs.length, avisados: avisados.length, mais: Math.max(0, ...avisados.map((r) => diasDesde(r.occurred_on))), semResposta: com('Ainda não', undefined), semSolucao: com('Sim, mas não resolveu'), prazo: com('Sim, deram prazo'), disseram: com('Resolveram') };
   }).filter((g) => g.n);
   if (!grupos.length) return <p className="text-sm text-ink-muted">Ninguém relatou problema de esgoto ou drenagem em aberto.</p>;
   return (
@@ -158,6 +161,7 @@ function JaAvisaram({ relatos }: { relatos: Relato[] }) {
               {g.semResposta > 0 && <li>{g.semResposta} sem resposta</li>}
               {g.semSolucao > 0 && <li>{g.semSolucao} {g.semSolucao === 1 ? 'teve resposta' : 'tiveram resposta'}, mas não {g.semSolucao === 1 ? 'foi resolvido' : 'foram resolvidos'}</li>}
               {g.prazo > 0 && <li>{g.prazo} com prazo prometido</li>}
+              {g.disseram > 0 && <li>{g.disseram} em que disseram que resolveram, mas continua</li>}
             </ul>
           )}
         </li>
@@ -195,9 +199,10 @@ export default function PaginaEsgoto() {
       <CabecalhoArea
         area="esgoto"
         erro={erro}
-        titulo={<><span className="t-esgoto" data-texto="Esgoto" data-sobe={rs.some((r) => r.category === 'esgoto_esgoto' && aberto(r)) || undefined}>Esgoto<span aria-hidden="true"><i className="bolha" /><i className="bolha" /><i className="bolha" /></span></span> na rua não é normal.</>}
+        titulo={<><span className="t-esgoto" data-texto="Esgoto" data-sobe={rs.some((r) => r.category === 'esgoto_esgoto' && r.subtype !== 'Rua sem rede de esgoto' && aberto(r)) || undefined}>Esgoto<span aria-hidden="true"><i className="bolha" /><i className="bolha" /><i className="bolha" /></span></span> na rua não é normal.</>}
         texto="Esgoto a céu aberto, rede que transborda, bueiro entupido, alagamento. A Prefeitura contratou uma empresa para cuidar do esgoto: a Ambiental. Você pode cobrar dela."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (abertos ? `${abertos} ${abertos === 1 ? 'problema relatado' : 'problemas relatados'} ainda sem solução` : 'Ninguém relatou problema sem solução agora') : 'carregando…'}
+        atalho={<a href={ORGAOS.ambiental.href} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Ligar para a Ambiental, {ORGAOS.ambiental.contato}</a>}
       />
       <AlertaRisco itens={[
         { texto: 'Alagamento com risco ou água entrando em casa?', numero: '153', quem: 'a Defesa Civil' },
@@ -206,8 +211,9 @@ export default function PaginaEsgoto() {
       ]} />
       <PerguntasRapidas itens={[
         { pergunta: 'O esgoto entrou em casa. E agora?', resposta: 'Evite contato com a água e a lama, e mantenha as crianças longe. Para limpar, use botas e luvas de borracha e 2 xícaras de chá (400 mL) de hipoclorito 2,5% em 20 litros de água; deixe agir 15 minutos. Febre e dor muscular, principalmente na panturrilha, até 30 dias depois: procure um posto, conte que teve contato com essa água e não se automedique, porque pode ser leptospirose.', fonte: 'Ministério da Saúde, leptospirose.', href: 'https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/l/leptospirose' },
-        { pergunta: 'Quem desentope?', resposta: 'Na rede ou na ligação da casa, a Ambiental tem 72 horas para desentupir. Entupiu dentro da casa, em geral o conserto é do morador.', fonte: 'Res. ARCE 16/2025; Res. ARIS-CE 13/2022, art. 20.' },
+        { pergunta: 'Quem desentope?', resposta: <>Na rede ou na ligação da casa, a Ambiental tem 72 horas para desentupir. Entupiu dentro da casa, em geral o conserto é do morador. <a href="#prazo" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver em que dia o prazo vence</a>.</>, fonte: 'Res. ARCE 16/2025; Res. ARIS-CE 13/2022, art. 20.' },
         { pergunta: 'O esgoto estragou minha casa. Quem paga?', resposta: <>Quem presta o serviço responde pelo dano causado por defeito nele, mesmo sem culpa. Guarde fotos, notas e protocolo. Sem acordo: Decon Juazeiro, <a href="tel:+5588988613672" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 98861-3672</a>, ou Defensoria, <a href="tel:129" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">129</a>.</>, fonte: 'Código de Defesa do Consumidor, arts. 14 e 22.' },
+        { pergunta: 'Como receber aviso de chuva forte?', resposta: 'Mande o CEP da sua rua por SMS para 40199, ou use o WhatsApp (61) 2034-4611. É de graça.', fonte: 'Defesa Civil nacional.', href: 'https://www.gov.br/pt-br/servicos/solicitar-cadastro-para-recebimento-de-avisos-e-alertas-de-desastres' },
         { pergunta: 'Família de baixa renda paga menos?', resposta: <>Tarifa social: 50% de desconto nos primeiros 15 m³. <a href="#tarifa-social" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">O que levar à SAAEC</a>.</>, fonte: 'Lei 14.898/2024.' },
       ]} />
 
@@ -279,7 +285,7 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser cano pequeno demais.">
-        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => r.category === 'esgoto_esgoto' && !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => r.category === 'esgoto_esgoto' && r.subtype !== 'Rua sem rede de esgoto' && !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">

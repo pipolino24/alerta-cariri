@@ -327,7 +327,6 @@ body {
 @keyframes tour-anel { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.12); } }
 .tour-cartao { animation: rise .45s var(--ease-out) backwards; transition: top .5s var(--ease-io), left .5s var(--ease-io), bottom .5s var(--ease-io); }
 /* células do quadro "quando acontece": acendem uma a uma */
-.celula { animation: pop .5s var(--ease-out) backwards; }
 /* Iluminação: as luzes de um trecho acendem e vão se apagando uma depois da outra, até ficar só o contorno */
 .luz-apaga { background: #FDE68A; box-shadow: 0 0 8px 2px rgba(253, 230, 138, .6); animation: luz-apaga .9s ease-in forwards paused; }
 /* a seção fica longe, depois do mapa: rodando ao carregar, ninguém via as luzes apagando */
@@ -565,6 +564,9 @@ body {
 .tanque-agua[data-seca] { animation-name: baixa; }
 @keyframes baixa { from { transform: scaleY(10); } }
 @keyframes onda { to { transform: translateX(24px); } }
+/* parada até a caixa aparecer na tela (data-visto, em PaginaAgua) */
+.tanque-agua, .tanque-agua::before { animation-play-state: paused; }
+[data-visto] > .tanque-agua, [data-visto] > .tanque-agua::before { animation-play-state: running; }
 @media (prefers-reduced-motion: reduce) { .tanque-agua, .tanque-agua::before { animation: none; } }
 /* Iluminação: página em modo noite */
 .noite { background: radial-gradient(120% 60% at 50% 0%, #10172a, #0B0E12 60%); }
@@ -762,8 +764,6 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 @media (prefers-reduced-motion: reduce) { .tema-icone { animation: none; } }
 
 /* A caixa do bairro, ao trocar de bairro (Água): a resposta nova entra */
-.entrada-cabecalho { animation: rise .6s var(--ease-out) backwards; }
-@media (prefers-reduced-motion: reduce) { .entrada-cabecalho { animation: none; } }
 
 /* Cada serviço tem a sua entrada: a gota cai, a tampa do bueiro assenta, o poste acende.
    Toca uma vez no topo da página (.glifo-anima) e de novo no hover de um item de área. */

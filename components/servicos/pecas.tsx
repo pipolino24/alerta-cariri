@@ -199,8 +199,13 @@ export function TarifaSocial() {
     <div id="tarifa-social" className="card scroll-mt-24 p-6">
       <h3 className="text-lg font-semibold">Tarifa social: 50% de desconto</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para famílias com renda de até meio salário mínimo por pessoa, inscritas no CadÚnico ou com alguém que recebe o BPC. O desconto vale sobre os primeiros 15 m³ de consumo da casa.</p>
-      <p className="mt-2 text-sm leading-relaxed text-ink-muted">A inclusão deve ser automática. Se o desconto não veio, leve à SAAEC o documento do responsável pela família e o comprovante do CadÚnico ou do BPC. Com os documentos entregues, não dar o desconto é cobrança indevida.</p>
-      <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei federal 14.898/2024</a>
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">Bolsa Família e BPC não entram na conta da renda. A inclusão deve ser automática. Se o desconto não veio, leve à SAAEC o documento do responsável pela família e o comprovante do CadÚnico ou do BPC: outros documentos não podem ser exigidos. Com eles entregues, não dar o desconto é cobrança indevida.</p>
+      {/* a tabela da Ambiental difere da lei, e não deu para confirmar se já mudou: fica dito, sem afirmar quem está certo */}
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">A tabela no site da Ambiental mostra outra coisa para quem recebe Bolsa Família: 50% até 10 m³, 25% de 11 a 13 e 15% de 14 a 15. Se a sua conta vier diferente da lei, pergunte e cite a lei.</p>
+      <p className="mt-3 flex flex-wrap gap-x-5">
+        <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Lei federal 14.898/2024</a>
+        <a href="https://www.ambientalcrato.com.br/legislacao-e-tarifas/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Tabela da Ambiental</a>
+      </p>
     </div>
   );
 }
@@ -248,7 +253,8 @@ export function Prazo72Horas({ chave, rotulo, venceu }: { chave: string; rotulo:
   /* eslint-disable react-hooks/set-state-in-effect -- data do aparelho, lida depois da montagem (o servidor está em UTC) */
   useEffect(() => {
     setHoje(hojeIso());
-    try { setDia(localStorage.getItem(chave) ?? ''); } catch { /* sem armazenamento */ }
+    // o pedido de meses atrás já não é o de agora: abrir com "venceu em março" só confunde
+    try { const salvo = localStorage.getItem(chave) ?? ''; if (salvo && diasDesde(salvo) > 30) localStorage.removeItem(chave); else setDia(salvo); } catch { /* sem armazenamento */ }
   }, [chave]);
   /* eslint-enable react-hooks/set-state-in-effect */
   const vale = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2020-01-01' && (!hoje || d <= hoje);
@@ -261,7 +267,7 @@ export function Prazo72Horas({ chave, rotulo, venceu }: { chave: string; rotulo:
   const vence = valido ? somaDias(dia, 3) : '';
   const br = (iso: string) => iso.split('-').reverse().join('/');
   return (
-    <div className="mt-8 max-w-xl">
+    <div id="prazo" className="mt-8 max-w-xl">
       <label htmlFor={id} className="text-sm font-semibold">{rotulo}</label>
       <input id={id} type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
       {/* a barra enche com os dias que já passaram dos 3 */}

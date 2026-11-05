@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CATEGORIES, type CategoryId } from '@/lib/categories';
+import { corDaCategoria } from '@/lib/areas';
 import DatePicker from '@/components/DatePicker';
 import { guardarProtocolo } from '../ProtocolLookup';
 
@@ -24,6 +25,8 @@ const fmt = (s: string) => new Date(s.slice(0, 10) + 'T00:00:00').toLocaleDateSt
 // fmtDia: carimbo de tempo em ISO. Com fmt, relato enviado às 22h aparecia no dia seguinte.
 // O fuso fixo evita a data do servidor (UTC) divergir da do navegador na hidratação.
 const fmtDia = (s: string) => new Date(s).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
+// a página fica aberta horas: "tente de novo" não resolve sessão vencida
+const SESSAO = 'Sua sessão acabou. Entre de novo.';
 
 export default function AccountPanel({ data }: { data: AccountData }) {
   const router = useRouter();
@@ -42,13 +45,13 @@ export default function AccountPanel({ data }: { data: AccountData }) {
     setBusy(true);
     const r = await fetch('/api/account/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) }).catch(() => null);
     setBusy(false);
-    setMsg(r?.ok ? 'Perfil salvo.' : r?.status === 400 ? 'Confira a data de nascimento e o telefone (só números, espaço, parênteses, + e -).' : 'Não foi possível salvar. Tente de novo.');
+    setMsg(r?.ok ? 'Perfil salvo.' : r?.status === 401 ? SESSAO : r?.status === 400 ? 'Confira a data de nascimento e o telefone (só números, espaço, parênteses, + e -).' : 'Não foi possível salvar. Tente de novo.');
   }
   async function remove(id: string) {
     if (!window.confirm('Tirar este relato do ar? Ele continua registrado de forma privada.')) return;
     const r = await fetch(`/api/account/reports/${id}`, { method: 'DELETE' }).catch(() => null);
     if (r?.ok) router.refresh();
-    else window.alert('Não foi possível tirar o relato do ar. Tente de novo.');
+    else window.alert(r?.status === 401 ? SESSAO : 'Não foi possível tirar o relato do ar. Tente de novo.');
   }
   async function excluir(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +65,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
     if (!r?.ok) {
       setExcluindo(false);
       const j = await r?.json().catch(() => null);
-      return setErroExclusao(j?.error ?? 'Não foi possível excluir a conta. Tente de novo.');
+      return setErroExclusao(r?.status === 401 ? SESSAO : j?.error ?? 'Não foi possível excluir a conta. Tente de novo.');
     }
     // O login já não existe no servidor; aqui só apaga os cookies deste navegador.
     await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
@@ -104,9 +107,9 @@ export default function AccountPanel({ data }: { data: AccountData }) {
           <p className="mt-3 text-sm text-ink-muted">Você ainda não fez relatos com esta conta.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {data.reports.map((r, i) => (
-              <li key={r.id} style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }} className="card card-hover rise flex flex-wrap items-center gap-3 p-5">
-                <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CATEGORIES[r.category]?.color }} />
+            {data.reports.map((r) => (
+              <li key={r.id} className="card card-hover flex flex-wrap items-center gap-3 p-5">
+                <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CATEGORIES[r.category]?.color ?? corDaCategoria(r.category) }} />
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="font-medium">{r.subtype} <span className="text-ink-muted">· {r.neighborhood}</span></p>
                   <p className="text-xs text-ink-muted">Fato em {fmt(r.occurred_on)} · enviado em {fmtDia(r.created_at)} · <span className="font-mono">{r.protocol}</span></p>
@@ -143,6 +146,9 @@ export default function AccountPanel({ data }: { data: AccountData }) {
         </form>
         <p className="mt-4 text-sm text-ink-muted">
           Senha: <Link href="/nova-senha" className="text-amber hover:underline">trocar a senha</Link>
+        </p>
+        <p className="mt-2 text-sm text-ink-muted">
+          <a href="/api/account" download className="text-amber hover:underline">Baixar meus dados</a>: um arquivo com o perfil e os relatos desta conta.
         </p>
       </section>
 

@@ -9,6 +9,20 @@ const input = z.object({
   tirarRelatos: z.boolean().default(false),
 });
 
+// A própria pessoa baixa o que a conta guarda (LGPD, art. 18, II e V). IP e aparelho ficam de fora:
+// esses vão pelo formulário da Privacidade.
+export async function GET() {
+  const auth = await requireUser();
+  if ('response' in auth) return auth.response;
+  const id = auth.user.id;
+  const [perfil] = await sql`select name, birth_date::text, phone from profiles where user_id = ${id}`;
+  const relatos = await sql`select protocol, area, category, subtype, neighborhood, occurred_on::text, period, description, status, created_at
+    from reports where user_id = ${id} order by created_at desc`;
+  return NextResponse.json({ email: auth.user.email, perfil: perfil ?? null, relatos }, {
+    headers: { 'content-disposition': 'attachment; filename="alerta-cariri-meus-dados.json"', 'cache-control': 'private, no-store' },
+  });
+}
+
 // A própria pessoa exclui a conta (LGPD, art. 18, VI). Apaga o login e o perfil; os relatos
 // ficam no mapa, ainda anônimos, a menos que ela peça para tirar do ar. IP e aparelho dos
 // relatos seguem até o expurgo de 12 meses, como diz a política, para apurar fraude.

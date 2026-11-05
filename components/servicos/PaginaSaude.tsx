@@ -57,8 +57,7 @@ function SemanaDoPosto({ relatos }: { relatos: Relato[] }) {
                   <span
                     aria-hidden="true"
                     title={`${data(l.w, SEMANAS - 1 - i).split('-').reverse().join('/')}${m ? ': houve relato' : ''}`}
-                    className={`celula block h-3.5 rounded-[3px] ${m ? 'bg-(--area)' : l.w === h ? 'bg-white/14' : 'bg-white/6'}`}
-                    style={{ animationDelay: `${i * 25}ms` }}
+                    className={`block h-3.5 rounded-[3px] ${m ? 'bg-(--area)' : l.w === h ? 'bg-white/14' : 'bg-white/6'}`}
                   />
                 </td>
               ))}

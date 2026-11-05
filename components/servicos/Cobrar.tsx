@@ -45,8 +45,10 @@ function CopiarBloco({ area }: { area: AreaId }) {
     const bloco = ref.current!.closest('section')!;
     const titulo = bloco.querySelector('h2')!.innerText;
     const intro = document.querySelector<HTMLElement>('[data-intro]')?.innerText ?? '';
-    const itens = bloco.querySelector('ol')!.innerText.replace(/^(\d+)\.\s*\n+/gm, '$1. ').replace(/\n{2,}/g, '\n');
-    return `${titulo}\n\n${intro}\n\n${itens}\n\n${PEDIDO}\n\nMapa e relatos atualizados: ${ENDERECO}/${area}`;
+    // o que se repete é o que mais pesa na folha, e ficava fora do texto copiado
+    const repete = document.querySelector<HTMLElement>('[data-repete]')?.innerText.replace(/\n{2,}/g, '\n');
+    const itens = bloco.querySelector('ol')?.innerText.replace(/^(\d+)\.\s*\n+/gm, '$1. ').replace(/\n{2,}/g, '\n');
+    return [titulo, intro, repete, itens, PEDIDO, `Mapa e relatos atualizados: ${ENDERECO}/${area}`].filter(Boolean).join('\n\n');
   };
   return <span ref={ref} className="mt-2 inline-block print:hidden"><Copiar texto={texto} rotulo="Copiar para WhatsApp ou e-mail" feito="Texto copiado" className="btn-secondary text-xs" /></span>;
 }
@@ -129,7 +131,13 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   // só padrão, sem relato aberto: o mesmo destino do relato (a escola estadual vai à CREDE), pelo relato mais novo do lugar
   const doPadrao = (relatos ?? []).find(doLugar);
   const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : doPadrao ? destino(area, doPadrao, redePorEscola.get(chaveEscola(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
-  const nomeDoPadrao = String(destinoDoPadrao).startsWith('rep:') ? `À direção de ${lugar}` : ORGAOS[destinoDoPadrao as OrgaoId].nome;
+  const paraDoPadrao: Orgao | undefined = String(destinoDoPadrao).startsWith('rep:') ? undefined : ORGAOS[destinoDoPadrao as OrgaoId];
+  const contatoDe = (o: Orgao) => `${o.contato}${o.extra ? ` · ${o.extra.rotulo}` : ''}${BALCAO[o.id as OrgaoId] ? ` · ${BALCAO[o.id as OrgaoId]}` : ''}`;
+  // o degrau seguinte: a folha também diz a quem subir sem resposta
+  const depoisDe = (o?: Orgao): Orgao | undefined => {
+    const proximo = o && (unidade ? responsavelDaUnidade(unidade)[1] : DEPOIS[o.id as OrgaoId] === undefined ? 'ouvidoria' : DEPOIS[o.id as OrgaoId]);
+    return proximo && proximo !== o?.id ? ORGAOS[proximo] : undefined;
+  };
   const grupos = new Map<Destino, Relato[]>();
   const nomeRep = new Map<string, string>();
   for (const r of abertos) {
@@ -189,8 +197,14 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           <>
             {/* na terça cedo, antes do relato de hoje: "às terças, 6 de 8" não dizia nada, porque nada estava aberto naquela hora */}
             {!abertos.length && <>
-              <p className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
-              <h2 className="mt-6 text-base font-bold">Para: {nomeDoPadrao}</h2>
+              <p data-intro className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
+              {/* só com o nome do órgão, a folha não dizia como falar com ele nem deixava copiar o texto */}
+              <section className="mt-6">
+                <h2 className="break-after-avoid text-base font-bold">Para: {paraDoPadrao?.nome ?? `À direção de ${lugar}`}</h2>
+                <p className="break-after-avoid text-sm text-ink-muted">{paraDoPadrao ? contatoDe(paraDoPadrao) : 'À direção. Entregue no atendimento e peça o número do protocolo.'}</p>
+                <CopiarBloco area={area} />
+                {depoisDe(paraDoPadrao) && <p className="mt-3 text-xs text-ink-muted">Sem resposta: {depoisDe(paraDoPadrao)!.nome}, {depoisDe(paraDoPadrao)!.contato}.</p>}
+              </section>
             </>}
             {abertos.length > 0 && <p data-intro className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
@@ -202,7 +216,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 
             {/* o histórico é o que mais pesa: "falta de médico às segundas, 4 de 8" não é um caso, é um padrão */}
             {repetem.length > 0 && (
-              <section className="mt-6 break-inside-avoid-page">
+              <section data-repete className="mt-6 break-inside-avoid-page">
                 <h2 className="text-base font-bold">O que se repete</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
                   {repetem.map((p) => <li key={`${p.tipo}${p.quando}${p.frase}`}>{p.frase[0].toUpperCase() + p.frase.slice(1)} {p.quando}, em {p.vezes} {p.tipo === 'hora' ? `dos últimos ${p.de} dias` : `das últimas ${p.de} semanas`}{p.frase === 'tem som alto' ? '' : `; a última em ${dataBr(p.ultimo)}`}.</li>)}
@@ -215,13 +229,12 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               // INSS). O site não sabe de quem é: a folha vai à direção dela, e o degrau seguinte depende da esfera
               const reparticao = nomeRep.get(k);
               const para: Orgao | undefined = reparticao ? undefined : ORGAOS[k as OrgaoId];
-              const proximo = para && (unidade ? responsavelDaUnidade(unidade)[1] : DEPOIS[para.id as OrgaoId] === undefined ? 'ouvidoria' : DEPOIS[para.id as OrgaoId]);
-              const depois: Orgao | undefined = proximo && proximo !== para?.id ? ORGAOS[proximo] : undefined;
+              const depois = depoisDe(para);
               return (
                 // a lista quebra entre itens: "não quebrar a seção" deixava a primeira folha quase em branco e quebrava igual
                 <section key={k} className="mt-8">
                   <h2 className="break-after-avoid text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
-                  <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}${BALCAO[para!.id as OrgaoId] ? ` · ${BALCAO[para!.id as OrgaoId]}` : ''}`}</p>
+                  <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : contatoDe(para!)}</p>
                   <CopiarBloco area={area} />
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
                     {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}

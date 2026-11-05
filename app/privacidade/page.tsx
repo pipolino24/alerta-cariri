@@ -216,7 +216,7 @@ const SECOES: Secao[] = [
           ]}
         />
         <p>
-          Use o formulário abaixo. Pedidos de acesso e de portabilidade têm prazo de até 15 dias pela lei. Se a resposta
+          Use o formulário abaixo. Com conta, o perfil e os relatos também podem ser baixados em <Link href="/conta" className="underline underline-offset-4">Minha conta</Link>. Pedidos de acesso e de portabilidade têm prazo de até 15 dias pela lei. Se a resposta
           não satisfizer, você pode reclamar à <strong>ANPD</strong>, a Autoridade Nacional de Proteção de Dados.
         </p>
       </>

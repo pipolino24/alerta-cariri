@@ -329,7 +329,7 @@ assert.match(css, /\.t-agua\[data-seca\]::after \{ --mar: \.62em;/, 'com falta, 
 assert.match(css, /\.t-esgoto:not\(\[data-sobe\]\)::after/, 'sem esgoto em aberto, a palavra não mostra esgoto');
 const pAgua = readFileSync('components/servicos/PaginaAgua.tsx', 'utf8');
 assert.ok(pAgua.includes('data-seca={bairros.some(semAguaAgora)'), 'a palavra segue a mesma regra da caixa "Sem água"');
-assert.ok(readFileSync('components/servicos/PaginaEsgoto.tsx', 'utf8').includes("r.category === 'esgoto_esgoto' && aberto(r)"), 'bueiro e chuva não fazem o esgoto subir');
+assert.ok(readFileSync('components/servicos/PaginaEsgoto.tsx', 'utf8').includes("r.category === 'esgoto_esgoto' && r.subtype !== 'Rua sem rede de esgoto' && aberto(r)"), 'bueiro, chuva e rua sem rede não fazem o esgoto subir');
 
 // Saúde e ruas: a hora que o servidor apaga nem é perguntada; remédio escrito de outro jeito é o mesmo; nome de posto não é recusado
 assert.ok(soPeriodoNoRelato('ruas', 'Buraco') && !soPeriodoNoRelato('ruas', 'Ônibus ou topic não passou'));
@@ -474,3 +474,24 @@ assert.equal(situacaoDo('patrimonio', 'Assalto').id, 'roubado');
 assert.equal(situacaoDo('patrimonio', 'Furto de celular').id, 'celular');
 assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Falta de acessibilidade em prédio público', neighborhood: 'Centro', detalhes: { reparticao: 'Fórum do Crato' } }), chaveDoMesmoProblema({ area: 'outros', subtype: 'Falta de acessibilidade em prédio público', neighborhood: 'Pimenta', detalhes: { reparticao: 'FORUM DO CRATO' } }));
 assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fechada no horário', neighborhood: 'Centro', detalhes: { reparticao: 'Fórum do Crato' } }), null);
+
+// Rodada 72: a caixa diz o tipo e a data do mesmo relato; voto velho não vira "sem água agora"; alagamento é drenagem
+{
+  const j72 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j72.import('react'); // a página tem JSX já no carregamento
+  const { situacao, semAguaAgora } = await j72.import<typeof import('../components/servicos/PaginaAgua')>('../components/servicos/PaginaAgua.tsx');
+  const { deChuva } = await j72.import<typeof import('../components/servicos/PaginaEsgoto')>('../components/servicos/PaginaEsgoto.tsx');
+  const { hojeIso, somaDias } = await j72.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos.ts');
+  const quando = (n: number) => somaDias(hojeIso(), -n);
+  const r72 = (o: Record<string, unknown>) => ({ id: String(Math.random()), area: 'agua', category: 'agua_falta', neighborhood: 'Centro', subtype: 'Falta d’água', occurred_on: quando(0), detalhes: {}, comunicado: null, ainda_acontece: null, resolvido_em: null, votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, fotos: [], ...o }) as never;
+  const misto = situacao('Centro', [r72({ subtype: 'Água fraca' }), r72({ occurred_on: quando(3) })]);
+  assert.equal(misto.pior, 'Falta d’água');
+  assert.equal(misto.mostrado.occurred_on, quando(3));
+  assert.equal(semAguaAgora(misto), false);
+  assert.equal(semAguaAgora(situacao('Centro', [r72({ occurred_on: quando(1), votos_aberto: 1 })])), true);
+  assert.equal(semAguaAgora(situacao('Centro', [r72({ occurred_on: quando(10), votos_aberto: 3 })])), false);
+  const e72 = (o: Record<string, unknown>) => r72({ area: 'esgoto', category: 'esgoto_drenagem', subtype: 'Alagamento', ...o });
+  assert.equal(deChuva(e72({})), true);
+  assert.equal(deChuva(e72({ category: 'esgoto_esgoto', subtype: 'Esgoto a céu aberto', detalhes: { chuva: 'Sim' } })), false);
+  assert.equal(deChuva(e72({ detalhes: { chuva: 'Não' } })), false);
+}
