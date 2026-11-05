@@ -125,7 +125,7 @@ function Bars({ rows, max, vis, vazio = 'Nenhum relato neste filtro.' }: { rows:
   return (
     <ul className="mt-6 space-y-4">
       {rows.map((r, i) => (
-        <li key={r.key} className={vis ? 'rise' : 'opacity-0'} style={{ animationDelay: `${i * 50}ms` }}>
+        <li key={r.key}>
           <div className="flex justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: r.color }} />
@@ -338,25 +338,6 @@ export default function Explorer() {
   // filtro em caso sensível: o link diria "violência doméstica, Novo Crato: 1 caso", e quem filtra pode estar procurando saída
   const filtroSensivel = activeSubtype ? ehSensivel(categoryOf(activeSubtype) ?? '', activeSubtype) : cats.size === 1 && ehSensivel([...cats][0], '');
 
-  // Guarda o recorte na URL sem recarregar a página nem empilhar histórico a cada clique.
-  const guardarUrl = useRef(() => {});
-  useEffect(() => {
-    guardarUrl.current = () => {
-    if (!urlLida.current) return;
-    const q = new URLSearchParams();
-    if (days !== 30) q.set('dias', String(days));
-    if (cats.size !== CATEGORY_IDS.length && !filtroSensivel) q.set('categorias', [...cats].join(','));
-    if (activeSubtype && !filtroSensivel) q.set('tipo', activeSubtype);
-    if (mode === 'calor') q.set('mapa', 'calor');
-    if (bairro && !filtroSensivel) q.set('bairro', bairro);
-    const busca = q.toString();
-    const alvo = busca ? `?${busca}` : window.location.pathname;
-    if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
-      window.history.replaceState(null, '', alvo + window.location.hash);
-    }
-    };
-    guardarUrl.current();
-  }, [days, cats, activeSubtype, mode, bairro, filtroSensivel]);
 
   useEffect(() => {
     if (cats.size === 0) return;
@@ -479,7 +460,31 @@ export default function Explorer() {
   const maxPeriodo = Math.max(1, ...porPeriodo.map((p) => p.n));
   const maxCat = Math.max(1, ...perCat.values());
   const maxSub = Math.max(1, ...perSub.map(([, n]) => n));
-  const canHeat = total >= MIN_AGGREGATE;
+  const sensiveis = shown?.features.filter((f) => !f.properties.period).length ?? 0;
+  const comDia = total - sensiveis;
+  // só caso sensível neste filtro: o bairro no endereço (e no "ver no site" da impressão) apontaria alguém
+  const soSensiveis = total > 0 && comDia === 0;
+  // Guarda o recorte na URL sem recarregar a página nem empilhar histórico a cada clique.
+  const guardarUrl = useRef(() => {});
+  useEffect(() => {
+    guardarUrl.current = () => {
+    if (!urlLida.current) return;
+    const q = new URLSearchParams();
+    if (days !== 30) q.set('dias', String(days));
+    if (cats.size !== CATEGORY_IDS.length && !filtroSensivel) q.set('categorias', [...cats].join(','));
+    if (activeSubtype && !filtroSensivel) q.set('tipo', activeSubtype);
+    if (mode === 'calor') q.set('mapa', 'calor');
+    if (bairro && !filtroSensivel && !soSensiveis) q.set('bairro', bairro);
+    const busca = q.toString();
+    const alvo = busca ? `?${busca}` : window.location.pathname;
+    if (alvo !== window.location.search && !(busca === '' && window.location.search === '')) {
+      window.history.replaceState(null, '', alvo + window.location.hash);
+    }
+    };
+    guardarUrl.current();
+  }, [days, cats, activeSubtype, mode, bairro, filtroSensivel, soSensiveis]);
+  // caso sensível não vira ponto de calor nem conta para o "mais comum": 1 relato e 4 sensíveis deixavam o calor ligado com um ponto só
+  const canHeat = comDia >= MIN_AGGREGATE;
   // Com poucos relatos, contas e gráficos não dizem nada, e "nenhum relato" soaria como "o bairro é seguro"
   const poucos = !!shown && !loading && !err && total < MIN_AGGREGATE;
   const effectiveMode: Mode = canHeat ? mode : 'pontos';
@@ -498,18 +503,15 @@ export default function Explorer() {
   // O recorte em uma frase: é a alternativa em texto aos gráficos e o que vai no "compartilhar".
   // "Mais comum" só quando é verdade: empate não tem mais comum.
   const turnos = [...porPeriodo].sort((a, b) => b.n - a.n);
-  const sensiveis = shown?.features.filter((f) => !f.properties.period).length ?? 0;
-  const comDia = total - sensiveis;
   const frase = shown && total && !loading
     ? `${bairro || CITY.label}, últimos ${days} dias${activeSubtype ? `, ${activeSubtype.toLowerCase()}` : ''}: ` +
       [comDia && `${comDia} ${comDia === 1 ? 'relato' : 'relatos'}`, sensiveis && `${sensiveis} ${sensiveis === 1 ? 'caso sensível, que só tem' : 'casos sensíveis, que só têm'} o mês`].filter(Boolean).join(' e ') +
-      (total >= MIN_AGGREGATE && !activeSubtype && comum && comum[1] > 1 && semEmpate ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
-      (total >= MIN_AGGREGATE && turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
+      (comDia >= MIN_AGGREGATE && !activeSubtype && comum && comum[1] > 1 && semEmpate ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
+      (comDia >= MIN_AGGREGATE && turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
     : '';
   // sem dados: enquanto chegam (ou se a carga falhou), "Nenhum relato" seria mentira
   const semDados = (altura: string) => (err ? <p className="mt-6 text-sm text-ink-muted">{err}</p> : <div className={`shimmer mt-6 ${altura} rounded-lg`} />);
-  // o leitor de tela ouve o total, não o zero de antes de a animação começar
-  const contado = (n: number) => (impressao.quando ? n : <><span aria-hidden="true"><Contagem valor={numerosVis ? n : 0} ms={1100} /></span><span className="sr-only">{n}</span></>);
+  const contado = (n: number) => n;
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // o que está restringindo o mapa agora, para o selo no botão do celular
   const restricoes = (allOn ? 0 : 1) + (activeSubtype ? 1 : 0) + (bairro ? 1 : 0);
@@ -694,19 +696,19 @@ export default function Explorer() {
           )}
 
           {/* Contagem: cartão no desktop, pílula no celular */}
-          <div data-tour="contagem" className="glass rise pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
+          <div data-tour="contagem" className="glass pointer-events-none absolute left-5 top-5 hidden rounded-2xl px-4 py-3 amplo:block">
             <p className="text-xs text-ink-muted">
               {bairro || CITY.label}, últimos {days} dias{atualizado && ` (atualizado às ${atualizado})`}
             </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
-              {shown ? <Contagem valor={comDia || sensiveis} /> : '—'} <span className="text-sm font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'}</span>
+              {shown ? <Contagem valor={comDia || sensiveis} /> : '—'}{data?.truncado && '+'} <span className="text-sm font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'}</span>
             </p>
             <p className="mt-1.5 text-[0.6875rem] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
             {/* caso sensível só tem o mês: somado aos "últimos 7 dias", 2 furtos e 6 ameaças de outubro viravam 8 */}
             {comDia > 0 && sensiveis > 0 && <p className="mt-0.5 text-[0.6875rem] text-ink-muted">mais {sensiveis} {sensiveis === 1 ? 'caso sensível, só com o mês' : 'casos sensíveis, só com o mês'}</p>}
           </div>
           <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-9.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-22rem)]">
-            {shown ? <Contagem valor={comDia || sensiveis} /> : '—'} <span className="font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias{comDia > 0 && sensiveis > 0 ? ` · +${sensiveis} no mês` : ''}</span>
+            {shown ? <Contagem valor={comDia || sensiveis} /> : '—'}{data?.truncado && '+'} <span className="font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias{comDia > 0 && sensiveis > 0 ? ` · +${sensiveis} no mês` : ''}</span>
           </p>
 
           {/* tela estreita: sobe acima da linha de créditos do mapa, que ocupa a largura toda */}
@@ -788,6 +790,7 @@ export default function Explorer() {
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, com o filtro escolhido no mapa.</p>
           {frase && <p className="mt-3 text-sm font-semibold">{frase}</p>}
+          {data?.truncado && <p className="mt-3 text-sm">Neste período há mais relatos do que a página carrega: mapa, contas e planilha usam só os mais recentes. Para o total, escolha um período menor ou veja o <Link href="/boletim" className="font-semibold underline underline-offset-4">boletim de cada mês</Link>.</p>}
           {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
           {ajudaDoFiltro && <SaidaRapida />}
           {ajudaDoFiltro && <p className="mt-3 text-sm print:hidden">Você ou alguém perto passa por isso? <Link href={`/ajuda#${ajudaDoFiltro}`} className="font-semibold underline underline-offset-4">Onde buscar ajuda</Link></p>}

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AREAS } from '@/lib/areas';
+import { AREAS, ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
@@ -77,7 +77,8 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   // "Ninguém relatou fechada" no domingo soa como "está aberta"
   const hoje = new Date(hojeIso() + 'T12:00:00Z').getUTCDay();
   const fimDeSemana = hoje === 0 || hoje === 6;
-  const ultima = fechadas.map((r) => r.occurred_on).sort().at(-1);
+  // só dia útil, como a conta das 8 semanas: "a última vez foi há 3 dias. Nenhum relato nas últimas 8 semanas" vinha de um feriado
+  const ultima = fechadas.filter((r) => ehDiaUtil(r.occurred_on)).map((r) => r.occurred_on).sort().at(-1);
   return (
     <div className="card p-5 md:p-6">
       <label htmlFor={id} className="text-sm font-semibold">Repartição</label>
@@ -148,18 +149,21 @@ export default function PaginaOutros() {
     const nome = (r: (typeof ano)[number]) => { const n = nomeLugar(r.detalhes.reparticao); return n && nomes.get(semAcento(n)); };
     // as que têm algo em aberto ganham o documento para levar ao balcão ou à Ouvidoria
     // ordem alfabética: "as mais citadas" seria ranking de repartição
-    return { barras: contar(ano, nome, 999).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')), abertas: [...new Set((relatos ?? []).filter((r) => aberto(r)).map(nome).filter((n): n is string => !!n))].slice(0, 6) };
+    return { barras: contar(ano, nome, 999).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')), abertas: [...new Set((relatos ?? []).filter((r) => aberto(r)).map(nome).filter((n): n is string => !!n))] };
   }, [ano, relatos]);
   return (
     <PaginaArea area="outros">
       <CabecalhoArea
         area="outros"
         erro={erro}
-        titulo={<>Serviço público que <span className="t-carimbo">não funcionou</span>.</>}
+        atalho={<a href={ORGAOS.ouvidoria.href} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Reclamar na Ouvidoria</a>}
+        titulo={<>Serviço público que <span className="t-carimbo" data-carimba={(relatos ?? []).some((r) => aberto(r)) || undefined}>não funcionou</span>.</>}
         texto="Repartição fechada no horário, atendimento que demorou o dia todo, prédio público sem rampa. O que não cabe nas outras áreas entra aqui."
-        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? (ano.length ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : `Nenhum relato novo no último ano; ${relatos.filter((r) => aberto(r)).length} de antes seguem em aberto`) : 'carregando…'}
       />
       <PerguntasRapidas itens={[
+        { pergunta: 'Fui mal atendido. O que posso fazer?', resposta: 'O atendimento tem de ser com respeito e cortesia. Reclame na Ouvidoria: pode ser falando, ninguém pode exigir o motivo, e o seu nome é protegido.', fonte: 'Lei 13.460/2017, arts. 5º, I, e 10, §§ 2º, 4º e 7º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
+        { pergunta: 'Exigiram firma reconhecida ou cópia autenticada?', resposta: 'Em regra, não podem. O próprio servidor confere a assinatura e compara a cópia com o original, sem cobrar. Vale para a Prefeitura também.', fonte: 'Lei 13.726/2018, arts. 1º e 3º, I e II.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13726.htm' },
         { pergunta: 'Podem recusar minha reclamação?', resposta: 'Não, e têm de dar comprovante.', fonte: 'Lei 13.460/2017, arts. 11 e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
         { pergunta: 'A repartição tem de informar o horário?', resposta: 'Tem: no próprio lugar e na internet.', fonte: 'Lei 13.460/2017, art. 6º, VI.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
         { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa, quem anda com dificuldade e doador de sangue.', fonte: 'Lei 10.048/2000, arts. 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },

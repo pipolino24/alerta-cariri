@@ -1,6 +1,6 @@
 // Verificação dos padrões: `node --experimental-strip-types scripts/check-padroes.ts`
 import assert from 'node:assert/strict';
-import { chaveDoMesmoProblema, chaveRemedio, consertosQueVoltaram, metros, nomeLinha, nomeLugar, numeroPoste, padroesPorDiaDaSemana, padroesPorHora, redeDaEscola } from '../lib/padroes.ts';
+import { chaveDoMesmoProblema, chaveRemedio, consertosQueVoltaram, gradeDePontos, metros, nomeLinha, nomeLugar, numeroPoste, padroesPorDiaDaSemana, padroesPorHora, redeDaEscola } from '../lib/padroes.ts';
 
 const r = (occurred_on: string, bairro: string, hora?: string) => ({ occurred_on, detalhes: { bairro, ...(hora ? { hora } : {}) } });
 const hoje = '2026-11-02'; // segunda-feira
@@ -115,4 +115,14 @@ const rede = (...v: string[]) => redeDaEscola(v.map((x) => ({ detalhes: { rede: 
 assert.equal(rede('Municipal', 'Municipal', 'Estadual'), 'Municipal');
 assert.equal(rede('Municipal', 'Estadual'), undefined);
 assert.equal(rede('Não sei', 'Estadual'), 'Estadual');
+// A grade acha o mesmo que medir tudo, inclusive perto da borda de uma célula
+{
+  const pontos = Array.from({ length: 400 }, (_, i) => ({ lat: -7.2 - ((i * 37) % 300) / 10000, lng: -39.4 - ((i * 53) % 300) / 10000 }));
+  const grade = gradeDePontos<(typeof pontos)[number]>();
+  for (const p of pontos) grade.guarda(p, p);
+  for (const raio of [160, 200, 300, 1000]) for (const p of pontos.slice(0, 60)) {
+    const direto = pontos.filter((q) => metros(p, q) <= raio).length;
+    assert.equal(grade.perto(p).filter((q) => metros(p, q) <= raio).length, direto, `raio ${raio}`);
+  }
+}
 console.log('check-padroes: ok');

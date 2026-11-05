@@ -145,8 +145,9 @@ export default function BoasVindas() {
         aria-describedby="bv-texto"
         className="rise relative w-full max-w-md rounded-t-3xl border border-white/10 bg-surface px-6 pb-7 pt-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] sm:rounded-3xl sm:px-8 sm:pb-8 sm:pt-8 max-h-[92dvh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between">
-          <p className="eyebrow">Bem-vindo ao Alerta Cariri</p>
+        <div className="flex items-center justify-between gap-3">
+          {/* a apresentação abre na primeira visita, e essa pode ser a de quem está em perigo: o 190 não espera três telas */}
+          <p className="text-sm font-semibold">Em perigo agora? <a href="tel:190" className="text-accent underline underline-offset-4">Ligue 190</a></p>
           <button type="button" onClick={fechar} className="text-xs font-medium text-ink-muted transition-colors hover:text-ink">
             Pular
           </button>

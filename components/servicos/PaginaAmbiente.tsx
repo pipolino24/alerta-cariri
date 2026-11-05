@@ -77,7 +77,9 @@ export default function PaginaAmbiente() {
   const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))
     .sort((a, b) => Number(b.detalhes.risco === 'Sim') - Number(a.detalhes.risco === 'Sim') || a.occurred_on.localeCompare(b.occurred_on));
   const padroes = useMemo(() => padroesDaArea('ambiente', relatos ?? []), [relatos]);
-  const temFogo = ano.some((r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte');
+  // os mesmos 12 meses de calendário do gráfico: a queimada de 360 dias atrás abria a seção com o gráfico vazio
+  const dozeMeses = ultimosMeses(12);
+  const temFogo = rs.some((r) => (r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte') && dozeMeses.some((m) => r.occurred_on.startsWith(m)));
   const linhasSom = contar(ano, (r) => r.detalhes.quando_som);
   // só em bairro da lista: num sítio, o nome e a repetição apontam a casa
   const somQueVolta = rs.filter((r) => r.subtype === 'Som alto recorrente' && !!acharBairro(r.neighborhood));
@@ -88,19 +90,22 @@ export default function PaginaAmbiente() {
       <CabecalhoArea
         area="ambiente"
         erro={erro}
-        titulo={<>O <span className="t-verde">verde</span> do Crato também se relata.</>}
+        atalho={<Link href={`/relatar?${new URLSearchParams({ area: 'ambiente', tipo: 'Árvore com risco de cair' })}`} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Relatar árvore com risco</Link>}
+        titulo={<>O <span className="t-verde" data-vento={arvores.length > 0 || undefined}>verde</span> do Crato também se relata.</>}
         texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (agora.length ? `${agora.length} em andamento, ${agora.length === 1 ? 'relatado' : 'relatados'} hoje ou ontem` : 'Ninguém relatou nada em andamento hoje ou ontem.') : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
-        { texto: 'Árvore caída na fiação ou sobre a rua?', numero: '193', quem: 'os Bombeiros, sem chegar perto' },
+        { texto: 'Árvore caindo, ou caída na fiação ou na rua?', numero: '193', quem: 'os Bombeiros, sem chegar perto' },
       ]} />
       <PerguntasRapidas itens={[
+        { pergunta: 'Árvore com risco: quem chamo?', resposta: 'Caindo agora, ou sobre a fiação: 193. Sem urgência, peça a vistoria ao Meio Ambiente, de graça: leve RG ou CNH, CPF e o endereço, na Rua Coronel Secundo Chaves, 255. Leva até 15 dias úteis. Em área pública, só a Prefeitura pode podar ou cortar; em terreno particular, cortar precisa de licença.', fonte: 'Carta de Serviços, fiscalização ambiental; Lei municipal 2.280/2005, arts. 241 e 246.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=190' },
         { pergunta: 'Som alto tem hora permitida?', resposta: 'Não existe “pode até as 22h” na lei federal: perturbar o sossego com barulho é proibido a qualquer hora, e a lei do Crato também proíbe. No momento, é com a polícia, 190.', fonte: 'Decreto-Lei 3.688/1941, art. 42; Lei municipal 2.280/2005, art. 212.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Carro com som alto na rua pode?', resposta: 'Não. Carro com som ouvido do lado de fora, na rua, é proibido no Ceará: multa e apreensão do aparelho. Evento religioso, popular ou do calendário da cidade fica de fora.', fonte: 'Lei estadual 13.711/2005, arts. 1º e 2º.', href: 'https://belt.al.ce.gov.br/index.php/legislacao-do-ceara/organizacao-tematica/meio-ambiente-e-desenvolvimento-do-semiarido/item/download/5170_b48de11f85246edd263f688711bc3877' },
         { pergunta: 'Obra ou serviço barulhento: até que horas?', resposta: 'Perto de casa, escola ou hospital: só das 7h às 19h.', fonte: 'Lei municipal 2.280/2005, art. 216.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Bater em cachorro ou gato dá cadeia?', resposta: <>Pode dar de 2 a 5 anos, multa e proibição de ter o animal. No flagrante, 190. <Link href={`/relatar?${new URLSearchParams({ area: 'seguranca', tipo: 'Maus-tratos a animais' })}`} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar maus-tratos</Link>.</>, fonte: 'Lei 9.605/1998, art. 32, § 1º-A.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9605.htm' },
+        { pergunta: 'Animal ferido, e não tenho como pagar?', resposta: 'A UPAA Lessa atende de graça animal com risco de morte ou muito machucado, de tutor do Crato com baixa renda. Fica na Rua Cel. Francisco José de Brito, Palmeiral. Leve comprovante de residência, documento e o NIS ou a conta de energia.', fonte: 'Carta de Serviços, UPAA Lessa.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=210' },
       ]} />
 
       {/* em janeiro a árvore já está caindo: o pedido se faz antes, com ou sem relato aqui */}
@@ -172,7 +177,7 @@ export default function PaginaAmbiente() {
         <QuemResolve
           pergunta="Do que se trata?"
           opcoes={[
-            { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'servicos', 'bombeiros'], nota: 'Vistoria de árvore é com o Meio Ambiente, em até 15 dias úteis; arborização de rua, com Serviços Públicos. A Enel poda quando há risco para a rede elétrica. Corte de árvore sem autorização é infração ambiental.' },
+            { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'servicos', 'enel', 'bombeiros'], nota: 'Vistoria de árvore é com o Meio Ambiente, em até 15 dias úteis; arborização de rua, com Serviços Públicos. A Enel poda quando há risco para a rede elétrica. Corte de árvore sem autorização é infração ambiental.' },
             { rotulo: 'Mata, Chapada ou Flona', orgaos: ['icmbio', 'linhaVerde', 'semace', 'mpce'], nota: 'Fogo agora: 193. Flagrante de desmatamento ou caça: 190, que aciona a Polícia Militar Ambiental. Dentro da Flona ou da APA do Araripe, a denúncia é com o ICMBio; fora delas, com o Ibama ou a Semace. O Ministério Público do Crato também recebe.' },
             { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto também pode ser perturbação do sossego, a qualquer hora: aí é caso de polícia (190).' },
             { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro. O Hospital Regional do Cariri, em Juazeiro do Norte, tem o soro contra veneno de escorpião.' },

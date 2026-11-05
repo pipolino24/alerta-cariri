@@ -96,6 +96,8 @@
   /* estimativa inicial do cabeçalho + aviso; o HeaderNav ajusta com a altura real */
   --chrome: 9rem;
 }
+/* no celular o cabeçalho é mais alto: a âncora de quem chega por um link corre antes de o JavaScript medir, e o título ficava sob o aviso */
+@media (max-width: 640px) { :root { --chrome: 10.75rem; } }
 /* iPhone dá zoom sozinho ao tocar em campo com letra menor que 16px, e a tela não volta. */
 @media (pointer: coarse) {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 16px !important; }
@@ -103,7 +105,7 @@
 html {
   scroll-behavior: smooth;
   /* âncora e scrollIntoView param abaixo do cabeçalho fixo, em qualquer largura */
-  scroll-padding-top: var(--chrome);
+  scroll-padding-top: calc(var(--chrome) + .75rem);
   /* impede o iOS de inflar o texto ao girar a tela */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -302,7 +304,9 @@ body {
 }
 .caminho[data-visto] .caminho-no { animation: caminho-acende 7.5s var(--ease-out); animation-delay: calc(var(--n) * 1.5s + .75s); }
 .caminho-etapa:hover .caminho-no { color: var(--color-ink); border-color: color-mix(in srgb, var(--color-white) 25%, transparent); }
-.caminho-risco { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traco .8s .6s var(--ease-out) forwards; }
+/* só quando aparece: a dez telas do topo, desenhava sem ninguém ver */
+.caminho-risco { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.caminho[data-visto] .caminho-risco { animation: traco .8s .6s var(--ease-out) forwards; }
 /* Alvo do lugar buscado no mapa: dois anéis que se abrem e o nome, some em 6 s */
 .alvo-busca { position: relative; width: 18px; height: 18px; pointer-events: none; }
 .alvo-busca::after { content: ''; position: absolute; inset: 5px; border-radius: 999px; background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-night), 0 0 16px var(--color-accent); }
@@ -720,16 +724,20 @@ body {
 @keyframes giz-sublinha { to { clip-path: inset(-50% -5% -50% -5%); } }
 
 /* Ambiente: "verde" balança como planta ao vento, preso pela base. */
-.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out 2 alternate; }
-@keyframes vento { from { transform: skewX(-5deg); } to { transform: skewX(4deg); } }
+/* só com árvore que pode cair em aberto: começa e termina parado */
+.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; }
+.t-verde[data-vento] { animation: vento 5s ease-in-out 2; }
+@keyframes vento { 0%, 100% { transform: none; } 25% { transform: skewX(-5deg); } 75% { transform: skewX(4deg); } }
 
 /* Outros: "não funcionou" entra como carimbo de repartição. */
 .t-carimbo {
   display: inline-block; color: var(--area-tinta); padding: 0 .14em; border: .06em solid currentColor; border-radius: .12em;
-  transform: rotate(-3deg); animation: carimba .55s cubic-bezier(.2, .9, .3, 1.2) .5s both;
+  transform: rotate(-3deg);
 }
+/* carimba só com algo em aberto. Até 1.3: com 1.7, o carimbo passava da tela e a página de 360 px balançava para o lado */
+.t-carimbo[data-carimba] { animation: carimba .55s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes carimba {
-  from { transform: rotate(-9deg) scale(1.7); opacity: 0; }
+  from { transform: rotate(-9deg) scale(1.3); opacity: 0; }
   70% { transform: rotate(-3deg) scale(.95); opacity: 1; }
   to { transform: rotate(-3deg) scale(1); opacity: 1; }
 }

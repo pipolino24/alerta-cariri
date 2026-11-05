@@ -30,6 +30,7 @@ setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
 export type ReportFC = {
   type: 'FeatureCollection';
+  truncado?: boolean; // a API cortou nos mais recentes: o total do período é maior
   features: {
     type: 'Feature';
     geometry: { type: 'Point'; coordinates: [number, number] };
@@ -40,16 +41,14 @@ export type Mode = 'pontos' | 'calor';
 
 const EMPTY: ReportFC = { type: 'FeatureCollection', features: [] };
 // pontos-toque também: no calor, os alvos invisíveis ainda abriam fichas e mudavam o cursor
-const POINT_LAYERS = ['clusters-halo', 'clusters', 'cluster-count', 'pontos-glow', 'pulso', 'pontos', 'pontos-toque'];
+const POINT_LAYERS = ['clusters', 'cluster-count', 'pulso', 'pontos', 'pontos-toque'];
 // Opacidades finais das camadas que se materializam a cada recorte novo.
 type Opacidade = 'circle-opacity' | 'circle-stroke-opacity' | 'heatmap-opacity';
 const SURGE: [string, Opacidade, number][] = [
   ['pontos', 'circle-opacity', 1],
   ['pontos', 'circle-stroke-opacity', 1],
-  ['pontos-glow', 'circle-opacity', 0.22],
   ['clusters', 'circle-opacity', 1],
   ['clusters', 'circle-stroke-opacity', 1],
-  ['clusters-halo', 'circle-opacity', 0.12],
 ];
 const SEM_TRANSICAO = { duration: 0, delay: 0 };
 const diasAtras = (n: number) => hojeNoCrato(-n);
@@ -196,18 +195,6 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         },
       });
       m.addLayer({
-        id: 'clusters-halo',
-        type: 'circle',
-        source: 'relatos',
-        filter: ['has', 'point_count'],
-        paint: {
-          'circle-color': '#FF5A3D',
-          'circle-opacity': 0.12,
-          'circle-opacity-transition': SEM_TRANSICAO,
-          'circle-radius': ['step', ['get', 'point_count'], 21, 10, 26, 50, 33],
-        },
-      });
-      m.addLayer({
         id: 'clusters',
         type: 'circle',
         source: 'relatos',
@@ -228,19 +215,6 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         filter: ['has', 'point_count'],
         layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
         paint: { 'text-color': claro ? '#15191D' : '#F2F4F6' },
-      });
-      m.addLayer({
-        id: 'pontos-glow',
-        type: 'circle',
-        source: 'relatos',
-        filter: ['!', ['has', 'point_count']],
-        paint: {
-          'circle-color': colorByCategory,
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 9, 15, 16],
-          'circle-opacity': 0.22,
-          'circle-opacity-transition': SEM_TRANSICAO,
-          'circle-blur': 0.7,
-        },
       });
       // Anel de radar nos relatos dos últimos 7 dias: o raio e a opacidade mudam a cada
       // quadro no laço "pulsar" abaixo. Casos sensíveis (sem período) não pulsam: a data

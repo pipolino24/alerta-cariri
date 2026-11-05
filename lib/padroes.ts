@@ -117,15 +117,31 @@ type RelatoConserto = { id: string; occurred_on: string; resolvido_em: string | 
 export const RAIO_MESMO_LUGAR = 160;
 // jaVinha: quantos dias, no mínimo, quem relatou disse que o problema já tinha. "Mais de um mês", dois dias depois
 // do conserto, não é conserto que durou 2 dias: é outro buraco, ou o conserto nunca chegou àquele ponto.
+// Grade de ~1 km: compara só com o que está na célula e nas vizinhas, em vez de com tudo. Com milhares de relatos, medir cada
+// distância travava a página por segundos num celular barato. Vale para raio de até 1 km.
+export function gradeDePontos<G>() {
+  const celulas = new Map<string, G[]>();
+  const celula = (p: { lat: number; lng: number }, dx = 0, dy = 0) => `${Math.floor(p.lat * 100) + dy}|${Math.floor(p.lng * 100) + dx}`;
+  return {
+    guarda(p: { lat: number; lng: number }, g: G) { const c = celula(p); const l = celulas.get(c); if (l) l.push(g); else celulas.set(c, [g]); },
+    perto(p: { lat: number; lng: number }) {
+      const out: G[] = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const l = celulas.get(celula(p, dx, dy)); if (l) out.push(...l); }
+      return out;
+    },
+  };
+}
+
 export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR, jaVinha?: (r: R) => number) {
   const ordem = [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
   // só os consertados podem ser o "antes": comparar cada relato com eles, não com todos (era n² por voto)
   // depois do dia do conserto, nunca no mesmo: resolvido_em é só a data, e o relato da manhã pode ser de antes do
   // voto da noite que fechou. "Durou 0 dias" era uma acusação sem prova
-  const consertados = ordem.filter((v) => v.resolvido_em);
+  const consertados = gradeDePontos<R>();
+  for (const v of ordem) if (v.resolvido_em) consertados.guarda(v, v);
   const vistos = new Set<string>();
   return ordem.flatMap((novo) => {
-    const antes = consertados.filter((v) => v.id !== novo.id && v.resolvido_em! < novo.occurred_on && metros(v, novo) <= raio)
+    const antes = consertados.perto(novo).filter((v) => v.id !== novo.id && v.resolvido_em! < novo.occurred_on && metros(v, novo) <= raio)
       .sort((a, b) => b.resolvido_em!.localeCompare(a.resolvido_em!))[0];
     if (!antes || vistos.has(antes.id)) return [];
     const dias = Math.round((Date.parse(novo.occurred_on) - Date.parse(antes.resolvido_em!)) / DIA);
@@ -174,11 +190,12 @@ const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade'
 // Resposta de escala: conta quem respondeu, não quem disse o mesmo. Por valor, 6 "menos de 1 hora" e 1 "mais de um dia" davam "0 de 6"
 const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou']);
 const minimoDe = (campo: string) => (POR_CAMPO.has(campo) ? 5 : 2);
-// Caso sensível sozinho no mês, no bairro e na categoria: o CSV dizia "<3", e o mapa dizia "1 caso, Seminário, em agosto".
+// Caso sensível sozinho no mês, no bairro e no tipo: o CSV dizia "<3", e o mapa dizia "1 caso, Seminário, em agosto". A conta é por
+// tipo: a tela mostra o tipo, e "Ameaça, Violência doméstica e Homicídio" no mesmo bairro eram três casos sozinhos que passavam por categoria.
 // Abaixo de 3 ele perde o bairro e vai para a zona da cidade (~11 km). A conta é sobre o que a própria resposta traz: um filtro mais
 // estreito só esconde mais. Só o caso sensível não tem período.
-export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown; neighborhood?: unknown; category?: unknown; lat?: unknown; lng?: unknown }>(linhas: T[]): T[] {
-  const chave = (l: T) => `${String(l.occurred_on).slice(0, 7)}|${String(l.neighborhood)}|${String(l.category)}`;
+export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown; neighborhood?: unknown; category?: unknown; subtype?: unknown; lat?: unknown; lng?: unknown }>(linhas: T[]): T[] {
+  const chave = (l: T) => `${String(l.occurred_on).slice(0, 7)}|${String(l.neighborhood)}|${String(l.category)}|${String(l.subtype)}`;
   const n = new Map<string, number>();
   for (const l of linhas) if (!l.period) n.set(chave(l), (n.get(chave(l)) ?? 0) + 1);
   return linhas.map((l) => (!l.period && (n.get(chave(l)) ?? 0) < 3
@@ -260,6 +277,11 @@ export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighbo
     // sem a etapa, "a turma" pode ser qualquer uma da escola: o voto do infantil fecharia a do fundamental
     const e = nomeLugar(r.detalhes.escola);
     return e && r.detalhes.etapa ? `${chaveEscola(e)}|${r.detalhes.etapa}` : null;
+  }
+  // o prédio é o mesmo para quem relatou em março e para quem relatou em outubro: "Já adaptaram" fechava só um e o cartão seguia lá
+  if (r.area === 'outros' && r.subtype === 'Falta de acessibilidade em prédio público') {
+    const n = nomeLugar(r.detalhes.reparticao);
+    return n ? `${semAcento(n)}|acessibilidade` : null;
   }
   return null;
 }

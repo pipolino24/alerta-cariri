@@ -18,7 +18,7 @@ export default function Page() {
         {/* no celular, o formulário aparece mais cedo: o resto do que este texto diz está em "O que acontece depois?" */}
         <p className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-muted">
           <span className="max-sm:hidden">Um crime, a falta d’água, o buraco na rua, o posto sem médico. </span>Leva uns dois minutos. <span className="max-sm:hidden">O texto passa por checagem
-          automática e a administração pode remover o relato a qualquer momento. </span>Em emergência, ligue 190, 192 ou 193.
+          automática e a administração pode remover o relato a qualquer momento. </span>Em emergência, ligue <a href="tel:190" className="font-semibold underline underline-offset-4">190</a>, <a href="tel:192" className="font-semibold underline underline-offset-4">192</a> ou <a href="tel:193" className="font-semibold underline underline-offset-4">193</a>.
         </p>
         <AtalhosDuvidas
           className="mt-6"

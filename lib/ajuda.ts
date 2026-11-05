@@ -106,7 +106,7 @@ export const CANAIS = {
     nome: 'Delegacia Eletrônica do Ceará',
     contato: 'BO pela internet',
     href: 'https://www.delegaciaeletronica.ce.gov.br/',
-    nota: 'Aceita, entre outros: furto, roubo sem lesão, dano, ameaça, injúria, estelionato (golpe), maus-tratos a animais, preconceito, crime contra pessoa idosa, desaparecimento e acidente de trânsito sem vítima. O registro é analisado antes de ser aprovado.',
+    nota: 'Entra com a conta gov.br ou o Acesso Cidadão. Aceita, entre outros: furto, roubo sem lesão, dano, ameaça, injúria, estelionato (golpe), maus-tratos a animais, preconceito, crime contra pessoa idosa, desaparecimento e acidente de trânsito sem vítima. O registro é analisado antes de ser aprovado.',
   },
   delegacia: {
     nome: 'Delegacia de Polícia Civil',
@@ -139,6 +139,19 @@ export const SITUACOES = [
     canais: ['pm', 'samu', 'guarda', 'bombeiros'],
   },
   {
+    id: 'roubado',
+    titulo: 'Fui roubado agora',
+    quando: 'Assalto ou furto de celular, carteira ou cartão. Primeiro, fique em lugar seguro.',
+    canais: ['pm', 'celular', 'boOnline'],
+    passos: [
+      'Em perigo ou ferido: 190 ou 192, antes de tudo.',
+      'Celular: de outro aparelho, peça à operadora o bloqueio da linha. Basta o número (Anatel).',
+      'Banco e cartão: bloqueie pelo aplicativo em outro aparelho ou ligue para o banco.',
+      'Pix feito pelo ladrão depois do roubo, ou sob ameaça: peça a devolução (MED) ao seu banco, em até 80 dias. Guarde o protocolo (Banco Central).',
+      'Depois registre o boletim: furto e roubo sem ferimento são aceitos pela internet.',
+    ],
+  },
+  {
     id: 'mulher',
     titulo: 'Violência contra a mulher',
     quando: 'Violência doméstica, ameaça ou perseguição por companheiro ou ex, descumprimento de medida protetiva.',
@@ -164,7 +177,7 @@ export const SITUACOES = [
   {
     id: 'golpe',
     titulo: 'Golpe, Pix ou cartão',
-    quando: 'Caiu num golpe, fez um Pix enganado ou o cartão foi usado sem você saber.',
+    quando: 'Caiu num golpe, foi enganado num Pix ou o cartão foi usado sem você saber.',
     canais: ['boOnline', 'defensoria'],
     passos: [
       'Pix em golpe: peça a devolução (MED) no aplicativo ou no telefone do banco. O prazo é de até 80 dias, e no mesmo dia a chance é maior. Guarde o protocolo (Procon Ceará, 2026).',
@@ -206,7 +219,8 @@ export const SITUACOES = [
     quando: 'Para bloquear o aparelho, a linha e os aplicativos de banco antes que usem.',
     canais: ['celular', 'boOnline'],
     passos: [
-      'Com o boletim em mãos, a operadora também bloqueia o aparelho pelo IMEI.',
+      'Peça à operadora o bloqueio da linha: basta o número do celular, não precisa do IMEI (Anatel). A polícia também pode bloquear ao registrar a ocorrência.',
+      'No Celular Seguro, com a conta gov.br e a linha no seu CPF: o modo recuperação bloqueia a linha e os bancos parceiros; o bloqueio total bloqueia também o aparelho, e aí é mais difícil recuperá-lo. Nada se desfaz pelo aplicativo, e o alerta não substitui o boletim.',
       'Vai comprar um usado? O Celular Seguro consulta o IMEI antes.',
     ],
   },
@@ -250,6 +264,8 @@ export type SituacaoId = (typeof SITUACOES)[number]['id'];
 // Tipo do relato → situação do "próximo passo". Tipo sem entrada cai na categoria.
 const POR_TIPO: Record<string, SituacaoId> = {
   'Furto de celular': 'celular',
+  Assalto: 'roubado',
+  Furto: 'roubado',
   Extorsão: 'presencial',
   Homicídio: 'presencial',
   'Tentativa de homicídio': 'presencial',

@@ -9,7 +9,9 @@ export const UNIDADES = lista as Unidade[];
 export const unidadePorId = (id: string) => UNIDADES.find((u) => u.id === id);
 // o relato guarda o nome da unidade (detalhes.unidade), não o id
 // (sem diferença de acento: corrigir "Seminario" na lista não pode separar a unidade dos relatos antigos)
-export const unidadePorNome = (nome?: string) => (nome ? UNIDADES.find((u) => semAcento(u.nome) === semAcento(nome.trim())) : undefined);
+// (um mapa, e não um find: chamado por relato, o find refazia o acento das 57 unidades, e com 5.000 relatos a página de Saúde travava)
+const POR_NOME = new Map(UNIDADES.map((u) => [semAcento(u.nome), u]));
+export const unidadePorNome = (nome?: string) => (nome ? POR_NOME.get(semAcento(nome.trim())) : undefined);
 // Busca: cada palavra tem de aparecer no nome ou no bairro, em qualquer ordem. "Posto", "PSF" e "de" não
 // filtram: "posto vila alta" tem de achar a "USF Vila Alta". (Antes, a frase inteira tinha de aparecer.)
 const NAO_FILTRA = new Set('posto psf ubs usf unidade saude crato de da do das dos'.split(' '));

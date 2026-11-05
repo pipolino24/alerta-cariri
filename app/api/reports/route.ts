@@ -297,6 +297,8 @@ export async function POST(req: Request) {
   return NextResponse.json({ protocol: repetido?.protocolo ?? protocol, status: repetido?.situacao ?? status, ...(fotosToken ? { fotos_token: fotosToken } : {}) }, { status: repetido ? 200 : 201 });
 }
 
+const TETO_DE_RELATOS = 5000;
+const MAIOR_RESPOSTA = 4_000_000;
 export async function GET(req: Request) {
   // Sem limite, variar from/to furava o cache e martelava o banco à vontade.
   if (limited(`mapa:${clientKey(req)}`, 120, 60 * 1000)) {
@@ -349,17 +351,20 @@ export async function GET(req: Request) {
            ${abertos ? sql`or (occurred_on <= ${to} and (resolvido_em is null or resolvido_em >= ${from}::date or area = 'obras'))` : sql``})
       ${subtype ? sql`and subtype = ${subtype}` : sql``}
     order by occurred_on desc
-    limit 5000`;
+    limit ${TETO_DE_RELATOS + 1}`;
+
+  let features = tirarSozinhos(juntarRaros([...rows.slice(0, TETO_DE_RELATOS)])).map(({ lat, lng, ...p }) => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [lng, lat] },
+    properties: p,
+  }));
+  // passou do teto: os mais recentes, e a tela avisa, senão "5.000 relatos" pareceria o total do ano.
+  // A Vercel recusa resposta acima de 4,5 MB: com texto longo, cortar é melhor que o mapa inteiro falhar
+  let truncado = rows.length > TETO_DE_RELATOS;
+  while (features.length && JSON.stringify(features).length > MAIOR_RESPOSTA) { features = features.slice(0, Math.floor(features.length * 0.8)); truncado = true; }
 
   return NextResponse.json(
-    {
-      type: 'FeatureCollection',
-      features: tirarSozinhos(juntarRaros([...rows])).map(({ lat, lng, ...p }) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [lng, lat] },
-        properties: p,
-      })),
-    },
+    { type: 'FeatureCollection', features, ...(truncado ? { truncado: true } : {}) },
     // s-maxage: a CDN da Vercel guarda a resposta e o mapa deixa de bater no banco a cada
     // visita. Curto de propósito: relato tirado do ar some do mapa em no máximo ~90 s.
     { headers: { 'Cache-Control': 'public, max-age=30, s-maxage=30, stale-while-revalidate=60' } },

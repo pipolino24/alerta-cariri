@@ -1,4 +1,4 @@
-import { RAIO_MESMO_LUGAR, metros } from '@/lib/padroes';
+import { RAIO_MESMO_LUGAR, gradeDePontos, metros } from '@/lib/padroes';
 import { ehFeriado } from '@/lib/feriados';
 import { MINIMO_PARADA, aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos';
 
@@ -20,15 +20,16 @@ export type Obra = { r: Relato; repr: Relato; ultimo: string; foto?: string; n: 
 const tipoDe = (x: Relato) => (x.detalhes.obra === 'Outra' ? undefined : x.detalhes.obra);
 export function agruparObras(relatos: Relato[]): Obra[] {
   const grupos: Relato[][] = [];
+  const grade = gradeDePontos<Relato[]>();
   for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
     const tipo = (g: Relato[]) => g.map(tipoDe).find(Boolean);
     const este = tipoDe(r);
     // a obra mais perto entre as que servem (não a primeira achada): relato sem tipo ao lado da obra C,
     // mas a 150 m da A, fica na C
-    const g = grupos.filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!este || !tipo(g) || tipo(g) === este))
+    const g = grade.perto(r).filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!este || !tipo(g) || tipo(g) === este))
       .sort((a, b) => metros(a[0], r) - metros(b[0], r))[0];
     if (g) g.push(r);
-    else grupos.push([r]);
+    else { const novo = [r]; grade.guarda(r, novo); grupos.push(novo); }
   }
   return grupos.map((g) => {
     // a obra entregue (ou retomada) fecha os relatos de antes do conserto: vizinho que relatou antes e não

@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
 import { BAIRROS, OUTRA_LOCALIDADE, acharBairro } from '@/lib/bairros';
-import { metros } from '@/lib/padroes';
+import { gradeDePontos, metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema from './Emblema';
@@ -27,7 +27,7 @@ const RELATAR: Record<AreaId, string> = {
 };
 
 // o botão diz "falta d'água": a pessoa não precisa escolher de novo
-const TIPO_DO_BOTAO: Partial<Record<AreaId, string>> = { agua: 'Falta d’água', iluminacao: 'Lâmpada apagada à noite', obras: 'Obra parada' };
+const TIPO_DO_BOTAO: Partial<Record<AreaId, string>> = { agua: 'Falta d’água', iluminacao: 'Lâmpada apagada à noite', obras: 'Obra parada', outros: 'Demora ou descaso no atendimento' };
 
 // Topo de cada página de área: o pictograma na cor da área, o título e a situação agora.
 export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, atalho, children }: {
@@ -354,10 +354,12 @@ export { metros } from '@/lib/padroes';
 // cada relato entra no primeiro grupo cujo relato mais antigo está a até 200 m
 export function pontosQueVoltam(relatos: Relato[], minDias = 2) {
   const grupos: Relato[][] = [];
+  const grade = gradeDePontos<{ i: number; g: Relato[] }>();
   for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-    const g = grupos.find((g) => metros(g[0], r) <= 200);
+    // o grupo mais antigo entre os que estão a até 200 m do primeiro relato deles
+    const g = grade.perto(r).filter((x) => metros(x.g[0], r) <= 200).sort((a, b) => a.i - b.i)[0]?.g;
     if (g) g.push(r);
-    else grupos.push([r]);
+    else { const novo = [r]; grade.guarda(r, { i: grupos.length, g: novo }); grupos.push(novo); }
   }
   // "volta" é em dias diferentes: dois vizinhos relatando a mesma festa aconteceu uma vez só
   return grupos.filter((g) => new Set(g.map((r) => r.occurred_on)).size >= minDias).sort((a, b) => b.at(-1)!.occurred_on.localeCompare(a.at(-1)!.occurred_on)).slice(0, 8);

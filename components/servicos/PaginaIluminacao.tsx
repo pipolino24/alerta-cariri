@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, ORGAOS, type Pergunta } from '@/lib/areas';
 import { horaNoCrato } from '@/lib/cities';
-import { NO_ESCURO, consertosQueVoltaram, numeroPoste } from '@/lib/padroes';
+import { NO_ESCURO, consertosQueVoltaram, gradeDePontos, numeroPoste } from '@/lib/padroes';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { AlertaRisco, Carregando, CabecalhoArea, CartaoRelato, Compartilhar, Estado, EuTambem, ListaRelatos, NoSeuBairro, OpcoesBairro, PaginaArea, PerguntasRapidas, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, metros } from './pecas';
@@ -139,9 +139,11 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
 const peso = (r: Relato) => (r.detalhes.postes === 'A rua toda' || (r.subtype === 'Rua sem iluminação' && !r.detalhes.postes) ? 3 : r.detalhes.postes === '2 a 5' ? 2 : 1);
 function trechosDe(relatos: Relato[]) {
   const grupos: Relato[][] = [];
+  const grade = gradeDePontos<{ i: number; g: Relato[] }>();
   for (const r of [...relatos].sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))) {
-    const g = grupos.find((g) => metros(g[0], r) <= 300);
-    if (g) g.push(r); else grupos.push([r]);
+    const g = grade.perto(r).filter((x) => metros(x.g[0], r) <= 300).sort((a, b) => a.i - b.i)[0]?.g;
+    if (g) g.push(r);
+    else { const novo = [r]; grade.guarda(r, { i: grupos.length, g: novo }); grupos.push(novo); }
   }
   // relato com plaqueta e outro sem, no mesmo ponto do mapa, são o mesmo poste: por célula, as plaquetas diferentes dela (no mínimo uma)
   const pontosDe = (g: Relato[]) => { const m = new Map<string, Set<string>>(); for (const r of g) { const c = `${r.lat},${r.lng}`; const s = m.get(c) ?? new Set<string>(); if (poste(r.detalhes.plaqueta)) s.add(poste(r.detalhes.plaqueta)); m.set(c, s); } return [...m.values()].reduce((t, s) => t + Math.max(1, s.size), 0); };

@@ -34,7 +34,7 @@ function Barras({ linhas }: { linhas: { chave: string; rotulo: string; cor: stri
   return (
     <ul className="mt-6 space-y-4">
       {linhas.map((l, i) => (
-        <li key={l.chave} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
+        <li key={l.chave}>
           <div className="flex justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: l.cor }} />
@@ -52,9 +52,9 @@ function Barras({ linhas }: { linhas: { chave: string; rotulo: string; cor: stri
   );
 }
 
-function Numero({ i, rotulo, valor, nota }: { i: number; rotulo: string; valor: React.ReactNode; nota?: string }) {
+function Numero({ rotulo, valor, nota }: { rotulo: string; valor: React.ReactNode; nota?: string }) {
   return (
-    <div className="card rise p-6" style={{ animationDelay: `${120 + i * 60}ms` }}>
+    <div className="card p-6">
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {rotulo}
       </dt>
@@ -95,8 +95,9 @@ function nota(b: Boletim) {
     frases.push(`A categoria com mais relatos foi ${CATEGORIES[cat.id].label.toLowerCase()} (${cat.n}), e o tipo mais citado, ${tipo.tipo.toLowerCase()} (${tipo.n}).`);
   }
   const comDia = b.total - b.sensiveis;
-  const turno = PERIOD_IDS.map((p) => [p, b.periodos[p] ?? 0] as const).sort((x, y) => y[1] - x[1])[0];
-  if (comDia >= MINIMO && turno[1] > 0) frases.push(`Entre os relatos com dia e horário, o período com mais relatos foi a ${TURNO[turno[0]]} (${turno[1]} de ${comDia}).`);
+  const [turno, segundo] = PERIOD_IDS.map((p) => [p, b.periodos[p] ?? 0] as const).sort((x, y) => y[1] - x[1]);
+  // empate não tem "o período com mais": 279, 279 e 279 diria madrugada só pela ordem
+  if (comDia >= MINIMO && turno[1] > segundo[1]) frases.push(`Entre os relatos com dia e horário, o período com mais relatos foi a ${TURNO[turno[0]]} (${turno[1]} de ${comDia}).`);
   if (b.sensiveis) {
     frases.push(`${conta(b.sensiveis, 'relato é', 'relatos são')} de caso sensível (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma, homicídio e outros em que dia e lugar apontam alguém): ${b.sensiveis === 1 ? 'entra' : 'entram'} na conta do mês, mas sem dia nem período, para proteger quem sofreu ou quem relatou.`);
   }
@@ -131,7 +132,7 @@ function Servicos({ b }: { b: Boletim }) {
           <h3 className="text-lg font-semibold">Chegou ao órgão?</h3>
           <ul className="mt-6 space-y-4">
             {b.servicos.map((s, i) => (
-              <li key={s.area} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
+              <li key={s.area}>
                 <div className="flex justify-between gap-3 text-sm">
                   <span className="truncate">{AREAS[s.area].curto}</span>
                   <span className="shrink-0 tabular-nums text-ink-muted">{s.comunicados} de {s.n} · {s.resolvidos} resolvido{s.resolvidos === 1 ? '' : 's'}</span>
@@ -167,7 +168,7 @@ async function Conteudo({ params }: Props) {
 
   return (
     <>
-      <header className="rise max-w-3xl">
+      <header className="max-w-3xl">
         <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-6xl">Boletim de {nomeDoMes(mes).toLowerCase()}.</h1>
         <p className="mt-4 leading-relaxed text-ink-muted md:text-lg">
           Resumo dos relatos publicados no mapa, contados pela data do fato. Relato da comunidade, não ocorrência policial
@@ -198,16 +199,16 @@ async function Conteudo({ params }: Props) {
 
       {/* mês em andamento: "3 até agora" ao lado de "mês anterior 12" pareceria queda */}
       <dl className={`mt-10 grid grid-cols-2 gap-4 ${b.fechado ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
-        <Numero i={0} rotulo="Relatos" valor={b.total} nota={b.fechado ? 'no mês' : 'até agora'} />
-        {b.fechado && <Numero i={1} rotulo="Mês anterior" valor={b.anterior} nota={nomeDoMes(mesAnterior(mes)).split(' ')[0].toLowerCase()} />}
-        <Numero i={2} rotulo="Bairros com relato" valor={b.bairros} nota="sem ranking" />
-        <Numero i={3} rotulo="Casos sensíveis" valor={b.sensiveis} nota="só pelo mês" />
+        <Numero rotulo="Relatos" valor={b.total} nota={b.fechado ? 'no mês' : 'até agora'} />
+        {b.fechado && <Numero rotulo="Mês anterior" valor={b.anterior} nota={nomeDoMes(mesAnterior(mes)).split(' ')[0].toLowerCase()} />}
+        <Numero rotulo="Bairros com relato" valor={b.bairros} nota="sem ranking" />
+        <Numero rotulo="Casos sensíveis" valor={b.sensiveis} nota="só pelo mês" />
       </dl>
 
       {/* A leitura vem antes dos gráficos: quem só olhar uma coisa, que seja esta. */}
-      <section aria-labelledby="leitura" className="card rise relative mt-4 overflow-hidden p-7 md:p-9" style={{ animationDelay: '360ms' }}>
+      <section aria-labelledby="leitura" className="card relative mt-4 overflow-hidden p-7 md:p-9">
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-linear-to-b from-accent to-amber" />
-        <p id="leitura" className="eyebrow">Nota de interpretação</p>
+        <h2 id="leitura" className="text-lg font-semibold">Nota de interpretação</h2>
         <div className="mt-4 space-y-3 text-[0.9375rem] leading-relaxed md:text-base">
           {nota(b).map((f) => <p key={f}>{f}</p>)}
           {!detalhe && <p className="text-ink-muted">Com menos de {MINIMO} relatos, o boletim não detalha categoria, tipo nem horário: números tão pequenos levam a conclusão errada.</p>}
@@ -254,7 +255,7 @@ async function Conteudo({ params }: Props) {
       {b.subnotificacao ? (
         <section className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
           <div>
-            <p className="eyebrow">Subnotificação</p>
+            <h3 className="text-lg font-semibold">Subnotificação</h3>
             <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{b.subnotificacao.percentual}%</p>
           </div>
           <p className="min-w-[240px] flex-1 text-sm leading-relaxed text-ink-muted">
@@ -272,7 +273,7 @@ async function Conteudo({ params }: Props) {
       {b.servicos.length > 0 && <Servicos b={b} />}
 
       <section aria-labelledby="como-ler" className="mt-12 grid gap-8 border-t border-white/10 pt-10 md:grid-cols-[220px_1fr]">
-        <h2 id="como-ler" className="eyebrow">Como ler este boletim</h2>
+        <h2 id="como-ler" className="text-lg font-semibold">Como ler este boletim</h2>
         <ul className="space-y-3 text-sm leading-relaxed text-ink-muted">
           {[
             'Cada número é de relatos que a comunidade enviou e que estão no ar. Ninguém conferiu se cada fato aconteceu como foi contado.',
@@ -299,7 +300,6 @@ async function Conteudo({ params }: Props) {
 export default function Page(props: Props) {
   return (
     <div className="grade relative overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.13),transparent_70%)]" />
       <div className="relative mx-auto max-w-5xl px-5 pb-24 pt-16 md:pt-20">
         <Suspense fallback={<div className="space-y-4"><div className="shimmer h-40 rounded-2xl" /><div className="shimmer h-28 rounded-2xl" /></div>}>
           <Conteudo params={props.params} />

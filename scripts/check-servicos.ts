@@ -277,6 +277,9 @@ assert.ok(!diaDeAula('2026-11-02')); // segunda, Finados
 // Caso sensível raro perde o bairro; a partir de 3 no mês, no bairro e na categoria, fica; o que tem período não muda
 {
   const s = (neighborhood: string, occurred_on = '2026-08-01') => ({ period: null, occurred_on, neighborhood, category: 'sexual', lat: -7.2345, lng: -39.4095 });
+  // tipos diferentes no mesmo bairro e mês: três casos sozinhos, mesmo somando 3 na categoria
+  const tres = juntarRaros(['Ameaça', 'Violência doméstica', 'Homicídio'].map((subtype) => ({ ...s('Seminário'), subtype })));
+  assert.deepEqual(tres.map((l) => l.neighborhood), ['Outra localidade', 'Outra localidade', 'Outra localidade']);
   const [um] = juntarRaros([s('Seminário')]);
   assert.equal(um.neighborhood, 'Outra localidade');
   assert.equal(um.lat, -7.2);
@@ -465,3 +468,9 @@ assert.match(readFileSync('components/servicos/PaginaIluminacao.tsx', 'utf8'), /
 }
 // a lista de escolas está na forma que a busca compara
 for (const e of ESCOLAS) assert.equal(semSigla(e), e, e);
+
+// Rodada 71: o que protege quem relata e o que o relato diz
+assert.equal(situacaoDo('patrimonio', 'Assalto').id, 'roubado');
+assert.equal(situacaoDo('patrimonio', 'Furto de celular').id, 'celular');
+assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Falta de acessibilidade em prédio público', neighborhood: 'Centro', detalhes: { reparticao: 'Fórum do Crato' } }), chaveDoMesmoProblema({ area: 'outros', subtype: 'Falta de acessibilidade em prédio público', neighborhood: 'Pimenta', detalhes: { reparticao: 'FORUM DO CRATO' } }));
+assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fechada no horário', neighborhood: 'Centro', detalhes: { reparticao: 'Fórum do Crato' } }), null);

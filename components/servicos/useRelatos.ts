@@ -207,7 +207,8 @@ const coletaVencida = (r: Relato) => {
   return !!p && diasDesde(r.occurred_on) > p.dias;
 };
 // um ano sem ninguém dizer que continua: a "Estrutura precária" de dois anos atrás ia à folha da Secretaria como "em aberto há 720 dias". Obra tem a conta dela (semConfirmar)
-const esquecido = (r: Relato) => r.area !== 'obras' && diasDesde(r.occurred_on) >= 365 && !(r.votos_aberto > r.votos_resolvido);
+// Prédio sem rampa não passa com o tempo: fica até alguém dizer que adaptaram (a página de Outros promete isso)
+const esquecido = (r: Relato) => r.area !== 'obras' && r.subtype !== 'Falta de acessibilidade em prédio público' && diasDesde(r.occurred_on) >= 365 && !(r.votos_aberto > r.votos_resolvido);
 export const passou = (r: Relato) => coletaVencida(r) || esquecido(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
 export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
