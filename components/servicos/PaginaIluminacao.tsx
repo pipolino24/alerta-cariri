@@ -104,7 +104,7 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
     : apagado ? `O poste ${n} já está no mapa como apagado.`
     : danificado ? `O poste ${n} está no mapa como danificado.`
     : acesa ? `O poste ${n} está no mapa como aceso de dia.`
-    : `O poste ${n} foi relatado e já voltou a acender.`;
+    : achados.some((r) => NO_ESCURO.has(r.subtype)) ? `O poste ${n} foi relatado e já voltou a acender.` : `O poste ${n} foi relatado e o problema já se resolveu.`;
   return (
     <div className="card p-5 md:p-6">
       <label htmlFor="busca-plaqueta" className="text-sm font-semibold">Número da plaqueta</label>
@@ -124,7 +124,7 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
       )}
       {apagado && <VotoSituacao key={apagado.id} id={apagado.id} continua="Continua apagado" resolveu="Já acendeu" className="mt-4 max-w-sm" />}
       {danificado && <VotoSituacao key={danificado.id} id={danificado.id} continua="Continua assim" resolveu="Já consertaram" className="mt-4 max-w-sm" />}
-      {n.length >= 3 && !apagado && <Link href={RELATAR_POSTE(texto.trim(), n)} className="btn-area mt-4">{bairros > 1 ? 'Não é nenhum desses: relatar' : achados.length && !danificado ? 'Apagou de novo: relatar' : 'Relatar este poste'}</Link>}
+      {n.length >= 3 && !apagado && <Link href={RELATAR_POSTE(texto.trim(), n)} className="btn-area mt-4">{bairros > 1 ? 'Não é nenhum desses: relatar' : achados.some((r) => NO_ESCURO.has(r.subtype)) && !danificado ? 'Apagou de novo: relatar' : 'Relatar este poste'}</Link>}
     </div>
   );
 }
@@ -211,7 +211,7 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
         <div key={meu}>
           {relatos && (
             <p className="mt-1 text-sm text-ink-muted">
-              {dias ? `Nas últimas 4 semanas, a energia caiu ou oscilou aqui em ${dias} ${dias === 1 ? 'dia' : 'dias'}${quaseSempre ? `, quase sempre ${hora.quando}` : ''}.` : 'Ninguém relatou queda aqui nas últimas 4 semanas.'}
+              {dias ? `Nas últimas 4 semanas, relataram queda ou oscilação aqui em ${dias} ${dias === 1 ? 'dia' : 'dias'}${quaseSempre ? `, quase sempre ${hora.quando}` : ''}.` : 'Ninguém relatou queda aqui nas últimas 4 semanas.'}
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -299,7 +299,7 @@ export default function PaginaIluminacao() {
       <CabecalhoArea
         area="iluminacao"
         erro={erro}
-        titulo={<>A rua <span className={relatos && !pontosAbertos ? 'lampada lampada-firme' : 'lampada'}>apagou</span>?</>}
+        titulo={<>A rua <span className={relatos && pontosAbertos ? 'lampada' : 'lampada lampada-firme'}>apagou</span>?</>}
         texto="Lâmpada de poste queimada, rua inteira no escuro, luz acesa de dia, fio caído. No Crato, a lâmpada do poste é com a Prefeitura; a falta de luz em casa, com a Enel."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (pontosAbertos ? `${pontosAbertos} ${pontosAbertos === 1 ? 'ponto' : 'pontos'} de iluminação em aberto` : 'Ninguém relatou ponto de iluminação em aberto.') : 'carregando…'}
       />
@@ -405,7 +405,7 @@ export default function PaginaIluminacao() {
           </svg>
           <ol className="space-y-2 text-sm leading-relaxed">
             <li><span className="font-semibold">1.</span> Procure a placa pequena com números presa ao poste.</li>
-            <li><span className="font-semibold">2.</span> Anote o que estiver escrito nela. Uma foto da placa também serve.</li>
+            <li><span className="font-semibold">2.</span> Anote o que estiver escrito nela. Se for o poste da sua porta, pode deixar em branco: o número fica público.</li>
             <li><span className="font-semibold">3.</span> No relato, escreva o número no campo da plaqueta.</li>
           </ol>
         </div>
@@ -421,6 +421,11 @@ export default function PaginaIluminacao() {
           ]}
         />
         <div className="mt-8 card p-6">
+          <h3 className="text-lg font-semibold">Conta de luz com desconto</h3>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">Pela Tarifa Social, os primeiros 80 kWh do mês saem de graça para a família no CadÚnico com renda de até meio salário mínimo por pessoa, ou que tem alguém recebendo o BPC. Não aparece na conta? Peça à Enel, com o NIS.</p>
+          <a href="https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-15-235-2025.pdf" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Lei 15.235/2025, art. 3º</a>
+        </div>
+        <div className="mt-4 card p-6">
           <h3 className="text-lg font-semibold">Queimou aparelho na queda de energia?</h3>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">Peça o ressarcimento à Enel. A verificação sai em 1 dia útil para geladeira ou remédio, e em 10 dias para os outros aparelhos. Pedindo em até 90 dias, a resposta vem em 15 dias; aprovado, o pagamento sai em 20 dias.</p>
           <a href="https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">ANEEL, REN 1.000/2021, arts. 613, 617 e 618</a>

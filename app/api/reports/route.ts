@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaFerido, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -122,6 +122,11 @@ export async function POST(req: Request) {
     const casa = apontaCasa(d.description);
     if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
   }
+  // "o lixeiro xingou minha mãe", "o técnico da Enel foi grosso": a equipe é pequena, e o cargo aponta a pessoa
+  if (['limpeza', 'iluminacao', 'agua', 'esgoto'].includes(d.area)) {
+    const trabalhador = apontaTrabalhador(d.description);
+    if (trabalhador) retem('servidor', 'acusação a quem trabalha no serviço', trabalhador);
+  }
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
     const vitima = achou(apontaFerido(d.description), apontaCasa(d.description));
@@ -189,7 +194,9 @@ export async function POST(req: Request) {
   const hash = await ipHash(ip);
   // Fotos vêm depois, cada uma num pedido, com esta chave de uso curto (só o hash fica no banco).
   // (foto de porta ou de ambulância desfaz o ponto a ~1 km)
-  const querFotos = !seg && !sensivel && fotos > 0 && AREAS[d.area].fotos;
+  // a foto da casa por dentro ou do medidor desfaz o ponto a ~1 km
+  const daCasa = detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro';
+  const querFotos = !seg && !sensivel && !daCasa && fotos > 0 && AREAS[d.area].fotos;
   const fotosToken = querFotos ? Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url') : null;
 
   // Cota de verdade: dois relatos aceitos por hora por IP, contada NO BANCO.

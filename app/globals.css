@@ -213,8 +213,8 @@ body {
 
 /* Ondas do logo emitindo sinal, uma depois da outra. */
 @keyframes sinal { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-.onda-1 { animation: sinal 2.8s ease-in-out infinite; }
-.onda-2 { animation: sinal 2.8s ease-in-out .35s infinite; }
+.onda-1 { animation: sinal 2.8s ease-in-out 3; }
+.onda-2 { animation: sinal 2.8s ease-in-out .35s 3; }
 
 /* Traço que se desenha (ícones com pathLength="1"). */
 @keyframes traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -235,7 +235,7 @@ body {
 @keyframes mira-gira { to { rotate: 1turn; } }
 .mapa-mira .mira { opacity: 0; transition: opacity .2s ease; }
 .mapa-mira:has(canvas:focus-visible) .mira { opacity: 1; }
-.mapa-mira .mira circle:first-child { transform-origin: center; transform-box: fill-box; animation: mira-gira 8s linear infinite; }
+.mapa-mira .mira circle:first-child { transform-origin: center; transform-box: fill-box; animation: mira-gira 8s linear 3; }
 
 /* Link do menu: traço que corre por baixo no hover e marca a página atual. */
 .nav-link { position: relative; }
@@ -281,7 +281,7 @@ body {
   .caminho-trilho { position: absolute; left: 27px; top: 28px; bottom: 28px; width: 2px; border-radius: 2px;
     background: linear-gradient(to bottom, color-mix(in srgb, var(--color-white) 4%, transparent), color-mix(in srgb, var(--color-white) 12%, transparent), color-mix(in srgb, var(--color-white) 4%, transparent)); overflow: hidden; }
   .caminho-trilho::after { content: ''; position: absolute; left: 0; right: 0; height: 64px; top: -64px;
-    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent); animation: caminho-desce 7.5s linear infinite; }
+    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent); animation: caminho-desce 7.5s linear 3; }
   @media (min-width: 768px) {
     .caminho-trilho { left: 10%; right: 10%; top: 27px; bottom: auto; width: auto; height: 2px;
       background: linear-gradient(to right, color-mix(in srgb, var(--color-white) 4%, transparent), color-mix(in srgb, var(--color-white) 12%, transparent), color-mix(in srgb, var(--color-white) 4%, transparent)); }
@@ -294,7 +294,7 @@ body {
   0% { color: var(--color-accent); border-color: rgba(255,90,61,.6); box-shadow: 0 0 0 6px rgba(255,90,61,.12), 0 0 28px rgba(255,90,61,.35); transform: translateY(-2px); }
   22%, 100% { color: var(--color-ink-muted); border-color: color-mix(in srgb, var(--color-white) 10%, transparent); box-shadow: none; transform: none; }
 }
-.caminho-no { animation: caminho-acende 7.5s var(--ease-out) infinite; animation-delay: calc(var(--n) * 1.5s + .75s); }
+.caminho-no { animation: caminho-acende 7.5s var(--ease-out) 3; animation-delay: calc(var(--n) * 1.5s + .75s); }
 .caminho-etapa:hover .caminho-no { color: var(--color-ink); border-color: color-mix(in srgb, var(--color-white) 25%, transparent); }
 .caminho-risco { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traco .8s .6s var(--ease-out) forwards; }
 /* Alvo do lugar buscado no mapa: dois anéis que se abrem e o nome, some em 6 s */
@@ -359,6 +359,11 @@ body {
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-amber); }
 .maplibregl-map .maplibregl-ctrl-bottom-left { max-width: calc(100% - 5rem); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { background: color-mix(in srgb, var(--color-surface) 85%, transparent); color: var(--color-ink-muted); }
+/* no celular a ficha ocupa o mapa: zoom, localização, crédito e os botões soltos ficavam por cima do texto e do "Eu também passo por isso" */
+@media (max-width: 39.99rem) {
+  .maplibregl-map:has(.maplibregl-popup) .maplibregl-control-container { opacity: 0; pointer-events: none; }
+  [data-tour="mapa"]:has(.maplibregl-popup) .botoes-mapa, [data-tour="mapa"]:has(.maplibregl-popup) [data-tour="numeros"] { opacity: 0; pointer-events: none; }
+}
 /* a biblioteca fixa o texto numa linha só e a largura no mapa inteiro: no celular, corria por baixo do zoom */
 .maplibregl-map .maplibregl-ctrl-attrib { white-space: normal; max-width: calc(100% - 10px) !important; border-radius: 14px; }
 .maplibregl-map .maplibregl-ctrl-attrib-inner { color: var(--color-ink-muted); white-space: normal; }
@@ -538,7 +543,7 @@ body {
 .chip-area { color: var(--area-tinta); background: color-mix(in srgb, var(--area) 14%, transparent); }
 /* Água: cada bairro é uma caixa d'água, o nível sobe ou desce com a situação */
 .tanque-agua { position: absolute; inset: auto 0 0 0; height: var(--nivel); background: linear-gradient(to top, color-mix(in srgb, var(--cor) 50%, transparent), color-mix(in srgb, var(--cor) 22%, transparent)); border-top: 2px solid var(--cor-tinta); transform-origin: bottom; transition: height 1.2s var(--ease-out); animation: enche 1.4s var(--ease-out) backwards; }
-.tanque-agua::before { content: ''; position: absolute; left: -50%; top: -9px; width: 200%; height: 18px; background: radial-gradient(12px 9px at 12px 9px, color-mix(in srgb, var(--cor) 22%, transparent) 98%, transparent) repeat-x; background-size: 24px 18px; animation: onda 4s linear infinite; }
+.tanque-agua::before { content: ''; position: absolute; left: -50%; top: -9px; width: 200%; height: 18px; background: radial-gradient(12px 9px at 12px 9px, color-mix(in srgb, var(--cor) 22%, transparent) 98%, transparent) repeat-x; background-size: 24px 18px; animation: onda 4s linear 5; }
 @keyframes enche { from { transform: scaleY(0); } }
 @keyframes onda { to { transform: translateX(24px); } }
 @media (prefers-reduced-motion: reduce) { .tanque-agua, .tanque-agua::before { animation: none; } }
@@ -613,7 +618,7 @@ body {
 .t-esgoto:not([data-sobe]) .bolha { display: none; }
 @keyframes onda-lenta { from { --onda: 0em; } to { --onda: 2.6em; } }
 @keyframes lodo { 0%, 100% { --mar: .55em; } 50% { --mar: .36em; } }
-.t-esgoto .bolha { position: absolute; bottom: .3em; width: .17em; height: .17em; border-radius: 50%; border: .035em solid color-mix(in oklab, var(--area) 72%, #4d4a1f); background: color-mix(in oklab, var(--area) 30%, transparent); opacity: 0; animation: bolha 3.4s ease-in .6s infinite; }
+.t-esgoto .bolha { position: absolute; bottom: .3em; width: .17em; height: .17em; border-radius: 50%; border: .035em solid color-mix(in oklab, var(--area) 72%, #4d4a1f); background: color-mix(in oklab, var(--area) 30%, transparent); opacity: 0; animation: bolha 3.4s ease-in .6s 6; }
 .t-esgoto .bolha:nth-of-type(1) { left: 16%; }
 .t-esgoto .bolha:nth-of-type(2) { left: 50%; width: .12em; height: .12em; animation-delay: 1.8s; }
 .t-esgoto .bolha:nth-of-type(3) { left: 79%; animation-delay: 2.7s; }
@@ -675,8 +680,10 @@ body {
   content: ''; position: absolute; left: 0; right: 0; bottom: -.04em; height: .09em; border-radius: 1em;
   background: var(--area-tinta);
   clip-path: inset(0 100% 0 0);
-  animation: passa 8s var(--ease-io) 1s 2;
 }
+/* o caminhão só cruza a palavra se alguém relatou coleta perdida na semana */
+.t-passou[data-perdida]::after { animation: passa 8s var(--ease-io) 1s 2; }
+.t-passou:not([data-perdida]) .lixo { display: none; }
 @keyframes passa { 0%, 38% { clip-path: inset(0 100% 0 0); } 46% { clip-path: inset(0 0 0 0); } 54%, 100% { clip-path: inset(0 0 0 100%); } }
 .t-passou .lixo { position: absolute; inset: 0; pointer-events: none; }
 /* papel amassado (claro), latinha (vermelha) e saquinho (escuro), sobre o traço, longe da perna do "p" */
@@ -700,7 +707,7 @@ body {
   content: ''; position: absolute; left: 0; right: 0; bottom: -.1em; height: .14em;
   background: repeating-linear-gradient(90deg, var(--area-tinta) 0 .2em, transparent .2em .4em);
   transform: skewX(-35deg); background-size: .4em 100%;
-  animation: anda-e-trava 8s linear .8s infinite;
+  animation: anda-e-trava 8s linear .8s 3;
 }
 @keyframes anda-e-trava { 0% { background-position-x: 0; } 16%, 100% { background-position-x: 2em; } }
 
@@ -711,7 +718,7 @@ body {
 @keyframes giz-sublinha { to { stroke-dashoffset: 0; } }
 
 /* Ambiente: "verde" balança como planta ao vento, preso pela base. */
-.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out infinite alternate; }
+.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out 4 alternate; }
 @keyframes vento { from { transform: skewX(-5deg); } to { transform: skewX(4deg); } }
 
 /* Outros: "não funcionou" entra como carimbo de repartição. */
@@ -838,14 +845,14 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 /* Livro (Educação): abre ao chegar e uma folha vira de um lado para o outro, sem parar. */
 .emblema-livro .livro-esq, .emblema-livro .livro-dir, .emblema-livro .livro-folha { transform-box: view-box; transform-origin: 32px 38px; }
 .emblema-livro .livro-esq, .emblema-livro .livro-dir { animation: livro-abre .9s var(--ease-out) .2s both; }
-.emblema-livro .livro-folha { animation: livro-abre .9s var(--ease-out) .2s both, folha-vira 5s ease-in-out 1.4s infinite alternate; }
+.emblema-livro .livro-folha { animation: livro-abre .9s var(--ease-out) .2s both, folha-vira 5s ease-in-out 1.4s 4 alternate; }
 @keyframes livro-abre { from { transform: scaleX(.05); } }
 @keyframes folha-vira { 0%, 35% { transform: scaleX(1); } 50% { transform: scaleX(0) skewY(-8deg); } 65%, 100% { transform: scaleX(-1); } }
 
 /* Brisa (Ambiente): folhas atravessam o topo da página, girando, levadas pelo vento. */
 .brisa { color: var(--area-tinta); }
-.folha-vento { position: absolute; left: 0; width: 100%; opacity: 0; animation: vento-leva 12s linear infinite; }
-.folha-vento svg { display: block; animation: folha-gira 2.4s ease-in-out infinite alternate; }
+.folha-vento { position: absolute; left: 0; width: 100%; opacity: 0; animation: vento-leva 12s linear 2; }
+.folha-vento svg { display: block; animation: folha-gira 2.4s ease-in-out 10 alternate; }
 @keyframes vento-leva {
   0% { opacity: 0; transform: translate(-24px, 0); }
   8% { opacity: .55; }

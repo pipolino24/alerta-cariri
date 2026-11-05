@@ -46,6 +46,9 @@ export async function POST(req: Request) {
   // mesma ordem: o índice único (relato, ordem) recusa o segundo, e o check 0–3 impede a
   // quinta foto (migração 0018). Sem transação: no pooler em modo transação, transação
   // com pedidos em paralelo travava a conexão (ver lib/db.ts).
+  // resposta perdida no 3G: repetir o envio não grava a mesma foto duas vezes
+  const [repetida] = await sql`select ordem from report_photos where report_id = ${r.id} and hash = ${foto.hash}`;
+  if (repetida) return NextResponse.json({ ok: true, ordem: repetida.ordem }, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
   const [d] = await sql`select count(*)::int as ja from report_photos where report_id = ${r.id}`;
   if (d.ja >= MAX_POR_RELATO) return erro(`No máximo ${MAX_POR_RELATO} fotos por relato.`, 409);
   try {

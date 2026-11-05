@@ -660,7 +660,7 @@ export default function Explorer() {
           <div className="absolute left-1/2 top-5 z-20 hidden -translate-x-1/2 amplo:block">
             <BuscaMapa aoIr={irPara} />
           </div>
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end gap-2 amplo:inset-x-auto amplo:right-5 amplo:top-5 baixo:flex-row-reverse [&>*]:pointer-events-auto">
+          <div className="botoes-mapa pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end gap-2 amplo:inset-x-auto amplo:right-5 amplo:top-5 baixo:flex-row-reverse [&>*]:pointer-events-auto">
             <ReabrirBoasVindas />
             {!filtroSensivel && (
               <Compartilhar resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`} />

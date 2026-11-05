@@ -40,7 +40,7 @@ type Errors = Record<string, string>;
 type Status =
   | { kind: 'idle' }
   | { kind: 'sending' }
-  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; orgaos: OrgaoId[]; enviandoFotos?: string; repetirFotos?: () => void };
+  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; fotosMotivo?: string; orgaos: OrgaoId[]; enviandoFotos?: string; repetirFotos?: () => void };
 type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
 type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
 type View = { center: [number, number]; zoom: number } | null;
@@ -185,9 +185,11 @@ export default function ReportForm() {
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
   const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
+  const daCasa = respostas.alcance === 'Só a minha casa' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
   function escolherArea(a: AreaId | null) {
     // outro relato, outra marca: senão a resposta perdida do anterior devolveria o protocolo dele
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    setFotos([]); // "Trocar área" promete recomeçar: a foto do relato anterior não vai para este
     setArea(a);
     if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
     setSubtype('');
@@ -405,6 +407,7 @@ export default function ReportForm() {
   // Fotos: uma por pedido, com a chave que veio na resposta (vale 30 minutos, dá para tentar de novo)
   async function enviarFotos(protocolo: string, chave: string, lista: FotoPronta[]) {
     const falhas: FotoPronta[] = [];
+    let recusadas = 0, motivo = '';
     for (const [i, f] of lista.entries()) {
       setSt((s) => (s.kind === 'done' ? { ...s, enviandoFotos: `Enviando foto ${i + 1} de ${lista.length}…`, repetirFotos: undefined } : s));
       const rf = await fetch('/api/fotos', {
@@ -414,9 +417,11 @@ export default function ReportForm() {
         signal: AbortSignal.timeout?.(60_000),
       }).catch(() => null);
       if (rf?.ok) setSt((s) => (s.kind === 'done' ? { ...s, fotos: s.fotos + 1 } : s));
-      else falhas.push(f);
+      // rede ou servidor: vale tentar de novo. O servidor recusou: repetir daria o mesmo erro, então a pessoa lê o motivo
+      else if (!rf || rf.status >= 500) falhas.push(f);
+      else { recusadas++; motivo = (await rf.json().catch(() => null))?.error ?? ''; }
     }
-    setSt((s) => (s.kind === 'done' ? { ...s, enviandoFotos: undefined, fotosFalhas: falhas.length, repetirFotos: falhas.length ? () => void enviarFotos(protocolo, chave, falhas) : undefined } : s));
+    setSt((s) => (s.kind === 'done' ? { ...s, enviandoFotos: undefined, fotosFalhas: falhas.length + recusadas, fotosMotivo: motivo, repetirFotos: falhas.length ? () => void enviarFotos(protocolo, chave, falhas) : undefined } : s));
   }
 
   async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
@@ -522,6 +527,7 @@ export default function ReportForm() {
           {st.enviandoFotos && `${st.enviandoFotos} `}
           {st.fotos > 0 && `${st.fotos === 1 ? 'A foto chegou e aparece' : `As ${st.fotos} fotos chegaram e aparecem`} depois da moderação. `}
           {st.fotosFalhas > 0 && `${st.fotosFalhas} foto${st.fotosFalhas === 1 ? ' não foi' : 's não foram'} enviada${st.fotosFalhas === 1 ? '' : 's'}; o relato ficou sem ela${st.fotosFalhas === 1 ? '' : 's'}. `}
+          {st.fotosMotivo && `${st.fotosMotivo} `}
           {st.published ? 'Guarde o protocolo: com ele você avisa quando for resolvido.' : 'Guarde o protocolo: com ele você acompanha e, depois de publicado, avisa quando resolverem.'}
           {st.repetirFotos && <button type="button" onClick={st.repetirFotos} className="mt-2 block w-full font-semibold underline underline-offset-4">Tentar enviar de novo</button>}
         </p>
@@ -751,8 +757,8 @@ export default function ReportForm() {
         <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
           <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
-        {/* foto de porta ou de ambulância desfaria o ponto a ~1 km */}
-        {!seg && A!.fotos && !domiciliar && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
+        {/* foto de porta, de medidor ou de ambulância desfaria o ponto a ~1 km */}
+        {!seg && A!.fotos && !domiciliar && !daCasa && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
         {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}
         <p aria-live="polite" className={aparencia ? 'rise -mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
           {aparencia && (

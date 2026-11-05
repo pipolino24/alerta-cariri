@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -336,5 +336,19 @@ ok('Placa de 40 km/h apagada.');
 assert.equal(filtrarRemedio('Losartana Potássica').severity, 'ok');
 assert.equal(apontaProfissional('O médico não veio hoje.'), '', 'sem trecho, nada na fila');
 assert.ok(apontaFerido('Meu pai caiu nesse buraco.').includes('caiu'), 'o trecho vai para a moderadora');
+
+// Iluminação e lixo
+for (const s of ['O gari Wilame não passou.', 'O eletricista Wilame da Enel não veio.', 'Lixo no terreno do Zé.', 'Lixo na porta do Wilame.', 'Lixo no terreno do Seu Zé.']) naoPassa(s);
+ok('Enel disse protocolo 2024-123456 e nada.');
+block('Enel disse protocolo 8899-9123 e nada.', 'telefone');
+ok('Gari não passou hoje.');
+ok('O caminhão do lixo só passa às 5.');
+ok('Sofá velho na calçada faz uma semana.');
+ok('Entulho da obra do lado na calçada.');
+assert.ok(apontaTrabalhador('Técnico da Enel foi grosso.'));
+assert.ok(apontaTrabalhador('O lixeiro xingou minha mãe.'));
+assert.ok(apontaTrabalhador('O motorista do caminhão do lixo estava bêbado.'));
+assert.ok(!apontaTrabalhador('O técnico da Enel não veio.'));
+assert.ok(!apontaTrabalhador('O gari não passou.'));
 
 console.log('check-filter: ok');

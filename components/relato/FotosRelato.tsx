@@ -37,7 +37,7 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
     setPreparando(true);
     const novas: FotoPronta[] = [];
     for (const f of [...lista].slice(0, MAX - fotos.length)) {
-      try { novas.push(await preparar(f)); } catch { setErro('Uma das imagens não abriu. Tente outra foto, em JPG ou PNG.'); }
+      try { novas.push(await preparar(f)); } catch { setErro('Uma das imagens não abriu neste aparelho. Tire a foto pela câmera aqui, ou mande um print dela.'); }
     }
     if (lista.length > MAX - fotos.length) setErro(`No máximo ${MAX} fotos por relato.`);
     // sobre a lista de agora, não a de quando o preparo começou: uma foto tirada no meio não volta
@@ -74,7 +74,7 @@ export default function FotosRelato({ fotos, aoMudar }: { fotos: FotoPronta[]; a
         )}
       </ul>
       {/* sem "capture": a pessoa escolhe entre câmera e galeria */}
-      <input ref={entrada} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => escolher(e.target.files)} />
+      <input ref={entrada} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => escolher(e.target.files)} />
       {erro && <p role="alert" className="mt-2 text-xs font-medium text-accent">{erro}</p>}
     </div>
   );

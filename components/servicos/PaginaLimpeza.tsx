@@ -84,7 +84,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   const relatadosHoje = perdidas.filter((r) => r.occurred_on === hoje);
   // o caminhão pode passar à tarde: com a votação fechando o relato, hoje deixa de dizer "não passou"
   const deHoje = relatadosHoje.filter(aberto).sort((a, b) => b.confirmacoes - a.confirmacoes);
-  const passouDepois = relatadosHoje.length > 0 && !deHoje.length;
+  const passouDepois = relatadosHoje.length > 0 && !deHoje.length && !foraDoDia;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   // histórico: dias distintos com falha nas últimas 8 semanas e o dia da semana que mais aparece
   // dia sem rota não conta como falha: "falhou mais às terças" ao lado de "segunda, quarta e sexta"
@@ -106,7 +106,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
       {/* a região de aviso fica montada (ver EnergiaCaiu); o texto troca dentro dela */}
       <p role="status" className={meu ? 'mt-5 text-lg font-bold' : 'sr-only'}>
         {/* o caminhão só atravessa quando há o que dizer: a coleta atrasou e passou */}
-        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje não é dia de coleta aqui, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém relatou coleta perdida hoje'}</span>}
+        {meu && <span key={`${meu}${passouDepois}`} className={passouDepois ? 'coleta-resposta' : 'block'}>{erro ? 'Não deu para carregar os relatos agora.' : !relatos ? 'Carregando…' : deHoje.length && foraDoDia ? `Hoje não é dia de coleta aqui, mas ${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que não passou` : deHoje.length && aindaVai ? `${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`} que ainda não passou. O horário de hoje vai até as ${ateHoje}h` : deHoje.length ? `Hoje a coleta não passou, ${pessoas === 1 ? 'diz 1 pessoa' : `dizem ${pessoas} pessoas`}` : passouDepois ? 'Hoje a coleta atrasou, mas já passou, diz quem relatou' : 'Ninguém relatou coleta perdida hoje'}</span>}
       </p>
       {meu && (
         <div key={meu}>
@@ -116,11 +116,11 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
               : <>Este bairro não aparece na programação publicada. Pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>.</>}
           </p>
           {relatos && <p className="mt-1 text-sm text-ink-muted">
-            {dias.length ? `Nas últimas 8 semanas, a coleta falhou aqui em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Ninguém relatou coleta perdida aqui nas últimas 8 semanas.'}
+            {dias.length ? `Nas últimas 8 semanas, relataram coleta perdida aqui em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Ninguém relatou coleta perdida aqui nas últimas 8 semanas.'}
           </p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-            {!relatos ? null : deHoje.length && foraDoDia
-              // dia sem rota: "aqui também não passou" e o aviso aos vizinhos diriam que houve falha
+            {!relatos ? null : deHoje.length && (foraDoDia || aindaVai)
+              // dia sem rota, ou antes de o horário acabar: "aqui também não passou" e o aviso aos vizinhos diriam que houve falha
               ? <button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
               : deHoje.length
               ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
@@ -145,7 +145,7 @@ function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
         <li key={r.id} className="min-w-0">
-          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? `Relatado há ${diasDesde(r.occurred_on)} dias; ninguém confirmou desde` : `Acumulando há pelo menos ${acumulando(r)} ${acumulando(r) === 1 ? 'dia' : 'dias'}`}</span>} />
+          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? `Relatado há ${diasDesde(r.occurred_on)} dias; ninguém confirmou desde` : `Há pelo menos ${acumulando(r)} ${acumulando(r) === 1 ? 'dia' : 'dias'}`}</span>} />
         </li>
       ))}
     </ul>
@@ -174,7 +174,7 @@ export default function PaginaLimpeza() {
       <CabecalhoArea
         area="limpeza"
         erro={erro}
-        titulo={<>O lixo <span className="t-passou">passou<span aria-hidden="true" className="lixo"><i /><i /><i /></span></span> na sua rua?</>}
+        titulo={<>O lixo <span className="t-passou" data-perdida={perdidas > 0 || undefined}>passou<span aria-hidden="true" className="lixo"><i /><i /><i /></span></span> na sua rua?</>}
         texto="Coleta que não veio, entulho na calçada, terreno virando lixão, mato tomando a praça. Coleta, varrição e capina são serviços da Prefeitura."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. A programação da coleta e os telefones abaixo já valem.' : relatos ? (perdidas ? `${perdidas} ${perdidas === 1 ? 'coleta perdida relatada' : 'coletas perdidas relatadas'} nos últimos 7 dias` : 'Ninguém relatou coleta perdida nos últimos 7 dias.') : 'carregando…'}
       />
@@ -203,7 +203,7 @@ export default function PaginaLimpeza() {
         {relatos ? <SemanaColeta relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
       </Secao>
 
-      <Secao rotulo="Padrões" titulo="Onde a coleta falha sempre no mesmo dia" texto="Bairros em que a coleta não passou no mesmo dia da semana em pelo menos 3 das últimas 8 semanas.">
+      <Secao rotulo="Padrões" titulo="Onde a coleta falhou no mesmo dia da semana" texto="Bairros em que a coleta não passou no mesmo dia da semana em pelo menos 3 das últimas 8 semanas.">
         {relatos ? <PadroesDaArea area="limpeza" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 

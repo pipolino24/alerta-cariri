@@ -13,7 +13,7 @@ export const formatoAceito = (b: Buffer) =>
 // regrava em JPEG. O sharp não copia metadado nenhum (GPS, aparelho, data).
 export const MAX_BYTES = 2_000_000; // por foto, depois de reduzida no navegador
 export const MAX_POR_RELATO = 4;
-export const MAX_POR_DIA = 12; // por conexão
+export const MAX_POR_DIA = 40; // por conexão: muita gente divide o mesmo IP, e o TETO_BANCO segura o abuso
 export const TETO_BANCO = 200 * 1024 * 1024; // disjuntor: acima disso, o campo de fotos some
 export const TIPOS_ACEITOS = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
