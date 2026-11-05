@@ -34,7 +34,14 @@ export const deFeatures = (fc: Fc): Relato[] => fc.features.map((f) => ({ ...f.p
 
 // Um relato mudou (voto "continua/resolveram", "eu também"): avisa quem mostra relatos.
 export const MUDOU = 'ac-relato-mudou';
-export const avisarMudanca = (id: string, patch: Partial<Relato>) => dispatchEvent(new CustomEvent(MUDOU, { detail: { id, patch } }));
+// A lista fica em cache por até 90 s: quem votou e recarregou via o relato como antes do voto, e achava que não tinha contado.
+// Nesta aba, o que a pessoa mudou vale por 2 minutos sobre o que vier da lista.
+const CHAVE_MUDANCAS = 'ac-mudancas';
+const lerMudancas = (): Record<string, { em: number; patch: Partial<Relato> }> => { try { return JSON.parse(sessionStorage.getItem(CHAVE_MUDANCAS) ?? '{}'); } catch { return {}; } };
+export const avisarMudanca = (id: string, patch: Partial<Relato>) => {
+  try { const m = lerMudancas(); m[id] = { em: Date.now(), patch: { ...m[id]?.patch, ...patch } }; sessionStorage.setItem(CHAVE_MUDANCAS, JSON.stringify(m)); } catch { /* sem armazenamento */ }
+  dispatchEvent(new CustomEvent(MUDOU, { detail: { id, patch } }));
+};
 
 // dias atrás, no calendário do Crato (não no do celular)
 export const dia = (desloc: number) => hojeNoCrato(-desloc);
@@ -94,7 +101,8 @@ export function useRelatos(area: AreaId, dias = 180) {
           try { const meu = localStorage.getItem(CHAVE_BAIRRO); if (meu) grafia.set(semAcento(meu.trim()), meu); } catch { /* sem armazenamento */ }
           // Caso sensível (transporte de paciente, atendimento em casa) não entra em lista, mapa nem padrão: a data
           // pública é o dia 1º, e cada conta ou "há 34 dias" mentiria. Só o total, sem lugar. Sem período = sensível.
-          const todos = deFeatures(fc);
+          const mudancas = lerMudancas();
+          const todos = deFeatures(fc).map((r) => (Date.now() - (mudancas[r.id]?.em ?? 0) < 120_000 ? { ...r, ...mudancas[r.id].patch } : r));
           setProtegidos(todos.filter((r) => !r.period));
           setRelatos(todos.filter((r) => r.period && (r.occurred_on >= desde || !!r.resolvido_em || aberto(r))).map((r) => {
             const k = semAcento(r.neighborhood.trim());
@@ -205,8 +213,9 @@ export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:0
 export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
 // O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.
 export const entraNaFolha = (r: Pick<Relato, 'subtype' | 'detalhes'>) => !soUmaCasa(r) && !(r.subtype === 'Falta de vaga em creche ou escola' && !r.detalhes.escola);
+// "O órgão respondeu: resolveram", sem dizer que continua: não é "sem água" na caixa nem "sem solução" no topo
 export const aberto = (r: Relato) =>
-  !r.resolvido_em && (r.ainda_acontece !== 'nao' || continua(r)) && !passou(r);
+  !r.resolvido_em && ((r.ainda_acontece !== 'nao' && (r.detalhes.resposta !== 'Resolveram' || r.ainda_acontece === 'sim')) || continua(r)) && !passou(r);
 
 // "Há quantos dias?" vale para o dia do relato: um "1 a 2 dias" relatado há um mês já passa
 // de um mês. Conta o mínimo de cada resposta mais os dias desde o relato (sem resposta: null).

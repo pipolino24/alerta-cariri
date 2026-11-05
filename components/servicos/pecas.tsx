@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
-import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
+import { BAIRROS, OUTRA_LOCALIDADE, acharBairro } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
@@ -26,17 +26,21 @@ const RELATAR: Record<AreaId, string> = {
   educacao: 'Relatar problema na escola', ambiente: 'Relatar queimada ou poluição', outros: 'Relatar outro problema',
 };
 
+// o botão diz "falta d'água": a pessoa não precisa escolher de novo
+const TIPO_DO_BOTAO: Partial<Record<AreaId, string>> = { agua: 'Falta d’água', iluminacao: 'Lâmpada apagada à noite', obras: 'Obra parada' };
+
 // Topo de cada página de área: o pictograma na cor da área, o título e a situação agora.
 export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
   area: AreaId; titulo: React.ReactNode; texto: React.ReactNode; aoVivo?: React.ReactNode; erro?: boolean; children?: React.ReactNode;
 }) {
+  const [meu] = useMeuBairro();
   return (
     <header className="entrada-cabecalho relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
       <Emblema area={area} className="size-16 text-(--area-tinta)" />
       <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] [overflow-wrap:anywhere] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>
       {erro ? (
-        <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os números abaixo podem estar vazios. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
+        <p role="alert" className="mt-5 text-sm text-accent">Não deu para carregar os relatos agora. Os telefones e as orientações seguem valendo. <button type="button" onClick={() => dispatchEvent(new Event('online'))} className="font-semibold underline underline-offset-4">Tentar de novo</button></p>
       ) : aoVivo && (
         <p role="status" className="mt-5 flex min-h-10 items-center gap-2 text-sm text-ink">
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--area)" />
@@ -44,7 +48,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
         </p>
       )}
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Link href={`/relatar?area=${area}`} className="btn-area">{RELATAR[area]}</Link>
+        <Link href={`/relatar?${new URLSearchParams({ area, ...(TIPO_DO_BOTAO[area] ? { tipo: TIPO_DO_BOTAO[area] } : {}), ...(acharBairro(meu) ? { bairro: meu } : {}) })}`} className="btn-area">{RELATAR[area]}</Link>
         <a href="#quem-resolve" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Quem resolve</a>
       </div>
       {children}
@@ -554,7 +558,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
       </div>
       {perto.length > 0 && (
         <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {perto.map(({ r, m }) => <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">A {distancia(m)} de você</span>} /></li>)}
+          {perto.map(({ r, m }) => <li key={r.id} className="min-w-0"><CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* sítio e casa por dentro vêm numa grade de ~1 km: "a 150 m" seria falso */}{!acharBairro(r.neighborhood) || r.detalhes.dentro === 'Sim' ? 'Perto de você, lugar aproximado' : `A ${distancia(m)} de você`}</span>} /></li>)}
         </ul>
       )}
     </div>

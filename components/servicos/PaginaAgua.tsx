@@ -12,7 +12,7 @@ import { acharBairro } from '@/lib/bairros';
 
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 const ALCANCE = ['A rua', 'O bairro todo'];
-type Bairro = { nome: string; ultimo: Relato; alvo?: Relato; n: number; pior: string; alcance: string; status: 'seca' | 'fraca' | 'voltou' };
+type Bairro = { nome: string; ultimo: Relato; alvo?: Relato; faltando: Relato[]; n: number; pior: string; alcance: string; status: 'seca' | 'fraca' | 'voltou' };
 
 const STATUS = {
   seca: { rotulo: 'Sem água', nivel: 8, cor: '#38BDF8' },
@@ -32,11 +32,12 @@ function situacao(nome: string, rs: Relato[]): Bairro {
   const alcance = ALCANCE.filter((a) => rs.some((r) => r.detalhes.alcance === a)).at(-1) ?? '';
   // o tipo que foi relatado: "rodízio sem aviso" não vira "falta d'água" na caixa
   const faltando = rs.filter((r) => (r.subtype === 'Falta d’água' || r.subtype === 'Rodízio sem aviso') && aberto(r));
-  return { nome, ultimo, alvo, n: rs.length, pior: (faltando.find((r) => r === alvo) ?? faltando[0] ?? alvo ?? ultimo).subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
+  return { nome, ultimo, alvo, faltando, n: rs.length, pior: (faltando.find((r) => r === alvo) ?? faltando[0] ?? alvo ?? ultimo).subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
 }
 
-// "sem água" é de hoje: o rodízio de ontem, sem ninguém dizer que continua, é "faltou água"
-const semAguaAgora = (b: Bairro) => b.status === 'seca' && !!b.alvo && (b.alvo.occurred_on === hojeIso() || b.alvo.votos_aberto > b.alvo.votos_resolvido);
+// "sem água" é de hoje: o rodízio de ontem, sem ninguém dizer que continua, é "faltou água". Vale a falta, não o último relato:
+// água fraca hoje e falta há 5 dias não é "sem água"; falta às 23h40 de ontem, com "sim, continua", às 6h ainda é
+const semAguaAgora = (b: Bairro) => b.status === 'seca' && b.faltando.some((r) => r.occurred_on === hojeIso() || (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) <= 1) || r.votos_aberto > r.votos_resolvido);
 
 // Quadro "tem água?": cada bairro com falta relatada na última semana, do relato mais
 // recente para o mais antigo (ordem de tempo, nunca ranking de bairro).
@@ -102,7 +103,8 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
   const [meu] = useMeuBairro();
   const dias = DIAS_30();
   const m = new Map<string, Set<string>>();
-  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r)) m.set(r.neighborhood, (m.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
+  // só bairro da lista: num sítio, os dias sem água em fila são a rotina de uma família
+  for (const r of relatos) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r) && acharBairro(r.neighborhood)) m.set(r.neighborhood, (m.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
   const ultimo = new Map([...m].map(([b, s]) => [b, [...s].sort().at(-1) ?? '']));
   const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo.get(b[0])!.localeCompare(ultimo.get(a[0])!) || a[0].localeCompare(b[0], 'pt-BR'));
   if (!linhas.length) return <p className="text-sm text-ink-muted">Nenhuma falta d’água relatada nos últimos 30 dias.</p>;
@@ -171,18 +173,20 @@ function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
   const diaDe = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
   const hoje = diaDe(hojeIso());
   const ps = useMemo(() => padroesDaArea('agua', relatos).filter((p) => p.chave === bairro), [relatos, bairro]);
-  const semana = ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === hoje);
+  // a última vez há mais de 4 semanas: "hoje pode faltar" já não se sustenta
+  const semana = ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === hoje && diasDesde(p.ultimo) < 28);
   // a caixa se enche na véspera: quem sabe hoje que amanhã costuma faltar ainda tem água para isso
-  const amanha = semana ? undefined : ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === (hoje + 1) % 7);
+  const amanha = semana ? undefined : ps.find((p) => p.tipo === 'semana' && diaDe(p.dias[0]) === (hoje + 1) % 7 && diasDesde(p.ultimo) < 28);
   const hora = ps.find((p) => p.tipo === 'hora');
   if (!semana && !amanha && !hora) return null;
   // num aviso de dia da semana, a hora é a daquele dia (a de 30 dias pode ser outra)
   const vem = semana ?? amanha;
-  const quando = vem?.hora ? porVolta(vem.hora) : hora?.quando ?? '';
+  // sem hora certa naquele dia (6h, 13h e 20h), não sai a de outros dias
+  const quando = vem?.hora ? porVolta(vem.hora) : '';
   return (
     <p className="mt-4 rounded-2xl border border-(--area)/35 bg-(--area)/10 p-3 text-sm leading-relaxed">
       {vem
-        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} {vem.vezes / vem.de >= 0.5 ? 'costuma' : 'pode'} faltar aqui.</span> Faltou água {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
+        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} {vem.vezes / vem.de >= 0.5 ? 'costuma' : 'pode'} faltar aqui.</span> Faltou água, ou veio fraca, {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
         : <><span className="font-semibold">Quando falta aqui, costuma ser {hora!.quando}</span> ({hora!.vezes} dos últimos {hora!.de} dias). Vale encher a caixa antes desse horário.</>}
     </p>
   );
@@ -216,6 +220,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
           <table className="mt-4 w-full border-separate border-spacing-[3px]"><caption className="sr-only">Últimos 30 dias em {bairro}</caption><tbody><tr><Fita dias={dias} cheios={cheios} /></tr></tbody></table>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
+            <a href={ORGAOS.saaec.href} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a SAAEC</a>
             {/* só com falta relatada, e em bairro da lista: num sítio, o nome e a falta apontam a família */}
             {agora && acharBairro(bairro) && <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
             {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>}
@@ -257,11 +262,12 @@ export default function PaginaAgua() {
   const foraDoQuadro = (relatos ?? []).filter((r) => !noQuadro.has(r.id) && !(FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 7 && !soUmaCasa(r)));
   // o calendário só diz alguma coisa com dois dias de falta no mesmo bairro
   const diasPorBairro = new Map<string, Set<string>>();
-  for (const r of relatos ?? []) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r)) diasPorBairro.set(r.neighborhood, (diasPorBairro.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
+  for (const r of relatos ?? []) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r) && acharBairro(r.neighborhood)) diasPorBairro.set(r.neighborhood, (diasPorBairro.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
   const temCalendario = [...diasPorBairro.values()].some((d) => d.size >= 2);
   const padroes = useMemo(() => padroesDaArea('agua', relatos ?? []), [relatos]);
   const temHora = (relatos ?? []).some((r) => FALTA.has(r.subtype) && r.detalhes.hora);
-  const vazamentos = (relatos ?? []).filter((r) => r.subtype === 'Vazamento na rua');
+  // só bairro da lista: sítio vem numa grade de ~1 km, e dois vazamentos longe pareciam "a menos de 200 metros"
+  const vazamentos = (relatos ?? []).filter((r) => r.subtype === 'Vazamento na rua' && acharBairro(r.neighborhood));
   const orientacao = (
     <div className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
       <p>
@@ -283,15 +289,23 @@ export default function PaginaAgua() {
         area="agua"
         erro={erro}
         titulo={<>Tem <span className="t-agua" data-texto="água" data-seca={bairros.some(semAguaAgora) || undefined}>água</span> na sua rua?</>}
-        texto="Quem mora aqui avisa quando a água falta, chega fraca ou vem suja. Abaixo, bairro a bairro, onde faltou na última semana e onde já voltou."
+        texto="Quem mora aqui avisa quando a água falta, chega fraca ou vem suja. O site mostra, bairro a bairro, onde faltou na última semana e onde já voltou."
         aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : bairros.length ? 'Nos bairros relatados na última semana, a água já voltou.' : 'Nenhuma rua ou bairro com falta d’água relatada na última semana.') : 'carregando…'}
-      />
+      >
+        {/* às 6h sem água, o que resolve é a ligação: este site não avisa a SAAEC */}
+        <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+          <a href={ORGAOS.saaec.href} className="inline-block underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a SAAEC, {ORGAOS.saaec.contato}</a>
+          {ORGAOS.saaec.extra && <a href={ORGAOS.saaec.extra.href} target="_blank" rel="noopener noreferrer" className="inline-block underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">{ORGAOS.saaec.extra.rotulo}</a>}
+        </p>
+      </CabecalhoArea>
       <PerguntasRapidas itens={[
         { pergunta: 'Quando a água volta?', resposta: 'Ao interromper a água, a SAAEC deve informar a previsão de volta. Peça a previsão e o protocolo. O prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede.', fonte: 'Res. ARIS-CE 13/2022, art. 232 e Anexo IV.' },
         { pergunta: 'Fiquei sem água. Tenho de pagar a conta?', resposta: 'A conta pode continuar vindo. Com mais de 15 dias seguidos ou 20 alternados sem água, e consumo de até metade do mínimo, ela pode ser cancelada. Peça à SAAEC: vale desde o dia do pedido, com laudo dela.', fonte: 'Res. ARIS-CE 13/2022, art. 158.' },
         { pergunta: 'Só a minha casa está sem água. Pode ser corte?', resposta: 'Corte por falta de pagamento exige aviso 30 dias antes. Sem dívida, avise a SAAEC: pode ser problema na ligação da casa.', fonte: 'Lei 11.445/2007, art. 40.' },
         { pergunta: 'A água voltou suja. E a caixa d’água?', resposta: 'Com botas e luvas: feche o registro, esvazie, esfregue sem sabão, encha, ponha 1 litro de água sanitária para cada 1.000 litros, espere 2 horas, esvazie sem beber e tampe.', fonte: 'Ministério da Saúde.', href: 'https://bvsms.saude.gov.br/bvs/folder/procedimentos_desinfeccao_caixa_dagua_2014.pdf' },
         { pergunta: 'O vazamento estragou minha casa. Quem paga?', resposta: DANO, fonte: 'Código de Defesa do Consumidor, arts. 14 e 22.' },
+        { pergunta: 'Faltou luz e a água sumiu também?', resposta: <>Pode ser: queda de energia nas unidades da SAAEC também afeta a água. <Link href="/iluminacao" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Veja se a energia caiu no seu bairro</Link>.</>, fonte: 'SAAEC, notícia de 11/05/2026.', href: 'https://www.saaeccrato.com.br/informa/108/saaec-fortalece-dialogo-com-a-enel-em-busca-de-mel' },
+        { pergunta: 'Posso pedir carro-pipa?', resposta: <>A Operação Carro-Pipa federal é pedida pela Defesa Civil do município, <a href={ORGAOS.defesaCivil.href} className="font-semibold text-ink underline decoration-white/25 underline-offset-4">{ORGAOS.defesaCivil.contato}</a>, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR.</>, fonte: 'Operação Carro-Pipa.' },
         { pergunta: 'Família de baixa renda paga menos?', resposta: <>Tarifa social: 50% de desconto nos primeiros 15 m³. <a href="#tarifa-social" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">O que levar à SAAEC</a>.</>, fonte: 'Lei 14.898/2024.' },
       ]} />
 
@@ -335,7 +349,7 @@ export default function PaginaAgua() {
         {relatos ? <PadroesDaArea area="agua" relatos={relatos} vazio="Nada se repetiu ainda: é preciso falta relatada no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
-      <Secao rotulo="Vazamento e qualidade" titulo="Água suja, vazamento e carro-pipa">
+      <Secao rotulo="Vazamento e qualidade" titulo="Água suja e vazamento">
         {orientacao}
         {relatos ? <ListaRelatos relatos={outros} aoVer={ver} vazio="Ninguém relatou vazamento ou água suja no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
@@ -357,8 +371,7 @@ export default function PaginaAgua() {
           { orgao: 'arce', quando: 'Se nada mudar: a ARCE, agência reguladora do Ceará, recebe reclamação de saneamento.' },
           { orgao: 'mpce', quando: 'Falta que atinge muita gente e ninguém resolve: Ministério Público.' },
         ]} />
-        <Prazo72Horas chave="ac-aviso-agua" rotulo="Pediu à SAAEC? Em que dia?" venceu={`Com o protocolo, reclame à Ouvidoria: ${ORGAOS.ouvidoria.contato}.`} />
-        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-muted"><span className="font-semibold text-ink">Carro-pipa:</span> a Operação Carro-Pipa federal é pedida pela Defesa Civil do município, <a href={ORGAOS.defesaCivil.href} className="font-semibold text-ink underline decoration-white/25 underline-offset-4">{ORGAOS.defesaCivil.contato}</a>, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR.</p>
+        <Prazo72Horas chave="ac-aviso-agua" rotulo="Pediu à SAAEC? Em que dia?" venceu={<>Com o protocolo, reclame à Ouvidoria: <a href={ORGAOS.ouvidoria.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.ouvidoria.contato}</a>.</>} />
       </Secao>
 
       <Secao rotulo="Na conta" titulo="O que vem na conta, e o que você pode pedir">
@@ -367,10 +380,10 @@ export default function PaginaAgua() {
           <div className="card p-6">
             <h3 className="text-lg font-semibold">Aviso e qualidade da água</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">Corte planejado precisa ser avisado 72 horas antes (Res. ARIS-CE 13/2022, art. 232). Faltou sem aviso? Marque isso no relato.</p>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">A conta deve trazer todo mês um resumo das análises da água, e até 15 de março de cada ano sai o relatório anual (Decreto 5.440/2005).</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">A conta deve trazer todo mês um resumo das análises da água, e até 15 de março de cada ano sai o relatório anual (Decreto 5.440/2005). No site da SAAEC, a última análise publicada é de outubro de 2024 (conferido em 05/11/2026).</p>
             <p className="mt-3 flex flex-wrap gap-x-5">
-              <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Publicações da SAAEC</a>
-              <a href="https://www.saaeccrato.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Segunda via da conta</a>
+              <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Análises da água no site da SAAEC</a>
+              <a href="http://crato.agv.portalcwcsistemas.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Segunda via da conta</a>
             </p>
           </div>
         </div>

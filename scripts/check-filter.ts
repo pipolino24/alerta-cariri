@@ -490,4 +490,10 @@ assert.ok(beneficioDeAlguem('a vizinha recebe bolsa familia e nao precisa'));
 assert.ok(deficienciaOuDoenca('sou deficiente visual'));
 assert.notEqual(filtrarNomeDeLugar('Detran o rapaz pediu propina').severity, 'ok');
 
+// Água e esgoto, 14ª volta: vizinho na mesma falta é o que a página pede; protocolo não é telefone
+for (const t of ['Eu e meu vizinho estamos sem água', 'Na casa da vizinha também não tem água', 'A vizinha da frente também está sem água', 'O esgoto voltou na casa da vizinha também']) assert.ok(!apontaCasa(t), t);
+for (const t of ['o vizinho joga esgoto na rua', 'a vizinha da frente fez uma ligação clandestina', 'minha vizinha acamada esta sem agua']) assert.ok(apontaCasa(t), t);
+for (const t of ['protocolo 20261105-0034', 'chamado 1234-5678']) assert.notEqual(filterText(t).severity, 'block', t);
+naoPassa('liguei pro 88 99912-3456');
+
 console.log('check-filter: ok');

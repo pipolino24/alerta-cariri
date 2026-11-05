@@ -179,14 +179,6 @@ export default function PaginaEsgoto() {
   // até 4 relatos: o perigo, uma lista e o mapa. O mesmo relato aparecia em até seis seções, e "0 problemas" soava como boa notícia
   const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   const perigo = rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r));
-  const seEntrou = (
-    <p className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
-      <span className="font-semibold">Se entrou na sua casa:</span> evite contato com a água e a lama, e mantenha as crianças longe. Para limpar, use botas e luvas de borracha e
-      desinfete com hipoclorito de sódio 2,5%. Febre e dor muscular, principalmente na panturrilha, até 30 dias depois: procure um posto, conte que teve contato com essa água
-      e não se automedique, porque pode ser leptospirose.{' '}
-      <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/l/leptospirose" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
-    </p>
-  );
   const semRede = (
     <>
       <ul className="mt-5 max-w-2xl list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
@@ -210,9 +202,10 @@ export default function PaginaEsgoto() {
       <AlertaRisco itens={[
         { texto: 'Alagamento com risco ou água entrando em casa?', numero: '153', quem: 'a Defesa Civil' },
         { texto: 'Alguém caiu num bueiro ou cratera?', numero: '193', quem: 'os Bombeiros' },
-        { texto: 'Esgoto voltando para dentro de casa?', numero: '0800', tel: '08001950300', quem: 'a Ambiental, 24 horas' },
+        { texto: 'Esgoto voltando para dentro de casa?', numero: '0800', tel: '08001950300', quem: 'a Ambiental, 0800 195 0300, 24 horas' },
       ]} />
       <PerguntasRapidas itens={[
+        { pergunta: 'O esgoto entrou em casa. E agora?', resposta: 'Evite contato com a água e a lama, e mantenha as crianças longe. Para limpar, use botas e luvas de borracha e 2 xícaras de chá (400 mL) de hipoclorito 2,5% em 20 litros de água; deixe agir 15 minutos. Febre e dor muscular, principalmente na panturrilha, até 30 dias depois: procure um posto, conte que teve contato com essa água e não se automedique, porque pode ser leptospirose.', fonte: 'Ministério da Saúde, leptospirose.', href: 'https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/l/leptospirose' },
         { pergunta: 'Quem desentope?', resposta: 'Na rede ou na ligação da casa, a Ambiental tem 72 horas para desentupir. Entupiu dentro da casa, em geral o conserto é do morador.', fonte: 'Res. ARCE 16/2025; Res. ARIS-CE 13/2022, art. 20.' },
         { pergunta: 'O esgoto estragou minha casa. Quem paga?', resposta: <>Quem presta o serviço responde pelo dano causado por defeito nele, mesmo sem culpa. Guarde fotos, notas e protocolo. Sem acordo: Decon Juazeiro, <a href="tel:+5588988613672" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 98861-3672</a>, ou Defensoria, <a href="tel:129" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">129</a>.</>, fonte: 'Código de Defesa do Consumidor, arts. 14 e 22.' },
         { pergunta: 'Família de baixa renda paga menos?', resposta: <>Tarifa social: 50% de desconto nos primeiros 15 m³. <a href="#tarifa-social" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">O que levar à SAAEC</a>.</>, fonte: 'Lei 14.898/2024.' },
@@ -220,10 +213,9 @@ export default function PaginaEsgoto() {
 
       {poucos ? (
         <>
-          {perigo.length > 0 && <Secao rotulo="Risco de queda" titulo="Bueiro sem tampa e cratera" texto="Com risco para alguém agora, ligue 153."><ListaRelatos relatos={perigo} aoVer={ver} /></Secao>}
+          {perigo.length > 0 && <Secao rotulo="Risco de queda" titulo="Onde alguém pode cair" texto="Com risco para alguém agora, ligue 153."><ListaRelatos relatos={perigo} aoVer={ver} /></Secao>}
           {rs.some((r) => !perigo.includes(r)) && <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={rs.filter((r) => !perigo.includes(r))} aoVer={ver} semFoto /></Secao>}
           {rs.length > 0 && <Secao id="mapa-area" rotulo="Mapa" titulo="Onde corre esgoto"><MapaServico relatos={relatos} erro={erro} area="esgoto" foco={foco} /></Secao>}
-          <Secao rotulo="Em casa" titulo="Se o esgoto entrar em casa">{seEntrou}</Secao>
           <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto="A lei manda os contratos chegarem a 90% da população com coleta e tratamento de esgoto até 31 de dezembro de 2033.">{semRede}</Secao>
         </>
       ) : <>
@@ -239,12 +231,11 @@ export default function PaginaEsgoto() {
         <MapaServico relatos={relatos} erro={erro} area="esgoto" foco={foco} />
       </Secao>
 
-      <Secao rotulo="Urgente" titulo="Esgoto entrando em casa" texto="Problemas em aberto em que quem relatou disse que o esgoto chega dentro das casas. É o que mais pesa num pedido à Ambiental e à ARCE.">
-        {seEntrou}
-        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} semFoto vazio="Ninguém relatou esgoto entrando em casa em aberto." /> : <Carregando erro={erro} className="h-32" />}
+      <Secao rotulo="Urgente" titulo="Esgoto ou água de chuva entrando em casa" texto="Problemas em aberto em que quem relatou disse que chega dentro das casas. É o que mais pesa num pedido à Ambiental, à Prefeitura e à ARCE.">
+        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} semFoto vazio="Ninguém relatou esgoto ou água de chuva entrando em casa em aberto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Risco de queda" titulo="Bueiro sem tampa e cratera" texto="Buraco aberto em rua ou calçada, em aberto. Com risco para alguém agora, ligue 153.">
+      <Secao rotulo="Risco de queda" titulo="Onde alguém pode cair" texto="Bueiro sem tampa, cratera e outros buracos em rua ou calçada, ainda sem solução. Com risco para alguém agora, ligue 153.">
         {relatos ? <ListaRelatos relatos={perigo} aoVer={ver} max={6} vazio="Ninguém relatou bueiro sem tampa ou cratera em aberto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
@@ -288,7 +279,7 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser cano pequeno demais.">
-        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => r.category === 'esgoto_esgoto' && !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
@@ -310,13 +301,13 @@ export default function PaginaEsgoto() {
           {/* com "Bueiro e chuva" escolhido acima, "primeiro a Ambiental" mandava ligar para a empresa errada */}
           <p className="mb-3 text-sm font-semibold">Se for esgoto, a quem reclamar em ordem</p>
           <EscadaReclamacao area="esgoto" passos={[
-            { orgao: 'ambiental', quando: 'Primeiro: a Ambiental, 24 horas. Anote o protocolo.' },
+            { orgao: 'ambiental', quando: 'Primeiro: a Ambiental, 24 horas. Anote o protocolo. Em pessoa: Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h.' },
             { orgao: 'arce', quando: 'Cano entupido, na rua ou na ligação da casa: são 72 horas para desentupir (Resolução ARCE 16/2025). Passou disso, ligue para a ARCE, que fiscaliza a empresa.' },
             { orgao: 'ouvidoria', quando: 'A Prefeitura é a dona do contrato e também responde.' },
             { orgao: 'mpce', quando: 'Esgoto que atinge muita gente e segue sem solução: Ministério Público.' },
           ]} />
         </div>
-        <Prazo72Horas chave="ac-aviso-esgoto" rotulo="Pediu à Ambiental para desentupir? Em que dia?" venceu={`Com o protocolo, reclame à ARCE: ${ORGAOS.arce.contato}.`} />
+        <Prazo72Horas chave="ac-aviso-esgoto" rotulo="Pediu à Ambiental para desentupir? Em que dia?" venceu={<>Com o protocolo, reclame à ARCE: <a href={ORGAOS.arce.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.arce.contato}</a>.</>} />
         <div className="mt-8 max-w-xl"><TarifaSocial /></div>
       </Secao>
     </PaginaArea>
