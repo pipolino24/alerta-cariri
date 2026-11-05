@@ -53,8 +53,8 @@ function Compartilhar({ resumo }: { resumo: string }) {
     <button
       type="button"
       onClick={compartilhar}
-      aria-label="Compartilhar este recorte do mapa"
-      title={copiado ? 'Link copiado' : 'Compartilhar este recorte'}
+      aria-label="Compartilhar este mapa, com o filtro"
+      title={copiado ? 'Link copiado' : 'Compartilhar este mapa, com o filtro'}
       data-tour="compartilhar"
       className="glass flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink transition-colors hover:bg-white/10 pointer-coarse:h-10"
     >
@@ -139,7 +139,7 @@ function Bars({ rows, max, vis, vazio = 'Nenhum relato neste filtro.' }: { rows:
   );
 }
 
-// Relatos por dia (ou por semana, no recorte de um ano), do mais antigo até hoje.
+// Relatos por dia (ou por semana, neste filtro de um ano), do mais antigo até hoje.
 // Casos sensíveis ficam de fora: a data deles é arredondada para o dia 1º do mês e
 // virariam um pico falso no começo de cada mês.
 function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features']; days: number; vis: boolean }) {
@@ -172,7 +172,7 @@ function LinhaDoTempo({ features, days, vis }: { features: ReportFC['features'];
     <div>
       <div
         role="img"
-        aria-label={total ? `Linha do tempo: ${total} ${total === 1 ? 'relato' : 'relatos'} de ${curto(diaDe(0))} até hoje${pico >= 0 ? `, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}` : ''}.` : 'Nenhum relato no recorte.'}
+        aria-label={total ? `Linha do tempo: ${total} ${total === 1 ? 'relato' : 'relatos'} de ${curto(diaDe(0))} até hoje${pico >= 0 ? `, pico de ${cols[pico]} ${passo === 7 ? 'na semana de' : 'em'} ${curto(diaDe(pico))}` : ''}.` : 'Nenhum relato neste filtro.'}
         className="relative mt-6 flex h-36 items-end gap-[2px] border-b border-white/10"
       >
         {/* linhas de referência a cada quarto do máximo */}
@@ -381,7 +381,7 @@ export default function Explorer() {
   }, [cats, days, activeSubtype, key]);
 
   // A estatística só existe em janelas fixas de 30, 90 ou 365 dias (ver a rota):
-  // no recorte de 7 dias ela mostra os últimos 30.
+  // neste filtro de 7 dias ela mostra os últimos 30.
   useEffect(() => {
     const ctrl = new AbortController();
     const janela = days >= 365 ? 365 : days >= 90 ? 90 : 30;
@@ -479,7 +479,7 @@ export default function Explorer() {
   // o mais recente com data exata: caso sensível tem só o mês (dia 1º) e ficaria parecendo a data real
   const latest = shown?.features.find((f) => f.properties.period)?.properties.occurred_on;
   const allOn = cats.size === CATEGORY_IDS.length;
-  // "O tipo mais relatado" da semana só entre os relatos com dia certo: caso sensível só tem o mês, e no recorte
+  // "O tipo mais relatado" da semana só entre os relatos com dia certo: caso sensível só tem o mês, e neste filtro
   // de 7 dias o mês inteiro dele ganhava da semana. Filtrando só por caso sensível, é o que há para mostrar.
   const tiposComDia = useMemo(() => {
     const m = new Map<string, number>();
@@ -655,7 +655,7 @@ export default function Explorer() {
           {loading && <div className="progress absolute inset-x-0 top-0 z-10 h-0.5" aria-hidden="true" />}
           {/* sem relato não é sem crime: o mapa vazio não pode parecer boa notícia */}
           {shown && !total && !loading && !err && cats.size > 0 && (
-            <p className="glass pointer-events-none absolute inset-x-3 bottom-14 z-10 mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-sm max-sm:bottom-[5.25rem] max-sm:right-[4.75rem] max-sm:mx-0 max-sm:text-xs">Ainda sem relatos neste recorte. Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui.</p>
+            <p className="glass pointer-events-none absolute inset-x-3 bottom-14 z-10 mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-sm max-sm:bottom-[5.25rem] max-sm:right-[4.75rem] max-sm:mx-0 max-sm:text-xs">Ainda sem relatos neste filtro. Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui.</p>
           )}
           {/* marcar um filtro mudava o total em silêncio: quem usa leitor de tela só ouvia "pressionado" */}
           <p role="status" className="sr-only">{loading ? 'Carregando relatos' : err ?? `${total} ${total === 1 ? 'relato' : 'relatos'}${bairro ? ` em ${bairro}` : ''}, últimos ${days} dias`}</p>
@@ -666,7 +666,7 @@ export default function Explorer() {
           </div>
           <div className="botoes-mapa pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end gap-2 amplo:inset-x-auto amplo:right-5 amplo:top-5 baixo:flex-row-reverse [&>*]:pointer-events-auto">
             <ReabrirBoasVindas />
-            {/* só caso sensível no recorte (um bairro e um tipo): o link apontaria alguém, mesmo sem filtrar o tipo */}
+            {/* só caso sensível neste filtro (um bairro e um tipo): o link apontaria alguém, mesmo sem filtrar o tipo */}
             {!filtroSensivel && !(total > 0 && comDia === 0) && (
               <Compartilhar resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`} />
             )}
@@ -804,7 +804,7 @@ export default function Explorer() {
 
         {/* Só no papel: o que é o recorte, quando foi gerado e como reabrir no site. */}
         <div className="hidden print:block">
-          <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em]">Alerta Cariri · Relatório do recorte</p>
+          <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em]">Alerta Cariri · Relatório do filtro</p>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="font-semibold">Local</dt><dd>{bairro ? `${bairro}, ${CITY.label}` : CITY.label}</dd>
             <dt className="font-semibold">Período</dt><dd>últimos {days} dias, pela data do fato</dd>
@@ -820,7 +820,7 @@ export default function Explorer() {
         </div>
         {poucos && (
           <div className="card mt-10 p-7">
-            <p className="text-lg font-semibold">{cats.size === 0 ? 'Nenhuma categoria marcada.' : total ? 'Ainda são poucos relatos neste recorte: os números aparecem a partir de 5.' : 'Ainda sem relatos neste recorte.'}</p>
+            <p className="text-lg font-semibold">{cats.size === 0 ? 'Nenhuma categoria marcada.' : total ? 'Ainda são poucos relatos neste filtro: os números aparecem a partir de 5.' : 'Ainda sem relatos neste filtro.'}</p>
             {cats.size > 0 && <p className="mt-2 text-sm leading-relaxed text-ink-muted">Isso não quer dizer que nada aconteceu: o mapa só mostra o que alguém contou aqui. Sem relato não é sem crime.</p>}
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <CanalCartao id="pm" compacto />
@@ -939,7 +939,7 @@ export default function Explorer() {
             teclado ou leitor de tela chega a qualquer relato por aqui. Caso sensível aparece só com o mês. */}
         {(shown?.features.length ?? 0) > 0 && (
           <details {...(poucos ? { open: true } : {})} className="card mt-4 p-7">
-            <summary className="cursor-pointer text-sm font-semibold">Ver todos os relatos do recorte em lista ({shown!.features.length > 300 ? 'os 300 mais recentes' : shown!.features.length})</summary>
+            <summary className="cursor-pointer text-sm font-semibold">Ver todos os relatos deste filtro em lista ({shown!.features.length > 300 ? 'os 300 mais recentes' : shown!.features.length})</summary>
             <ul className="mt-4 divide-y divide-white/8">
               {[...shown!.features].sort((a, b) => (b.properties.occurred_on ?? '').localeCompare(a.properties.occurred_on ?? '')).slice(0, 300).map((f, i) => (
                 <li key={f.properties.id ?? i}>

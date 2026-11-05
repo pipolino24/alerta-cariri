@@ -138,6 +138,8 @@ body {
 }
 ::selection { background: rgba(255, 90, 61, 0.35); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+/* título ou painel que recebe o foco por código, não pela tecla Tab: quem chegava à ficha pelo link do WhatsApp via um retângulo em volta do nome (fora de camada, a regra acima vence o outline-none do Tailwind) */
+[tabindex="-1"]:focus-visible { outline: none; }
 /* o anel de foco da busca do mapa fica na pílula inteira, não no campo quadrado dentro dela */
 .campo-busca-mapa:focus-visible { outline: none; }
 

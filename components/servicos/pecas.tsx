@@ -30,8 +30,8 @@ const RELATAR: Record<AreaId, string> = {
 const TIPO_DO_BOTAO: Partial<Record<AreaId, string>> = { agua: 'Falta d’água', iluminacao: 'Lâmpada apagada à noite', obras: 'Obra parada' };
 
 // Topo de cada página de área: o pictograma na cor da área, o título e a situação agora.
-export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
-  area: AreaId; titulo: React.ReactNode; texto: React.ReactNode; aoVivo?: React.ReactNode; erro?: boolean; children?: React.ReactNode;
+export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, atalho, children }: {
+  area: AreaId; titulo: React.ReactNode; texto: React.ReactNode; aoVivo?: React.ReactNode; erro?: boolean; atalho?: React.ReactNode; children?: React.ReactNode;
 }) {
   const [meu] = useMeuBairro();
   return (
@@ -49,6 +49,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
       )}
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Link href={`/relatar?${new URLSearchParams({ area, ...(TIPO_DO_BOTAO[area] ? { tipo: TIPO_DO_BOTAO[area] } : {}), ...(acharBairro(meu) ? { bairro: meu } : {}) })}`} className="btn-area">{RELATAR[area]}</Link>
+        {atalho}
         <a href="#quem-resolve" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Quem resolve</a>
       </div>
       {children}
@@ -581,7 +582,7 @@ export function OpcoesBairro({ relatos, atual, extras = [] }: { relatos: Relato[
 // "No seu bairro": o bairro guardado no aparelho (o mesmo da Água e da Limpeza) e o que segue
 // aberto nele, do mais antigo para o mais recente.
 // erro: a carga falhou; a lista vazia diria "nada em aberto", e isso não é verdade
-export function NoSeuBairro({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; vazio: string }) {
+export function NoSeuBairro({ relatos, aoVer, extras, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; extras?: readonly string[]; vazio: string }) {
   const [bairro, escolher] = useMeuBairro();
   const id = useId();
   const abertos = relatos.filter((r) => r.neighborhood === bairro && aberto(r)).sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
@@ -592,7 +593,7 @@ export function NoSeuBairro({ relatos, aoVer, vazio }: { relatos: Relato[]; aoVe
         <label htmlFor={id} className="text-sm font-semibold">Seu bairro</label>
         <select id={id} value={bairro} onChange={(e) => escolher(e.target.value)} className="field !mt-0 !w-auto max-w-full min-w-0 !py-1.5 text-sm">
           <option value="">Escolha</option>
-          <OpcoesBairro relatos={relatos} atual={bairro} />
+          <OpcoesBairro relatos={relatos} atual={bairro} extras={extras} />
         </select>
         {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
         <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>

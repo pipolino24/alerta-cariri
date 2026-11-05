@@ -4,7 +4,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { comportamento } from '@/lib/movimento';
 import OrgaoCartao from '../relato/OrgaoCartao';
-import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
+import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
+import { acharBairro } from '@/lib/bairros';
+import { horaNoCrato } from '@/lib/cities';
 import { AREAS, ORGAOS } from '@/lib/areas';
 import { ehDomiciliar } from '@/lib/categories';
 import { AlertaRisco, Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar, distancia } from './pecas';
@@ -12,12 +14,15 @@ import { aberto, diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from '.
 import { ehFeriado } from '@/lib/feriados';
 import { PadroesDaArea, REGRAS } from './Padroes';
 import { chaveRemedio, metros, nomeRemedio } from '@/lib/padroes';
+import { remediosEmFalta } from './remedios';
 import MapaDinamico, { verNoMapa } from './MapaDinamico';
 
 
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const DIAS_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const SEMANAS = 8;
+// sem isto, quem mora num distrito só achava o próprio lugar na lista depois que alguém de lá relatasse
+const BAIRROS_DAS_UNIDADES = [...new Set(UNIDADES.map((u) => u.bairro))];
 const menos = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 86400_000).toISOString().slice(0, 10);
 
 // A semana do posto: em cada dia da semana, quais das últimas 8 semanas tiveram relato de
@@ -124,6 +129,10 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
   const semAtenderHoje = fechadoHoje(u.horario, diaHoje);
   // feriado numa sexta: para quem atende de segunda a sexta, é como domingo
   const noFeriado = !semAtenderHoje && ehFeriado(hojeIso()) ? fechadoHoje(u.horario, 0) : null;
+  // fim de semana e feriado já têm o aviso deles; no feriado, a lista não diz se abre
+  const [hh, mm] = horaNoCrato().split(':').map(Number);
+  const agora = semAtenderHoje || ehFeriado(hojeIso()) ? null : agoraNaUnidade(u.horario, diaHoje, hh * 60 + mm);
+  const emFalta = remediosEmFalta(relatos).map((g) => g.nome);
   return (
     <div className="entra-dir">
       <button type="button" onClick={aoFechar} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink">
@@ -137,16 +146,22 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
         <div className="mt-4 rounded-2xl border border-white/8 p-4 text-sm leading-relaxed">
           {semAtenderHoje && <p className="mb-1 font-semibold">Hoje é {DIAS_LONGOS[diaHoje]}: pela lista, esta unidade atende {semAtenderHoje}.</p>}
           {noFeriado && <p className="mb-1 font-semibold">Hoje é feriado: pela lista, esta unidade atende {noFeriado}. Confirme antes de ir.</p>}
+          {agora?.texto && <p className="mb-1 font-semibold">{agora.texto}</p>}
           {u.horario && <p>{u.horario}</p>}
           {u.endereco && <p className="text-ink-muted">{u.endereco}</p>}
-          {u.telefone && <a href={`tel:+55${u.telefone.replace(/\D/g, '')}`} className="mt-1 inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{u.telefone}</a>}
-          <p className="mt-1 text-xs text-ink-muted">{u.esfera === 'consorcio' ? 'Do site do Consórcio de Saúde.' : 'Da lista da Prefeitura, de junho de 2026.'} Vale ligar antes de ir.</p>
+          <div className="mt-1 flex flex-wrap gap-x-5">
+            {u.telefone && <a href={`tel:+55${u.telefone.replace(/\D/g, '')}`} className="inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">{u.telefone}</a>}
+            {/* na porta, às 7h30, com o posto fechado: o relato já chega com a unidade e o tipo */}
+            {agora?.aberta && u.tipo !== 'hospital' && <Link href={`/relatar?${new URLSearchParams({ area: 'saude', unidade: u.id, tipo: 'Unidade fechada no horário' })}`} className="inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Encontrei fechada</Link>}
+          </div>
+          <p className="mt-1 text-xs text-ink-muted">{u.esfera === 'consorcio' ? 'Do site do Consórcio de Saúde.' : u.tipo === 'hospital' ? 'Do cadastro nacional de saúde (CNES).' : 'Da lista da Prefeitura, de junho de 2026.'} Vale ligar antes de ir.</p>
         </div>
       )}
+      {u.esfera === 'consorcio' && <p className="mt-3 text-sm leading-relaxed text-ink-muted">Primeiro passa pelo posto: ele encaminha, e o município agenda. Leve documento com foto, Cartão SUS e a guia. Colonoscopia e endoscopia: vá com acompanhante maior de 18 anos. <a href="https://cpsmcrato.ce.gov.br/secretaria/6" target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">Consórcio de Saúde.</a></p>}
       {erro && <p role="alert" className="mt-5 text-sm">Não deu para carregar os relatos desta unidade agora. Tente de novo em instantes.</p>}
       {carregando && <div className="shimmer mt-5 h-20 rounded-2xl" />}
-      {ok && !relatos.length && <p className="mt-5 text-sm text-ink-muted">{ehDomiciliar('saude', '', u.nome) ? 'Relatos desta equipe não aparecem aqui: o lugar seria a casa de quem está doente. Só o total do mês, mais abaixo.' : 'Ainda sem relatos desta unidade. Foi lá e faltou algo? Conte aqui: é assim que a página começa a responder se hoje costuma ter.'}</p>}
-      {!u.ponto && <p className="mt-3 text-xs text-ink-muted">Esta unidade ainda não tem ponto no mapa: a lista não traz o local exato.</p>}
+      {ok && !relatos.length && <p className="mt-5 text-sm text-ink-muted">{ehDomiciliar('saude', '', u.nome) ? `${/ponto de apoio/i.test(u.nome) ? 'Relatos deste ponto de apoio não aparecem aqui: num lugar tão pequeno, apontariam quem foi atendido.' : 'Relatos desta equipe não aparecem aqui: o lugar seria a casa de quem está doente.'} Quando há algum, só o total do mês aparece, mais abaixo na página.` : 'Ainda sem relatos desta unidade. Foi lá e faltou algo? Conte aqui: é assim que a página começa a responder se hoje costuma ter.'}</p>}
+      {!u.ponto && <p className="mt-3 text-xs text-ink-muted">Esta unidade ainda não tem ponto no mapa.</p>}
       {ok && relatos.length > 0 && <><dl className="mt-5 grid grid-cols-3 gap-2">
         {[[recentes.length === 1 ? 'relato em 90 dias' : 'relatos em 90 dias', recentes.length], ['sem médico', semMedico], ['em aberto', relatos.filter((r) => aberto(r)).length]].map(([k, v]) => (
           <div key={k} className="flex flex-col-reverse rounded-2xl border border-white/8 bg-white/[.03] p-3">
@@ -155,6 +170,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
           </div>
         ))}
       </dl>
+      {emFalta.length > 0 && <p className="mt-3 text-sm"><span className="font-semibold">Em falta aqui, nos últimos 30 dias:</span> {emFalta.join(', ')}.</p>}
       {/* quem chega pelo link de uma ficha nem passa pelo topo da página: isto não pode parecer dado oficial */}
       <p className="mt-2 text-xs text-ink-muted">Contado do que moradores relataram; ninguém confere cada relato.</p>
       <QuemFoiLa relatos={recentes} />
@@ -187,28 +203,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
   );
 }
 
-// Remédio ou vacina que faltou nos últimos 30 dias, e em quais unidades (a mais recente primeiro).
-// Quem precisa de insulina quer saber onde faltou, não só quantas vezes.
-function RemediosEmFalta({ relatos }: { relatos: Relato[] }) {
-  const m = new Map<string, { nome: string; onde: Map<string, { n: number; alvo: Relato }> }>();
-  for (const r of relatos) {
-    // só o que segue em falta: votado como resolvido, sai daqui (a ficha já dizia "em aberto 0")
-    const nome = (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina') && diasDesde(r.occurred_on) < 30 && aberto(r) ? nomeRemedio(r.detalhes.remedio) : undefined;
-    const k = chaveRemedio(nome);
-    if (!nome || !k) continue;
-    const lugar = r.detalhes.unidade;
-    if (!lugar) continue; // sem unidade, o lugar seria o bairro ou um sítio digitado à mão
-    const g = m.get(k) ?? { nome, onde: new Map<string, { n: number; alvo: Relato }>() };
-    const l = g.onde.get(lugar);
-    g.onde.set(lugar, { n: (l?.n ?? 0) + 1, alvo: l && l.alvo.occurred_on >= r.occurred_on ? l.alvo : r });
-    m.set(k, g);
-  }
-  // o nome do remédio diz a doença: com um relato só naquele posto (mesmo que outro posto também cite), aponta quem foi buscar
-  const lista = [...m.values()]
-    .map((g) => ({ nome: g.nome, onde: [...g.onde.entries()].filter(([, l]) => l.n >= 2).sort((a, b) => b[1].alvo.occurred_on.localeCompare(a[1].alvo.occurred_on)) }))
-    .filter((g) => g.onde.length)
-    .sort((a, b) => b.onde.length - a.onde.length || a.nome.localeCompare(b.nome, 'pt-BR'))
-    .slice(0, 8);
+function RemediosEmFalta({ lista }: { lista: ReturnType<typeof remediosEmFalta> }) {
   if (!lista.length) return <p className="text-sm text-ink-muted">Ninguém citou o mesmo remédio ou vacina mais de uma vez no mesmo lugar nos últimos 30 dias.</p>;
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -225,7 +220,7 @@ function RemediosEmFalta({ relatos }: { relatos: Relato[] }) {
               {onde.length > 4 && <li className="text-ink-muted">e mais {onde.length - 4}</li>}
             </ul>
             {/* o voto vale para o relato mais recente, e o cartão diz de onde: quem foi buscar sabe se chegou */}
-            <p className="mt-4 text-xs font-semibold">{alvo.detalhes.unidade}:</p>
+            <p className="mt-4 text-xs font-semibold">{onde[0][0]}:</p>
             <VotoSituacao key={alvo.id} id={alvo.id} continua="Ainda falta" resolveu="Já chegou" className="mt-1.5" />
           </li>
         );
@@ -250,8 +245,9 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
     );
   }
-  const longe = useCallback((u: Unidade) => (aqui && u.ponto ? metros(aqui, { lng: u.ponto[0], lat: u.ponto[1] }) : Infinity), [aqui]);
-  // as com relato no último mês primeiro, sempre em ordem alfabética: por quantidade seria ranking de bairro (a maioria dos postos tem nome de bairro)
+  // sem ponto no mapa, a conta é pelo centro do bairro (e a lista diz isso): uma USF sem ponto não é a mais longe
+  const longe = useCallback((u: Unidade) => { const p = u.ponto ?? acharBairro(u.bairro)?.center; return aqui && p ? metros(aqui, { lng: p[0], lat: p[1] }) : Infinity; }, [aqui]);
+  // as com relato nos últimos 30 dias primeiro, sempre em ordem alfabética: por quantidade seria ranking de bairro (a maioria dos postos tem nome de bairro)
   const lista = useMemo(() => {
     const achou = buscaUnidade(busca);
     return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && achou(u))
@@ -273,7 +269,7 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
       </div>
       <div className="mt-3">
         <button type="button" onClick={localizar} className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">{aqui ? 'Atualizar a distância' : 'Ver as mais perto de mim'}</button>
-        <p role="status" className="text-xs text-ink-muted">{avisoAqui || (aqui ? 'Em linha reta, só as que têm ponto no mapa. A mais perto pode não ser a que atende a sua rua: vale ligar antes. Sua localização fica neste aparelho.' : '')}</p>
+        <p role="status" className="text-xs text-ink-muted">{avisoAqui || (aqui ? 'Em linha reta. “Pelo bairro” é a conta até o centro do bairro, quando a unidade não tem ponto no mapa. A mais perto pode não ser a que atende a sua rua: vale ligar antes. Sua localização fica neste aparelho.' : '')}</p>
       </div>
       <ul className="mt-4 max-h-[52dvh] space-y-1 overflow-y-auto overscroll-contain pr-1">
         {lista.map((x) => {
@@ -284,14 +280,16 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
                 <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${mes.length ? 'bg-(--area)' : 'border border-white/25'}`} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{x.nome}</span>
-                  <span className="block truncate text-xs text-ink-muted">{aqui && x.ponto ? `${distancia(longe(x))} · ` : ''}{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
+                  <span className="block truncate text-xs text-ink-muted">{longe(x) < Infinity ? `${x.ponto ? distancia(longe(x)) : `${distancia(Math.max(longe(x), 500))}, pelo bairro`} · ` : ''}{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
                 </span>
-                {mes.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-(--area-tinta)">{mes.length} no mês</span>}
+                {mes.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-(--area-tinta)">{mes.length} em 30 dias</span>}
               </button>
             </li>
           );
         })}
-        {!lista.length && <li className="px-3 py-4 text-sm text-ink-muted">Nenhuma unidade com esse nome. O posto que atende o seu bairro pode ficar no bairro vizinho: pergunte na Secretaria de Saúde, <a href={ORGAOS.saudeMunicipal.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.saudeMunicipal.contato}</a>.</li>}
+        {!lista.length && <li className="px-3 py-4 text-sm text-ink-muted">{tipo && UNIDADES.some(buscaUnidade(busca))
+          ? <>Nenhuma neste filtro. <button type="button" onClick={() => setTipo('')} className="font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Procurar em todas as unidades</button></>
+          : <>Nenhuma unidade com esse nome. O posto que atende o seu bairro pode ficar no bairro vizinho: pergunte na Secretaria de Saúde, <a href={ORGAOS.saudeMunicipal.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.saudeMunicipal.contato}</a>.</>}</li>}
       </ul>
     </>
   );
@@ -305,6 +303,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
   // com poucos relatos, as contas não dizem nada e "nenhum" soaria como resposta sobre o posto
   // as contas daqui são de 90 dias: seis relatos de quatro meses atrás davam quatro caixas de "sem dados"
   const poucos = (!!relatos && noventa.length < 5) || (erro && !relatos);
+  const remedios = useMemo(() => remediosEmFalta(relatos ?? []), [relatos]);
   // "Insulína", "insulina" e "Losartana 50mg" e "Losartana" são uma barra só, com a primeira grafia escrita
   const grafiaRemedio = useMemo(() => {
     const m = new Map<string, string>();
@@ -315,16 +314,17 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
     <>
       {/* com erro de carga, o aviso já está no topo */}
       {(relatos ? relatos.length > 0 : !erro) && <Secao rotulo="Seu bairro" titulo="No seu bairro">
-        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Ninguém relatou problema de saúde em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
+        {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} extras={BAIRROS_DAS_UNIDADES} vazio="Ninguém relatou problema de saúde em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>}
 
       {poucos && noMes > 0 && <p className="mx-auto max-w-6xl px-5 pt-10 text-sm text-ink-muted">Este mês, {noMes === 1 ? '1 relato' : `${noMes} relatos`} de transporte de paciente ou atendimento em casa, sem lugar nem dia: o lugar seria a casa de quem está doente.</p>}
 
-      {!poucos && <>
-      <Secao rotulo="Remédios" titulo="Remédio e vacina em falta, posto por posto" texto="Nos últimos 30 dias, a partir de 2 relatos do mesmo remédio no mesmo lugar: citado uma vez só, o nome e o lugar juntos poderiam dizer quem foi buscar. Antes de sair de casa, veja se o seu posto aparece; o remédio pode estar em outra unidade.">
-        {relatos ? <RemediosEmFalta relatos={relatos} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {/* quatro relatos na cidade, dois de insulina no mesmo posto: as contas ainda não dizem nada, mas isto diz */}
+      {(!poucos || remedios.length > 0) && <Secao rotulo="Remédios" titulo="Remédio e vacina em falta, posto por posto" texto="Nos últimos 30 dias, a partir de 2 relatos do mesmo remédio no mesmo lugar: citado uma vez só, o nome e o lugar juntos poderiam dizer quem foi buscar. Antes de sair de casa, veja se o seu posto aparece; o remédio pode estar em outra unidade.">
+        {relatos ? <RemediosEmFalta lista={remedios} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
+      {!poucos && <>
       <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">
         {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nada se repetiu ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
@@ -461,6 +461,7 @@ export default function PaginaSaude() {
       <CabecalhoArea
         area="saude"
         erro={erro}
+        atalho={<a href="#unidades" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Procurar meu posto</a>}
         titulo={<>Seu posto está <span className="t-pulso" data-bate={UNIDADES.some((x) => mesPorUnidade.get(x.nome)?.some(aberto)) || undefined}>funcionando</span>?</>}
         texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
         aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
@@ -468,6 +469,7 @@ export default function PaginaSaude() {
       <AlertaRisco itens={[{ texto: 'Urgência ou emergência?', numero: '192', quem: 'o SAMU' }, { texto: 'Crise emocional ou pensamento de suicídio?', numero: '188', quem: 'o CVV, 24 horas, de graça' }]} />
       <PerguntasRapidas itens={[
         { pergunta: 'Faltou remédio no posto. E agora?', resposta: 'A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento com foto, CPF e receita válida. Não pode ir? Mande outra pessoa, com procuração reconhecida em cartório.', fonte: 'Farmácia Popular.', href: 'https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/farmacia-popular' },
+        { pergunta: 'Remédio controlado ou de alto custo: onde pedir?', resposta: <>Na Farmácia Central, Rua Sete de Setembro, 150, São Miguel, de graça. Controlado: documento com foto, CPF, Cartão SUS e receita de até 30 dias; atendimento em até 15 dias úteis depois do cadastro. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=80" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Alto custo</a>: pedido presencial, com receita, formulário e laudo do médico, em 10 a 40 dias corridos.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=81' },
         { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa, quem anda com dificuldade e doador de sangue.', fonte: 'Lei 10.048/2000, arts. 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
         { pergunta: 'Mulher pode levar acompanhante?', resposta: 'Toda mulher pode levar um adulto da escolha dela em consulta ou exame, sem avisar antes. No centro cirúrgico e na UTI pode haver restrição.', fonte: 'Lei 14.737/2023.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14737.htm' },
         { pergunta: 'Câncer tem prazo?', resposta: 'Na suspeita, com pedido do médico, os exames devem sair em até 30 dias. Com o diagnóstico, o primeiro tratamento no SUS começa em até 60 dias.', fonte: 'Lei 12.732/2012, art. 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12732.htm' },
@@ -475,7 +477,7 @@ export default function PaginaSaude() {
         { pergunta: 'O tratamento não existe no Crato. Quem ajuda na viagem?', resposta: 'Fica a mais de 50 km e tem dia marcado? O médico do SUS pode pedir ajuda para passagem, alimentação e pernoite, conforme a verba do município.', fonte: 'Portaria SAS 55/1999.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/sas/1999/prt0055_24_02_1999.html' },
       ]} />
 
-      <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
+      <Secao id="unidades" rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos nos últimos 30 dias.">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div id="ficha-unidade" className="card min-w-0 p-5">
             {u && <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />}

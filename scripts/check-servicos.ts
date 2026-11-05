@@ -9,7 +9,7 @@ import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, 
 import { ehFeriado } from '../lib/feriados';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
-import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
+import { UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorId } from '../lib/unidades-saude';
 import { chaveDoMesmoProblema, chaveEscola, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import { situacaoDo } from '../lib/ajuda';
@@ -345,3 +345,48 @@ assert.match(css, /\.t-parada\[data-obra\]::after \{ display: block;/, 'sem obra
 // Som na área de Segurança sai a ~1 km, como em Ambiente; e a repartição sem rampa não perde o nome
 assert.ok(m26.includes("'Perturbação do sossego', 'Maus-tratos a animais', 'Arrombamento'"), '0028: sossego, maus-tratos e arrombamento a ~1 km');
 assert.ok(!css.includes('.folha-vento {'), 'a brisa sem dado nenhum saiu');
+
+// Rodada 68: a Sexta-feira Santa muda de data; os outros dias perto dela seguem normais
+for (const d of ['2024-03-29', '2026-04-03', '2027-03-26', '2028-04-14']) assert.equal(ehFeriado(d), true, d);
+for (const d of ['2026-04-02', '2026-04-04', '2027-03-27']) assert.equal(ehFeriado(d), false, d);
+// quem não sabe o nome da unidade procura pelo que precisa
+const achar = (q: string) => UNIDADES.filter(buscaUnidade(q)).map((u) => u.id);
+assert.deepEqual(achar('ceo'), ['centro-de-especialidades-odontologicas-do-crato']);
+assert.deepEqual(achar('dentista'), ['centro-de-especialidades-odontologicas-do-crato']);
+assert.deepEqual(achar('saude mental').sort(), ['caps-ad', 'caps-iii']);
+assert.deepEqual(achar('dengue'), ['nucleo-de-endemias']);
+assert.deepEqual(achar('pe cicero'), ['usf-da-vila-padre-cicero']);
+assert.deepEqual(achar('aderson'), ['policlinica-regional-do-crato']);
+// aberta agora: cada formato de horário da lista
+const H = (h: number, m = 0) => h * 60 + m;
+const MANHA_TARDE = 'De segunda a sexta das 7h30 às 11h30 e 13h às 17h';
+assert.equal(agoraNaUnidade(MANHA_TARDE, 1, H(7))?.texto, 'Pela lista, fechada agora. Abre às 7h30.');
+assert.equal(agoraNaUnidade(MANHA_TARDE, 1, H(7, 30))?.texto, 'Pela lista, aberta agora, até as 11h30.');
+assert.equal(agoraNaUnidade(MANHA_TARDE, 1, H(12))?.texto, 'Pela lista, fechada agora. Abre às 13h.');
+assert.equal(agoraNaUnidade(MANHA_TARDE, 1, H(17))?.texto, 'Pela lista, já fechou por hoje.');
+assert.equal(agoraNaUnidade(MANHA_TARDE, 0, H(9)), null); // domingo: quem avisa é fechadoHoje
+const NOTURNO = `${MANHA_TARDE}; segunda e quarta-feira (atendimento noturno): 17h às 21h`;
+assert.equal(agoraNaUnidade(NOTURNO, 1, H(15))?.texto, 'Pela lista, aberta agora, até as 21h.');
+assert.equal(agoraNaUnidade(NOTURNO, 2, H(15))?.texto, 'Pela lista, aberta agora, até as 17h.');
+assert.equal(agoraNaUnidade('De segunda a sexta das 7h às 21h. Aos sábados e domingos das 7h às 19h', 6, H(20))?.texto, 'Pela lista, já fechou por hoje.');
+assert.equal(agoraNaUnidade('De segunda a sexta das 7h às 21h. Aos sábados e domingos das 7h às 19h', 2, H(20))?.aberta, true);
+assert.equal(agoraNaUnidade('Nas quartas-feira das 8h às 14h', 3, H(9))?.aberta, true);
+assert.equal(agoraNaUnidade('Nas quartas-feira das 8h às 14h', 4, H(9)), null);
+assert.equal(agoraNaUnidade('De segunda a sexta-feira, das 7h30 às 16h30', 5, H(16))?.texto, 'Pela lista, aberta agora, até as 16h30.');
+assert.equal(agoraNaUnidade('24 horas', 0, H(3))?.aberta, true);
+assert.equal(agoraNaUnidade('Das 7h às 17h', 2, H(9)), null); // sem os dias, não afirma
+assert.equal(agoraNaUnidade(undefined, 2, H(9)), null);
+// todo horário da lista dá resposta num dia de semana comum (senão o aviso some sem ninguém ver)
+for (const u of UNIDADES) if (u.horario && !/^Nas |^Das /.test(u.horario)) assert.notEqual(agoraNaUnidade(u.horario, 1, H(9)), null, u.nome);
+// os dados que a ficha mostra
+assert.equal(unidadePorId('policlinica-regional-do-crato')?.telefone, '(88) 2018-1892');
+for (const u of UNIDADES.filter((x) => x.tipo === 'hospital')) assert.ok(u.endereco && u.telefone && u.horario === '24 horas', u.nome);
+assert.equal(responsavelDaUnidade(unidadePorId('centro-de-zoonoses')!)[0], 'zoonoses');
+assert.equal(responsavelDaUnidade(unidadePorId('nucleo-de-endemias')!)[0], 'endemias');
+const { remediosEmFalta } = await createJiti(import.meta.url, { alias: { '@': process.cwd() } }).import<typeof import('../components/servicos/remedios')>('../components/servicos/remedios');
+// remédio: dois relatos no mesmo posto, um escrito sem acento (relato antigo), contam juntos; um relato só não aparece
+const USF = UNIDADES.find((u) => /Fábio Pinheiro/.test(u.nome))!;
+const falta = (id: string, unidade: string, remedio = 'Insulina') => ({ id, area: 'saude', subtype: 'Falta de remédio', occurred_on: hojeNoCrato(-1), status: 'publicado', resolvido_em: null, votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, detalhes: { unidade, remedio } }) as unknown as Parameters<typeof remediosEmFalta>[0][number];
+const semAcentoDe = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const lista68 = remediosEmFalta([falta('a', USF.nome), falta('b', semAcentoDe(USF.nome)), falta('c', USF.nome, 'Losartana')]);
+assert.deepEqual(lista68.map((g) => [g.nome, g.onde.map(([l]) => l)]), [['Insulina', [USF.nome]]]);

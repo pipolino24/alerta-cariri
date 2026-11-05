@@ -90,10 +90,19 @@ for nome, bairro, esfera in [
     unidades.append({'id': unicodedata.normalize('NFKD', nome).encode('ascii', 'ignore').decode().lower(),
                      'nome': nome, 'bairro': bairro, 'tipo': 'hospital' if esfera == 'hospital' else 'especialidade',
                      'esfera': esfera, 'ponto': None})
-# Contato conferido no site do Consórcio (cpsmcrato.ce.gov.br/secretaria/7), em 04/11/2026
+# Contato da Policlínica no site do Consórcio (cpsmcrato.ce.gov.br/secretaria/6), em 05/11/2026. O 2018-1891 é o do
+# transporte de pacientes (/secretaria/7). O site dá o horário sem dizer os dias.
+# Hospitais: CNES (apidadosabertos.saude.gov.br, atualizado em 03/09/2025), conferido em 05/11/2026. Ponto só onde o CNES e o
+# OpenStreetMap concordam: São Raimundo diverge 390 m, e o Santé só tem a rua no OSM. Os outros do município estão desabilitados no CNES.
+HOSPITAIS = {
+    'Hospital e Maternidade São Francisco de Assis': {'endereco': 'Rua Coronel Antônio Luiz, 1028', 'telefone': '(88) 3312-4000', 'horario': '24 horas', 'ponto': [-39.41551, -7.23681]},
+    'Hospital São Raimundo': {'endereco': 'Av. Teodorico Teles, 99', 'telefone': '(88) 3523-2600', 'horario': '24 horas'},
+    'Hospital Santé Cariri': {'endereco': 'Rua José Alves Cavalcante, 103', 'telefone': '(88) 3523-2380', 'horario': '24 horas'},
+}
 for u in unidades:
     if u['esfera'] == 'consorcio':
-        u.update({'endereco': 'Rua Vicente Alencar de Oliveira, s/n, Mirandão', 'telefone': '(88) 2018-1891'})
+        u.update({'endereco': 'Rua Vicente Alencar de Oliveira, s/n, Mirandão', 'telefone': '(88) 2018-1892', 'horario': 'Das 7h às 17h'})
+    u.update(HOSPITAIS.get(u['nome'], {}))
 
 slug = lambda t: re.sub(r'[^a-z0-9]+', '-', unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().lower()).strip('-')
 for u in unidades: u['id'] = slug(u['id'])

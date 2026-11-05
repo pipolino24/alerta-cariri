@@ -670,7 +670,10 @@
 "bairro": "São Miguel",
 "tipo": "hospital",
 "esfera": "hospital",
-"ponto": null
+"ponto": null,
+"endereco": "Rua José Alves Cavalcante, 103",
+"telefone": "(88) 3523-2380",
+"horario": "24 horas"
 },
 {
 "id": "hospital-sao-raimundo",
@@ -678,7 +681,10 @@
 "bairro": "Centro",
 "tipo": "hospital",
 "esfera": "hospital",
-"ponto": null
+"ponto": null,
+"endereco": "Av. Teodorico Teles, 99",
+"telefone": "(88) 3523-2600",
+"horario": "24 horas"
 },
 {
 "id": "hospital-e-maternidade-sao-francisco-de-assis",
@@ -686,7 +692,13 @@
 "bairro": "Pimenta",
 "tipo": "hospital",
 "esfera": "hospital",
-"ponto": null
+"ponto": [
+-39.41551,
+-7.23681
+],
+"endereco": "Rua Coronel Antônio Luiz, 1028",
+"telefone": "(88) 3312-4000",
+"horario": "24 horas"
 },
 {
 "id": "nucleo-de-endemias",
@@ -707,6 +719,7 @@
 "esfera": "consorcio",
 "ponto": null,
 "endereco": "Rua Vicente Alencar de Oliveira, s/n, Mirandão",
-"telefone": "(88) 2018-1891"
+"telefone": "(88) 2018-1892",
+"horario": "Das 7h às 17h"
 }
 ]

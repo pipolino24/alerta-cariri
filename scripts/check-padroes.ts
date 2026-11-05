@@ -93,6 +93,9 @@ for (const t of ['3', '03', 'Linha 03', 'linha 3', 'Ônibus 3', 'Linha-3', 'nº 
 for (const t of ['3A', '03a', 'Linha 3A']) assert.equal(nomeLinha(t), 'Linha 3A', t);
 for (const t of ['Topic', 'não sei', 'Não Sei', 'ônibus', '  ', undefined]) assert.equal(nomeLinha(t), undefined, String(t));
 assert.equal(nomeLinha('topic Ponta da Serra'), 'Topic Ponta da Serra');
+assert.equal(nomeLinha('topic ponta da serra'), 'Topic Ponta da Serra');
+for (const t of ['Crato x Juazeiro', 'crato-juazeiro', 'Crato Juazeiro', 'Juazeiro/Crato', 'crato para juazeiro do norte', 'CRATO - JUAZEIRO DO NORTE']) assert.equal(nomeLinha(t), 'Crato x Juazeiro', t);
+assert.equal(nomeLinha('Ponta-da-Serra'), 'Ponta-da-serra'); // "-" entre o que não é cidade não vira "x"
 // nome de escola com iniciais: a mesma escola
 for (const t of ['E. E. F. Pedro Felício', 'E.E.F. Pedro Felício', 'EEF Pedro Felício', 'eef pedro felício', 'EEF. Pedro Felício']) assert.equal(nomeLugar(t), 'EEF Pedro Felício', t);
 assert.equal(nomeLugar('EEFM Tal'), 'EEFM Tal');

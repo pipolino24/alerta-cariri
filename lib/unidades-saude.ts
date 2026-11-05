@@ -15,10 +15,17 @@ export const unidadePorNome = (nome?: string) => (nome ? UNIDADES.find((u) => se
 const NAO_FILTRA = new Set('posto psf ubs usf unidade saude crato de da do das dos'.split(' '));
 // "muriti 2" e "Muriti II", "doutor ailton" e "Dr. Ailton", "ponta-da-serra", "grangeiro" e "granjeiro": sem resultado, o formulário mandava ao CEP e o relato perdia a unidade
 const ROMANO: Record<string, string> = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v' };
-const paraBusca = (t: string) => semAcento(t).replace(/-/g, ' ').replace(/\b(?:doutora?|dra?)\b\.?/g, 'dr').replace(/\b[1-5]\b/g, (n) => ROMANO[n]).replace(/g(?=[ei])/g, 'j').replace(/z/g, 's');
+const paraBusca = (t: string) => semAcento(t).replace(/-/g, ' ').replace(/\b(?:doutora?|dra?)\b\.?/g, 'dr').replace(/\bpe\b\.?/g, 'padre').replace(/\b[1-5]\b/g, (n) => ROMANO[n]).replace(/g(?=[ei])/g, 'j').replace(/z/g, 's');
+// O que a pessoa procura quando não sabe o nome da unidade.
+const APELIDOS: Record<string, string> = {
+  'centro-de-especialidades-odontologicas-do-crato': 'ceo dentista dente',
+  'caps-ad': 'mental psicologo psiquiatra alcool drogas', 'caps-iii': 'mental psicologo psiquiatra',
+  'centro-de-zoonoses': 'raiva leishmaniose', 'nucleo-de-endemias': 'dengue mosquito escorpiao',
+  'farmacia-central': 'remedio', 'policlinica-regional-do-crato': 'aderson tavares bezerra',
+};
 export const buscaUnidade = (texto: string) => {
   const palavras = paraBusca(texto).split(/\s+/).filter((p) => p && !NAO_FILTRA.has(p));
-  return (u: Unidade) => { const alvo = paraBusca(`${u.nome} ${u.bairro}${u.esfera === 'consorcio' ? ' aderson tavares bezerra' : ''}`); return palavras.every((p) => alvo.includes(p)); };
+  return (u: Unidade) => { const alvo = paraBusca(`${u.nome} ${u.bairro} ${APELIDOS[u.id] ?? ''}`); return palavras.every((p) => alvo.includes(p)); };
 };
 // Só o que a lista permite afirmar: fim de semana em quem atende "de segunda a sexta", e o dia errado em quem atende num dia só.
 const SO_NUM_DIA: Record<string, [number, string]> = { segunda: [1, 'segundas'], terca: [2, 'terças'], quarta: [3, 'quartas'], quinta: [4, 'quintas'], sexta: [5, 'sextas'] };
@@ -28,10 +35,32 @@ export function fechadoHoje(horario: string | null | undefined, diaDaSemana: num
   const so = semAcento(horario).match(/^nas (segunda|terca|quarta|quinta|sexta)/);
   return so && SO_NUM_DIA[so[1]][0] !== diaDaSemana ? `só às ${SO_NUM_DIA[so[1]][1]}` : null;
 }
+// Aberta ou fechada agora, pela lista. Só para o horário que diz os dias: o que não der para ler fica sem aviso.
+const NOMES_DOS_DIAS: [RegExp, number][] = [[/segunda/, 1], [/terca/, 2], [/quarta/, 3], [/quinta/, 4], [/sexta/, 5], [/sabado/, 6], [/domingo/, 0]];
+const escreveHora = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
+export function agoraNaUnidade(horario: string | null | undefined, dia: number, minutos: number) {
+  if (!horario) return null;
+  const t = semAcento(horario);
+  if (t.startsWith('24 horas')) return { aberta: true, texto: '' }; // o próprio horário já diz, logo abaixo do aviso
+  const hoje = t.split(/[.;]\s*/).flatMap((parte) => {
+    const dias = /segunda a sexta/.test(parte) ? [1, 2, 3, 4, 5] : NOMES_DOS_DIAS.filter(([re]) => re.test(parte)).map(([, d]) => d);
+    if (!dias.includes(dia)) return [];
+    return [...parte.matchAll(/(\d+)h(\d+)? as (\d+)h(\d+)?/g)].map((m) => [+m[1] * 60 + +(m[2] ?? 0), +m[3] * 60 + +(m[4] ?? 0)]);
+  }).sort((a, b) => a[0] - b[0]);
+  if (!hoje.length) return null;
+  // "13h às 17h" e o noturno "17h às 21h" são uma tarde só
+  const trechos = hoje.reduce<number[][]>((l, x) => { const u = l[l.length - 1]; if (u && u[1] >= x[0]) u[1] = Math.max(u[1], x[1]); else l.push([...x]); return l; }, []);
+  const agora = trechos.find(([a, b]) => minutos >= a && minutos < b);
+  if (agora) return { aberta: true, texto: `Pela lista, aberta agora, até as ${escreveHora(agora[1])}.` };
+  const depois = trechos.find(([a]) => a > minutos);
+  return { aberta: false, texto: depois ? `Pela lista, fechada agora. Abre às ${escreveHora(depois[0])}.` : 'Pela lista, já fechou por hoje.' };
+}
 // Quem responde por cada tipo de unidade (a pessoa não precisa saber a estrutura do SUS). Hospital: quem
 // administra cada um ainda não foi conferido no CNES, então o primeiro é o 136, que encaminha ao responsável.
 export const responsavelDaUnidade = (u: Unidade): OrgaoId[] =>
-  u.esfera === 'consorcio' ? ['consorcio', 'sesa'] : u.tipo === 'hospital' ? ['sus136', 'saudeMunicipal'] : ['saudeMunicipal', 'ouvidoria'];
+  u.esfera === 'consorcio' ? ['consorcio', 'sesa'] : u.tipo === 'hospital' ? ['sus136', 'saudeMunicipal']
+    // a lista da Prefeitura dá um telefone só para os dois; a Carta de Serviços dá um para cada
+    : u.tipo === 'vigilancia' ? [u.id === 'centro-de-zoonoses' ? 'zoonoses' : 'endemias', 'saudeMunicipal', 'ouvidoria'] : ['saudeMunicipal', 'ouvidoria'];
 export const TIPOS_UNIDADE: Record<string, string> = {
   usf: 'Postos de saúde (USF)', especialidade: 'Centros e especialidades', caps: 'Saúde mental (CAPS)',
   hospital: 'Hospitais', vigilancia: 'Zoonoses e endemias', farmacia: 'Farmácia',

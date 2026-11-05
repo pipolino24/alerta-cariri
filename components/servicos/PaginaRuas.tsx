@@ -15,6 +15,8 @@ import { aberto, diasAcumulados, diasDesde, useRelatos, type Relato } from './us
 // ("mais de um mês"), desde então, no mínimo.
 const idade = (r: Relato) => diasAcumulados(r) ?? diasDesde(r.occurred_on);
 
+// Depois de 3 meses, um buraco a 150 m do conserto já não diz que o serviço foi mal feito ("175 dias depois" era acusação sem prova).
+const LIMITE_DO_CONSERTO = 90;
 // Conserto que não durou: buraco ou calçamento relatado de novo perto (até 160 m) de um ponto já
 // consertado. A linha vai do conserto ao novo relato; quanto mais curta, menos durou o serviço.
 function ConsertoQueNaoDurou({ pares, aoVer }: { pares: ReturnType<typeof consertosQueVoltaram<Relato>>; aoVer: (r: Relato) => void }) {
@@ -28,9 +30,9 @@ function ConsertoQueNaoDurou({ pares, aoVer }: { pares: ReturnType<typeof conser
               {/* o ponto público é arredondado (~110 m): dois buracos a 100 m davam "no mesmo ponto", e o mesmo buraco em células vizinhas, "perto" */}
               <span className="shrink-0 text-sm font-bold tabular-nums">{dias} {dias === 1 ? 'dia' : 'dias'} depois</span>
             </span>
-            {/* do conserto (verde) ao buraco de novo (cor da área), na escala de 6 meses */}
+            {/* do conserto (verde) ao buraco de novo (cor da área), na escala de 3 meses */}
             <span aria-hidden="true" className="relative block h-2 rounded-full bg-white/[.06]">
-              <span className="bar absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-ok to-(--area)" style={{ width: `${Math.max(3, Math.min(100, (dias / 180) * 100))}%`, animationDelay: `${i * 60}ms` }} />
+              <span className="bar absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-ok to-(--area)" style={{ width: `${Math.max(3, Math.min(100, (dias / LIMITE_DO_CONSERTO) * 100))}%`, animationDelay: `${i * 60}ms` }} />
             </span>
             <span className="text-xs text-ink-muted">Consertado em {dataBr(antes.resolvido_em!)}; relatado de novo perto dali em {dataBr(novo.occurred_on)}.</span>
           </button>
@@ -46,15 +48,15 @@ export default function PaginaRuas() {
   const rs = relatos ?? [];
   // o que mais gente diz que também enfrenta, entre os que seguem abertos
   const sentidos = rs.filter((r) => aberto(r) && r.confirmacoes + r.votos_aberto > 1).sort((a, b) => b.confirmacoes + b.votos_aberto - (a.confirmacoes + a.votos_aberto)).slice(0, 6);
-  // o que está na rua há mais tempo sem conserto (ônibus que não passou é do dia, fica de fora)
-  const antigos = rs.filter((r) => aberto(r) && r.subtype !== 'Ônibus ou topic não passou').sort((a, b) => idade(b) - idade(a)).slice(0, 6);
+  // o que está na rua há mais tempo sem conserto (ônibus que não passou é do dia, fica de fora); com menos de uma semana, "há mais tempo" era uma placa de 2 dias
+  const antigos = rs.filter((r) => aberto(r) && r.subtype !== 'Ônibus ou topic não passou' && idade(r) >= 7).sort((a, b) => idade(b) - idade(a)).slice(0, 6);
   const abertos = rs.filter((r) => aberto(r)).length;
   const acidentes = rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r)).length;
   // Com poucos relatos, um buraco aparecia em até seis seções e o resto dizia "nenhum": sem relato nenhum, isso soava como
   // afirmação sobre a cidade. Até 4 relatos, uma lista e o mapa; as contas voltam quando há o que contar.
   const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   // seção sem nada a mostrar fica de fora: seis "ninguém relatou" seguidos empurravam a página para baixo
-  const pares = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => r.category === 'ruas_pavimento'), undefined, (r) => idade(r) - diasDesde(r.occurred_on)).slice(0, 6), [relatos]);
+  const pares = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => r.category === 'ruas_pavimento'), undefined, (r) => idade(r) - diasDesde(r.occurred_on)).filter((p) => p.dias <= LIMITE_DO_CONSERTO).slice(0, 6), [relatos]);
   const padroes = useMemo(() => padroesDaArea('ruas', relatos ?? []), [relatos]);
   const calcadas = rs.filter((r) => (r.category === 'ruas_calcada' || r.subtype === 'Faixa de pedestre apagada') && aberto(r));
   const comAcidente = rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r));
@@ -79,10 +81,11 @@ export default function PaginaRuas() {
         { texto: 'Cratera ou risco para quem passa agora?', numero: '153', quem: 'a Defesa Civil' },
       ]} />
       <PerguntasRapidas itens={[
-        { pergunta: 'Caí ou bati por causa do buraco. E agora?', resposta: `Quem cuida da rua paga o estrago quando falta conserto ou placa. Guarde fotos, notas e o boletim, se tiver. Em regra, você tem até 5 anos para cobrar, a partir do acidente. A Defensoria orienta de graça (${ORGAOS.defensoria.contato}), e o Juizado da Fazenda Pública julga causas de até 60 salários mínimos.`, fonte: 'Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º; Decreto 20.910/1932, art. 1º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
+        { pergunta: 'Caí ou bati por causa do buraco. E agora?', resposta: <>Quem cuida da rua paga o estrago quando falta conserto ou placa. Guarde fotos, notas e o boletim, se tiver: o dono ou o condutor do veículo tira o <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=156" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">boletim de acidente</a> de graça, em uns 20 minutos, na Av. Perimetral Dom Francisco, 220. Em regra, você tem até 5 anos para cobrar, a partir do acidente. A Defensoria orienta de graça ({ORGAOS.defensoria.contato}), e o Juizado da Fazenda Pública julga causas de até 60 salários mínimos.</>, fonte: 'Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º; Decreto 20.910/1932, art. 1º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
         { pergunta: 'De quem é o conserto da calçada?', resposta: 'No Crato, consertar a calçada é obrigação do dono do imóvel. Se a Prefeitura mandar e ele não fizer no prazo, ela conserta e cobra o custo com multa de 30%.', fonte: 'Lei municipal 2.280/2005, art. 93.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Posso pedir placa ou faixa na minha rua?', resposta: 'Pode. Qualquer pessoa pode pedir por escrito ao Demutran placa, faixa ou fiscalização, e ele tem de responder por escrito.', fonte: 'Código de Trânsito, arts. 72 e 73.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
         { pergunta: 'O que o ponto de ônibus deve informar?', resposta: 'De graça: o caminho do ônibus, o horário e o preço.', fonte: 'Lei 12.587/2012, art. 14.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12587.htm' },
+        { pergunta: 'Tenho deficiência. Pago ônibus ou topic?', resposta: 'Com a Carteira do Passe Livre, não paga nas linhas urbanas fiscalizadas pela Prefeitura. Vale também para autismo, sem exigência de renda nem de comprovante de residência; criança com deficiência leva acompanhante de graça. O pedido é na Secretaria de Assistência Social, não precisa ir em pessoa para dar entrada e tem avaliação médica; aprovado, a carteira sai em 30 dias. Cada viagem garante até 10% dos lugares: acabou a cota, você tem prioridade no veículo seguinte. Recusaram? Denuncie ao Demutran ou à Ouvidoria e peça o protocolo.', fonte: 'Decreto municipal 128/2026, arts. 1º, 3º a 6º, 8º, 13 e 17.', href: 'https://www.crato.ce.gov.br/decretos.php?id=3618' },
         { pergunta: 'Tenho 65 anos ou mais. Pago ônibus?', resposta: 'Não paga no ônibus dentro da cidade nem no que liga a cidade às vizinhas perto dela. Na linha entre cidades, confirme na ARCE.', fonte: 'Estatuto da Pessoa Idosa, art. 39.' },
       ]} />
 
@@ -160,7 +163,7 @@ export default function PaginaRuas() {
         {relatos ? <Categorias area="ruas" relatos={rs.filter((r) => diasDesde(r.occurred_on) < 180)} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
-      {(!relatos || pares.length > 0) && <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo a até uns 150 metros de um ponto que já tinha sido consertado. Conserto que precisa ser refeito em poucas semanas é dinheiro público gasto duas vezes: leve à Secretaria de Serviços Públicos ou à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
+      {(!relatos || pares.length > 0) && <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo, em até 3 meses, a até uns 150 metros de um ponto que já tinha sido consertado. Pode ser outro buraco; se for o mesmo, é dinheiro público gasto duas vezes: leve à Secretaria de Serviços Públicos ou à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
         {relatos ? <ConsertoQueNaoDurou pares={pares} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 

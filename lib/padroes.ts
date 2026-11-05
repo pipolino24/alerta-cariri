@@ -222,11 +222,17 @@ export const chaveRemedio = (t?: string) => {
 // também. O que não diz linha nenhuma ("Topic", "não sei") vira nada, e o padrão fica pelo bairro: quatro relatos
 // de quatro bairros com "Topic" não são uma linha que falha.
 const LINHA_GENERICA = /^(?:n[aã]o sei|sei l[aá]|n[aã]o lembro|qualquer|todas?|topic|[oô]nibus|transporte|linha|rota|van|alternativo)$/i;
+// "Crato x Juazeiro", "crato-juazeiro", "Juazeiro/Crato" e "crato juazeiro do norte": a mesma linha, nos dois sentidos.
+const CIDADE = 'crato|juazeiro(?: do norte)?|barbalha|miss[aã]o velha|cariria[cç]u|farias brito|nova olinda|santana do cariri';
+const ENTRE_CIDADES = new RegExp(`^(${CIDADE})(?:\\s*[-–—/]\\s*|\\s+(?:x|e|para|pra|at[eé]|a)\\s+|\\s+)(${CIDADE})$`, 'i');
 export const nomeLinha = (t?: string) => {
   const s = t?.trim().replace(/\s+/g, ' ').replace(/[.,;:!]+$/, '');
   if (!s || LINHA_GENERICA.test(s)) return undefined;
+  const entre = ENTRE_CIDADES.exec(s);
+  if (entre) return [entre[1], entre[2]].map((c) => nomeLugar(c.replace(/ do norte$/i, ''))).sort().join(' x ');
   const n = /^(?:(?:linha|[oô]nibus|n[º°o]\.?)[\s-]*)?0*(\d+)[\s-]*([a-z])?$/i.exec(s);
-  return n ? `Linha ${n[1]}${n[2]?.toUpperCase() ?? ''}` : s[0].toUpperCase() + s.slice(1);
+  // "topic ponta da serra" e "Topic Ponta da Serra" eram duas linhas
+  return n ? `Linha ${n[1]}${n[2]?.toUpperCase() ?? ''}` : nomeLugar(s);
 };
 
 // O número do poste: só os dígitos e sem zero à esquerda ("Nº 10.432", "10432" e "010432" são o mesmo).

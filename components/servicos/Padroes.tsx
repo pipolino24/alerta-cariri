@@ -30,7 +30,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: bairroOficial, frase: 'tem mau cheiro' }],
   // posto fechado não é falha: "às segundas, 3 de 8" saía de duas segundas de feriado, e "aos sábados", de um posto que não abre.
   // Hospital e CAPS III, que abrem todo dia, seguem contando
-  saude: [{ tipo: 'semana', filtro: (r) => (r.category === 'saude_atendimento' || r.category === 'saude_insumos') && postoAberto(r), chave: (r) => r.detalhes.unidade, porTipo: true }],
+  saude: [{ tipo: 'semana', filtro: (r) => (r.category === 'saude_atendimento' || r.category === 'saude_insumos') && postoAberto(r), chave: (r) => unidadePorNome(r.detalhes.unidade)?.nome ?? r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => falhaDeColeta(r), chave: bairroOficial, frase: 'a coleta falhou' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
