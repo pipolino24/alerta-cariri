@@ -375,7 +375,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           <div className="card p-6">
             <h3 className="text-lg font-semibold">Remédio de graça</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Faltou no posto? A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento oficial com foto, CPF e receita válida. Quem não pode ir pode mandar representante legal ou procurador.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Faltou no posto? A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento oficial com foto, CPF e receita válida. Quem não pode ir pode mandar representante legal ou procurador; a procuração particular precisa de firma reconhecida.</p>
             <a href="https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/farmacia-popular" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Itens e farmácias</a>
           </div>
           <div className="card p-6">
@@ -385,7 +385,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
           </div>
           <div className="card p-6">
             <h3 className="text-lg font-semibold">Consulta em outra cidade</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para consulta ou exame especializado na região, o Consórcio tem o Sistema de Transporte de Pacientes Eletivos: <a href="tel:+558820181891" className="font-semibold text-ink underline decoration-white/25 underline-offset-4">(88) 2018-1891</a>.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para consulta ou exame especializado na região, o Consórcio tem o Sistema de Transporte de Pacientes Eletivos: <a href="tel:+558820181891" className="font-semibold text-ink underline decoration-white/25 underline-offset-4">(88) 2018-1891</a>. Com cirurgia indicada, a posição na fila aparece no Meu SUS Digital.</p>
             <a href="https://cpsmcrato.ce.gov.br/secretaria/7" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Sobre o serviço</a>
           </div>
         </div>
@@ -481,7 +481,7 @@ export default function PaginaSaude() {
         texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
         aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
       />
-      <AlertaRisco itens={[{ texto: 'Urgência ou emergência?', numero: '192', quem: 'o SAMU' }]} />
+      <AlertaRisco itens={[{ texto: 'Urgência ou emergência?', numero: '192', quem: 'o SAMU' }, { texto: 'Crise emocional ou pensamento de suicídio?', numero: '188', quem: 'o CVV, 24 horas, de graça' }]} />
 
       <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">

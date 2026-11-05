@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaFerido, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -381,5 +381,17 @@ for (const t of ['O funcionário da Ambiental me xingou', 'O técnico pediu 50 r
 assert.ok(!apontaTrabalhador('A água está ruim e o técnico não veio'));
 assert.ok(!apontaCasa('A casa de bomba está parada'));
 for (const t of ['Na Rua Santa Luzia, 3 canos estourados.', 'Essa água dá bicha.', 'Falta de Água desde ontem.', 'Tarifa Social não veio na conta.', 'Carro Pipa não passou.', 'Liguei e deram a OS 12345678.']) ok(t);
+
+// Saúde: com o posto e o dia, paciente reconhecível fica com a moderadora; o relato comum passa
+for (const t of ['Minha mãe faz hemodiálise e esperou 5 horas', 'Minha filha de 14 anos está grávida', 'Tentei me matar e não tinha psicólogo', 'Sou cadeirante e não tem rampa']) assert.ok(apontaPaciente(t), t);
+for (const t of ['Levei meu filho e não tinha médico', 'Meu exame foi desmarcado sem aviso', 'A fila está enorme hoje']) assert.ok(!apontaPaciente(t), t);
+assert.ok(!apontaProfissional('A enfermeira disse que a geladeira está ruim'));
+assert.equal(filtrarRemedio('Clozapina pra minha filha').severity, 'hold');
+// Ruas
+assert.ok(apontaFerido('Minha mãe tropeçou aqui'));
+assert.ok(apontaProfissionalNaEscola('O motorista fica no celular dirigindo'));
+assert.ok(apontaProfissionalNaEscola('O agente de trânsito me xingou'));
+assert.ok(apontaDono('A dona da farmácia jogou entulho'));
+for (const t of ['A obra parou na José Marrocos.', 'Fui à Policlínica Aderson Tavares Bezerra e estava fechada.']) ok(t);
 
 console.log('check-filter: ok');

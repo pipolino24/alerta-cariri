@@ -138,7 +138,7 @@ const SUBTIPOS_SENSIVEIS = new Set(SUBTIPOS_SENSIVEIS_SQL);
 // Transporte de paciente e atendimento em casa, na saúde: o ponto, o dia e a hora são os da casa de quem está doente.
 // Não entra na lista acima porque depende da área e da unidade: o site trava a linha ao receber (migração 0021).
 export const ehDomiciliar = (area: string | null, subtype: string, unidade?: string | null) =>
-  area === 'saude' && (subtype === 'Transporte de paciente não veio' || /domiciliar|paliativ/i.test(unidade ?? ''));
+  area === 'saude' && (subtype === 'Transporte de paciente não veio' || /domiciliar|paliativ|ponto de apoio/i.test(unidade ?? ''));
 
 export const ehSensivel = (category: string, subtype: string) =>
   category === 'sexual' || SUBTIPOS_SENSIVEIS.has(subtype);

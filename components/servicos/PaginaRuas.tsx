@@ -22,20 +22,19 @@ function ConsertoQueNaoDurou({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r:
   if (!pares.length) return <p className="text-sm text-ink-muted">Ninguém relatou buraco de volta perto de um conserto nos últimos 6 meses. Quando consertarem, diga no mapa: é assim que esta conta aparece.</p>;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
-      {pares.map(({ novo, antes, dias, m }, i) => (
+      {pares.map(({ novo, antes, dias }, i) => (
         <li key={antes.id}>
           <button type="button" onClick={() => aoVer(novo)} className="grid w-full gap-2 py-3.5 text-left">
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-sm font-semibold">{novo.subtype} <span className="font-normal text-ink-muted">· {novo.neighborhood}</span></span>
-              {/* a 150 m pode ser outro buraco: "durou" só no mesmo ponto */}
-              <span className="shrink-0 text-sm font-bold tabular-nums">{m < 60 ? 'durou' : 'perto, depois de'} {dias} {dias === 1 ? 'dia' : 'dias'}</span>
+              {/* o ponto público é arredondado (~110 m): dois buracos a 100 m davam "no mesmo ponto", e o mesmo buraco em células vizinhas, "perto" */}
+              <span className="shrink-0 text-sm font-bold tabular-nums">{dias} {dias === 1 ? 'dia' : 'dias'} depois</span>
             </span>
             {/* do conserto (verde) ao buraco de novo (cor da área), na escala de 6 meses */}
             <span aria-hidden="true" className="relative block h-2 rounded-full bg-white/[.06]">
               <span className="bar absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-ok to-(--area)" style={{ width: `${Math.max(3, Math.min(100, (dias / 180) * 100))}%`, animationDelay: `${i * 60}ms` }} />
             </span>
-            {/* o ponto público é arredondado (~110 m): a distância só diz "o mesmo ponto" ou "ao lado" */}
-            <span className="text-xs text-ink-muted">Consertado em {dataBr(antes.resolvido_em!)}; relatado de novo em {dataBr(novo.occurred_on)}, {m < 60 ? 'no mesmo ponto' : 'a uns 100 a 150 m do conserto'}.</span>
+            <span className="text-xs text-ink-muted">Consertado em {dataBr(antes.resolvido_em!)}; relatado de novo perto dali em {dataBr(novo.occurred_on)}.</span>
           </button>
         </li>
       ))}

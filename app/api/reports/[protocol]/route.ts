@@ -13,6 +13,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
     return NextResponse.json({ error: 'Muitas consultas em pouco tempo. Aguarde um instante.' }, { status: 429 });
   }
   const { protocol } = await params;
+  // "%00" chegava ao banco e virava erro 500. Mais largo que FORMATO_PROTOCOLO: os de demonstração também têm consulta
+  if (!/^AC-[0-9A-Z]{4,20}$/.test(protocol.toUpperCase())) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
   // nada sobre boletim aqui: quem achasse um protocolo alheio saberia se a pessoa foi à polícia
   // caso sensível: só o mês, como no mapa. O protocolo vazado não diz em que dia a vítima relatou
   const [r] = await sql`

@@ -29,7 +29,7 @@ export function fichaServico(p: Record<string, string | null>) {
   const det = lerJson<Record<string, string>>(p.detalhes, {});
   const fotos = lerJson<string[]>(p.fotos, []);
   const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && !q.discreto && det[q.id] && det[q.id] !== 'Só a minha casa');
-  const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : '');
+  const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period && area !== 'saude' ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : ''); // no posto, o período é quem foi atendido naquele turno
   // a mesma regra das listas (aberto/passou): três votos de "continua" reabrem o "já se resolveu"
   const votos = { aberto: Number(p.votos_aberto) || 0, resolvido: Number(p.votos_resolvido) || 0 };
   const rel = { subtype: p.subtype ?? '', detalhes: det, occurred_on: p.occurred_on ?? '', resolvido_em: p.resolvido_em, ainda_acontece: p.ainda_acontece, votos_aberto: votos.aberto, votos_resolvido: votos.resolvido } as Relato;
@@ -53,7 +53,7 @@ export function fichaServico(p: Record<string, string | null>) {
     `<dl class="popup-dados">` +
     (det.unidade ? `<dt>Unidade</dt><dd>${esc(det.unidade)}</dd>` : '') +
     `<dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(quando)}</dd>` +
-    `<dt>Já avisaram?</dt><dd>${comunicado}</dd></dl>` +
+    (p.comunicado ? `<dt>Já avisaram?</dt><dd>${comunicado}</dd>` : '') + `</dl>` +
     (perguntas.length ? `<ul class="popup-respostas">${perguntas.map((q) => `<li><span>${esc(q.rotulo)}</span><b>${esc(det[q.id])}</b></li>`).join('')}</ul>` : '') +
     (fotos.length ? `<div class="popup-fotos">${fotos.map((id, i) => `<button type="button" class="popup-foto" data-i="${i}" aria-label="Ampliar foto ${i + 1} de ${fotos.length}"><img src="/api/fotos/${esc(id)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : '') +
     (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +

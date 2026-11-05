@@ -6,7 +6,13 @@ import { diaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
-import { diaDeAula, ehDiaUtil, hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
+import { fechadoHoje, unidadePorNome } from '@/lib/unidades-saude';
+import { diaDeAula, diaDeLinha, ehDiaUtil, hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
+
+const postoAberto = (r: Relato) => {
+  const h = unidadePorNome(r.detalhes.unidade)?.horario;
+  return !fechadoHoje(h, new Date(`${r.occurred_on}T12:00:00Z`).getUTCDay()) && !(fechadoHoje(h, 0) && !ehDiaUtil(r.occurred_on));
+};
 
 // O que procurar em cada serviço: que relatos, agrupados por quê, por hora ou dia da semana.
 // porTipo: procura o padrão de cada tipo de problema separado ("a mesma falta"): sem professor numa
@@ -22,13 +28,15 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   ],
   // mau cheiro na mesma hora, em dias diferentes, costuma ser bomba ou extravasor, não um vazamento solto
   esgoto: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Mau cheiro', chave: bairroOficial, frase: 'tem mau cheiro' }],
-  saude: [{ tipo: 'semana', filtro: (r) => r.category === 'saude_atendimento' || r.category === 'saude_insumos', chave: (r) => r.detalhes.unidade, porTipo: true }],
+  // posto fechado não é falha: "às segundas, 3 de 8" saía de duas segundas de feriado, e "aos sábados", de um posto que não abre.
+  // Hospital e CAPS III, que abrem todo dia, seguem contando
+  saude: [{ tipo: 'semana', filtro: (r) => (r.category === 'saude_atendimento' || r.category === 'saude_insumos') && postoAberto(r), chave: (r) => r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Coleta não passou' && diaDeColeta(r.neighborhood, r.occurred_on), chave: bairroOficial, frase: 'a coleta falhou' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
   educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
-  ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou', chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
+  ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa
   ambiente: [

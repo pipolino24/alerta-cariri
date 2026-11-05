@@ -13,9 +13,12 @@ export const unidadePorNome = (nome?: string) => (nome ? UNIDADES.find((u) => se
 // Busca: cada palavra tem de aparecer no nome ou no bairro, em qualquer ordem. "Posto", "PSF" e "de" não
 // filtram: "posto vila alta" tem de achar a "USF Vila Alta". (Antes, a frase inteira tinha de aparecer.)
 const NAO_FILTRA = new Set('posto psf ubs usf unidade saude crato de da do das dos'.split(' '));
+// "muriti 2" e "Muriti II", "doutor ailton" e "Dr. Ailton", "ponta-da-serra", "grangeiro" e "granjeiro": sem resultado, o formulário mandava ao CEP e o relato perdia a unidade
+const ROMANO: Record<string, string> = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v' };
+const paraBusca = (t: string) => semAcento(t).replace(/-/g, ' ').replace(/\b(?:doutora?|dra?)\b\.?/g, 'dr').replace(/\b[1-5]\b/g, (n) => ROMANO[n]).replace(/g(?=[ei])/g, 'j').replace(/z/g, 's');
 export const buscaUnidade = (texto: string) => {
-  const palavras = semAcento(texto).split(/\s+/).filter((p) => p && !NAO_FILTRA.has(p));
-  return (u: Unidade) => { const alvo = semAcento(`${u.nome} ${u.bairro}${u.esfera === 'consorcio' ? ' aderson tavares bezerra' : ''}`); return palavras.every((p) => alvo.includes(p)); };
+  const palavras = paraBusca(texto).split(/\s+/).filter((p) => p && !NAO_FILTRA.has(p));
+  return (u: Unidade) => { const alvo = paraBusca(`${u.nome} ${u.bairro}${u.esfera === 'consorcio' ? ' aderson tavares bezerra' : ''}`); return palavras.every((p) => alvo.includes(p)); };
 };
 // Só o que a lista permite afirmar: fim de semana em quem atende "de segunda a sexta", e o dia errado em quem atende num dia só.
 const SO_NUM_DIA: Record<string, [number, string]> = { segunda: [1, 'segundas'], terca: [2, 'terças'], quarta: [3, 'quartas'], quinta: [4, 'quintas'], sexta: [5, 'sextas'] };

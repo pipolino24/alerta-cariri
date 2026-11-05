@@ -16,7 +16,7 @@ import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { DEGRAUS, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
 import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
@@ -479,7 +479,7 @@ export default function ReportForm() {
       // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
       const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
       const degraus = DEGRAUS[String(body.category)];
-      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
+      const orgaos = unidadeSel ? responsavelDaUnidade(unidadeSel) : area === 'ruas' && DEGRAUS_DE_FORA[primeiro] ? [...DEGRAUS_DE_FORA[primeiro]!] : degraus?.includes(primeiro) ? [...degraus] : [primeiro, ...((degraus ?? A?.orgaos ?? []) as readonly OrgaoId[]).filter((o) => o !== primeiro)];
       setSt({
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
@@ -711,7 +711,8 @@ export default function ReportForm() {
           <p className="mb-3 mt-1.5 text-xs leading-relaxed text-ink-muted">
             Toque no local aproximado ou arraste o marcador. O ponto exato fica em base privada; o mapa público mostra só a área (~100 m).
           </p>
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          {/* com a unidade escolhida, "estou no local" num sítio publicava o ponto da casa (25 unidades não têm ponto na lista) */}
+          {!unidadeSel && <div className="mb-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={locate} disabled={geo.kind === 'loading'} className="btn-secondary !py-2.5 text-xs disabled:opacity-60">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
@@ -719,7 +720,7 @@ export default function ReportForm() {
               {geo.kind === 'loading' ? 'Localizando…' : 'Estou no local: usar minha localização'}
             </button>
             <span className="text-xs text-ink-muted">Computador, Android ou iPhone: o navegador pede permissão.</span>
-          </div>
+          </div>}
           {geo.kind === 'error' && <p role="alert" className="mb-3 text-xs font-medium text-accent">{geo.msg}</p>}
           {geo.kind === 'ok' && (
             <p className="mb-3 text-xs text-ok" role="status">

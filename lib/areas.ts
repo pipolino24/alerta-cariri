@@ -158,8 +158,8 @@ export const AREAS = {
       { id: 'buscava', rotulo: 'O que você (ou a pessoa) buscava?', tipo: 'opcao', discreto: true, opcoes: ['Consulta', 'Retorno', 'Exame', 'Vacina', 'Remédio', 'Urgência', 'Outro'], tipos: NO_ATENDIMENTO },
       { id: 'especialidade', rotulo: 'Qual especialidade?', tipo: 'opcao', discreto: true, opcoes: ['Clínico geral', 'Médico da família', 'Pediatria', 'Ginecologia', 'Pré-natal', 'Cardiologia', 'Ortopedia', 'Psiquiatria', 'Dermatologia', 'Oftalmologia', 'Dentista', 'Enfermagem', 'Outra'], tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga'] },
       { id: 'agendado', rotulo: 'Tinha consulta ou exame agendado?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: NO_ATENDIMENTO },
-      { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
-      { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'], tipos: [...NO_ATENDIMENTO, 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Transporte de paciente não veio'] },
+      { id: 'aviso_desmarcou', rotulo: 'Avisaram antes que não ia ter?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Unidade fechada no horário'] },
+      { id: 'atendido', rotulo: 'No fim, foi atendido?', tipo: 'opcao', discreto: true, opcoes: ['Sim, no mesmo dia', 'Sim, em outro dia', 'Foi encaminhado', 'Não'], tipos: [...NO_ATENDIMENTO, 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Transporte de paciente não veio'] },
       { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', discreto: true, opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Mais de um dia'], tipos: ['Demora no atendimento', 'Não conseguiu ficha ou vaga'] },
     ],
     orgaos: ['saudeMunicipal', 'ouvidoria', 'consorcio', 'sesa', 'sus136', 'defensoria', 'mpce'],
@@ -333,6 +333,8 @@ export const orgaoDe = (area: AreaId, cat?: string | null): OrgaoId => CATEGORIA
 export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), #000)`;
 
 // A escada depois do relato, onde a lista da área misturaria os caminhos: queimada não sobe para Endemias, nem queda de energia para a Seinfra.
+// Rodovia e linha entre cidades não são da Prefeitura: Serviços e Seinfra não são "degrau acima" do DNIT
+export const DEGRAUS_DE_FORA: Partial<Record<OrgaoId, readonly OrgaoId[]>> = { sop: ['sop', 'ceara155'], arce: ['arce', 'ceara155'], dnit: ['dnit', 'falabr'] };
 export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
   // depois de relatar bueiro, a tela mostrava a Ambiental em segundo; no esgoto, a ARCE ficava de fora
   esgoto_esgoto: ['ambiental', 'arce', 'ouvidoria', 'mpce'],

@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaFerido, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaDono, apontaFerido, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -107,6 +107,11 @@ export async function POST(req: Request) {
     // "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só
     const profissional = apontaProfissional(d.description);
     if (profissional) retem('servidor', 'profissional de saúde que dá para reconhecer', profissional);
+    // "minha mãe faz hemodiálise", "estou grávida": com o posto e o dia, é a pessoa
+    const paciente = apontaPaciente(d.description);
+    if (paciente) retem('saude', 'paciente que dá para reconhecer', paciente);
+    // a unidade já diz o diagnóstico: quem vai ao CAPS AD ou à Infectologia
+    if (/infectologia|caps/i.test(unidade?.nome ?? '')) retem('saude', 'unidade que aponta o diagnóstico', unidade!.nome);
   }
   if (d.area === 'educacao') {
     // "minha filha do 3º ano" ou "a professora de licença", na descrição ou no nome da escola, aponta alguém
@@ -134,7 +139,7 @@ export async function POST(req: Request) {
   }
   if (d.area === 'ruas') {
     // "meu pai caiu nesse buraco": quem se feriu, no ponto exato
-    const ferido = achou(apontaCasa(d.description), apontaFerido(d.description));
+    const ferido = achou(apontaCasa(d.description), apontaFerido(d.description), apontaDono(d.description));
     if (ferido) retem('ferido', 'casa ou pessoa ferida que dá para reconhecer', ferido);
     // "o motorista da topic estava bêbado": a linha tem poucos motoristas
     const conduta = apontaProfissionalNaEscola(d.description);

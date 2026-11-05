@@ -169,7 +169,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             {/* na terça cedo, antes do relato de hoje: "às terças, 6 de 8" não dizia nada, porque nada estava aberto naquela hora */}
             {!abertos.length && <>
               <p className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
-              <h2 className="mt-6 text-base font-bold">Para: {ORGAOS[A.orgaos[0]].nome}</h2>
+              <h2 className="mt-6 text-base font-bold">Para: {ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : A.orgaos[0]].nome}</h2>
             </>}
             {abertos.length > 0 && <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
@@ -197,9 +197,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               const proximo = para && (unidade ? responsavelDaUnidade(unidade)[1] : DEPOIS[para.id as OrgaoId] === undefined ? 'ouvidoria' : DEPOIS[para.id as OrgaoId]);
               const depois: Orgao | undefined = proximo && proximo !== para?.id ? ORGAOS[proximo] : undefined;
               return (
-                <section key={k} className="mt-8 break-inside-avoid-page">
-                  <h2 className="text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
-                  <p className="text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}${BALCAO[para!.id as OrgaoId] ? ` · ${BALCAO[para!.id as OrgaoId]}` : ''}`}</p>
+                // a lista quebra entre itens: "não quebrar a seção" deixava a primeira folha quase em branco e quebrava igual
+                <section key={k} className="mt-8">
+                  <h2 className="break-after-avoid text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
+                  <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}${BALCAO[para!.id as OrgaoId] ? ` · ${BALCAO[para!.id as OrgaoId]}` : ''}`}</p>
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
                     {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}
                   </ol>

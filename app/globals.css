@@ -480,6 +480,8 @@ body {
    variáveis: as utilitárias do Tailwind leem delas. Mapa, cabeçalho e o resto ficam de fora. */
 @media print {
   @page { margin: 14mm; }
+  /* no tema escuro, a margem da folha saía preta: é o color-scheme que pinta o fundo da página */
+  :root, :root[data-theme] { color-scheme: light !important; }
   :root { --color-night: #fff; --color-surface: #fff; --color-ink: #111; --color-ink-muted: #4a4f55; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html, body { background: #fff !important; color: #111 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }

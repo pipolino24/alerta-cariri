@@ -111,7 +111,7 @@ function Stat({ label, value, note, compact }: { label: string; value: React.Rea
       <dt className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
         {label}
       </dt>
-      <dd className={`mt-3 break-words font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl' : 'text-3xl sm:text-4xl'}`}>{value}</dd>
+      <dd className={`mt-3 break-words font-bold leading-none tracking-[-0.02em] tabular-nums ${compact ? 'text-2xl' : 'whitespace-nowrap text-3xl sm:text-4xl print:text-2xl'}`}>{value}</dd>
       {note && <dd className="mt-2 text-xs text-ink-muted">{note}</dd>}
     </div>
   );

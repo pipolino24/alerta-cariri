@@ -130,7 +130,7 @@ export default function MapaServico({
           const n = raiz?.querySelector('.popup-conf-n');
           if (b.getAttribute('aria-disabled') === 'true') return;
           b.setAttribute('aria-disabled', 'true');
-          const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST' }).catch(() => null);
+          const resp = await fetch(`/api/confirmacoes/${encodeURIComponent(r.id)}`, { method: 'POST', signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
           const j = await resp?.json().catch(() => null);
           if (resp?.ok && typeof j?.n === 'number') avisarMudanca(r.id, { confirmacoes: j.n });
           if (resp?.ok) { b.textContent = 'Anotado'; b.classList.add('popup-conf-feito'); if (n) n.textContent = j?.nova === false ? 'Esta conexão já tinha confirmado.' : tambemTexto(j?.n ?? r.confirmacoes + 1); }

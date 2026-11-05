@@ -9,7 +9,7 @@ import { diaDeColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
-import { tirarSozinhos } from '../lib/padroes';
+import { chaveDoMesmoProblema, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import { createJiti } from 'jiti';
 import type { Relato } from '../components/servicos/useRelatos';
@@ -198,6 +198,21 @@ assert.ok(segueAcontecendo(relato({ occurred_on: dia(10), votos_aberto: 2, votos
 // O degrau depois de relatar
 assert.equal(DEGRAUS.esgoto_esgoto?.[1], 'arce');
 assert.equal(DEGRAUS.esgoto_drenagem?.[1], 'seinfra');
+// Saúde: resposta de escala conta quem respondeu; com poucos relatos no posto, sem texto nem "já avisado"
+{
+  const pac = (espera: string, i: number) => ({ id: String(i), area: 'saude', neighborhood: 'Centro', subtype: 'Demora no atendimento', public_summary: 'texto', comunicado: 'sim', detalhes: { unidade: 'USF Teste', espera } });
+  const um = tirarSozinhos([pac('Mais de um dia', 1)])[0] as { public_summary: unknown; comunicado: unknown; detalhes: Record<string, string> };
+  assert.equal(um.public_summary, null);
+  assert.equal(um.comunicado, null);
+  assert.equal(um.detalhes.espera, undefined);
+  const seis = tirarSozinhos([...Array.from({ length: 6 }, (_, i) => pac('Menos de 1 hora', i)), pac('Mais de um dia', 9)]) as { public_summary: unknown; detalhes: Record<string, string> }[];
+  assert.equal(seis.filter((r) => r.detalhes.espera).length, 7); // "1 de 7", não "0 de 6"
+  assert.equal(seis[0].public_summary, 'texto');
+}
+// Busca de unidade: número, doutor, hífen e grafia
+for (const q of ['muriti 2', 'ponta-da-serra', 'granjeiro']) assert.ok(UNIDADES.some(buscaUnidade(q)), q);
+// Remédio: o voto que fecha um fecha o mesmo remédio da mesma unidade
+assert.equal(chaveDoMesmoProblema({ area: 'saude', subtype: 'Falta de remédio', neighborhood: 'Centro', detalhes: { unidade: 'USF X', remedio: 'Losartana 50mg' } }), chaveDoMesmoProblema({ area: 'saude', subtype: 'Falta de remédio', neighborhood: 'Centro', detalhes: { unidade: 'USF X', remedio: 'losartana' } }));
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

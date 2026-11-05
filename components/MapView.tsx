@@ -364,7 +364,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
             if (b.getAttribute('aria-disabled') === 'true') return;
             b.setAttribute('aria-disabled', 'true');
             b.textContent = 'Enviando…';
-            const r = await fetch(`/api/confirmacoes/${encodeURIComponent(id)}`, { method: 'POST' }).catch(() => null);
+            const r = await fetch(`/api/confirmacoes/${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
             const j = await r?.json().catch(() => null);
             const n = pop.getElement()?.querySelector('.popup-conf-n');
             if (r?.ok) {

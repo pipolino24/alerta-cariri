@@ -164,23 +164,31 @@ export const nomeRemedio = (t?: string) => {
 // bairro: passa por vários. Quem avisou, a qual órgão e o que responderam não saem na saúde.
 // Repartição pequena tem um servidor só: "Junta Militar, demora no atendimento, 03/11" é essa pessoa. O nome só sai com dois
 // relatos. "Fechada no horário" fala do prédio, e o aviso de hoje precisa do nome.
-const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'], educacao: ['etapa', 'rota'], outros: ['espera', 'reparticao'] };
+// "Foi encaminhado", de um relato só, com o dia: o livro de encaminhamentos do posto diz quem é.
+const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera', 'atendido', 'aviso_desmarcou'], educacao: ['etapa', 'rota'], outros: ['espera', 'reparticao'] };
+// Resposta de escala: conta quem respondeu, não quem disse o mesmo. Por valor, 6 "menos de 1 hora" e 1 "mais de um dia" davam "0 de 6"
+const POR_CAMPO = new Set(['espera', 'atendido', 'aviso_desmarcou']);
+const minimoDe = (campo: string) => (POR_CAMPO.has(campo) ? 5 : 2);
 export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
     const v = det(l)[campo];
     const lugar = campo === 'rota' ? '' : semAcento(det(l).unidade ?? det(l).escola ?? det(l).reparticao ?? String(l.neighborhood));
-    return `${lugar}|${campo}|${campo === 'remedio' ? chaveRemedio(v) : semAcento(v.trim())}`;
+    return `${lugar}|${campo}|${POR_CAMPO.has(campo) ? '' : campo === 'remedio' ? chaveRemedio(v) : semAcento(v.trim())}`;
   };
   const n = new Map<string, number>();
   for (const l of linhas) for (const c of DISCRETOS[String(l.area)] ?? []) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
+  // Com menos de 5 relatos no posto, a folha já esconde o texto e o "já avisado"; a ficha e a lista mostravam, e a equipe lê as duas
+  const postoDe = (l: T) => semAcento(det(l).unidade ?? String(l.neighborhood));
+  const noPosto = new Map<string, number>();
+  for (const l of linhas) if (l.area === 'saude') noPosto.set(postoDe(l), (noPosto.get(postoDe(l)) ?? 0) + 1);
   return linhas.map((l) => {
     const campos = DISCRETOS[String(l.area)];
     if (!campos) return l;
     const detalhes = { ...det(l) };
     if (l.area === 'saude') { delete detalhes.canal; delete detalhes.resposta; }
-    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2 && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
-    return { ...l, detalhes };
+    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
+    return { ...l, detalhes, ...(l.area === 'saude' && (noPosto.get(postoDe(l)) ?? 0) < 5 ? { public_summary: null, comunicado: null } : {}) };
   });
 }
 
@@ -212,6 +220,11 @@ export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighbo
   if (r.area === 'iluminacao') {
     const n = numeroPoste(r.detalhes.plaqueta);
     return n.length >= 3 ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
+  }
+  // "Já chegou" de três pessoas fechava só o relato mais novo do remédio: o cartão seguia dizendo que faltava
+  if (r.area === 'saude' && (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina')) {
+    const k = chaveRemedio(r.detalhes.remedio);
+    return k && r.detalhes.unidade ? `${semAcento(r.detalhes.unidade)}|${k}` : null;
   }
   if (r.area === 'educacao' && r.subtype === 'Turma sem professor') {
     // sem a etapa, "a turma" pode ser qualquer uma da escola: o voto do infantil fecharia a do fundamental
