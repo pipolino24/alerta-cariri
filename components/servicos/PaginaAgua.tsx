@@ -63,7 +63,7 @@ function Tanque({ b, aoVer }: { b: Bairro; aoVer: (r: Relato) => void }) {
       </div>
       <div className="relative mt-auto pt-4">
         {b.status !== 'voltou' && b.alvo && <VotoSituacao key={b.nome} id={b.alvo.id} continua="Continua" resolveu="Voltou" />}
-        <button type="button" onClick={() => aoVer(b.alvo ?? b.ultimo)} className="inline-block text-xs font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink pointer-coarse:py-2.5">Ver no mapa</button>
+        <button type="button" onClick={() => aoVer(b.alvo ?? b.ultimo)} className="inline-block text-xs font-semibold text-ink underline decoration-white/20 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
       </div>
     </div>
   );
@@ -81,7 +81,7 @@ function Fita({ dias, cheios, marcarHoje = true }: { dias: string[]; cheios: Set
             aria-hidden="true"
             title={`${d.split('-').reverse().join('/')}: ${cheios.has(d) ? 'falta relatada' : 'nenhum relato'}`}
             // cor escurecida no tema claro (tinta): azul-claro sobre papel quase não se via
-            className={`celula block h-5 rounded-[4px] ${cheios.has(d) ? '' : 'bg-white/[.10]'} ${marcarHoje && d === hoje ? 'outline outline-1 outline-offset-1 outline-ink/50' : ''}`}
+            className={`block h-5 rounded-[4px] ${cheios.has(d) ? 'celula' : 'bg-white/[.10]'} ${marcarHoje && d === hoje ? 'outline outline-1 outline-offset-1 outline-ink/50' : ''}`}
             style={{ background: cheios.has(d) ? tinta('#38BDF8') : undefined, animationDelay: `${i * 12}ms` }}
           />
         </td>
@@ -101,7 +101,7 @@ function Calendario({ relatos }: { relatos: Relato[] }) {
   const linhas = [...m.entries()].sort((a, b) => Number(b[0] === meu) - Number(a[0] === meu) || ultimo.get(b[0])!.localeCompare(ultimo.get(a[0])!) || a[0].localeCompare(b[0], 'pt-BR'));
   if (!linhas.length) return <p className="text-sm text-ink-muted">Nenhuma falta d’água relatada nos últimos 30 dias.</p>;
   return (
-    <div className="card relative overflow-x-auto p-5">
+    <div className="card relative overflow-x-auto p-5" tabIndex={0} role="region" aria-label="Dias sem água, role para o lado">
       <table className="w-full min-w-[600px] border-separate border-spacing-[3px]">
         <caption className="sr-only">Dias com falta d’água relatada, por bairro, nos últimos 30 dias</caption>
         <thead>
@@ -176,7 +176,7 @@ function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
   return (
     <p className="mt-4 rounded-2xl border border-(--area)/35 bg-(--area)/10 p-3 text-sm leading-relaxed">
       {vem
-        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} costuma faltar aqui.</span> Faltou água {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
+        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} {vem.vezes / vem.de >= 0.5 ? 'costuma' : 'pode'} faltar aqui.</span> Faltou água {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
         : <><span className="font-semibold">Quando falta aqui, costuma ser {hora!.quando}</span> ({hora!.vezes} dos últimos {hora!.de} dias). Vale encher a caixa antes desse horário.</>}
     </p>
   );
@@ -226,7 +226,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
 function GotasDeHipoclorito() {
   const id = useId();
   const [litros, setLitros] = useState('');
-  const n = Number(litros.replace(',', '.'));
+  const n = Number(litros.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); // "1.000" são mil litros, não 1
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
       <label htmlFor={id} className="font-semibold">Quantos litros tem a vasilha?</label>
@@ -256,10 +256,12 @@ export default function PaginaAgua() {
         <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem cozinhe com ela sem tratar. Só filtrar não basta.
         O Ministério da Saúde orienta filtrar ou coar e pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar e esperar 30 minutos; sem
         hipoclorito, ferver por 5 minutos. Avise a SAAEC no mesmo dia. Se mais casas da rua estiverem assim, diga isso no relato e avise também
-        a Secretaria de Saúde, {ORGAOS.saudeMunicipal.contato}.{' '}
+        a Secretaria de Saúde, <a href={ORGAOS.saudeMunicipal.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.saudeMunicipal.contato}</a>.{' '}
         <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/e/enchentes/cuidados-com-a-agua" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
       </p>
       <GotasDeHipoclorito />
+      {/* "cheiro estranho" mandava pingar mais hipoclorito em água que já vem com cloro */}
+      <p className="mt-3">Cheiro leve de cloro é esperado: a rede deve manter um mínimo de cloro até a torneira (Portaria GM/MS 888/2021, art. 32). <Link href={`/relatar?${new URLSearchParams({ area: 'agua', tipo: 'Água suja ou barrenta' })}`} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar água suja</Link></p>
     </div>
   );
 
@@ -268,9 +270,9 @@ export default function PaginaAgua() {
       <CabecalhoArea
         area="agua"
         erro={erro}
-        titulo={<>Tem <span className="t-agua" data-texto="água">água</span> na sua rua?</>}
+        titulo={<>Tem <span className="t-agua" data-texto="água" data-seca={semAgua > 0 || undefined}>água</span> na sua rua?</>}
         texto="Quem mora aqui avisa quando a água falta, chega fraca ou vem suja. Abaixo, bairro a bairro, onde faltou na última semana e onde já voltou."
-        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : 'Ninguém relatou falta d’água na última semana.') : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (semAgua ? `Falta ou água fraca relatada em ${semAgua} ${semAgua === 1 ? 'bairro' : 'bairros'} na última semana.` : bairros.length ? 'Nos bairros relatados na última semana, a água já voltou.' : 'Ninguém relatou falta d’água na última semana.') : 'carregando…'}
       />
 
       {poucos ? (
@@ -302,7 +304,7 @@ export default function PaginaAgua() {
       </Secao>
 
       <Secao rotulo="Volta" titulo="Quanto tempo a água demora a voltar" texto="Entre as faltas que já se resolveram (por quem relatou, pela comunidade ou pela moderação), quanto tempo passou do relato até a água voltar.">
-        {relatos ? <TempoDeResposta relatos={relatos.filter((r) => FALTA.has(r.subtype))} grupo={(r) => r.neighborhood} vazio="Ainda não há faltas resolvidas para medir. Quando a água voltar, diga no mapa: é assim que este prazo aparece." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <TempoDeResposta relatos={relatos.filter((r) => FALTA.has(r.subtype) && !soUmaCasa(r))} grupo={(r) => r.neighborhood} vazio="Ainda não há faltas resolvidas para medir. Quando a água voltar, diga no mapa: é assim que este prazo aparece." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Horário" titulo="Que horas a água some" texto="Pela hora que quem relatou informou. Se a falta se concentra num horário, é isso que vale levar à SAAEC.">
@@ -335,7 +337,7 @@ export default function PaginaAgua() {
           { orgao: 'arce', quando: 'Se nada mudar: a ARCE, agência reguladora do Ceará, recebe reclamação de saneamento.' },
           { orgao: 'mpce', quando: 'Falta que atinge muita gente e ninguém resolve: Ministério Público.' },
         ]} />
-        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-muted"><span className="font-semibold text-ink">Carro-pipa:</span> a Operação Carro-Pipa federal é pedida pela Defesa Civil do município, {ORGAOS.defesaCivil.contato}, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR.</p>
+        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-muted"><span className="font-semibold text-ink">Carro-pipa:</span> a Operação Carro-Pipa federal é pedida pela Defesa Civil do município, <a href={ORGAOS.defesaCivil.href} className="font-semibold text-ink underline decoration-white/25 underline-offset-4">{ORGAOS.defesaCivil.contato}</a>, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR.</p>
       </Secao>
 
       <Secao rotulo="Na conta" titulo="O que vem na conta, e o que você pode pedir">
@@ -346,8 +348,8 @@ export default function PaginaAgua() {
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">Interrupção programada precisa ser avisada antes (Lei 11.445/2007, art. 40). Faltou sem aviso? Marque isso no relato.</p>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">A conta deve trazer todo mês um resumo das análises da água, e até 15 de março de cada ano sai o relatório anual (Decreto 5.440/2005).</p>
             <p className="mt-3 flex flex-wrap gap-x-5">
-              <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Publicações da SAAEC</a>
-              <a href="https://www.saaeccrato.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Segunda via da conta</a>
+              <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Publicações da SAAEC</a>
+              <a href="https://www.saaeccrato.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Segunda via da conta</a>
             </p>
           </div>
         </div>

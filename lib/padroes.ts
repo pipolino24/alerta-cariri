@@ -88,7 +88,9 @@ export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chav
       const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== w) d = menosDias(d, 1); return d; })();
       const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7));
       const comHora = grupo.filter((r) => /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? ''));
-      const hora = comHora.length >= minimo ? hhmm(mediaCircular(comHora.map((r) => minutos(r.detalhes.hora)))) : undefined;
+      // faltas às 6h, às 13h e às 20h não são "quase sempre por volta das 13h": a hora só sai se 70% dos relatos ficam perto dela
+      const media = comHora.length >= minimo ? mediaCircular(comHora.map((r) => minutos(r.detalhes.hora))) : null;
+      const hora = media !== null && comHora.filter((r) => distMin(minutos(r.detalhes.hora), media) <= 60).length / comHora.length >= 0.7 ? hhmm(media) : undefined;
       out.push({
         chave: k, tipo: 'semana', quando: `${w === 0 || w === 6 ? 'aos' : 'às'} ${SEMANA[w]}`, hora,
         vezes: dias.size, de: semanas, ultimo: [...dias].sort().at(-1)!, marcas: lista.map((d) => dias.has(d)), dias: [...dias].sort(),

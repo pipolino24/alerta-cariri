@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { acharBairro } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, metros, tinta, TarifaSocial } from './pecas';
@@ -59,6 +60,10 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
 // Cada linha é um temporal; os bairros mostram até onde a água chegou.
 // Só alagamento ou relato ligado à chuva (bueiro sem tampa num dia seco não é temporal), e
 // conta LUGARES: duas pessoas relatando o mesmo ponto (a menos de 200 m) são um ponto só.
+// Mau cheiro em dia de chuva não é alagamento.
+// Casa por dentro e sítio vêm numa grade de ~1 km: casas a 1 km pareciam "a menos de 200 metros". Ficam fora das distâncias.
+const pontoLargo = (r: Relato) => r.detalhes.dentro === 'Sim' || !acharBairro(r.neighborhood);
+const deChuva = (r: Relato) => (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não' && r.subtype !== 'Mau cheiro' && !pontoLargo(r);
 function pontos(rs: Relato[]) {
   const ancoras: Relato[] = [];
   for (const r of rs) if (!ancoras.some((a) => metros(a, r) <= 200)) ancoras.push(r);
@@ -67,8 +72,7 @@ function pontos(rs: Relato[]) {
 function DiasDeAlagamento({ relatos }: { relatos: Relato[] }) {
   const m = new Map<string, Relato[]>();
   for (const r of relatos) {
-    const chuva = (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não';
-    if (chuva) { const g = m.get(r.occurred_on); if (g) g.push(r); else m.set(r.occurred_on, [r]); }
+    if (deChuva(r)) { const g = m.get(r.occurred_on); if (g) g.push(r); else m.set(r.occurred_on, [r]); }
   }
   const dias = [...m.entries()].map(([d, rs]) => [d, rs, pontos(rs)] as const).filter(([, , n]) => n >= 2)
     .sort((a, b) => b[2] - a[2] || b[0].localeCompare(a[0])).slice(0, 5);
@@ -100,7 +104,7 @@ function DiasDeAlagamento({ relatos }: { relatos: Relato[] }) {
 // da Prefeitura (drenagem) antes da quadra chuvosa.
 const GOTA = 'M12 2.5c-.4 0-.7.2-.9.5C8.6 6.6 5 11.3 5 15a7 7 0 0 0 14 0c0-3.7-3.6-8.4-6.1-12-.2-.3-.5-.5-.9-.5Z';
 function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
-  const chuva = relatos.filter((r) => (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não');
+  const chuva = relatos.filter(deChuva);
   const grupos: Relato[][] = [];
   for (const r of chuva) { const g = grupos.find((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR); if (g) g.push(r); else grupos.push([r]); }
   const lugares = grupos.map((g) => {
@@ -232,7 +236,7 @@ export default function PaginaEsgoto() {
       <CabecalhoArea
         area="esgoto"
         erro={erro}
-        titulo={<><span className="t-esgoto" data-texto="Esgoto">Esgoto<span aria-hidden="true"><i className="bolha" /><i className="bolha" /><i className="bolha" /></span></span> na rua não é normal.</>}
+        titulo={<><span className="t-esgoto" data-texto="Esgoto" data-sobe={abertos > 0 || undefined}>Esgoto<span aria-hidden="true"><i className="bolha" /><i className="bolha" /><i className="bolha" /></span></span> na rua não é normal.</>}
         texto="Esgoto a céu aberto, rede que transborda, bueiro entupido, alagamento. O Crato tem concessão de esgoto: existe uma empresa contratada para isso, e ela pode ser cobrada."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones e a orientação logo abaixo já valem.' : relatos ? (abertos ? `${abertos} ${abertos === 1 ? 'problema relatado' : 'problemas relatados'} em aberto` : 'Ninguém relatou problema em aberto agora') : 'carregando…'}
       />
@@ -311,11 +315,11 @@ export default function PaginaEsgoto() {
       </Secao>
 
       <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser rede subdimensionada.">
-        {relatos ? <PontosQueVoltam relatos={rs} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
-        {relatos ? <ListaRelatos relatos={rs} aoVer={ver} semFoto vazio="Nenhum relato de esgoto ou drenagem no período." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <ListaRelatos relatos={rs} aoVer={ver} semFoto vazio="Ninguém relatou esgoto ou drenagem no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       </>}
@@ -330,6 +334,8 @@ export default function PaginaEsgoto() {
           ]}
         />
         <div className="mt-8">
+          {/* com "Bueiro e chuva" escolhido acima, "primeiro a concessionária" mandava ligar para a empresa errada */}
+          <p className="mb-3 text-sm font-semibold">Se for esgoto, a quem reclamar em ordem</p>
           <EscadaReclamacao passos={[
             { orgao: 'ambiental', quando: 'Primeiro: a concessionária, 24 horas. Anote o protocolo.' },
             { orgao: 'arce', quando: 'A desobstrução de rede ou ramal tem prazo de 72 horas nos indicadores da concessão (Resolução ARCE 16/2025). Passou disso: a agência que regula.' },

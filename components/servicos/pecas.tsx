@@ -585,11 +585,13 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
   const linhas = [...m.entries()].filter(([, g]) => g.dias.length || g.abertos)
     .sort(([a], [b]) => Number(b === meu) - Number(a === meu) || (ordem ? ordem.indexOf(a) - ordem.indexOf(b) : a.localeCompare(b, 'pt-BR')));
   if (!linhas.length) return <p className="text-sm text-ink-muted">{vazio}</p>;
-  const max = Math.max(1, ...linhas.map(([, g]) => (g.dias.length ? mediana(g.dias) : 0)));
+  // com 2 a 4 casos, a barra e o texto usam o mais demorado; com 5 ou mais, a mediana
+  const valor = (d: number[]) => (d.length >= 5 ? mediana(d) : Math.max(...d));
+  const max = Math.max(1, ...linhas.map(([, g]) => (g.dias.length ? valor(g.dias) : 0)));
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
       {linhas.map(([k, g]) => {
-        const md = g.dias.length ? mediana(g.dias) : null;
+        const md = g.dias.length ? valor(g.dias) : null;
         return (
           <li key={k} className="grid gap-x-4 gap-y-1 py-3.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center">
             <span className={`truncate text-sm ${k === meu ? 'font-bold text-(--area-tinta)' : 'font-semibold'}`}>{k}{k === meu && <span className="sr-only"> (seu bairro)</span>}</span>
@@ -603,7 +605,7 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
                     <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area-tinta)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
                   </span>}
                   {/* com 2 a 4 casos, "o do meio" não dizia nada: o mais demorado diz */}
-                  <span className="min-w-0 text-sm">{g.dias.length >= 5 ? 'Metade resolvida ' : g.dias.length > 1 ? `${g.dias.length} resolvidos, o mais demorado ` : 'Resolvido '}<span className="font-semibold">{g.dias.length >= 5 ? prazo(md) : em(g.dias.length > 1 ? Math.max(...g.dias) : md)}</span>{g.dias.length >= 5 && <span className="text-ink-muted"> ({g.dias.length} casos)</span>}</span>
+                  <span className="min-w-0 text-sm">{g.dias.length >= 5 ? 'Metade resolvida ' : g.dias.length > 1 ? `${g.dias.length} resolvidos, o mais demorado ` : 'Resolvido '}<span className="font-semibold">{g.dias.length >= 5 ? prazo(md) : em(md)}</span>{g.dias.length >= 5 && <span className="text-ink-muted"> ({g.dias.length} casos)</span>}</span>
                 </span>
               ) : <span className="text-sm text-ink-muted">Nenhum caso resolvido ainda</span>}
               {g.abertos > 0 && <span className="mt-0.5 block text-xs text-ink-muted">{g.abertos} {g.abertos === 1 ? 'segue aberto,' : 'seguem abertos, o mais antigo'} {g.antigo ? `há ${g.antigo} ${g.antigo === 1 ? 'dia' : 'dias'}` : 'de hoje'}</span>}

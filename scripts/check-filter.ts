@@ -289,4 +289,30 @@ assert.ok(citaServidor('A assistente social me tratou mal.'));
 assert.ok(citaServidor('O coordenador me destratou.'));
 assert.ok(!citaServidor('A secretaria de assistência fechou cedo.'));
 
+// Água e esgoto: falsos alarmes das regras novas
+ok('A caixa tem 1000 litros.');
+ok('A conta foi 1500 reais.');
+ok('Tem 2000 pessoas sem água.');
+ok('O chamado não foi atendido.');
+ok('A Defesa Civil foi chamada ontem.');
+ok('Sou dona de casa e estou sem água.');
+ok('Moro aqui há 15 anos e nunca faltou tanto.');
+ok('Moro aqui desde 2010.');
+ok('Moro com 3 filhos e estamos sem água.');
+ok('Protocolo nº 12345 e nada.');
+ok('Liguei no número 3523-2044 e ninguém atendeu.');
+ok('Faltou água 12 13 14 15 16.');
+ok('Faltou em 2023, 2024 e 2025.');
+ok('Quem quebrou o cano foi a Ambiental.');
+ok('A Ambiental Crato não veio.');
+ok('Reclamei no Fala.BR e nada.');
+ok('Meu vizinho também está sem água.');
+assert.ok(!apontaCasa('Meu vizinho também está sem água.'));
+assert.ok(!apontaCasa('Tem lixo no portão da escola.'));
+assert.ok(apontaCasa('O portão azul do vizinho.'));
+assert.ok(filterText('Cisterna de 16000 litros.').sanitized.includes('16000'), 'litros não é número a esconder');
+naoPassa('Foi o Kleber que quebrou o cano.');
+naoPassa('Seu Zé da esquina fez ligação.');
+block('Dona de Lourdes fez ligação.', 'nome');
+
 console.log('check-filter: ok');
