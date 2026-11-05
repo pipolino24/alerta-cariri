@@ -127,7 +127,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
   return (
     <>
     {status}
-    <div data-tour="busca" className={`relative ${compacta ? 'w-full' : 'w-[280px] lg:w-[320px]'}`}>
+    <div data-tour="busca" className={`relative ${compacta ? 'w-full' : 'w-[280px] max-w-full lg:w-[320px]'}`}>
       <div className="glass flex items-center gap-2 rounded-full pl-4 pr-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] focus-within:ring-2 focus-within:ring-accent/70">
         <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input

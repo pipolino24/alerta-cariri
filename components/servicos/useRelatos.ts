@@ -202,14 +202,17 @@ const anoAnterior = (r: Relato) => {
 // o voto dá mais prazo, não prazo infinito: não se sabe quando foi dado, e três "continua" de agosto mandavam à SAAEC "há 90 dias" em novembro
 // a coleta perdida vale até a próxima da rota: com duas coletas depois, "em aberto há 5 dias" já não é verdade. Sítio com rota semanal segue a semana toda
 const coletaVencida = (r: Relato) => {
-  if (r.subtype !== 'Coleta não passou' || continua(r)) return false;
+  if (r.subtype !== 'Coleta não passou' || continua(r) || cronico(r)) return false;
   const p = proximaColeta(r.neighborhood, r.occurred_on);
   return !!p && diasDesde(r.occurred_on) > p.dias;
 };
 // um ano sem ninguém dizer que continua: a "Estrutura precária" de dois anos atrás ia à folha da Secretaria como "em aberto há 720 dias". Obra tem a conta dela (semConfirmar)
 // Prédio sem rampa não passa com o tempo: fica até alguém dizer que adaptaram (a página de Outros promete isso)
 const esquecido = (r: Relato) => r.area !== 'obras' && r.subtype !== 'Falta de acessibilidade em prédio público' && diasDesde(r.occurred_on) >= 365 && !(r.votos_aberto > r.votos_resolvido);
-export const passou = (r: Relato) => coletaVencida(r) || esquecido(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
+// queda de energia é do dia: a de 6 dias atrás ia à folha da Enel como "em aberto", com a caixa dizendo "ninguém relatou". Com voto de que continua, dura mais
+const ENERGIA_DO_DIA = new Set(['Falta de energia', 'Energia oscilando']);
+const quedaPassou = (r: Relato) => ENERGIA_DO_DIA.has(r.subtype) && !cronico(r) && !continua(r) && diasDesde(r.occurred_on) >= (r.votos_aberto > r.votos_resolvido ? 7 : 2);
+export const passou = (r: Relato) => coletaVencida(r) || quedaPassou(r) || esquecido(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
 export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);

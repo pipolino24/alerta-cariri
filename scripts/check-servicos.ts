@@ -522,3 +522,24 @@ assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fecha
   assert.equal(padroesDaArea('ruas', onibus('Sítio Baixio do Muquém', 'Topic do Sitio Baixio')).length, 0);
   assert.ok(padroesDaArea('ruas', onibus('Sítio Baixio do Muquém', 'Linha 3')).length > 0, 'linha com número continua');
 }
+
+// Rodada 74: uma conta só de postes; coleta de hoje antes do fim do horário não é falha; queda de energia é do dia
+{
+  const j74 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j74.import('react');
+  const { hojeNoCrato, horaNoCrato } = await j74.import<typeof import('../lib/cities')>('../lib/cities.ts');
+  const { falhaDeColeta: falha, proximaColeta: prox } = await j74.import<typeof import('../lib/coleta')>('../lib/coleta.ts');
+  const { aberto: abre, somaDias: soma } = await j74.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos.ts');
+  const base = { id: 'x', area: 'iluminacao', category: 'iluminacao_energia', neighborhood: 'Centro', detalhes: {}, comunicado: null, ainda_acontece: null, resolvido_em: null, votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, fotos: [], lat: -7.2, lng: -39.4, period: 'manha' };
+  const hoje74 = hojeNoCrato();
+  const queda = (n: number, o: Record<string, unknown> = {}) => ({ ...base, subtype: 'Falta de energia', occurred_on: soma(hoje74, -n), ...o }) as never;
+  assert.equal(abre(queda(1)), true);
+  assert.equal(abre(queda(2)), false, 'queda de anteontem, sem voto, já não é "em aberto"');
+  assert.equal(abre(queda(3, { votos_aberto: 1 })), true, 'com voto de que continua, segue');
+  assert.equal(abre(queda(8, { votos_aberto: 1 })), false);
+  // antes das 11h a rota de 5h às 11h ainda vai passar; depois, conta
+  const rota = (d: string, period: string) => ({ subtype: 'Coleta não passou', neighborhood: 'São Miguel', occurred_on: d, period, resolvido_em: null, confirmacoes: 0 });
+  assert.equal(falha(rota('2026-10-26', 'manha')), true, 'dia que passou: pelo período');
+  if ([1, 3, 5].includes(new Date(`${hoje74}T12:00:00Z`).getUTCDay())) assert.equal(falha(rota(hoje74, 'manha')), Number(horaNoCrato().slice(0, 2)) >= 11);
+  assert.ok(prox('Serrinha', '2026-04-14')?.dias, 'rota semanal com a próxima em feriado ainda tem próxima');
+}

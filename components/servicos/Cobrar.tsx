@@ -12,6 +12,7 @@ import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
 import { Copiar, OpcoesBairro } from './pecas';
 import { acharBairro } from '@/lib/bairros';
+import { falhaDeColeta } from '@/lib/coleta';
 import { aberto, diasAcumulados, diasDesde, entraNaFolha, hojeIso, nomeLugar, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
 // Documento para cobrar: os problemas em aberto de um bairro (ou de uma unidade de saúde, de uma
@@ -40,16 +41,18 @@ const PEDIDO = 'Pede-se a verificação dos itens acima, o número de protocolo 
 
 // Sem impressora: o mesmo texto do bloco, para colar no WhatsApp do órgão, na Ouvidoria pela internet ou num e-mail.
 // Lê da própria folha: o que se copia é o que está escrito nela.
-function CopiarBloco({ area }: { area: AreaId }) {
+function CopiarBloco({ area, comPadrao }: { area: AreaId; comPadrao: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const texto = () => {
     const bloco = ref.current!.closest('section')!;
     const titulo = bloco.querySelector('h2')!.innerText;
     const intro = document.querySelector<HTMLElement>('[data-intro]')?.innerText ?? '';
     // o que se repete é o que mais pesa na folha, e ficava fora do texto copiado
-    const repete = document.querySelector<HTMLElement>('[data-repete]')?.innerText.replace(/\n{2,}/g, '\n');
+    // só no bloco de quem responde pelo padrão: a queda de energia não vai à Seinfra
+    const repete = comPadrao ? document.querySelector<HTMLElement>('[data-repete]')?.innerText.replace(/\n{2,}/g, '\n') : undefined;
+    const aqui = bloco.querySelectorAll('ol > li').length, todos = document.querySelectorAll('article ol > li').length;
     const itens = bloco.querySelector('ol')?.innerText.replace(/^(\d+)\.\s*\n+/gm, '$1. ').replace(/\n{2,}/g, '\n');
-    return [titulo, intro, repete, itens, PEDIDO, `Mapa e relatos atualizados: ${ENDERECO}/${area}`].filter(Boolean).join('\n\n');
+    return [titulo, intro, aqui < todos ? `Com este órgão, ${plural(aqui, 'item', 'itens')}:` : null, repete, itens, PEDIDO, `Mapa e relatos atualizados: ${ENDERECO}/${area}`].filter(Boolean).join('\n\n');
   };
   return <span ref={ref} className="mt-2 inline-block print:hidden"><Copiar texto={texto} rotulo="Copiar para WhatsApp ou e-mail" feito="Texto copiado" className="btn-secondary text-xs" /></span>;
 }
@@ -116,7 +119,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const obras = area === 'obras' ? agruparObras(relatos ?? []) : [];
   // "mais de um ano", dito depois da entrega, é da vez de antes: a folha e o cartão da obra dão o mesmo tempo
   const tetoDe = new Map(obras.flatMap((o) => o.vivos.map((r) => [r.id, o.parada ?? Infinity] as const)));
-  const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
+  const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r) && (r.subtype !== 'Coleta não passou' || falhaDeColeta(r))); // coleta em dia sem rota, ou antes do fim do horário, a página diz que não é falha. Uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => chaveDe(p.chave) === chaveDe(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
@@ -131,7 +134,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const redePorEscola = new Map([...porEscola].map(([k, rs]) => [k, redeDaEscola(rs)] as const));
   // só padrão, sem relato aberto: o mesmo destino do relato (a escola estadual vai à CREDE), pelo relato mais novo do lugar
   const doPadrao = (relatos ?? []).find(doLugar);
-  const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : doPadrao ? destino(area, doPadrao, redePorEscola.get(chaveEscola(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
+  const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : area === 'limpeza' ? 'servicos' : doPadrao ? destino(area, doPadrao, redePorEscola.get(chaveEscola(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
   const paraDoPadrao: Orgao | undefined = String(destinoDoPadrao).startsWith('rep:') ? undefined : ORGAOS[destinoDoPadrao as OrgaoId];
   const contatoDe = (o: Orgao) => `${o.contato}${o.extra ? ` · ${o.extra.rotulo}` : ''}${BALCAO[o.id as OrgaoId] ? ` · ${BALCAO[o.id as OrgaoId]}` : ''}`;
   // o degrau seguinte: a folha também diz a quem subir sem resposta
@@ -203,7 +206,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               <section className="mt-6">
                 <h2 className="break-after-avoid text-base font-bold">Para: {paraDoPadrao?.nome ?? `À direção de ${lugar}`}</h2>
                 <p className="break-after-avoid text-sm text-ink-muted">{paraDoPadrao ? contatoDe(paraDoPadrao) : 'À direção. Entregue no atendimento e peça o número do protocolo.'}</p>
-                <CopiarBloco area={area} />
+                <CopiarBloco area={area} comPadrao />
                 {depoisDe(paraDoPadrao) && <p className="mt-3 text-xs text-ink-muted">Sem resposta: {depoisDe(paraDoPadrao)!.nome}, {depoisDe(paraDoPadrao)!.contato}.</p>}
               </section>
             </>}
@@ -236,7 +239,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                 <section key={k} className="mt-8">
                   <h2 className="break-after-avoid text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
                   <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : contatoDe(para!)}</p>
-                  <CopiarBloco area={area} />
+                  <CopiarBloco area={area} comPadrao={k === destinoDoPadrao} />
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
                     {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}
                   </ol>

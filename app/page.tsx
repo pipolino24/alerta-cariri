@@ -18,15 +18,16 @@ export default function Page() {
         <Emblema area="seguranca" className="size-11 shrink-0 text-(--area-tinta) md:size-14" />
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-[-0.03em] md:text-4xl">O que acontece nas ruas do {CITY.label}.</h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted md:text-base">
+          {/* celular deitado: sobra pouca altura, e o mapa vem primeiro. O 190 segue no aviso do topo */}
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted baixo:hidden md:text-base">
             Contado por quem mora aqui. Não é boletim de ocorrência nem dado oficial: em emergência, ligue <a href="tel:190" className="font-semibold text-ink underline decoration-white/25 underline-offset-4">190</a>.{' '}
             <a href="#como-funciona" className="whitespace-nowrap font-semibold">Como funciona</a>
           </p>
           {/* quem acabou de ser roubado não veio ver o mapa: o que fazer agora, em um toque */}
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold print:hidden">
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold baixo:hidden print:hidden">
             <Link href="/ajuda#roubado" className="underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-1">Fui roubado agora</Link>
             {/* no celular, numa linha só: o mapa continua na primeira tela. O boletim está na página de ajuda, no mesmo passo a passo */}
-            <Link href="/ajuda#bo" className="underline decoration-white/25 underline-offset-4 hover:decoration-current max-sm:hidden">Boletim pela internet</Link>
+            <Link href="/ajuda#bo" className="underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-1 max-sm:hidden">Boletim pela internet</Link>
             <Link href="/ajuda#golpe" className="underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-1">Golpe ou Pix</Link>
           </p>
         </div>

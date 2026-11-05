@@ -1,3 +1,4 @@
+import { hojeNoCrato, horaNoCrato } from './cities';
 import { ehFeriado } from './feriados';
 import { semAcento } from './padroes';
 
@@ -43,12 +44,17 @@ export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurr
   if (r.ainda_acontece === 'nao' && !r.confirmacoes) return false;
   if (!rotasDe(r.neighborhood).length) return diaDe(r.occurred_on) !== 0;
   const rs = rotasDoDia(r.neighborhood, r.occurred_on);
-  return rs.length > 0 && ((r.confirmacoes ?? 0) > 0 || (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > Math.max(...rs.map((x) => x.ate)));
+  if (!rs.length) return false;
+  // com duas rotas no dia (Centro), cada rua tem a sua: vale o fim da primeira
+  const fim = Math.min(...rs.map((x) => x.ate));
+  // hoje, antes de o horário acabar, ainda vai passar: o topo dizia "não passou" ao lado da caixa dizendo "o horário vai até as 15h"
+  if (r.occurred_on === hojeNoCrato() && Number(horaNoCrato().slice(0, 2)) < fim) return false;
+  return (r.confirmacoes ?? 0) > 0 || (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > fim;
 };
 // A próxima coleta depois de hoje. Feriado não entra, e no Centro cada rua tem a sua
 export function proximaColeta(bairro: string, hoje: string) {
   if (rotasDe(bairro).length > 2) return null;
-  for (let n = 1; n <= 8; n++) {
+  for (let n = 1; n <= 15; n++) { // rota semanal com a próxima em feriado: 8 dias não chegavam à seguinte
     const iso = new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
     const [rota] = rotasDoDia(bairro, iso);
     if (rota && !ehFeriado(iso)) return { dias: n, diaDaSemana: diaDe(iso), rota };

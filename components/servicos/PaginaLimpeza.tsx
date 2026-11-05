@@ -23,6 +23,8 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
     const dias = new Map<string, Set<string>[]>();
     for (const r of relatos) {
       if (diasDesde(r.occurred_on) >= 56 || !falhaDeColeta(r)) continue;
+      // num sítio, o dia da semana é a rotina de uma família (a mesma regra dos padrões); o seu lugar, você escolheu ver
+      if (!acharBairro(r.neighborhood) && r.neighborhood !== meu) continue;
       const l = dias.get(r.neighborhood) ?? Array.from({ length: 7 }, () => new Set<string>());
       l[new Date(r.occurred_on + 'T12:00:00').getDay()].add(r.occurred_on);
       dias.set(r.neighborhood, l);
@@ -44,13 +46,13 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
   return (
     <div className="card relative overflow-x-auto p-4 sm:p-5">
       {seletor}
-      <table className="w-full min-w-[270px] border-separate border-spacing-[3px]">
+      <table className="w-full border-separate border-spacing-[2px] sm:border-spacing-[3px]">
         <caption className="sr-only">Dias em que a coleta não passou, por bairro e dia da semana, nas últimas 8 semanas</caption>
         <thead><tr><td />{SEMANA.map((d) => <th key={d} scope="col" className="pb-1 text-[0.6875rem] font-medium text-ink-muted">{d}</th>)}</tr></thead>
         <tbody>
           {linhas.map(([b, l]) => (
             <tr key={b} aria-current={b === meu || undefined}>
-              <th scope="row" className={`pr-2 text-left text-xs ${b === meu ? 'font-bold text-(--area-tinta)' : 'font-medium'}`}><span className="block max-w-24 truncate sm:max-w-36" title={b}>{b}</span>{b === meu && <span className="sr-only"> (seu bairro)</span>}</th>
+              <th scope="row" className={`pr-2 text-left text-xs ${b === meu ? 'font-bold text-(--area-tinta)' : 'font-medium'}`}><span className="block max-w-20 [overflow-wrap:anywhere] sm:max-w-36">{b}</span>{b === meu && <span className="sr-only"> (seu bairro)</span>}</th>
               {l.map((n, d) => (
                 <td key={d} className="p-0">
                   {/* só a sua linha passa, dia a dia: na escolha do bairro, as outras mudam de lugar e não têm por que piscar */}
@@ -84,7 +86,9 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   // fora da programação não se sabe a rota, mas domingo e feriado também não são falha (ver falhaDeColeta)
   const domingoSemRota = !rotas.length && new Date(`${hoje}T12:00:00Z`).getUTCDay() === 0;
   const foraDoDia = feriado || domingoSemRota || (rotas.length > 0 && !rotasHoje.length);
-  const ateHoje = rotasHoje.length ? Math.max(...rotasHoje.map((r) => r.ate)) : 0;
+  // duas rotas no dia (Centro): cada rua tem a sua, e "até as 22h" valia para quem é da manhã. Conta o fim da primeira, como em falhaDeColeta
+  const ateHoje = rotasHoje.length ? Math.min(...rotasHoje.map((r) => r.ate)) : 0;
+  const janelas = rotasHoje.length > 1 ? new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format([...rotasHoje].sort((a, b) => a.de - b.de).map((r) => `das ${r.de}h às ${r.ate}h`)) : '';
   const aindaVai = rotasHoje.length > 0 && !feriado && Number(horaNoCrato().slice(0, 2)) < ateHoje;
   const perdidas = (relatos ?? []).filter((r) => r.subtype === 'Coleta não passou' && r.neighborhood === meu);
   const relatadosHoje = perdidas.filter((r) => r.occurred_on === hoje);
@@ -94,6 +98,8 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   // relato da manhã numa rota que vai até as 15h, lido às 16h: "não passou" é mais do que alguém disse, e o topo da página não conta como falha
   const falhou = deHoje.some(falhaDeColeta);
   const seletiva = seletivaDe(meu);
+  const horaAgora = Number(horaNoCrato().slice(0, 2));
+  const foraDoExpediente = feriado || [0, 6].includes(new Date(`${hoje}T12:00:00Z`).getUTCDay()) || horaAgora < 8 || horaAgora >= 17;
   const pessoas = deHoje.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   const proxima = proximaColeta(meu, hoje);
   // histórico: dias distintos com falha nas últimas 8 semanas e o dia da semana que mais aparece
@@ -122,7 +128,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
         <div key={meu}>
           <p className="mt-1 text-sm">
             {rotas.length
-              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : aindaVai && !deHoje.length ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? ` A próxima é ${proxima.dias === 1 ? 'amanhã' : `${NO_DIA[proxima.diaDaSemana]}${proxima.dias >= 7 ? ' da semana que vem' : ''}`}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} Mora em avenida? A rota é outra: veja a programação.</>
+              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : janelas ? ` Hoje, ${janelas}, conforme a rua.` : aindaVai && !deHoje.length ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? ` A próxima é ${proxima.dias === 1 ? 'amanhã' : `${NO_DIA[proxima.diaDaSemana]}${proxima.dias >= 7 ? ' da semana que vem' : ''}`}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} Mora em avenida? A rota é outra: veja a programação.</>
               : <>Este bairro não aparece na programação publicada. Pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>.</>}
           </p>
           {seletiva && <p className="mt-1 text-sm text-ink-muted">Coleta seletiva, em algumas ruas daqui: {seletiva}. <a href={LINK_SELETIVA} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">Ver as ruas</a></p>}
@@ -140,6 +146,8 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
               : !passouDepois && <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className={foraDoDia || aindaVai ? 'inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4' : 'btn-area'}>{foraDoDia || aindaVai ? 'Relatar mesmo assim' : 'A coleta não passou aqui'}</Link>}
             {/* relatar aqui não chama o caminhão: quem resolve é a Secretaria */}
             <a href={ORGAOS.servicos.href} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a Secretaria, {ORGAOS.servicos.contato}</a>
+            {/* a rota vai até as 22h e também passa no sábado: a Secretaria atende de segunda a sexta, das 8h às 17h */}
+            {foraDoExpediente && <a href={ORGAOS.ouvidoria.extra!.href} target="_blank" rel="noopener noreferrer" className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Secretaria fechada agora: Ouvidoria pela internet</a>}
             <a href={LINK_COLETA} target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold text-ink-muted underline decoration-white/25 underline-offset-4">Programação de 2024, a que a Prefeitura publica</a>
           </div>
           {deHoje[0] && !foraDoDia && <VotoSituacao key={deHoje[0].id} id={deHoje[0].id} continua="Ainda não passou" resolveu="Já passou" className="mt-4 max-w-sm" />}
@@ -157,7 +165,7 @@ function Acumulado({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => (
         <li key={r.id} className="min-w-0">
-          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}Há pelo menos {acumulando(r)} {acumulando(r) === 1 ? 'dia' : 'dias'}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto ? '; ninguém confirmou desde o relato' : ''}</span>} />
+          <CartaoRelato r={r} aoVer={aoVer} extra={<span className="mt-1.5 block text-[0.6875rem] font-semibold text-(--area-tinta)">{/* entulho não some sozinho, mas meses sem ninguém confirmar não são meses provados */}Há pelo menos {acumulando(r)} {acumulando(r) === 1 ? 'dia' : 'dias'}{diasDesde(r.occurred_on) > 30 && !r.votos_aberto && !r.confirmacoes ? '; ninguém confirmou desde o relato' : ''}</span>} />
         </li>
       ))}
     </ul>
@@ -171,7 +179,7 @@ export default function PaginaLimpeza() {
   const descarte = rs.filter((r) => r.category === 'limpeza_descarte');
   // o de hoje que já passou é atraso, como diz a caixa "A coleta passou hoje?"
   const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r) && (r.occurred_on !== hojeIso() || aberto(r))).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
-  const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r));
+  const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r) && acharBairro(r.neighborhood));
   const temVolta = useMemo(() => pontosQueVoltam((relatos ?? []).filter((r) => r.category === 'limpeza_descarte')).length > 0, [relatos]);
   // pneu jogado junta água da chuva: é criadouro do mosquito da dengue, não só lixo
   // um cartão por ponto: "1 ponto" em cima de dois cartões
@@ -200,6 +208,8 @@ export default function PaginaLimpeza() {
       </Secao>
 
       <PerguntasRapidas itens={[
+        { pergunta: 'O caminhão não passou. E o meu lixo?', resposta: 'Recolha o saco e guarde até a próxima coleta: deixar lixo na calçada é proibido, e queimar também. Avise a Secretaria e relate aqui.', fonte: 'Lei municipal 2.280/2005, arts. 180 e 191; Lei 12.305/2010, art. 47.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Vi lixo sendo jogado. Como denuncio?', resposta: <>À Secretaria de Meio Ambiente, em <a href="mailto:protocolo.meioambiente@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">protocolo.meioambiente@crato.ce.gov.br</a> ou na Rua Coronel Segundo Chaves, 255, das 8h às 17h. Conforme o tipo, pode ser anônima. Diga o endereço ou um ponto de referência e qual o dano: sem o local, não é atendida. A resposta leva de 5 a 90 dias, conforme o caso.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=48' },
         { pergunta: 'Terreno baldio sujo é problema de quem?', resposta: 'Do dono ou de quem usa. A lei do Crato não permite terreno coberto de mato ou com lixo dentro da cidade.', fonte: 'Lei municipal 2.280/2005, arts. 185 e 198.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Pode deixar entulho na calçada?', resposta: 'Não. É proibido deixar lixo, entulho, galhos ou animal morto na calçada, na rua, na praça ou à beira do riacho. Quem faz obra deve manter limpo o trecho da rua.', fonte: 'Lei municipal 2.280/2005, arts. 180 e 194.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Pode queimar lixo no quintal?', resposta: 'Se incomodar a vizinhança, não, nem no próprio quintal. A lei federal também proíbe queimar lixo a céu aberto.', fonte: 'Lei municipal 2.280/2005, art. 191; Lei 12.305/2010, art. 47.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm' },
@@ -256,7 +266,7 @@ export default function PaginaLimpeza() {
           { orgao: 'meioAmbiente', quando: 'Lixo jogado e terreno sujo: fiscalização ambiental.' },
           { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias.' },
         ]} />
-        <p className="mt-4 text-sm leading-relaxed text-ink-muted">Mato alto e lixo acumulado também vão pelo aplicativo Crato Conectado, no canal Resolve aí, com foto ou vídeo: <a href="https://conectado.crato.ce.gov.br/app" target="_blank" rel="noopener noreferrer" className="font-semibold">conectado.crato.ce.gov.br/app</a>.</p>
+        <p className="mt-4 text-sm leading-relaxed text-ink-muted">Mato alto e lixo acumulado também vão pelo aplicativo Crato Conectado, no canal Resolve aí, com foto ou vídeo: <a href="https://conectado.crato.ce.gov.br/app" target="_blank" rel="noopener noreferrer" className="font-semibold">conectado.crato.ce.gov.br/app</a>. <a href="https://crato.ce.gov.br/informa/4784/prefeitura-lan-a-aplicativo-crato-conectado-inicia" target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">Notícia da Prefeitura, 22/06/2025.</a></p>
       </Secao>
     </PaginaArea>
   );

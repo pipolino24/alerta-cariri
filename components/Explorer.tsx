@@ -15,6 +15,7 @@ import { baixar, paraCsv } from '@/lib/exportar';
 import type { Caixa, Destino, Foco, Mode, ReportFC } from './MapView';
 import BuscaMapa, { type Lugar } from './BuscaMapa';
 import BoasVindas, { ReabrirBoasVindas } from './BoasVindas';
+import { usePuxarParaFechar } from './usePuxarParaFechar';
 import { useVoltarFecha } from './useVoltarFecha';
 import TourMapa from './TourMapa';
 import CanalCartao from './CanalCartao';
@@ -536,6 +537,7 @@ export default function Explorer() {
   const folhaFiltros = useRef<HTMLDivElement>(null);
   // o filtro escolhido com a folha aberta fica no passo dela: de volta ao passo de baixo, o endereço precisa dizer o mesmo
   useVoltarFecha(filtrosAbertos, () => setFiltrosAbertos(false), () => guardarUrl.current());
+  const puxar = usePuxarParaFechar(() => setFiltrosAbertos(false));
   useEffect(() => {
     if (!filtrosAbertos) return;
     const gatilho = gatilhoFiltros.current;
@@ -719,7 +721,7 @@ export default function Explorer() {
           </p>
 
           {/* tela estreita: sobe acima da linha de créditos do mapa, que ocupa a largura toda */}
-          <a href="#numeros" data-tour="numeros" className="glass absolute bottom-4 left-1/2 max-sm:bottom-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
+          <a href="#numeros" data-tour="numeros" className="glass absolute bottom-4 left-1/2 max-sm:bottom-10 baixo:left-[calc(50%+4.5rem)] flex -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/10 md:bottom-5">
             Ver números
             <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </a>
@@ -742,10 +744,11 @@ export default function Explorer() {
               role="dialog"
               aria-modal="true"
               aria-label="Filtros do mapa"
-              className="rise absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-surface px-5 pb-8 pt-3"
+              className="rise absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl transition-transform duration-200 motion-reduce:transition-none border-t border-white/10 bg-surface px-5 pb-8 pt-3"
             >
-              <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-white/20" />
-              <div className="mt-5 flex items-center justify-between">
+              {/* a alça puxa de verdade: a folha desce com o dedo e fecha */}
+              <div aria-hidden="true" {...puxar} className="-mx-5 -mt-3 touch-none px-5 pb-1 pt-3 pointer-coarse:pb-3"><div className="mx-auto h-1 w-10 rounded-full bg-white/20" /></div>
+              <div className="mt-5 flex items-center justify-between pointer-coarse:mt-2">
                 <h2 className="text-lg font-semibold tracking-[-0.01em]">Filtros</h2>
                 <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="-my-2 py-3 text-xs font-medium text-amber">
                   {allOn ? 'limpar categorias' : 'marcar todas'}

@@ -524,6 +524,16 @@ body {
 .popup-sit-bts { display: flex; gap: 6px; margin: 4px 0 6px; }
 .popup-sit { flex: 1; border-radius: 999px; padding: 7px 8px; border: 1px solid color-mix(in srgb, var(--color-white) 12%, transparent); background: color-mix(in srgb, var(--color-white) 6%, transparent); color: var(--color-ink); font: 600 0.6875rem/1 var(--font-sans); cursor: pointer; transition: background-color .2s ease, transform .15s ease, border-color .2s ease; }
 .popup-sit[aria-disabled="true"] { cursor: default; opacity: .6; }
+/* no dedo: o X tinha 26 px e "Este relato está errado?", 15 */
+@media (pointer: coarse) {
+  .maplibregl-map .maplibregl-popup-close-button { min-width: 44px; min-height: 44px; font-size: 1.375rem; }
+  .popup-conf, .popup-sit { min-height: 40px; }
+  .popup-flag { display: inline-block; padding: 13px 0; }
+}
+/* celular deitado: em coluna, os controles do mapa subiam até embaixo de "Como usar" */
+@media (max-height: 500px) {
+  .maplibregl-map .maplibregl-ctrl-bottom-right { display: flex; align-items: flex-end; }
+}
 .popup-sit:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--color-white) 12%, transparent); }
 .popup-sit:active:not([aria-disabled="true"]) { transform: scale(.96); }
 .popup-sit-ok { border-color: rgba(123, 211, 137, .35); color: var(--color-ok); background: rgba(123, 211, 137, .08); }
