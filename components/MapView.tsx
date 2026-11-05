@@ -306,7 +306,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           `<dl class="popup-dados"><dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(when(p))}</dd></dl>` +
           // esc() primeiro: a tarja é o único HTML que entra no texto, e o texto
           // já chega do servidor com █████ no lugar do trecho censurado.
-          (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
+          (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : p.period ? '' : '<p class="popup-note">Caso sensível: o texto não aparece, para proteger quem passou por isso.</p>') +
           // confirmação anônima: só nos casos com dia e período (os sensíveis ficam de fora)
           (p.period ? `<div class="popup-confirma"><button type="button" class="popup-conf">Eu também vi ou soube disso</button><span class="popup-conf-n" role="status">${confirmaTexto(Number(p.confirmacoes) || 0)}</span></div>` : '') +
           // quem abre a ficha de uma violência doméstica pode estar passando por ela: o caminho da ajuda
@@ -388,13 +388,17 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         focoPendente.current = null;
         origem.current = document.activeElement;
         const minha = ++focoAtual;
+        // caso sensível: o ponto é a zona, e o zoom de rua pousava no telhado de alguém. Nesse zoom ele
+        // ainda está no agrupamento e não é desenhado sozinho: a ficha abre com o dado, não com o desenho
+        const doDado = latest.current.data?.features.find((f) => f.properties.id === alvo.id);
+        const sensivel = !!doDado && !doDado.properties.period;
         const abrir = () => {
           if (minha !== focoAtual) return; // outro relato foi escolhido no meio do voo
-          const f = m.queryRenderedFeatures({ layers: ['pontos-toque'] }).find((x) => x.properties.id === alvo.id);
+          const f = m.queryRenderedFeatures({ layers: ['pontos-toque'] }).find((x) => x.properties.id === alvo.id) ?? (sensivel ? doDado : undefined);
           if (f) abrirFicha(f);
         };
         popup.current?.remove();
-        const destino = { center: [alvo.lng, alvo.lat] as [number, number], zoom: 16 };
+        const destino = { center: [alvo.lng, alvo.lat] as [number, number], zoom: sensivel ? 14 : 16 };
         if (reduceMotion) m.jumpTo(destino);
         else m.flyTo({ ...destino, duration: 1800, curve: 1.6 });
         // "idle" só vem com o mapa parado e desenhado. "moveend" do jumpTo dispara antes de
@@ -474,7 +478,8 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         if (fc !== ultimoDado) {
           ultimoDado = fc;
           (m.getSource('relatos') as GeoJSONSource).setData(fc);
-          (m.getSource('relatos-calor') as GeoJSONSource).setData(fc);
+          // caso sensível é uma zona de ~1 km: três na mesma célula empilhavam o calor cheio num ponto só, como se fosse um endereço
+          (m.getSource('relatos-calor') as GeoJSONSource).setData({ ...fc, features: fc.features.filter((f) => f.properties.period) });
           const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
           recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
           m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);

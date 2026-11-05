@@ -43,7 +43,7 @@ const AMBIGUOUS = new Set(['socorro', 'rosa', 'vera', 'gloria', 'aparecida', 'co
 // Sem a lista cheia, "Banco do Brasil" e "Padaria Pao Dourado" retinham o relato,
 // e citar um ponto de referência é justamente como se diz onde o crime foi.
 const PLACE_WORDS = new Set(
-  ('rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador coronel capitao presidente governador prefeito deputado '
+  ('chapada flona floresta riacho acude cascata nascente encosta coordenadoria vapt linha meio causa rua avenida travessa praca alameda rodovia bairro sitio distrito escola colegio creche igreja capela hospital posto upa clinica loja mercado mercadinho bar lanchonete farmacia academia quadra estadio ginasio parque conjunto vila residencial condominio edificio galeria shopping terminal rodoviaria sao santa santo padre frei dom senador coronel capitao presidente governador prefeito deputado '
     + 'banco caixa casa lar supermercado mercearia padaria panificadora acougue restaurante pizzaria lanchonete sorveteria agencia correios cartorio delegacia batalhao quartel prefeitura camara forum tribunal secretaria ubs usf psf eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic caps maternidade laboratorio otica joalheria papelaria livraria grafica oficina borracharia mecanica autopecas distribuidora deposito armazem atacado magazine salao barbearia hotel pousada motel clube gremio associacao sindicato cooperativa fundacao instituto faculdade universidade campus biblioteca museu teatro cinema feira banca galpao fabrica usina fazenda chacara granja lagoa acude riacho rio serra morro cruzeiro cemiterio ponte viaduto trevo rotatoria estrada beco ladeira largo patio estacionamento garagem aeroporto centro zona setor nucleo loteamento jardim horto bosque recanto mirante balneario consultorio pronto abrigo asilo seminario convento santuario paroquia catedral matriz templo ').trim().split(/\s+/),
 );
 // "casa da Maria", "bar do Ze", "sitio do Antonio" apontam uma PESSOA, não um lugar:
@@ -51,7 +51,7 @@ const PLACE_WORDS = new Set(
 // desarmar a checagem quando vêm antes do nome.
 const PLACE_BEFORE_SKIP = new Set(
   // (as siglas em minúsculas também: "a cei maria me bateu". Em maiúsculas, valem: ver SIGLA_ANTES)
-  'casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja ubs usf psf upa caps eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic'.split(' '),
+  'linha meio causa casa lar bar sitio fazenda chacara granja oficina borracharia mercearia padaria banca salao barbearia loja ubs usf psf upa caps eef eefm emef emeif eem eemti eeep eeief emeief emei cei ceja caic'.split(' '),
 );
 // Montado a partir de PLACE_WORDS para as duas listas nunca saírem de sincronia.
 const PLACE_BEFORE = new RegExp(
@@ -64,7 +64,7 @@ const PLACES = new Set(BAIRROS.map((b) => norm(b.name)));
 // "o Corpo de Bombeiros" eram retidos, e "A Guarda Municipal" era RECUSADO porque
 // "guarda" também é tratamento ("guarda Fulano").
 const NAO_PESSOA = new Set(
-  `cata treco vigilancia sanitaria policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
+  `ouvidoria transparente cata treco vigilancia sanitaria policia militar civil federal rodoviaria guarda municipal estadual nacional corpo bombeiros samu defesa conselho tutelar
 ministerio publico defensoria justica tribunal prefeitura secretaria detran enel cagece correios receita caixa banco central
 brasil nordeste ceara cariri honda yamaha suzuki kawasaki shineray dafra fiat chevrolet volkswagen toyota hyundai renault ford
 jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser gol uno palio celta onix strada hilux saveiro
@@ -141,6 +141,7 @@ const FUZZY_PROFANITY = [
   'viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'traveco', 'macaco', 'macaca',
   'crioulo', 'criolo', 'favelado', 'favelada', 'retardado', 'retardada', 'mongoloide', 'escoria',
 ];
+const BICHO_MACACO = /\bmacac[oa]s?\s+(?:cai\w*|ferid[oa]s?|mort[oa]s?|atropelad[oa]s?|prego|na\s+(?:fiacao|arvore|pista|rua|estrada)|no\s+(?:fio|poste|quintal|telhado))\b|\bfilhote\s+de\s+macaco\b/;
 const SLURS = new Set(['viado', 'viadinho', 'bicha', 'bichona', 'boiola', 'sapatao', 'traveco', 'macaco', 'macaca', 'crioulo', 'criolo', 'mongoloide', 'retardado', 'retardada']);
 // Ofensas que só existem na combinação: "preto" e "nego" sozinhos são palavras comuns.
 const COMPOUND_SLURS =
@@ -299,7 +300,7 @@ export function filterText(input: string): FilterResult {
     if (partes.length >= 2 && partes.every((p) => { const [d, me] = p.split('-'); return /^\d{1,2}-\d{1,2}$/.test(p) && +d >= 1 && +d <= 31 && +me >= 1 && +me <= 12; })) continue;
     const antes = (m.input ?? '').slice(0, m.index ?? 0);
     // "protocolo da Enel 123456789": a página manda guardar esse número (no texto público, sai mascarado). "dias 12 14 16 19" não é CEP
-    if ((/^\d+$/.test(raw) || /^(?:19|20)\d{2}[-.]\d{5,}$/.test(raw)) && /(?:protocolo|chamado)\D{0,25}$/i.test(antes)) continue;
+    if ((/^\d+$/.test(raw) || /^(?:19|20)\d{2}[-.]\d{5,}$/.test(raw)) && /(?:protocolo|chamado|manifesta[cç][aã]o)\D{0,25}$/i.test(antes)) continue;
     if (/\b(?:dias?|noites?)\s*$/i.test(antes) && raw.split(/\D+/).every((n) => +n >= 1 && +n <= 31)) continue;
     // valor e número de contrato vêm na placa da obra: "R$ 12.009.410,98" não é CEP, "Contrato 0045/2024" não é telefone
     if (!/\s/.test(raw) && (/^\d+$/.test(raw) || (digits.length < 10 && !/^\d{4}[.-](?!(?:19|20)\d{2}$)\d{4}$/.test(raw)) || digits.length > 11 || /^(?:19|20)\d{2}\D/.test(raw)) && /(?:R\$|\b(?:lei|decreto|portaria|contrato|licita[cç][aã]o|preg[aã]o|edital|processo|licitat[oó]rio|concorr[eê]ncia|pre[cç]os|conv[eê]nio|termo|of[ií]cio|servi[cç]o|art|rrt))\s*(?:n[ºo°.]*\s*)?$/i.test(antes)) continue;
@@ -417,6 +418,8 @@ export function filterText(input: string): FilterResult {
     for (const m of flat.matchAll(re)) {
       const hit = m[0];
       const letters = hit.replace(/[^a-z]/g, '');
+      // na Chapada, macaco é bicho: "macaco caído na fiação" é o relato pedido. Xingamento continua barrado
+      if (/^macac[oa]s?$/.test(letters) && BICHO_MACACO.test(flat)) continue;
       const slur = SLURS.has(letters) || FUZZY_PROFANITY.some((w) => SLURS.has(w) && letters.startsWith(w.slice(0, 5)));
       push(slur ? 'ofensa' : 'palavrao', slur ? 'termo ofensivo' : 'palavrão', hit, 'block');
     }
@@ -465,7 +468,7 @@ const nomeDaInstituicao = (t: string) => {
 // Rota, van ou motorista pelo nome de gente, tudo em minúsculas ("rota do kleber", "motorista bel"): a maiúscula
 // não ajuda aqui, e o nome vai para o gráfico público. Lugar ("rota do baixio") passa.
 const TRANSPORTE_DE = /\b(?:motorista|(?:van|topic|kombi|carro|onibus|transporte|rota)\s+d[aeo])\s+([a-z]{2,})/g;
-const TURMA_NO_NOME = /\b(?:turma|sala|classe|casa\s+d[ao]\s+[a-z]{2,}|\d{1,2}\s*[ºªo°]?\s*(?:ano|serie))\b/;
+const TURMA_NO_NOME = /\b(?:turma|sala|classe|casa\s+d[ao]\s+(?!cidadao\b|mulher\b)[a-z]{2,}|\d{1,2}\s*[ºªo°]?\s*(?:ano|serie))\b/;
 export function filtrarNomeDeLugar(input: string): FilterResult {
   const r = filterText(input);
   for (const m of norm(input).matchAll(TRANSPORTE_DE)) {
@@ -496,13 +499,15 @@ const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobr
 // a letra da turma só em maiúscula, no texto como veio: "a turma e os professores" não é a turma E
 export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)) || /\b[Tt](?:urma|URMA) [A-Z]\b/.test(t);
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
-const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de (?:verba|dinheiro|recurso\w*|merenda)|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*|ficou com (?:o dinheiro|a verba)|(?:pegou|levou|leva) (?:o |a )?(?:dinheiro|verba)|(?:recebe\w*|ganh\w*|cobr\w*|pag\w*|dinheiro) (?:\S+ ){0,2}por fora|ganh\w* comiss\w*)\b|\b(?:filh[oa]|cunhad[oa]|irma[o]?|espos[oa]|genro|sobrinh[oa]|parente|prim[oa]) d[oa] (?:prefeit[oa]|vereador[a]?|secretari[oa])\b/;
+const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de (?:verba|dinheiro|recurso\w*|merenda)|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*|ficou com (?:o dinheiro|a verba)|(?:pegou|levou|leva) (?:o |a )?(?:dinheiro|verba)|(?:recebe\w*|ganh\w*|cobr\w*|pag\w*|dinheiro) (?:\S+ ){0,2}por fora|ganh\w* comiss\w*)\b|\b(?:delegad[oa]|juiz[a]?|promotor[a]?|sargento|tenente|capitao|soldado|policia(?:l|is)|vereador[a]?)\b.{0,40}\b(?:propina\w*|por fora|dinheiro d[oa] trafico|(?:me|nos) (?:bateu|agrediu|espancou|bateram|agrediram)|espancou|extorqui\w*|manda n[oa]s? (?:trafic|bandid|faccao))|\b(?:filh[oa]|cunhad[oa]|irma[o]?|espos[oa]|genro|sobrinh[oa]|parente|prim[oa]) d[oa] (?:prefeit[oa]|vereador[a]?|secretari[oa])\b/;
 export const acusaCargo = (t: string) => ACUSACAO.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
-const SERVIDOR = /\b(?:assistente social|coordenador[a]?|diretor[a]?|secretari[oa](?! d[aeo]\b)|atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
+const SERVIDOR = /\b(?:assistente social|coordenador[a]?|diretor[a]?|secretario(?! d[aeo]\b)|secretaria(?= .{0,30}\b(?:me|nos|tratou|destratou|xingou|gritou|humilhou)\b)|(?<!(?:sem|tinha|tem|falta de|nenhuma?|so tinha uma?|so uma?|apenas uma?) )atendente|recepcionista|guarda(?!-)(?! municipal(?! me\b))|perito|(?<!(?:nenhum|sem|tinha|tem|faltam?|falta de|poucos|so tinha um|so um|apenas um) )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
-const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa|obra|quadra|praca)\b)(?! (?:principal|de ferro)\b)|casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante|apoio|cidadao|idoso)\b)|azul|verde|amarela|branca|rosa|ao lado)|(?<!(?:onibus|linha|poste|plaqueta|topic) )numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
+const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b(?! (?:tambem|tb|disse|falou|ta|esta)\b)|(?:primeira|segunda|terceira|quarta|quinta|ultima) casa|moro sozinh[oa]|meu quarto|minha sala|portao(?! d[ao] (?:escola|hospital|posto|creche|colegio|igreja|mercado|ubs|upa|obra|quadra|praca)\b)(?! (?:principal|de ferro)\b)|(?<!(?:cair|caindo|caiu)(?: \w+){0,3} )casa (?:\d+|(?:de|do|da)\b(?! (?:todo|toda|todos|muita|muitos|varios|varias|gente|cultura|saude|farinha|estudante|apoio|cidadao|idoso)\b)|azul|verde|amarela|branca|rosa|ao lado)|(?<!(?:onibus|linha|poste|plaqueta|topic) )numero (?!(?:19\d|18[01]|100|136|153|156|167|0800)\b)\d+)/;
 export const apontaCasa = (t: string) => CASA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
+const VITIMA = /\b(?:apanhei|(?:ele|ela) me (?:bateu|espancou|agrediu|empurrou)|fui (?:agredid[oa]|espancad[oa]|esfaquead[oa]|balead[oa]|estuprad[oa]|abusad[oa])|(?:meu|minha) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|mulher|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|companheir[oa]|ex|ex-\w+|padrasto|madrasta|noiv[oa]|chefe|patr[aã]o|patroa|genro|nora|amig[oa])\b.{0,60}\b(?:me (?:deu|bateu|espancou|agrediu|empurrou|enforcou|esfaqueou|estuprou|abusou)|agrediu|espancou|bateu|balead\w*|esfaquead\w*|facada|abusad\w*|estuprad\w*|assassinad\w*|morto|morta)\b|(?:mataram|atiraram n[ao]s?|balearam|esfaquearam|espancaram) (?:(?:o|a) )?(?:meu|minha)\b|\b(?:dono|dona|gerente|vigia|porteir[oa]|mototaxista)\b d[aeo] \w+.{0,40}\b(?:balead\w*|esfaquead\w*|assassinad\w*|morto|morta|apanhou|agredid\w*)\b)/;
+export const apontaVitima = (t: string) => VITIMA.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora
 // "meu pai caiu nesse buraco e quebrou o braço": com o dia e o ponto, todo mundo da rua sabe quem é
 const FERIDO = /\b(?:(?:meu|minha|nosso|nossa) (?:pai|mae|filh[oa]|irma[o]?|avo|espos[oa]|marido|tio|tia|sobrinh[oa]|net[oa]|prim[oa]|sogr[oa]|cunhad[oa]|namorad[oa]|genro|nora|vizinh[oa]|amig[oa])\b.{0,60}\b(?:caiu|quebrou|machucou|feriu|bateu|atropelad\w*|acidentou|internad\w*|morreu|faleceu)|(?:quebrei|fraturei) (?:o|a|os|as|meu|minha) (?:brac|pern|pe\b|mao|dedo|dente|nariz|clavicula|costela|tornozelo|joelho|ombro|punho|bacia|femur|quadril)|\bmachuquei\b|\bme feri\b|\beu cai\b|\bcai de (?:moto|bicicleta|bike)\b)/;
 export const apontaFerido = (t: string) => FERIDO.exec(norm(t))?.[0] ?? ''; // o trecho vai para a moderadora

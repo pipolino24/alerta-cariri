@@ -588,6 +588,8 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
   // com 2 a 4 casos, a barra e o texto usam o mais demorado; com 5 ou mais, a mediana
   const valor = (d: number[]) => (d.length >= 5 ? mediana(d) : Math.max(...d));
   const max = Math.max(1, ...linhas.map(([, g]) => (g.dias.length ? valor(g.dias) : 0)));
+  // numa lista com mediana e com "o mais demorado", a barra comparava contas diferentes: [1, 1, 30] dava 30 e [5, 7, 7, 8, 9] dava 7
+  const mesmaConta = new Set(linhas.filter(([, g]) => g.dias.length).map(([, g]) => g.dias.length >= 5)).size === 1;
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
       {linhas.map(([k, g]) => {
@@ -601,7 +603,7 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
                   {/* trilho de largura fixa: a barra mede o prazo, não o que sobrou do texto (no celular, 26 px
                       para 9 dias e 114 px para 5 dias) */}
                   {/* com um grupo só, a barra enchia sempre, até para 1 dia */}
-                  {linhas.length > 1 && <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
+                  {linhas.length > 1 && mesmaConta && <span aria-hidden="true" className="relative h-2 w-28 shrink-0 rounded-full bg-white/[.06] sm:w-40">
                     <span className="bar absolute inset-y-0 left-0 rounded-full bg-(--area-tinta)" style={{ width: `${Math.max(4, (md / max) * 100)}%` }} />
                   </span>}
                   {/* com 2 a 4 casos, "o do meio" não dizia nada: o mais demorado diz */}

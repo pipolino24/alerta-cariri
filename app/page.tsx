@@ -9,18 +9,14 @@ import Emblema from '@/components/servicos/Emblema';
 export default function Page() {
   return (
     <>
-      {/* Antes do mapa, uma explicação curta (como nas outras áreas): o que é, o que não é */}
-      <header style={{ '--area': AREAS.seguranca.cor } as React.CSSProperties} className="entrada-cabecalho mx-auto max-w-6xl px-5 pb-6 pt-8 md:pt-10 print:hidden">
-        <Emblema area="seguranca" className="size-16 text-(--area-tinta)" />
-        <div className="mt-3 min-w-0">
-          <h1 className="text-3xl font-bold tracking-[-0.03em] md:text-5xl">O que acontece nas ruas do {CITY.label}.</h1>
-          <p className="mt-2 max-w-2xl leading-relaxed text-ink-muted md:text-lg">
-            Assalto, furto, golpe e violência contados por quem mora aqui, no mapa abaixo. Não é boletim de ocorrência nem dado oficial:
-            em emergência, ligue <span className="font-semibold text-ink">190</span>. Casos sensíveis aparecem só com o mês e um ponto aproximado.
-          </p>
-          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
-            <Link href="/relatar?area=seguranca" className="text-ink underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar o que aconteceu</Link>
-            <a href="#como-funciona" className="text-ink-muted underline decoration-white/15 underline-offset-4 hover:text-ink">Como funciona</a>
+      {/* Antes do mapa, só o que é e o que não é: o detalhe de cada coisa fica em "Como ler este mapa". O mapa aparece já na primeira tela */}
+      <header style={{ '--area': AREAS.seguranca.cor } as React.CSSProperties} className="entrada-cabecalho mx-auto flex max-w-6xl items-start gap-3 px-5 pb-4 pt-5 md:gap-4 md:pb-5 md:pt-7 print:hidden">
+        <Emblema area="seguranca" className="size-11 shrink-0 text-(--area-tinta) md:size-14" />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-[-0.03em] md:text-4xl">O que acontece nas ruas do {CITY.label}.</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted md:text-base">
+            Contado por quem mora aqui. Não é boletim de ocorrência nem dado oficial: em emergência, ligue <span className="font-semibold text-ink">190</span>.{' '}
+            <a href="#como-funciona" className="whitespace-nowrap font-semibold">Como funciona</a>
           </p>
         </div>
       </header>

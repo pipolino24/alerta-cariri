@@ -140,6 +140,7 @@ export const SITUACOES = [
       'Na delegacia, dá para pedir medida protetiva de urgência. Não precisa de advogado nem de boletim de ocorrência.',
       'O juiz tem até 48 horas para decidir, e a medida vale enquanto houver risco.',
       'Se a medida protetiva for descumprida, ligue 190 na hora: descumprir é crime.',
+      'Sem poder falar? Um X vermelho na palma da mão, mostrado a quem atende, é pedido de socorro (Sinal Vermelho, Lei 14.188/2021). Depende de o lugar ter aderido, principalmente farmácias.',
     ],
   },
   {

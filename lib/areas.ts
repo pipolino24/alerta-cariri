@@ -287,6 +287,7 @@ export const AREAS = {
     orgaos: ['meioAmbiente', 'endemias', 'causaAnimal', 'bombeiros', 'zoonoses', 'servicos', 'ouvidoria', 'mpce', 'linhaVerde', 'enel'],
     avisos: [
       { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
+      { tipos: ['Som alto recorrente'], texto: 'Som alto agora? Quem atende na hora é a polícia.', ligar: '190' },
       { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, não chegue perto e ligue para os Bombeiros.', ligar: '193' },
     ],
   },

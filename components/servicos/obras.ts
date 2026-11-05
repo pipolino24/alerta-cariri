@@ -1,5 +1,5 @@
 import { RAIO_MESMO_LUGAR, metros } from '@/lib/padroes';
-import { aberto, diasDesde, type Relato } from './useRelatos';
+import { aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos';
 
 // Uma obra pode ter vários relatos (cada vizinho relata a sua vez). Agrupa por distância de
 // verdade (até 160 m do primeiro relato do grupo, ver RAIO_MESMO_LUGAR) e pelo tipo de obra, quando os dois dizem o
@@ -89,14 +89,10 @@ export function agruparObras(relatos: Relato[]): Obra[] {
   }).sort((a, b) => Number(b.abertos > 0) - Number(a.abertos > 0) || (b.parada ?? -1) - (a.parada ?? -1) || b.n - a.n);
 }
 
-const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 // Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),
 // contados do primeiro dia útil depois do pedido (Decreto municipal 1503001/2018, art. 9º, § 3º). Sem resposta, 10 dias
 // para o recurso à Controladoria e Ouvidoria (arts. 13, § 1º, IV, e 14; o prazo depois dos 30 dias é o da página do e-SIC).
-// ponytail: feriados de data fixa, nacionais e do Ceará. Carnaval, Sexta-feira Santa, Corpus Christi e feriado municipal ficam
-// de fora, então a data pode vir um dia antes; o aviso manda conferir o início que o e-SIC informa no protocolo (art. 9º, § 4º)
-const FERIADOS = new Set(['01-01', '03-19', '03-25', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
-const diaUtil = (iso: string) => { let d = iso; while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()) || FERIADOS.has(d.slice(5))) d = somaDias(d, 1); return d; };
+// Feriado móvel e municipal ficam fora da conta (`ehDiaUtil`), então a data pode vir um dia antes: o aviso manda conferir o início que o e-SIC informa no protocolo (art. 9º, § 4º)
 export const prazosLai = (pedido: string) => {
   const inicio = diaUtil(somaDias(pedido, 1));
   const prazo = diaUtil(somaDias(inicio, 19));

@@ -149,7 +149,7 @@ assert.equal(esc[2].detalhes.canal, 'crede', 'só na saúde sai o canal');
 // os componentes importam com "@/": este script não passa pelo tsconfig
 const jiti = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
 const { agruparObras, prazosLai } = await jiti.import<typeof import('../components/servicos/obras')>('../components/servicos/obras');
-const { aberto, dia, diaDeAula } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
+const { aberto, dia, diaDeAula, ehDiaUtil } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
 // Pedido de informação: primeiro dia útil, feriado e último dia em fim de semana
 assert.deepEqual(prazosLai('2026-11-05'), { prazo: '2026-11-25', prorrogado: '2026-12-07', recurso: '2026-12-17' });
 assert.equal(prazosLai('2026-10-30').prazo, '2026-11-23'); // 02/11 é Finados: conta de 03/11 e 22/11 é domingo
@@ -172,6 +172,18 @@ const segunda = new Date(Date.parse(`${domingo}T12:00:00Z`) + 86400_000).toISOSt
 const nao = { trabalhadores: 'Não' };
 assert.deepEqual(agruparObras([relato({ occurred_on: domingo, detalhes: nao }), relato({ occurred_on: segunda, period: 'noite', detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao })])[0].visitas, [{ dia: segunda, sim: false }]);
 
+// Dia útil: feriado e fim de semana não são repartição fechada
+assert.ok(ehDiaUtil('2026-11-03'));
+for (const d of ['2026-11-02', '2026-11-07', '2026-11-08']) assert.ok(!ehDiaUtil(d), d);
+// Repartição: o nome só com dois relatos, salvo "fechada no horário", que fala do prédio
+{
+  const rep = (reparticao: string, subtype = 'Demora ou descaso no atendimento') => ({ area: 'outros', neighborhood: 'Centro', subtype, detalhes: { reparticao } });
+  const [so, f, a, b] = tirarSozinhos([rep('Junta Militar'), rep('CRAS Seminário', 'Repartição fechada no horário'), rep('INSS'), rep('INSS')]);
+  assert.equal((so.detalhes as Record<string, string>).reparticao, undefined);
+  assert.equal((f.detalhes as Record<string, string>).reparticao, 'CRAS Seminário');
+  assert.equal((a.detalhes as Record<string, string>).reparticao, 'INSS');
+  assert.equal((b.detalhes as Record<string, string>).reparticao, 'INSS');
+}
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 
@@ -198,8 +210,8 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0026_casa_em_sitio_publico.sql', 'utf8');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0026: falta o tipo sensível ${t}`);
+const m26 = readFileSync('db/migrations/0027_sensivel_sem_texto.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0027: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
 

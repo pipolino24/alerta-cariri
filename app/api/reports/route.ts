@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaFerido, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { acusaCargo, apontaCasa, apontaFerido, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -129,7 +129,7 @@ export async function POST(req: Request) {
   }
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
-    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description));
+    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description));
     if (vitima) retem('casa', 'vítima ou casa que dá para reconhecer', vitima);
   }
   if (d.area === 'ruas') {

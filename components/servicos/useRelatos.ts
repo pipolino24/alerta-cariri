@@ -165,7 +165,8 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 // falta de remédio, vacina ou material dura mais que um dia, mas também não é para sempre: 170 dias depois, sem
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
 // foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
-const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída']);
+// animal abandonado e som alto: de março, em novembro, não são "aberto há 240 dias" sem ninguém dizer que continuam
+const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia
 // "388 dias" e ia assim para a folha da Secretaria. Nem com voto: três "continua" de outubro não falam do ano novo, e
 // quem ainda está sem professor relata de novo. A vaga pedida de outubro em diante é da matrícula do ano seguinte: vale até o fim dele
@@ -176,6 +177,11 @@ const anoAnterior = (r: Relato) => {
   return +r.occurred_on.slice(0, 4) + (paraOAnoSeguinte ? 1 : 0) < +hojeIso().slice(0, 4);
 };
 export const passou = (r: Relato) => anoAnterior(r) || (!continua(r) && (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
+export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+// ponytail: feriados de data fixa, nacionais e do Ceará. Carnaval, Sexta-feira Santa, Corpus Christi e feriado municipal ficam de fora
+const FERIADOS = new Set(['01-01', '03-19', '03-25', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
+export const ehDiaUtil = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !FERIADOS.has(iso.slice(5));
+export const diaUtil = (iso: string) => { let d = iso; while (!ehDiaUtil(d)) d = somaDias(d, 1); return d; };
 // Dia com aula, por aproximação: o calendário da rede do Crato não está publicado.
 // ponytail: tira fim de semana, janeiro e julho; recesso de dezembro e sábado letivo ficam como estão. Troca pelo calendário se a Secretaria publicar
 export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !['01', '07'].includes(iso.slice(5, 7));

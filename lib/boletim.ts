@@ -92,7 +92,7 @@ export async function boletimDe(mes: string, hoje: string): Promise<Boletim> {
       select count(*) filter (where police_report = 'sim')::int as sim,
              count(*) filter (where police_report = 'nao')::int as nao
       from reports
-      where status = 'publicado' and city = ${ACTIVE_CITY} and area = 'seguranca' and occurred_on >= ${ini} and occurred_on < ${fim}
+      where status = 'publicado' and city = ${ACTIVE_CITY} and area = 'seguranca' and relation = 'vitima' and occurred_on >= ${ini} and occurred_on < ${fim}
         and created_at < (${fim}::date + interval '1 month')::timestamp at time zone 'America/Fortaleza'`;
     const base = b.sim + b.nao;
     if (base >= MINIMO_BOLETIM) {

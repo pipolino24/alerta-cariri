@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -363,5 +363,14 @@ ok('A Professora Substituta faltou de novo.');
 ok('A placa da obra traz ART 1320240012345.');
 for (const t of ['A obra é do Estado.', 'A escola é da Prefeitura.', 'O bairro é o Pimenta.', 'O poste é da Enel.', 'A água é da Saaec.', 'A merenda é da Secretaria.', 'O dono é o Governo Federal.']) ok(t);
 naoPassa('Contrato 8899-9123 da empresa.');
+
+// Segurança: quem sofreu dá para reconhecer, com o dia e o ponto. Fica com a moderadora
+for (const t of ['Apanhei do meu companheiro', 'Meu ex me espancou', 'Mataram meu irmão', 'O dono da farmácia foi baleado', 'Minha filha de 12 anos foi abusada pelo padrasto', 'Fui agredido na saída do bar']) assert.ok(apontaVitima(t), t);
+for (const t of ['Levaram meu celular na praça', 'Dois homens em uma moto assaltaram a padaria', 'Meu filho viu o assalto', 'Roubaram a moto do meu vizinho']) assert.ok(!apontaVitima(t), t);
+for (const t of ['O delegado cobra propina', 'O sargento da PM me bateu']) assert.ok(acusaCargo(t), t);
+for (const t of ['A secretaria estava fechada', 'Não tinha atendente', 'Faltam funcionários']) assert.ok(!citaServidor(t), t);
+for (const t of ['Secretaria Municipal de Finanças', 'Guarda Municipal']) assert.equal(lugar(t), 'ok', t);
+for (const t of ['Queimada na Chapada do Araripe, muita fumaça.', 'Liguei para o Meio Ambiente e para a Causa Animal.', 'Macaco caído na fiação da rua.', 'Manifestação 2026-1234567 sem resposta.']) ok(t);
+naoPassa('Esse macaco não presta.');
 
 console.log('check-filter: ok');

@@ -78,17 +78,18 @@ function nota(b: Boletim) {
   }
   const cat = b.categorias[0];
   const tipo = b.tipos[0];
-  if (cat && cat.n >= K && tipo && tipo.n >= K) {
+  // empate não tem "a categoria com mais": 3, 3 e 1 diria patrimônio só pela ordem
+  if (cat && cat.n >= K && cat.n > (b.categorias[1]?.n ?? 0) && tipo && tipo.n >= K && tipo.n > (b.tipos[1]?.n ?? 0)) {
     frases.push(`A categoria com mais relatos foi ${CATEGORIES[cat.id].label.toLowerCase()} (${cat.n}), e o tipo mais citado, ${tipo.tipo.toLowerCase()} (${tipo.n}).`);
   }
   const comDia = b.total - b.sensiveis;
   const turno = PERIOD_IDS.map((p) => [p, b.periodos[p] ?? 0] as const).sort((x, y) => y[1] - x[1])[0];
   if (comDia >= MINIMO && turno[1] > 0) frases.push(`Entre os relatos com dia e horário, o período com mais relatos foi a ${TURNO[turno[0]]} (${turno[1]} de ${comDia}).`);
   if (b.sensiveis) {
-    frases.push(`${conta(b.sensiveis, 'relato é', 'relatos são')} de caso sensível (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma e outros em que dia e lugar apontam alguém): ${b.sensiveis === 1 ? 'entra' : 'entram'} na conta do mês, mas sem dia nem período, para proteger quem sofreu ou quem relatou.`);
+    frases.push(`${conta(b.sensiveis, 'relato é', 'relatos são')} de caso sensível (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma, homicídio e outros em que dia e lugar apontam alguém): ${b.sensiveis === 1 ? 'entra' : 'entram'} na conta do mês, mas sem dia nem período, para proteger quem sofreu ou quem relatou.`);
   }
   if (b.subnotificacao) {
-    frases.push(`${b.subnotificacao.percentual}% dos relatos em que a pessoa soube responder não viraram boletim de ocorrência: é o que não aparece em nenhuma estatística oficial.`);
+    frases.push(`${b.subnotificacao.percentual}% das vítimas que responderam não fizeram boletim de ocorrência: é o que não aparece em nenhuma estatística oficial.`);
   }
   return frases;
 }
@@ -183,9 +184,10 @@ async function Conteudo({ params }: Props) {
         </span>
       </nav>
 
-      <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
+      {/* mês em andamento: "3 até agora" ao lado de "mês anterior 12" pareceria queda */}
+      <dl className={`mt-10 grid grid-cols-2 gap-4 ${b.fechado ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
         <Numero i={0} rotulo="Relatos" valor={b.total} nota={b.fechado ? 'no mês' : 'até agora'} />
-        <Numero i={1} rotulo="Mês anterior" valor={b.anterior} nota={nomeDoMes(mesAnterior(mes)).split(' ')[0].toLowerCase()} />
+        {b.fechado && <Numero i={1} rotulo="Mês anterior" valor={b.anterior} nota={nomeDoMes(mesAnterior(mes)).split(' ')[0].toLowerCase()} />}
         <Numero i={2} rotulo="Bairros com relato" valor={b.bairros} nota="sem ranking" />
         <Numero i={3} rotulo="Casos sensíveis" valor={b.sensiveis} nota="só pelo mês" />
       </dl>
@@ -244,8 +246,8 @@ async function Conteudo({ params }: Props) {
             <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{b.subnotificacao.percentual}%</p>
           </div>
           <p className="min-w-[240px] flex-1 text-sm leading-relaxed text-ink-muted">
-            dos relatos do mês <span className="text-ink">não viraram boletim de ocorrência</span>, entre pelo menos{' '}
-            {b.subnotificacao.base} em que a pessoa soube responder. Número arredondado de 5 em 5.
+            das vítimas que relataram no mês <span className="text-ink">não fizeram boletim de ocorrência</span>, entre pelo menos{' '}
+            {b.subnotificacao.base} que souberam responder. Testemunha não entra na conta. Número arredondado de 5 em 5.
           </p>
         </section>
       ) : (

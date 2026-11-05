@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import SaidaRapida from '@/components/SaidaRapida';
 import { situacaoDo } from '@/lib/ajuda';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, ehSensivel, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY, hojeNoCrato } from '@/lib/cities';
@@ -662,7 +663,8 @@ export default function Explorer() {
           </div>
           <div className="botoes-mapa pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end gap-2 amplo:inset-x-auto amplo:right-5 amplo:top-5 baixo:flex-row-reverse [&>*]:pointer-events-auto">
             <ReabrirBoasVindas />
-            {!filtroSensivel && (
+            {/* só caso sensível no recorte (um bairro e um tipo): o link apontaria alguém, mesmo sem filtrar o tipo */}
+            {!filtroSensivel && !(total > 0 && comDia === 0) && (
               <Compartilhar resumo={frase || `Relatos no ${CITY.label} · últimos ${days} dias${activeSubtype ? ` · ${activeSubtype}` : ''}`} />
             )}
             <div className="contents amplo:hidden"><BuscaMapa compacta aoIr={irPara} /></div>
@@ -685,12 +687,14 @@ export default function Explorer() {
               {bairro || CITY.label}, últimos {days} dias{atualizado && ` (atualizado às ${atualizado})`}
             </p>
             <p className={`mt-1 text-3xl font-bold leading-none tabular-nums transition-opacity ${loading ? 'opacity-50' : ''}`}>
-              {shown ? <Contagem valor={total} /> : '—'} <span className="text-sm font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'}</span>
+              {shown ? <Contagem valor={comDia || sensiveis} /> : '—'} <span className="text-sm font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'}</span>
             </p>
             <p className="mt-1.5 text-[0.6875rem] text-ink-muted">{activeSubtype ? activeSubtype : 'relatos enviados pela comunidade'}</p>
+            {/* caso sensível só tem o mês: somado aos "últimos 7 dias", 2 furtos e 6 ameaças de outubro viravam 8 */}
+            {comDia > 0 && sensiveis > 0 && <p className="mt-0.5 text-[0.6875rem] text-ink-muted">mais {sensiveis} {sensiveis === 1 ? 'caso sensível, só com o mês' : 'casos sensíveis, só com o mês'}</p>}
           </div>
           <p data-tour="contagem" className="glass pointer-events-none absolute left-3 top-3 max-w-[calc(100%-9.5rem)] truncate rounded-full px-3 py-1 text-xs font-semibold tabular-nums amplo:hidden baixo:max-w-[calc(100%-22rem)]">
-            {shown ? <Contagem valor={total} /> : '—'} <span className="font-medium text-ink-muted">{shown && total === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias</span>
+            {shown ? <Contagem valor={comDia || sensiveis} /> : '—'} <span className="font-medium text-ink-muted">{!comDia && sensiveis ? (sensiveis === 1 ? 'caso sensível' : 'casos sensíveis') : shown && comDia === 1 ? 'relato' : 'relatos'} · {bairro ? `${bairro} · ` : ''}{days} dias{comDia > 0 && sensiveis > 0 ? ` · +${sensiveis} no mês` : ''}</span>
           </p>
 
           {/* tela estreita: sobe acima da linha de créditos do mapa, que ocupa a largura toda */}
@@ -773,6 +777,7 @@ export default function Explorer() {
           <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
           {frase && <p className="mt-3 text-sm font-semibold">{frase}</p>}
           {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
+          {ajudaDoFiltro && <SaidaRapida />}
           {ajudaDoFiltro && <p className="mt-3 text-sm print:hidden">Você ou alguém perto passa por isso? <Link href={`/ajuda#${ajudaDoFiltro}`} className="font-semibold underline underline-offset-4">Onde buscar ajuda</Link></p>}
           <div className="mt-6 flex flex-wrap gap-2 print:hidden">
             <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
@@ -828,7 +833,7 @@ export default function Explorer() {
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
-          <Stat label="Relatos elegíveis" value={shown ? contado(total) : '—'} note={loading ? 'carregando…' : `últimos ${days} dias${sensiveis ? `, com ${sensiveis} ${sensiveis === 1 ? 'caso sensível contado' : 'casos sensíveis contados'} pelo mês inteiro` : ''}`} />
+          <Stat label="Relatos no período" value={shown ? contado(total) : '—'} note={loading ? 'carregando…' : `últimos ${days} dias${sensiveis ? `, com ${sensiveis} ${sensiveis === 1 ? 'caso sensível contado' : 'casos sensíveis contados'} pelo mês inteiro` : ''}`} />
           {bairro ? (
             <Stat compact label="Recorte" value={bairro} note="bairro escolhido" />
           ) : (
@@ -881,11 +886,11 @@ export default function Explorer() {
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
             </div>
             <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
-              dos relatos dos últimos {estat?.janela_dias ?? days} dias{(bairro || !allOn || activeSubtype) && `, de todos os tipos, no ${CITY.label} todo,`} <span className="text-ink">não viraram boletim de ocorrência</span>.
-              Quem relatou aqui respondeu que não registrou na polícia. É o tipo de crime que não aparece em nenhuma
+              das vítimas que relataram nos últimos {estat?.janela_dias ?? days} dias{(bairro || !allOn || activeSubtype) && `, em todos os tipos, no ${CITY.label} todo,`} <span className="text-ink">não fizeram boletim de ocorrência</span>.
+              Testemunha não entra na conta: quem só viu não precisa registrar. É o tipo de crime que não aparece em nenhuma
               estatística oficial, porque o que não foi registrado não está no banco da polícia.
               <span className="mt-1 block text-xs">
-                Base: pelo menos {sub.base} relatos em que a pessoa soube responder, enviados até ontem. Quem respondeu &quot;não sei&quot; fica de
+                Base: pelo menos {sub.base} vítimas que souberam responder, com relato enviado até ontem. Quem respondeu &quot;não sei&quot; fica de
                 fora da conta. O número é arredondado e só aparece com pelo menos 30 respostas, para nenhum relato poder ser
                 identificado por ele.
               </span>
@@ -963,7 +968,7 @@ export default function Explorer() {
             <ul className="mt-6 space-y-3 text-sm leading-relaxed text-ink-muted">
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Cada ponto é um relato da comunidade, não uma ocorrência policial confirmada.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Agrupamentos mostram quantos relatos há na área; o calor mostra volume, nunca gravidade.</li>
-              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km) e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
+              <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />A localização é generalizada (~100 m). Casos sensíveis aparecem por zona (~1 km), sem o texto e só com o mês, então entram em qualquer recorte que toque aquele mês.</li>
               <li className="flex gap-3"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />Mais relatos em um bairro pode significar mais participação, não mais crime. E sem relato não quer dizer sem crime.</li>
             </ul>
           </div>

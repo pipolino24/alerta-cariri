@@ -162,8 +162,10 @@ export const nomeRemedio = (t?: string) => {
 // a equipe do posto pode ler. Na escola, a etapa e a rota de um relato só apontam uma criança. A tela já esconde (`discreto`),
 // mas a API pública entregava: só sai quando ao menos dois relatos do mesmo lugar disseram o mesmo. A rota vale em qualquer
 // bairro: passa por vários. Quem avisou, a qual órgão e o que responderam não saem na saúde.
-const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'], educacao: ['etapa', 'rota'], outros: ['espera'] };
-export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown }>(linhas: T[]): T[] {
+// Repartição pequena tem um servidor só: "Junta Militar, demora no atendimento, 03/11" é essa pessoa. O nome só sai com dois
+// relatos. "Fechada no horário" fala do prédio, e o aviso de hoje precisa do nome.
+const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'], educacao: ['etapa', 'rota'], outros: ['espera', 'reparticao'] };
+export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
     const v = det(l)[campo];
@@ -177,7 +179,7 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
     if (!campos) return l;
     const detalhes = { ...det(l) };
     if (l.area === 'saude') { delete detalhes.canal; delete detalhes.resposta; }
-    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2) delete detalhes[c];
+    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2 && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
     return { ...l, detalhes };
   });
 }

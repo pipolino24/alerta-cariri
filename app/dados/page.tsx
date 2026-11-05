@@ -79,7 +79,7 @@ const SECOES: Secao[] = [
           itens={[
             <>não tem ponto no mapa, dia, período do dia nem o texto do relato;</>,
             <>esconde atrás de <strong>&quot;&lt;{K}&quot;</strong> toda combinação de mês, bairro e categoria com menos de {K} relatos;</>,
-            <>conta os casos sensíveis (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma e outros em que dia e lugar apontam alguém) só pelo mês, como o mapa;</>,
+            <>conta os casos sensíveis (violência sexual ou doméstica, ameaça, extorsão, discriminação, tráfico, arma, homicídio e outros em que dia e lugar apontam alguém) só pelo mês, como o mapa;</>,
             <>não tem IP, conta, CEP, aparelho nem a resposta de cada relato sobre o boletim de ocorrência.</>,
           ]}
         />
@@ -110,7 +110,8 @@ const SECOES: Secao[] = [
     titulo: 'Como citar',
     corpo: (
       <>
-        <p>Use os dados para pesquisa, ensino, imprensa e políticas públicas, citando a fonte:</p>
+        <p className="font-semibold">Versão de teste: por enquanto, quase todos os relatos são de demonstração. Não cite estes números como reais.</p>
+        <p>Depois do lançamento, use os dados para pesquisa, ensino, imprensa e políticas públicas, citando a fonte:</p>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 font-mono text-xs leading-relaxed text-ink">
           ALERTA CARIRI. Relatos comunitários de ocorrências no Crato (CE). Projeto de extensão em Direito Penal.
           Disponível em: {SITE_URL}/dados. Acesso em: [data].

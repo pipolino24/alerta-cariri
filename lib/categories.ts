@@ -129,8 +129,10 @@ export const RELATION_IDS = Object.keys(RELATIONS) as RelationId[];
 // o mesmo motivo (migração 0020).
 // Ameaça, extorsão e discriminação apontam a vítima: dia e ponto são a casa ou o trabalho de alguém conhecido. Tráfico, facção e
 // arma apontam quem relatou: o vizinho que olhou pela janela, e o risco é de retaliação (migração 0021).
+// Homicídio e tentativa: o dia e o ponto apontam a família e quem viu (migração 0027).
 export const SUBTIPOS_SENSIVEIS_SQL = ['Feminicídio', 'Violência doméstica', 'Descumprimento de medida protetiva', 'Perseguição', 'Cárcere privado', 'Violência contra vulneráveis',
-  'Ameaça', 'Extorsão', 'Racismo', 'Injúria racial', 'LGBTfobia', 'Discriminação', 'Tráfico de drogas', 'Facção criminosa', 'Porte ilegal de arma'];
+  'Ameaça', 'Extorsão', 'Racismo', 'Injúria racial', 'LGBTfobia', 'Discriminação', 'Tráfico de drogas', 'Facção criminosa', 'Porte ilegal de arma',
+  'Homicídio', 'Tentativa de homicídio'];
 const SUBTIPOS_SENSIVEIS = new Set(SUBTIPOS_SENSIVEIS_SQL);
 
 // Transporte de paciente e atendimento em casa, na saúde: o ponto, o dia e a hora são os da casa de quem está doente.

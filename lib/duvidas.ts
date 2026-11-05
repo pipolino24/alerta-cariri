@@ -161,7 +161,7 @@ export const GRUPOS: Grupo[] = [
         id: 'local-aproximado',
         pergunta: 'Por que o ponto no mapa não é no lugar exato?',
         resposta: [
-          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado, ameaça, extorsão, racismo, discriminação, tráfico, facção, porte de arma e violência contra idoso, criança ou pessoa com deficiência, a área é de **1 km** e só aparece o mês.',
+          'Para proteger quem sofreu e quem relatou. O ponto público é arredondado para uns **100 metros**. Em violência sexual, violência doméstica, feminicídio, perseguição, descumprimento de medida protetiva, cárcere privado, ameaça, extorsão, racismo, discriminação, tráfico, facção, porte de arma, homicídio e violência contra idoso, criança ou pessoa com deficiência, a área é de **1 km**, só aparece o mês e o texto não sai.',
         ],
         busca: 'exato aproximado localizacao endereco ponto errado',
       },

@@ -16,7 +16,7 @@ const ETAPAS = [
   },
   {
     titulo: 'Entra no mapa',
-    texto: 'Ponto aproximado, ~100 m. Casos sensíveis, ~1 km e só o mês.',
+    texto: 'Ponto aproximado, ~100 m. Casos sensíveis, ~1 km, só o mês e sem o texto.',
     icone: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /></>,
   },
   {

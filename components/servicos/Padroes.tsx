@@ -6,7 +6,7 @@ import { diaDeColeta } from '@/lib/coleta';
 import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
-import { diaDeAula, hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
+import { diaDeAula, ehDiaUtil, hojeIso, nomeLugar, soUmaCasa, type Relato } from './useRelatos';
 
 // O que procurar em cada serviço: que relatos, agrupados por quê, por hora ou dia da semana.
 // porTipo: procura o padrão de cada tipo de problema separado ("a mesma falta"): sem professor numa
@@ -35,7 +35,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
     { tipo: 'semana', filtro: (r) => r.subtype === 'Som alto recorrente', chave: bairroOficial, frase: 'tem som alto' },
     { tipo: 'hora', filtro: (r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte', chave: bairroOficial, frase: 'tem queimada ou fumaça' },
   ],
-  outros: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Repartição fechada no horário', chave: (r) => nomeLugar(r.detalhes.reparticao), frase: 'fechada no horário' }], // sem o nome, fica de fora (repartições diferentes do mesmo bairro não são "a mesma")
+  outros: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Repartição fechada no horário' && ehDiaUtil(r.occurred_on), chave: (r) => nomeLugar(r.detalhes.reparticao), frase: 'fechada no horário' }], // sem o nome, fica de fora (repartições diferentes do mesmo bairro não são "a mesma")
 };
 
 export type PadraoDescrito = Padrao & { area: AreaId; frase: string };

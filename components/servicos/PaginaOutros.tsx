@@ -1,13 +1,51 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
 import { aHora, semAcento } from '@/lib/padroes';
-import { aberto, diasDesde, haQuanto, hojeIso, nomeLugar, useRelatos, type Relato } from './useRelatos';
+import { aberto, diaUtil, diasDesde, ehDiaUtil, haQuanto, hojeIso, nomeLugar, somaDias, useRelatos, type Relato } from './useRelatos';
+
+// Quanto a Ouvidoria tem para responder: 30 dias, prorrogáveis uma vez por igual período, com justificativa (Lei 13.460/2017, art. 16).
+// A data fica neste aparelho: o prazo só importa dali a um mês, quando a pessoa volta sem lembrar o dia.
+const CHAVE_OUVIDORIA = 'ac-pedido-ouvidoria';
+const br = (iso: string) => iso.split('-').reverse().join('/');
+function PrazoOuvidoria() {
+  const [dia, setDia] = useState('');
+  const [hoje, setHoje] = useState('');
+  /* eslint-disable react-hooks/set-state-in-effect -- data do aparelho, lida depois da montagem (o servidor está em UTC) */
+  useEffect(() => {
+    setHoje(hojeIso());
+    try { setDia(localStorage.getItem(CHAVE_OUVIDORIA) ?? ''); } catch { /* sem armazenamento */ }
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  // só desde a lei, e o "0002-11-02" do meio da digitação não apaga a data guardada
+  const vale = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2017-06-27' && (!hoje || d <= hoje);
+  const escolher = (v: string) => {
+    setDia(v);
+    try { if (!v) localStorage.removeItem(CHAVE_OUVIDORIA); else if (vale(v)) localStorage.setItem(CHAVE_OUVIDORIA, v); } catch { /* só nesta visita */ }
+  };
+  const ok = vale(dia);
+  const prazo = ok ? diaUtil(somaDias(dia, 30)) : '';
+  const prorrogado = ok ? diaUtil(somaDias(dia, 60)) : '';
+  return (
+    <div className="card mt-6 p-5 md:p-6">
+      <label htmlFor="dia-ouvidoria" className="text-sm font-semibold">Reclamou na Ouvidoria? Quando?</label>
+      <input id="dia-ouvidoria" type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
+      <p role="status" className="mt-3 text-sm leading-relaxed">
+        {dia && !ok && 'Confira a data: precisa ser de hoje para trás.'}
+        {ok && (hoje <= prazo
+          ? <>Resposta até <span className="font-semibold">{br(prazo)}</span>. Com justificativa, a Ouvidoria pode prorrogar uma vez, até <span className="font-semibold">{br(prorrogado)}</span>.</>
+          : hoje <= prorrogado
+            ? <>Os 30 dias acabaram em {br(prazo)}. Só vale esperar até <span className="font-semibold">{br(prorrogado)}</span> se a Ouvidoria avisou, com justificativa. Sem aviso, cobre com o número do protocolo.</>
+            : <>O prazo acabou em {br(prorrogado)}, mesmo com prorrogação. Leve o protocolo à Defensoria ou ao Ministério Público.</>)}
+      </p>
+    </div>
+  );
+}
 
 // A repartição abriu hoje? Antes de sair de casa (e perder o dia de trabalho): se alguém disse que ela
 // estava fechada hoje, e em quais dias da semana ela mais aparece fechada nas últimas 8 semanas.
@@ -18,7 +56,8 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   const id = useId();
   // lembrada neste aparelho: quem depende do CRAS volta a olhar o mesmo CRAS
   const [escolhida, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
-  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', v); } catch { /* sem armazenamento */ } };
+  // celular dividido: abrir já em "CREAS" ou "CAPS AD" conta da família o que ela talvez não queira contar
+  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', /creas|caps|conselho tutelar|delegacia|casa da mulher|hospital/i.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
   const grafia = new Map<string, string>();
   for (const r of relatos) { const n = nomeLugar(r.detalhes.reparticao); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   const nomes = [...grafia.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -27,7 +66,8 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   const deHoje = fechadas.filter((r) => r.occurred_on === hojeIso());
   // fechada de manhã, aberta à tarde: quem passou depois diz "já abriu" e o aviso deixa de assustar
   const alvo = deHoje.find((r) => aberto(r));
-  const dias = [...new Set(fechadas.filter((r) => diasDesde(r.occurred_on) < 56).map((r) => r.occurred_on))];
+  // feriado e fim de semana não são falha: "às segundas, 3 de 8" saía de duas segundas de feriado
+  const dias = [...new Set(fechadas.filter((r) => diasDesde(r.occurred_on) < 56 && ehDiaUtil(r.occurred_on)).map((r) => r.occurred_on))];
   const porDia = Array.from({ length: 7 }, (_, d) => dias.filter((x) => new Date(x + 'T12:00:00Z').getUTCDay() === d).length);
   const max = Math.max(...porDia);
   // a partir de 3 dias: "mais às segundas" com 2 dias já é o horário de alguém
@@ -161,12 +201,13 @@ export default function PaginaOutros() {
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Os canais que valem para tudo" texto="Com medo de represália? A Ouvidoria da Prefeitura aceita manifestação anônima, com protocolo e senha para acompanhar.">
         <EscadaReclamacao passos={[
-          { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias.' },
+          { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias, prorrogáveis uma vez por mais 30.' },
           { orgao: 'ceara155', quando: 'Órgão do Governo do Estado: Ceará Transparente.' },
           { orgao: 'falabr', quando: 'INSS, Receita, Correios e outros órgãos federais: Fala.BR.' },
           { orgao: 'defensoria', quando: 'Direito negado (saúde, educação, assistência): orientação de graça.' },
           { orgao: 'mpce', quando: 'Problema coletivo que ninguém resolve: Ministério Público.' },
         ]} />
+        <PrazoOuvidoria />
       </Secao>
     </PaginaArea>
   );
