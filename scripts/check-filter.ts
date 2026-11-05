@@ -404,4 +404,13 @@ assert.ok(apontaTrabalhador('O lixeiro pede caixinha'));
 naoPassa('Terreno baldio do Wilame cheio de lixo.');
 for (const t of ['Tem bosta de cavalo na rua toda.', 'Mandei e-mail para servicospublicos@crato.ce.gov.br e nada.', 'Mandei WhatsApp para a Enel.']) ok(t);
 
+// Escola e obra, terceira volta: criança, turma e professor reconhecíveis; acusação sem cargo; valor da placa não é CEP
+for (const t of ['Meu menino ficou sem aula', 'Meus filhos ficaram sem merenda', 'A menina anda sozinha 3 km', 'A turma do quinto ano está sem professor', 'O maternal da tarde está sem aula', 'Sou professora dessa escola e não recebo', 'A professora foi operada']) assert.ok(apontaPessoaNaEscola(t), t);
+for (const t of ['A empresa desviou o dinheiro dessa obra', 'Essa obra foi superfaturada', 'A licitação foi fraudada', 'A empresa é do vereador']) assert.ok(acusaCargo(t), t);
+for (const t of ['Roubaram o dinheiro da minha bolsa', 'A prefeitura mandou fazer um desvio']) assert.ok(!acusaCargo(t), t);
+for (const t of ['Não tem vigia e roubaram o material', 'Falta pedreiro para cobrir a laje']) assert.ok(!trabalhaNaObra(t), t);
+ok('O Professor de Matemática não veio.');
+ok('Valor total da obra na placa: 12.009.410,98.');
+naoPassa('A Engª Zefinha é a responsável.');
+
 console.log('check-filter: ok');

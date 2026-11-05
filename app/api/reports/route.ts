@@ -118,6 +118,11 @@ export async function POST(req: Request) {
     const textoEscola = `${d.description} ${detalhes.escola ?? ''} ${detalhes.rota ?? ''}`;
     const doenca = condicaoDeSaude(d.description);
     if (doenca || apontaPessoaNaEscola(textoEscola)) retem('crianca', 'criança, turma ou professor que dá para reconhecer', doenca);
+    // "a van passa às 5h40 na porteira do Sítio Baixio": o ponto foi a ~1 km e o nome do sítio saiu, e o texto devolvia os dois
+    if (d.category === 'educacao_transporte') {
+      const parada = achou(apontaCasa(d.description), acharBairro(d.neighborhood) ? '' : horaNoTexto(d.description));
+      if (parada) retem('crianca', 'parada ou hora em que a criança espera', parada);
+    }
     // "a professora bateu na criança": na escola pequena, o cargo é a pessoa, e a acusação precisa de quem leia antes
     const conduta = apontaProfissionalNaEscola(d.description);
     if (conduta) retem('crianca', 'acusação a profissional da escola que dá para reconhecer', conduta);

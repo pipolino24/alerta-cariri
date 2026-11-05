@@ -109,6 +109,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
     if (e) { const g = porEscola.get(semAcento(e)); if (g) g.push(r); else porEscola.set(semAcento(e), [r]); }
   }
   const redePorEscola = new Map([...porEscola].map(([k, rs]) => [k, redeDaEscola(rs)] as const));
+  // só padrão, sem relato aberto: o mesmo destino do relato (a escola estadual vai à CREDE), pelo relato mais novo do lugar
+  const doPadrao = (relatos ?? []).find(doLugar);
+  const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : doPadrao ? destino(area, doPadrao, redePorEscola.get(semAcento(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
+  const nomeDoPadrao = String(destinoDoPadrao).startsWith('rep:') ? `À direção de ${lugar}` : ORGAOS[destinoDoPadrao as OrgaoId].nome;
   const grupos = new Map<Destino, Relato[]>();
   const nomeRep = new Map<string, string>();
   for (const r of abertos) {
@@ -169,7 +173,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             {/* na terça cedo, antes do relato de hoje: "às terças, 6 de 8" não dizia nada, porque nada estava aberto naquela hora */}
             {!abertos.length && <>
               <p className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
-              <h2 className="mt-6 text-base font-bold">Para: {ORGAOS[unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : A.orgaos[0]].nome}</h2>
+              <h2 className="mt-6 text-base font-bold">Para: {nomeDoPadrao}</h2>
             </>}
             {abertos.length > 0 && <p className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
@@ -247,7 +251,8 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 // comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
 function Item({ r, n, area, comUnidade, poucos, teto = Infinity }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number }) {
   const acumulado = diasAcumulados(r);
-  const dias = Math.min(acumulado ?? diasDesde(r.occurred_on), teto);
+  // o teto é do "há quanto tempo": sem essa resposta vale a data do relato, senão "relatado em abril; em aberto há 3 dias"
+  const dias = acumulado === null ? diasDesde(r.occurred_on) : Math.min(acumulado, teto);
   // "não sei" não ajuda a cobrar: fica de fora da folha
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta

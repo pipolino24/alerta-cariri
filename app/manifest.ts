@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Alerta Cariri',
     short_name: 'Alerta Cariri',
-    description: 'Mapa colaborativo por um Cariri mais seguro. Relatos comunitários, não ocorrências policiais.',
+    description: 'Mapa colaborativo do Crato: segurança e serviços públicos, relatados por quem mora aqui. Não são ocorrências policiais.',
     lang: 'pt-BR',
     start_url: '/',
     scope: '/',

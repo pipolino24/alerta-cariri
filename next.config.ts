@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // navegador antigo e robô pedem /favicon.ico sozinhos: cada pedido devolvia a página de erro inteira, com 65 KB
+  async redirects() {
+    return [{ source: '/favicon.ico', destination: '/icon.svg', permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

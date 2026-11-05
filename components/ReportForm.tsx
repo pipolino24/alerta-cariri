@@ -184,12 +184,15 @@ export default function ReportForm() {
   const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
+  // nestas áreas o servidor apaga a hora para proteger quem relatou: pedir a hora exata e jogar fora só cansava
+  const soPeriodo = !!area && ['saude', 'limpeza', 'educacao', 'outros', 'obras'].includes(area);
   const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   const daCasa = respostas.alcance === 'Só a minha casa' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
   function escolherArea(a: AreaId | null) {
     // outro relato, outra marca: senão a resposta perdida do anterior devolveria o protocolo dele
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     setFotos([]); // "Trocar área" promete recomeçar: a foto do relato anterior não vai para este
+    setRecuperado(false); empilhados.current = 0; // a faixa "Recuperamos…" e o "voltar" do celular eram do relato anterior
     setArea(a);
     if (a) setCat(Object.keys(AREAS[a].categorias)[0]);
     setSubtype('');
@@ -364,7 +367,7 @@ export default function ReportForm() {
     if (i === 0 && !unidadeSel && !semCep && !e.cep && cepSt.kind !== 'ok') e.cep = 'Busque um CEP do Crato para continuar.';
     if (i === 0 && !comPonto && !pontoFinal) e.location = mapaFalhou ? 'Escolha o bairro ou toque em "Estou no local": sem o mapa, o ponto vem daí.' : 'Marque o local aproximado no mapa.';
     // a hora que ainda não chegou: o servidor recusa, mas aqui a pessoa não perde uma ida e volta no 3G
-    if (i === 2 && !seg && !semHora && occurredOn === hojeNoCrato()) {
+    if (i === 2 && !seg && !semHora && !soPeriodo && occurredOn === hojeNoCrato()) {
       const h = steps.current[2]?.querySelector<HTMLInputElement>('[name="hora"]')?.value;
       if (h && h > horaNoCrato()) e.hora = 'Essa hora ainda não chegou. Se foi ontem, mude a data.';
     }
@@ -436,7 +439,7 @@ export default function ReportForm() {
     setSt({ kind: 'sending' });
     const fd = new FormData(ev.currentTarget);
     const texto = (k: string) => { const v = String(fd.get(k) ?? '').trim(); return v || undefined; };
-    const hora = !seg && !semHora ? texto('hora') : undefined;
+    const hora = !seg && !semHora && !soPeriodo ? texto('hora') : undefined;
     const body = {
       area,
       city,
@@ -797,7 +800,7 @@ export default function ReportForm() {
               {([['Hoje', 0], ['Ontem', -1]] as const).map(([rotulo, d]) => <button key={rotulo} type="button" onClick={() => { setOccurredOn(hojeNoCrato(d)); clearErr('occurred_on'); }} className="rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-semibold hover:bg-white/10">{rotulo}</button>)}
             </span>
           </Field>
-          {seg || semHora ? (
+          {seg || semHora || soPeriodo ? (
             <Field id="period" label="Período do dia" error={errors.period}>
               <select id="period" name="period" required className="field" defaultValue="" {...a11y('period')}>
                 <option value="" disabled>Selecione</option>
@@ -813,10 +816,10 @@ export default function ReportForm() {
         </div>
         {!seg && (
           <>
-            <label className="-mt-2 flex items-center gap-2 text-xs text-ink-muted">
+            {!soPeriodo && <label className="-mt-2 flex items-center gap-2 text-xs text-ink-muted">
               <input type="checkbox" checked={semHora} onChange={(e) => setSemHora(e.target.checked)} className="size-4 accent-(--area)" />
               Não sei a hora, só o período do dia
-            </label>
+            </label>}
             <fieldset>
               <legend className="text-sm font-medium">O problema continua? <span className="font-normal text-ink-muted">(opcional)</span></legend>
               <div className="mt-2 flex flex-wrap gap-2">

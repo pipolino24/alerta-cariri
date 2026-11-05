@@ -7,7 +7,7 @@ import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
 import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, VotoSituacao } from './pecas';
-import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
 import { agruparObras, prazosLai, type Obra } from './obras';
 
 const ESTADO_OBRA: Record<string, string> = { 'Obra parada': 'Parada', 'Obra atrasada': 'Atrasada', 'Obra abandonada': 'Abandonada' };
@@ -59,10 +59,11 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   const { r, n, parada, foto } = o;
   const nome = `${o.tipo ?? 'Obra pública'}, ${r.neighborhood}`;
   const andamento = o.vivos.filter((x) => x.category === 'obras_andamento').at(-1);
+  const semConfirmar = diasDesde(o.ultimo) > 180 && !o.vivos.some((x) => x.votos_aberto > 0);
   const selos = <>
     <span className="chip chip-area !bg-night/80">{r.subtype}</span>
     {o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
-    {r.detalhes.na_lista === 'Não' && <span className="chip !bg-night/80">não achada na lista da Prefeitura</span>}
+    {r.detalhes.na_lista === 'Não' && <span className="chip !bg-night/80">quem relatou não achou na lista da Prefeitura</span>}
   </>;
   return (
     <article className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] text-left transition-[border-color] duration-300 hover:border-white/15">
@@ -82,7 +83,8 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
       <span className="flex flex-1 flex-col gap-1 p-4">
         <span className="flex items-start justify-between gap-2"><span className="text-base font-semibold">{o.tipo ?? 'Obra pública'}</span><Estado r={r} /></span>
         <span className="text-xs text-ink-muted">{r.neighborhood} · {n > 1 ? `${n} relatos, o último ${haQuanto(o.ultimo)}` : `relatada ${haQuanto(o.ultimo)}`}</span>
-        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos {tempo(parada)}</span> : null}
+        {/* relato de 520 dias atrás, sem ninguém confirmar: "abandonada há pelo menos 2 anos" afirma o que ninguém voltou para dizer */}
+        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{semConfirmar ? `${ESTADO_OBRA[r.subtype] ?? 'Assim'} no último relato, ${haQuanto(o.ultimo)}; ninguém confirmou depois` : `${ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos ${tempo(parada)}`}</span> : null}
         {o.abertos > 0 ? <Visitas visitas={o.visitas} /> : <span className="mt-auto" />}
         {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
         {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" sobre={nome} className="pt-3" />}
@@ -108,7 +110,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
           <button type="button" onClick={() => aoPedir(o)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
-        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
+        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada && !semConfirmar ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
       </span>
     </article>
   );
@@ -223,7 +225,7 @@ export default function PaginaObras() {
   const poucos = (!!relatos && obras.length < 5) || (erro && !relatos);
 
   const secaoObras = (
-      <Secao rotulo="Obras" titulo="Cada obra, do jeito que está">
+      <Secao rotulo="Obras" titulo="Cada obra, como foi relatada">
         {relatos && (obras.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {/* a chave é o primeiro relato da obra: a do relato que fala pelo cartão mudava e fechava a linha do tempo */}
@@ -246,7 +248,7 @@ export default function PaginaObras() {
         area="obras"
         erro={erro}
         titulo={<>Obra <span className="t-parada">parada</span> também é dinheiro público.</>}
-        texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis, e valor, empresa e prazo são públicos. Fotografe a obra; da placa, anote o prazo."
+        texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis (Lei 5.194/1966, art. 16), e valor, empresa e prazo são públicos. Fotografe a obra; da placa, anote o prazo."
         aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos && !comProblema ? 'Ninguém relatou obra com problema em aberto.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
       />
 

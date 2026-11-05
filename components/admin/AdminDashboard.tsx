@@ -298,7 +298,7 @@ function TextoCensuravel({ r, aoMudar }: { r: Report; aoMudar: () => void }) {
   return (
     <div className="mt-3">
       <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-ink-muted">
-        {r.area === 'saude' && r.sensitive_lock ? 'Texto (não vai ao público: só entra no total do mês)' : 'Texto no mapa'} {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
+        {r.area === 'saude' && r.sensitive_lock ? 'Texto (não vai ao público: só entra no total do mês)' : r.sensitive_lock || ehSensivel(r.category, r.subtype) ? 'Texto (não vai ao mapa: caso sensível mostra só o tipo, o mês e a zona)' : r.area === 'saude' || r.category === 'limpeza_descarte' ? 'Texto (só aparece com 5 relatos no mesmo lugar)' : 'Texto no mapa'} {censuras.length > 0 && <span className="normal-case tracking-normal">· {censuras.length} trecho(s) censurado(s)</span>}
       </p>
       <div ref={caixa} className="mt-1.5 text-sm leading-relaxed selection:bg-accent/40">
         {partes(texto).map((p, i) => {

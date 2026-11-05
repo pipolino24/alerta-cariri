@@ -194,7 +194,7 @@ export const diaDeLinha = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDa
 export const diaUtil = (iso: string) => { let d = iso; while (!ehDiaUtil(d)) d = somaDias(d, 1); return d; };
 // Dia com aula, por aproximação: o calendário da rede do Crato não está publicado.
 // ponytail: tira fim de semana, janeiro e julho; recesso de dezembro e sábado letivo ficam como estão. Troca pelo calendário se a Secretaria publicar
-export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !['01', '07'].includes(iso.slice(5, 7));
+export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !['01', '07'].includes(iso.slice(5, 7)) && !ehFeriado(iso);
 // Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
 export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
 // O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.

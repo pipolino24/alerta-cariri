@@ -6,7 +6,7 @@ import { aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos'
 // tipo (quem não respondeu "Que obra é?" entra na obra que estiver ali). "Parada há pelo menos": o mínimo da
 // resposta "há quanto tempo está assim" mais os dias desde aquele relato, o maior entre os
 // relatos ainda abertos do grupo (obra resolvida não conta tempo).
-const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
+const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 180, 'Mais de um ano': 365 };
 // visitas: quem relatou disse se viu trabalhadores (do mais antigo ao mais recente). É a prova de obra
 // parada que não depende da palavra de uma pessoa só: várias visitas seguidas sem ninguém trabalhando.
 // tipo, placa e faixa valem para a obra (a resposta mais recente de qualquer relato do grupo), não só

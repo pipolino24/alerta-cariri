@@ -29,7 +29,7 @@ export function fichaServico(p: Record<string, string | null>) {
   const det = lerJson<Record<string, string>>(p.detalhes, {});
   const fotos = lerJson<string[]>(p.fotos, []);
   const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && !q.discreto && det[q.id] && det[q.id] !== 'Só a minha casa');
-  const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period && area !== 'saude' ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : ''); // no posto, o período é quem foi atendido naquele turno
+  const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period && area !== 'saude' && area !== 'educacao' ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : ''); // no posto e na escola, o turno diz quem foi
   // a mesma regra das listas (aberto/passou): três votos de "continua" reabrem o "já se resolveu"
   const votos = { aberto: Number(p.votos_aberto) || 0, resolvido: Number(p.votos_resolvido) || 0 };
   const rel = { subtype: p.subtype ?? '', detalhes: det, occurred_on: p.occurred_on ?? '', resolvido_em: p.resolvido_em, ainda_acontece: p.ainda_acontece, votos_aberto: votos.aberto, votos_resolvido: votos.resolvido } as Relato;

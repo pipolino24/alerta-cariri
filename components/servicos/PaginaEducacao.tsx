@@ -241,7 +241,7 @@ export default function PaginaEducacao() {
       </Secao>
 
       <Secao rotulo="Padrões" titulo="O que se repete na escola" texto="A mesma falta, na mesma escola, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="educacao" relatos={rs} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <PadroesDaArea area="educacao" relatos={rs} vazio="Nada se repetiu ainda." acao={(p) => <LinkCobrar area="educacao" lugar={p.chave} />} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Transporte escolar" titulo="Rotas em que o transporte falhou" texto="Dias com falha, pelo que quem relatou escreveu como rota ou comunidade (vários pais no mesmo dia contam uma vez). Aparece a partir de 3 dias. Rota que se repete não é acaso: cobre a Secretaria.">

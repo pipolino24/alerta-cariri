@@ -180,17 +180,18 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
   for (const l of linhas) for (const c of DISCRETOS[String(l.area)] ?? []) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
   // Com menos de 5 relatos no posto ou no bairro, a folha já esconde o texto e o "já avisado"; a ficha e a lista mostravam, e quem
   // é apontado lê as duas: a equipe do posto, o dono do terreno ("Já avisaram? Sim, Meio Ambiente")
-  const discreta = (l: T) => l.area === 'saude' || l.category === 'limpeza_descarte';
-  const lugarDe = (l: T) => semAcento(det(l).unidade ?? String(l.neighborhood));
+  // Na escola, a direção. "Outra localidade" junta sítios: somados passariam de 5, e cada um é a família de lá
+  const discreta = (l: T) => l.area === 'saude' || l.area === 'educacao' || l.category === 'limpeza_descarte';
+  const lugarDe = (l: T) => semAcento(det(l).unidade ?? det(l).escola ?? String(l.neighborhood));
   const noLugar = new Map<string, number>();
   for (const l of linhas) if (discreta(l)) noLugar.set(lugarDe(l), (noLugar.get(lugarDe(l)) ?? 0) + 1);
   return linhas.map((l) => {
     const campos = DISCRETOS[String(l.area)];
-    const poucos = discreta(l) && (noLugar.get(lugarDe(l)) ?? 0) < 5;
+    const poucos = discreta(l) && (l.neighborhood === 'Outra localidade' || (noLugar.get(lugarDe(l)) ?? 0) < 5);
     if (!campos && !poucos) return l;
     const detalhes = { ...det(l) };
     if (l.area === 'saude' || poucos) { delete detalhes.canal; delete detalhes.resposta; }
-    for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário')) delete detalhes[c];
+    for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário') && !(c === 'etapa' && detalhes[c] === 'Ensino médio')) delete detalhes[c]; // ensino médio escolhe a CREDE na folha, e não aponta criança pequena
     return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}) };
   });
 }

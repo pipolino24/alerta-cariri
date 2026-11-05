@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import LoginForm from '@/components/LoginForm';
 
-export const metadata: Metadata = { title: 'Entrar' };
+export const metadata: Metadata = { title: 'Entrar', robots: { index: false } };
 
 export default function Page() {
   return (

@@ -144,7 +144,7 @@ const esc = tirarSozinhos([
 assert.equal(esc[1].detalhes.etapa, undefined, 'etapa de um relato só naquela escola não sai');
 assert.equal(esc[0].detalhes.etapa, 'Creche');
 assert.equal(esc[0].detalhes.rota, 'Sítio X', 'a rota passa por vários bairros');
-assert.equal(esc[2].detalhes.canal, 'crede', 'só na saúde sai o canal');
+assert.equal(esc[2].detalhes.canal, undefined, 'com menos de 5 relatos na escola, o canal também sai: a direção lê');
 
 // os componentes importam com "@/": este script não passa pelo tsconfig
 const jiti = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
@@ -237,6 +237,18 @@ assert.ok(LUGARES_DA_COLETA.includes('Dom Quintino') && !LUGARES_DA_COLETA.inclu
   assert.equal(chaveDoMesmoProblema({ area: 'iluminacao', subtype: 'Lâmpada apagada à noite', neighborhood: 'Centro', detalhes: { plaqueta: 'AB-1043' } }), null);
   assert.ok(chaveDoMesmoProblema({ area: 'iluminacao', subtype: 'Lâmpada apagada à noite', neighborhood: 'Centro', detalhes: { plaqueta: '1043' } }));
 }
+// Educação: um relato só, na escola ou num sítio, sem texto nem "já avisado"; ensino médio segue para a CREDE
+{
+  const esc = (escola: string, neighborhood = 'Centro', etapa = 'Fundamental') => ({ area: 'educacao', category: 'educacao_ensino', subtype: 'Falta de merenda', neighborhood, public_summary: 'texto', comunicado: 'sim', detalhes: { escola, etapa } });
+  const [um] = tirarSozinhos([esc('EEF Rotary')]) as { public_summary: unknown; comunicado: unknown; detalhes: Record<string, string> }[];
+  assert.equal(um.public_summary, null);
+  assert.equal(um.comunicado, null);
+  assert.equal(um.detalhes.etapa, undefined);
+  assert.equal((tirarSozinhos([esc('EEM X', 'Centro', 'Ensino médio')])[0] as { detalhes: Record<string, string> }).detalhes.etapa, 'Ensino médio');
+  assert.equal((tirarSozinhos(Array.from({ length: 6 }, () => esc('EEF Grande')))[0] as { public_summary: unknown }).public_summary, 'texto');
+  assert.equal((tirarSozinhos(Array.from({ length: 6 }, () => esc('', 'Outra localidade')))[0] as { public_summary: unknown }).public_summary, null);
+}
+assert.ok(!diaDeAula('2026-11-02')); // segunda, Finados
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
 

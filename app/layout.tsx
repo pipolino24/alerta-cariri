@@ -22,7 +22,9 @@ const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500'], variab
 export const metadata: Metadata = {
   // sem isto o Next monta as URLs de compartilhamento a partir do host do pedido
   metadataBase: new URL(SITE_URL),
-  title: { default: 'Alerta Cariri', template: '%s · Alerta Cariri' },
+  title: { default: 'Alerta Cariri · segurança e serviços públicos do Crato', template: '%s · Alerta Cariri' },
+  // cada página é a sua própria: "?bairro=&tipo=" não vira outra página na busca, e um recorte não aponta ninguém no Google
+  alternates: { canonical: './' },
   description: 'Mapa colaborativo do Crato: segurança e serviços públicos (água, esgoto, saúde, ruas, iluminação e mais), relatados por quem mora aqui.',
   // iPhone: aberto da tela inicial, vira app de tela cheia com a barra de status escura
   appleWebApp: { capable: true, title: 'Alerta Cariri', statusBarStyle: 'black' },

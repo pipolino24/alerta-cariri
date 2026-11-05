@@ -35,7 +35,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   limpeza: [{ tipo: 'semana', filtro: (r) => falhaDeColeta(r), chave: bairroOficial, frase: 'a coleta falhou' }],
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
-  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
+  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa

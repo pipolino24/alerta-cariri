@@ -57,7 +57,7 @@ export default function FilaFotos({ aoMudar }: { aoMudar: () => void }) {
   return (
     <div className="mt-6">
       <p className="text-sm text-ink-muted">
-        Recuse foto com rosto, placa de carro, documento, criança ou casa identificável. Na dúvida, recuse: o relato segue no ar sem ela.
+        Recuse foto com rosto, placa de carro, nome na placa da obra, documento, criança ou casa identificável. Na dúvida, recuse: o relato segue no ar sem ela.
       </p>
       {msg && <p role="status" className="mt-3 text-sm">{msg}</p>}
       {editando && <EditorFoto id={editando.id} aoFechar={() => setEditando(null)} aoSalvar={(a) => salvo(editando, a)} />}
