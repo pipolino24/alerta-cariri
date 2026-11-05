@@ -242,6 +242,8 @@ export const AREAS = {
       { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento', 'Defeito logo depois de entregue'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Se puder, fotografe a placa.' },
       { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
       { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO },
+      // a lista da Prefeitura traz valor, empresa e medição: obra pública que não aparece nela é o que mais vale cobrar
+      { id: 'na_lista', rotulo: 'Achou esta obra na lista da Prefeitura?', tipo: 'opcao', opcoes: ['Sim', 'Não', 'Não procurei'], ajuda: 'A lista fica em crato.ce.gov.br/obras.php. Obra do Estado ou do Governo Federal não aparece nela.' },
     ],
     orgaos: ['seinfra', 'ouvidoria', 'tce', 'mpce'],
   },

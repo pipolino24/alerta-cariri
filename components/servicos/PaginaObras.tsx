@@ -3,7 +3,6 @@
 import { abrirFotos } from './fotos';
 import { useEffect, useMemo, useState } from 'react';
 import MapaServico, { useVer } from './MapaDinamico';
-import IconeArea from '../IconeArea';
 import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
@@ -60,27 +59,33 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   const { r, n, parada, foto } = o;
   const nome = `${o.tipo ?? 'Obra pública'}, ${r.neighborhood}`;
   const andamento = o.vivos.filter((x) => x.category === 'obras_andamento').at(-1);
+  const selos = <>
+    <span className="chip chip-area !bg-night/80">{r.subtype}</span>
+    {o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
+    {r.detalhes.na_lista === 'Não' && <span className="chip !bg-night/80">não achada na lista da Prefeitura</span>}
+  </>;
   return (
     <article className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] text-left transition-[border-color] duration-300 hover:border-white/15">
-      <span className="relative block aspect-[16/9] overflow-hidden bg-[repeating-linear-gradient(135deg,rgba(217,119,6,.14)_0_14px,color-mix(in_srgb,var(--color-night)_70%,transparent)_14px_28px)]">
-        {foto ? (
-          // eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor
+      {/* sem foto, a faixa fina de obra: uma caixa de 200 px com o mesmo cone em cada cartão deixava a página imensa no celular */}
+      {foto ? (
+        <span className="relative block aspect-[16/9] overflow-hidden bg-night/40">
+          {/* eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor */}
           <img src={`/api/fotos/${foto}`} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-        ) : (
-          <span className="grid size-full place-items-center text-(--area-tinta)"><IconeArea area="obras" className="size-12 opacity-80" /></span>
-        )}
-        <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          <span className="chip chip-area !bg-night/80">{r.subtype}</span>
-          {o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
+          <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">{selos}</span>
         </span>
-      </span>
+      ) : (
+        <>
+          <span aria-hidden="true" className="block h-1.5 bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--area)_70%,transparent)_0_10px,transparent_10px_20px)]" />
+          <span className="flex flex-wrap gap-1.5 px-4 pt-3.5">{selos}</span>
+        </>
+      )}
       <span className="flex flex-1 flex-col gap-1 p-4">
         <span className="flex items-start justify-between gap-2"><span className="text-base font-semibold">{o.tipo ?? 'Obra pública'}</span><Estado r={r} /></span>
         <span className="text-xs text-ink-muted">{r.neighborhood} · {n > 1 ? `${n} relatos, o último ${haQuanto(o.ultimo)}` : `relatada ${haQuanto(o.ultimo)}`}</span>
         {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos {tempo(parada)}</span> : null}
-        <Visitas visitas={o.visitas} />
+        {o.abertos > 0 ? <Visitas visitas={o.visitas} /> : <span className="mt-auto" />}
         {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
-        {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" className="pt-3" />}
+        {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" sobre={nome} className="pt-3" />}
         {/* a obra contada pelos vizinhos, do relato mais novo ao mais antigo: parou, voltou, parou de novo */}
         {n > 1 && (
           <details className="pt-3 text-xs">
@@ -100,7 +105,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
         )}
         <span className="flex gap-4 pt-3 text-xs font-semibold">
           <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
-          <button type="button" onClick={() => aoPedir(o)} className="underline decoration-white/25 underline-offset-4 hover:decoration-current">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
+          <button type="button" onClick={() => aoPedir(o)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
         <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
@@ -236,7 +241,7 @@ export default function PaginaObras() {
         erro={erro}
         titulo={<>Obra <span className="t-parada">parada</span> também é dinheiro público.</>}
         texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis, e valor, empresa e prazo são públicos. Fotografe a obra; da placa, anote o prazo."
-        aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
+        aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos && !comProblema ? 'Ninguém relatou obra com problema em aberto.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
       />
 
       {poucos ? (obras.length ? <>{secaoObras}{secaoMapa}</> : null) : <>
@@ -244,7 +249,7 @@ export default function PaginaObras() {
         {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Ninguém relatou obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
 
-      <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, diga se viu trabalhadores: é o que mostra se a obra andou.">
+      <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, relate de novo e diga se viu trabalhadores: é o que mostra se a obra andou.">
         {relatos ? <PertoDeVoce relatos={obras.map((o) => o.repr)} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
 

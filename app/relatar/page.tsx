@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import ReportForm from '@/components/ReportForm';
 import SaidaRapida from '@/components/SaidaRapida';
 import AtalhosDuvidas from '@/components/duvidas/AtalhosDuvidas';
-import { CITY } from '@/lib/cities';
 import Esquecer from '@/components/Esquecer';
 
 export const metadata: Metadata = { title: 'Relatar' };
@@ -14,12 +13,12 @@ export default function Page() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.16),transparent_70%)]"
       />
-      <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-16 text-center md:pt-20">
-        <p className="eyebrow">Registro voluntário · {CITY.label}</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar.</h1>
+      <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-8 text-center md:pt-20">
+        <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar.</h1>
+        {/* no celular, o formulário aparece mais cedo: o resto do que este texto diz está em "O que acontece depois?" */}
         <p className="mx-auto mt-4 max-w-xl leading-relaxed text-ink-muted">
-          Um crime, a falta d’água, o buraco na rua, o posto sem médico. Leva uns dois minutos. O texto passa por checagem
-          automática e a administração pode remover o relato a qualquer momento. Em emergência, ligue 190, 192 ou 193.
+          <span className="max-sm:hidden">Um crime, a falta d’água, o buraco na rua, o posto sem médico. </span>Leva uns dois minutos. <span className="max-sm:hidden">O texto passa por checagem
+          automática e a administração pode remover o relato a qualquer momento. </span>Em emergência, ligue 190, 192 ou 193.
         </p>
         <AtalhosDuvidas
           className="mt-6"

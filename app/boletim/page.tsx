@@ -41,8 +41,7 @@ export default function Page() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.13),transparent_70%)]" />
       <div className="relative mx-auto max-w-5xl px-5 pb-24 pt-16 md:pt-20">
         <header className="rise max-w-2xl">
-          <p className="eyebrow">Boletim mensal · {CITY.label}</p>
-          <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Mês a mês.</h1>
+          <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-5xl">Boletim, mês a mês.</h1>
           <p className="mt-4 leading-relaxed text-ink-muted md:text-lg">
             Um resumo por mês do que a comunidade relatou, pela data do fato, com uma nota que explica como ler os números.
             Sem ranking de bairros. Para imprimir, levar à reunião do conselho ou mandar para a imprensa.

@@ -168,7 +168,8 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado, sem
 // voto, dizia "388 dias" e ia assim para a folha da Secretaria. Quem ainda está sem professor relata de novo ou vota
-const anoAnterior = (r: Relato) => r.subtype === 'Turma sem professor' && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);
+const DO_ANO_LETIVO = new Set(['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de material ou fardamento']);
+const anoAnterior = (r: Relato) => DO_ANO_LETIVO.has(r.subtype) && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);
 export const passou = (r: Relato) => !continua(r) && (anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
 // Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
 export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
@@ -180,7 +181,9 @@ export const aberto = (r: Relato) =>
 // "Há quantos dias?" vale para o dia do relato: um "1 a 2 dias" relatado há um mês já passa
 // de um mês. Conta o mínimo de cada resposta mais os dias desde o relato (sem resposta: null).
 const MINIMO_DIAS: Record<string, number> = { 'Mais de um mês': 31, 'Mais de uma semana': 8, '3 a 7 dias': 3, '1 a 2 dias': 1 };
-export const diasAcumulados = (r: Relato) => (r.detalhes.dias in MINIMO_DIAS ? MINIMO_DIAS[r.detalhes.dias] + diasDesde(r.occurred_on) : null);
+// a obra: "há quanto tempo está assim?" tem as suas faixas
+const MINIMO_PARADA: Record<string, number> = { 'Mais de um ano': 365, '6 meses a 1 ano': 180, '1 a 6 meses': 30 };
+export const diasAcumulados = (r: Relato) => { const m = MINIMO_DIAS[r.detalhes.dias] ?? MINIMO_PARADA[r.detalhes.parada]; return m === undefined ? null : m + diasDesde(r.occurred_on); };
 
 export { nomeLugar } from '@/lib/padroes';
 

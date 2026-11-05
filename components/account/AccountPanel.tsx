@@ -89,8 +89,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Minha conta</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">{p.name || 'Olá'}</h1>
+          <h1 className="text-3xl font-bold tracking-[-0.02em]">{p.name || 'Olá'}</h1>
           <p className="mt-1 text-sm text-ink-muted">{data.email}</p>
         </div>
         <div className="flex gap-2">

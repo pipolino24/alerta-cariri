@@ -71,7 +71,7 @@ jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser g
 corsa fox sandero kwid argo mobi ranger pix whatsapp instagram facebook mercado livre shopee olx nubank iphone samsung
 motorola xiaomi segunda terca quarta quinta sexta sabado domingo feira janeiro fevereiro abril maio junho julho agosto
 setembro outubro novembro dezembro natal carnaval semana santa pascoa pediatra cardiologista clinico geral obstetra
-ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe`.split(/\s+/),
+lei decreto ensino educacao infantil fundamental medio lingua portuguesa religioso transporte alimentacao sala obra publica governo estado placa comunidade rota fisica ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe`.split(/\s+/),
 );
 const naoEhPessoa = (w: string) => NAO_PESSOA.has(norm(w));
 
@@ -100,11 +100,11 @@ function ehParteDeBairro(plano: string, inicio: number, fim: number) {
 }
 
 // A sigla em maiúsculas é o nome da unidade: "EEF Pedro Felício", "USF Maria Menino". Conferida no texto cru.
-const SIGLA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:UBS|USF|PSF|UPA|CAPS|EEF|EEFM|EMEF|EMEIF|EEM|EEMTI|EEEP|EEIEF|EMEIEF|EMEI|CEI|CEJA|CAIC)\.?\s+(?:(?:Doutora?|Dra?\.?)\s+)?(?:d[aeo]s?\s+)?$/;
+const SIGLA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:EEIEFTI|EEFTI|UBS|USF|PSF|UPA|CAPS|EEF|EEFM|EMEF|EMEIF|EEM|EEMTI|EEEP|EEIEF|EMEIEF|EMEI|CEI|CEJA|CAIC)\.?\s+(?:(?:Doutora?|Dra?\.?)\s+)?(?:d[aeo]s?\s+)?$/;
 const SIGLA_E_NOME = /(?<![A-Za-zÀ-ÿ])(?:ubs|usf|psf|upa|caps|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic)\s+([A-Za-zÀ-ÿ]{3,})/g;
 // Nome de rua tem mais de uma palavra: "Rua Maria Letícia", "Rua Coronel Antônio Luiz". Só com maiúscula, no texto
 // cru: "na rua o joao bateu" continua sendo gente.
-const RUA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:[Rr]ua|[Aa]venida|[Aa]v\.?|[Tt]ravessa|[Tt]v\.|[Pp]ra[cç]a|[Aa]lameda)\s+(?:(?:[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*|d[aeo]s?)\s+){1,4}$/;
+const RUA_ANTES = /(?<![A-Za-zÀ-ÿ])(?:[Ee]scola|[Cc]reche|[Cc]ol[eé]gio|EEF|EEFM|EEFTI|EEIEF|EEIEFTI|EEM|EEMTI|EEEP|EMEF|EMEIF|EMEI|CEI|CEJA|[Rr]ua|[Aa]venida|[Aa]v\.?|[Tt]ravessa|[Tt]v\.|[Pp]ra[cç]a|[Aa]lameda)\s+(?:(?:[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*|d[aeo]s?)\s+){1,4}$/;
 const placeContext = (text: string, index: number) => {
   const antes = text.slice(Math.max(0, index - 40), index);
   return PLACE_BEFORE.test(norm(antes)) || SIGLA_ANTES.test(antes) || RUA_ANTES.test(antes);
@@ -171,7 +171,9 @@ const CONFUNDIVEIS: Record<string, string> = {
 };
 export function limparEntrada(input: string) {
   return input
+    .replace(/[ºª]/g, (c) => (c === 'º' ? '\uE000' : '\uE001')) // "5º" e "nº" não viram "5o" e "no" no texto público
     .normalize('NFKC') // largura total e compatíveis viram a forma comum
+    .replace(/[\uE000\uE001]/g, (c) => (c === '\uE000' ? 'º' : 'ª'))
     .replace(/\p{Cf}/gu, '') // invisíveis: largura zero, hífen suave, marcas de direção
     .replace(/[Ͱ-ϿЀ-ӿԀ-ԯ]/g, (c) => CONFUNDIVEIS[c] ?? c)
     .replace(/\s+/g, ' ')
@@ -212,7 +214,7 @@ queiroz rangel goncalves fernandes lopes marques medeiros andrade melo mello xav
 );
 
 // Telefones que a própria página mostra (os 8 últimos dígitos); scripts/check-servicos.ts confere contra os órgãos
-export const TELEFONES_PUBLICOS = new Set('20181891 20181892 31021243 31082894 35212698 35216425 35217082 35219600 35231050 35231692 35232044 35238268 35868000 82366073 93091769 93524212 93729281'.split(' '));
+export const TELEFONES_PUBLICOS = new Set('20181891 20181892 31021243 31082894 31258335 35212698 35216425 35217082 35219600 35231050 35231692 35232044 35238268 35868000 82366073 93091769 93524212 93729281'.split(' '));
 // Avenidas e ruas do Crato com nome de gente, escritas sem "Rua" (as avenidas estão na programação da coleta da Prefeitura)
 const sem = (s: string) => s.replace(/[aeiouc]/g, (c) => ({ a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uúü]', c: '[cç]' })[c] ?? c);
 const RUA_CONHECIDA = new RegExp(
@@ -241,7 +243,7 @@ export function filterText(input: string): FilterResult {
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
   scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
   // "das 6h30" e "ano 2025" têm a forma de placa, e recusavam "a topic das 6h30 não passou"
-  scan(/\b(?![a-z]{3}\s+\d[h:]\d{2}\b)(?!(?:ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
+  scan(/(?<![A-Za-zÀ-ÿ0-9])(?![a-z]{3}\s+\d[h:]\d{2}\b)(?!(?:diz|pac|ldb|tce|ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
   if (colapsado !== text) {
     for (const m of colapsado.matchAll(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
   }
@@ -273,6 +275,8 @@ export function filterText(input: string): FilterResult {
     // "protocolo da Enel 123456789": a página manda guardar esse número (no texto público, sai mascarado). "dias 12 14 16 19" não é CEP
     if (/^\d+$/.test(raw) && /(?:protocolo|chamado)\D{0,25}$/i.test(antes)) continue;
     if (/\b(?:dias?|noites?)\s*$/i.test(antes)) continue;
+    // valor e número de contrato vêm na placa da obra: "R$ 12.009.410,98" não é CEP, "Contrato 0045/2024" não é telefone
+    if (!/\s/.test(raw) && /(?:R\$|\b(?:lei|decreto|portaria|contrato|licita[cç][aã]o|preg[aã]o|edital|processo|licitat[oó]rio|concorr[eê]ncia|pre[cç]os|conv[eê]nio|termo|of[ií]cio))\s*(?:n[ºo°.]*\s*)?$/i.test(antes)) continue;
     // "liguei no 3521-9600": número do próprio órgão, que a página mostra
     if (TELEFONES_PUBLICOS.has(digits.slice(-8))) continue;
     // 0800 é o telefone público do órgão: "liguei no 0800 da Enel" é o relato pedido
@@ -402,7 +406,7 @@ export function filterText(input: string): FilterResult {
 // conectivos "de/da/do/e"): "EEF Pedro Felício", "Escola Municipal Tia Zélia". A primeira palavra minúscula,
 // número ou vírgula encerra o nome: "EEF Pedro Felício meu filho Davi" isenta só "EEF Pedro Felício", e
 // "Davi" continua indo para a moderação. Antes o trecho isento ia até o fim do texto.
-const INSTITUICAO = /^\s*(?:escola|e\.\s?e\.\s?f(?:\.\s?m)?\.?|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|creche|col[eé]gio|centro\s+de\s+educa[cç][aã]o(?:\s+infantil)?|liceu|instituto|cras|creas|caps|upa)(?:\b\.?|(?<=\.))/i;
+const INSTITUICAO = /^\s*(?:eeiefti|eefti|escola|e\.\s?e\.\s?f(?:\.\s?m)?\.?|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|creche|col[eé]gio|centro\s+de\s+educa[cç][aã]o(?:\s+infantil)?|liceu|instituto|cras|creas|caps|upa)(?:\b\.?|(?<=\.))/i;
 const NOME_PROPRIO = /^(?:\s+(?:d[aeo]s?|e|[A-ZÀ-Ú][A-Za-zÀ-ÿ.'-]*))*/; // sem /i: a maiúscula é o que conta
 const nomeDaInstituicao = (t: string) => {
   const p = t.match(INSTITUICAO);
@@ -436,11 +440,11 @@ const CONDICAO = /\b(?:hiv|aids|soropositiv\w*|cancer|tumor|quimioterapia|radiot
 export const condicaoDeSaude = (t: string) => CONDICAO.test(norm(t));
 
 // Numa escola pequena, "minha filha do 3º ano" ou "a professora de licença" já diz quem é: fica para a moderação ler.
-const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]\s*(?:ano|serie)\b|\b\d{1,2}\s+serie\b|\blicenca(?! de funcionamento)\b|\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b.{0,40}\bafastad[oa]\b|\bafastad[oa]\b.{0,40}\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
+const PESSOA_NA_ESCOLA = /\b(?:meu|minha|nosso|nossa)\s+(?:filh[oa]|net[oa]|sobrinh[oa]|entead[oa]|afilhad[oa])\b|\b\d{1,2}\s*[ºªo°]\s*(?:ano|serie)\b|\b\d{1,2}\s+serie\b|\b(?:do|da|no|na|turma|sala)\s+\d{1,2}\s+ano\b|\blicenca(?! de funcionamento)\b|\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b.{0,40}\bafastad[oa]\b|\bafastad[oa]\b.{0,40}\b(?:professor[a]?|diretor[a]?|funcionari[oa])\b|\bunic[oa]\s+(?:crianca|alun[oa]|cadeirante)\b/;
 // a letra da turma só em maiúscula, no texto como veio: "a turma e os professores" não é a turma E
-export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)) || /\bturma [A-Z]\b/.test(t);
+export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)) || /\b[Tt](?:urma|URMA) [A-Z]\b/.test(t);
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
-const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
+const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de (?:verba|dinheiro|recurso\w*|merenda)|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
 export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
 const SERVIDOR = /\b(?:atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
@@ -455,6 +459,13 @@ const CARGO_SAUDE = String.raw`(?:medic[oa]|doutor[a]?|dr\.?|dra\.?|enfermeir[oa
 const CONDUTA = String.raw`(?:grosseir\w*|grosso|grossa|ignorante|mal educad\w*|maltrat\w*|me tratou|tratou mal|xing\w*|gritou|gritando|humilh\w*|bebad\w*|embriagad\w*|assedi\w*|ameac\w*|mentiu|debochou|zombou|incompetente|negligen\w*)`;
 const PROFISSIONAL = new RegExp(String.raw`\b${CARGO_SAUDE}\b.{0,60}\b${CONDUTA}|\b${CONDUTA}\b.{0,40}\b${CARGO_SAUDE}\b`);
 export const apontaProfissional = (t: string) => PROFISSIONAL.test(norm(t));
+// "a professora bateu na criança", "o motorista do ônibus estava bêbado": na escola pequena, o cargo é a pessoa. "O professor faltou" é o relato pedido
+const CARGO_ESCOLA = String.raw`(?:professor[a]?|prof\.?|diretor[a]?|coordenador[a]?|merendeir[a]|motorista|monitor[a]?|cuidador[a]?|porteir[oa]|vigia|tia|tio)`;
+const ESCOLA_CONDUTA = new RegExp(String.raw`\b${CARGO_ESCOLA}\b.{0,60}\b(?:${CONDUTA}|grit\w*|bateu|batia|agred\w*|abus\w*|roub\w*|vend\w*|bebeu|bebe\b)`);
+export const apontaProfissionalNaEscola = (t: string) => ESCOLA_CONDUTA.test(norm(t));
+// "sou pedreiro da obra e não recebo": com o dia, o mestre de obras sabe quem é
+const TRABALHA_NA_OBRA = /\b(?:sou|trabalho|trabalhei|trabalhava)\b.{0,30}\b(?:pedreiro|servente|mestre de obras?|operario|ajudante|(?:na|nessa|nesta|dessa|desta) obra)\b/;
+export const trabalhaNaObra = (t: string) => TRABALHA_NA_OBRA.test(norm(t));
 
 // Mensagem amigável para o formulário.
 export function describeIssues(issues: Issue[]) {

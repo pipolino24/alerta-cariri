@@ -28,8 +28,7 @@ export default function Page() {
 
       <section id="como-funciona" className="grade mx-auto max-w-6xl px-5 py-24">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="eyebrow">Como funciona</p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
+          <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">
             A gente não investiga: mapeia. Um filtro barra dado pessoal e ofensa antes de publicar, e o que fica em dúvida
             espera revisão. Tem pergunta? Veja as <Link href="/duvidas" className="text-amber hover:underline">dúvidas frequentes</Link>.

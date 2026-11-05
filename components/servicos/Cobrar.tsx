@@ -75,7 +75,8 @@ const destino = (area: AreaId, r: Relato, rede?: string): Destino => {
 function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUrl: string | null; unidade?: Unidade; local?: string }) {
   const router = useRouter();
   const [meu] = useMeuBairro();
-  const { relatos, erro } = useRelatos(area);
+  // a mesma janela da página de Obras: com 180 dias, a obra entregue há 185 voltava a ser cobrada
+  const { relatos, erro } = useRelatos(area, area === 'obras' ? 365 : 180);
   // bairro do endereço: na grafia oficial ("centro" → "Centro") ou como aparece nos relatos (distrito,
   // sítio); qualquer outro texto não vai para o título da folha
   const bairro = bairroUrl ? acharBairro(bairroUrl)?.name ?? (relatos ?? []).find((r) => semAcento(r.neighborhood) === semAcento(bairroUrl))?.neighborhood ?? '' : meu;
@@ -209,7 +210,8 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           responde em até 30 dias, prorrogáveis uma vez.
           {area === 'ambiente' && ' Na Carta de Serviços da Prefeitura: vistoria de árvore em até 15 dias úteis; denúncia ambiental, de 15 a 20; foco de mosquito, visita em até 2 dias úteis.'}
           {area === 'outros' && ' Prédio público já existente deve garantir acessibilidade em todas as dependências (Lei 13.146/2015, art. 57).'}
-          {area === 'obras' && ' Valor, empresa, etapas e prazos de obra pública devem estar na internet (Lei 12.527/2011, art. 8º, § 1º, V). Lista da Prefeitura: crato.ce.gov.br/obras.php.'}
+          {area === 'obras' && ' Valor, empresa, etapas e prazos de obra pública devem estar na internet (Lei 12.527/2011, art. 8º, § 1º, IV e V). Lista da Prefeitura: crato.ce.gov.br/obras.php.'}
+          {area === 'educacao' && ' O ano letivo tem no mínimo 200 dias de trabalho escolar (LDB, art. 24, I), e a criança tem direito a escola pública perto de casa (ECA, art. 53, V; LDB, art. 4º, X).'}
           {area === 'iluminacao' && ' A Enel deve resolver reclamação em até 5 dias úteis, ou 10 com visita técnica (ANEEL, REN 1.000/2021, art. 408). O chamado de lâmpada de poste tem até 5 dias úteis (Carta de Serviços da Prefeitura).'}
           {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º).'}
           {area === 'agua' && ' Interrupção programada precisa ser avisada antes ao regulador e aos moradores (Lei 11.445/2007, art. 40, § 1º).'}
@@ -229,7 +231,7 @@ function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: 
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta
   // "está acontecendo agora? Sim" valia na hora do relato; semanas depois, na folha, parece de hoje
-  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
+  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'parada' && q.id !== 'agora' && r.detalhes[q.id] && r.detalhes[q.id] !== 'Não sei');
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
   // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)

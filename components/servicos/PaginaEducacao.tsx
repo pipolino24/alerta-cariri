@@ -67,7 +67,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
         const n = dias(r);
         const nome = nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`;
         // um relato só: numa escola com uma turma por etapa, a etapa e o dia já são um professor, e a falta pode ser licença
-        const sozinho = quantos.get(chaveTurma(r)) === 1;
+        const sozinho = !nomeLugar(r.detalhes.escola) || quantos.get(chaveTurma(r)) === 1;
         return (
           <li key={r.id} className="min-w-0">
             {/* a conta só cresce até alguém dizer que o professor chegou: o voto fica no próprio cartão */}
@@ -86,7 +86,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
                 </> : <span className="text-sm font-semibold">Relatado hoje</span>}
               </span>
               <span className="flex items-center gap-2">{n > 0 && <Tracos n={n} />}{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>
-              <VotoSituacao id={r.id} continua="Continua sem professor" resolveu="O professor chegou" className="mt-auto pt-1" />
+              <VotoSituacao id={r.id} continua="Continua sem professor" resolveu="O professor chegou" sobre={nome} className="mt-auto pt-1" />
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
                 <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
                 {/* o grupo dos pais é onde está quem pode dizer se o professor chegou. Sem nome de aluno nem de professor */}
@@ -103,7 +103,8 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
 
 function Rotas({ relatos }: { relatos: Relato[] }) {
   // "Sítio Baixio" e "Sitio Baixio" são a mesma rota: agrupa sem acento, mostra a primeira grafia
-  const rs = relatos.filter((r) => r.category === 'educacao_transporte');
+  // ônibus em mau estado não é dia de falha
+  const rs = relatos.filter((r) => r.subtype === 'Transporte escolar não passou');
   const grafia = new Map<string, string>();
   for (const r of rs) { const n = nomeLugar(r.detalhes.rota); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   // dias, não relatos: quatro pais da mesma manhã são uma falha só, não quatro

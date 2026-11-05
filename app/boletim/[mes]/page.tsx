@@ -101,8 +101,7 @@ function Servicos({ b }: { b: Boletim }) {
   const resolvidos = b.servicos.reduce((t, s) => t + s.resolvidos, 0);
   return (
     <section aria-labelledby="servicos" className="mt-12 border-t border-white/10 pt-10">
-      <p className="eyebrow">Serviços públicos</p>
-      <h2 id="servicos" className="mt-3 text-2xl font-bold tracking-[-0.02em] md:text-3xl">
+      <h2 id="servicos" className="text-2xl font-bold tracking-[-0.02em] md:text-3xl">
         {conta(total, 'problema relatado', 'problemas relatados')} em água, ruas, saúde e outros serviços.
       </h2>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
@@ -156,8 +155,7 @@ async function Conteudo({ params }: Props) {
   return (
     <>
       <header className="rise max-w-3xl">
-        <p className="eyebrow">Boletim mensal · {CITY.label}</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-6xl">{nomeDoMes(mes)}.</h1>
+        <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-6xl">Boletim de {nomeDoMes(mes).toLowerCase()}.</h1>
         <p className="mt-4 leading-relaxed text-ink-muted md:text-lg">
           Resumo dos relatos publicados no mapa, contados pela data do fato. Relato da comunidade, não ocorrência policial
           confirmada.

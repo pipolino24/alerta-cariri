@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, citaServidor, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaFerido, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -228,5 +228,41 @@ block('Poste apagado na Rua 12, 45.', 'endereco');
 block('Liguei para o 88 99999-1234 e ninguém atendeu.', 'telefone');
 block('Fala com o José que mora aqui.', 'nome');
 assert.ok(apontaCasa('Em frente à casa 45 tem entulho.'));
+
+// Obras e escola: a placa da obra e o nome da escola não são dado pessoal
+ok('Valor da obra na placa: R$ 12.009.410,98.');
+ok('A placa diz R$ 100.000.000 e a obra parou.');
+ok('Contrato 0045/2024 e nada de obra.');
+ok('Licitação 0012/2025 foi aberta e não começou.');
+ok('Convênio nº 1234/2023, obra parada.');
+ok('Pela Lei 14.133/2021 a placa é obrigatória.');
+ok('Processo 2024.03.15.001 na placa.');
+ok('Início 10-03-2025 e ninguém trabalhando.');
+ok('Exercício 2025 aparece na placa.');
+ok('A placa da obra diz 2025.');
+ok('Sem aula no Colégio Municipal Pedro Felício Cavalcanti.');
+ok('Sem merenda na EEIEF João Leandro Correia.');
+ok('Falta professor na EEIEFTI Professora Pureza Teles.');
+ok('A Creche Maria Letícia está sem água.');
+ok('Falta professor no Ensino Médio da escola.');
+ok('Faltou Educação Física a semana toda.');
+ok('O Transporte Escolar não veio.');
+ok('A empreiteira fez o desvio de trânsito na rua.');
+block('A professora Maria faltou de novo.', 'nome');
+assert.ok(filterText('Sem aula no 5º ano').sanitized.includes('5º'), 'não vira 5o');
+assert.ok(apontaPessoaNaEscola('Turma A sem professor faz um mês.'));
+assert.ok(apontaPessoaNaEscola('Turma do 5 ano está sem professor.'));
+assert.ok(apontaPessoaNaEscola('A aluna do 8 ano passou mal.'));
+assert.ok(!apontaPessoaNaEscola('Sem merenda faz 1 ano.'));
+assert.ok(apontaProfissionalNaEscola('A professora bateu na criança.'));
+assert.ok(apontaProfissionalNaEscola('O professor assediou a aluna.'));
+assert.ok(apontaProfissionalNaEscola('A merendeira roubou a merenda.'));
+assert.ok(apontaProfissionalNaEscola('O motorista do ônibus estava bêbado.'));
+assert.ok(!apontaProfissionalNaEscola('O professor faltou de novo.'));
+assert.ok(!apontaProfissionalNaEscola('O motorista não veio buscar as crianças.'));
+assert.ok(!apontaProfissionalNaEscola('A diretora disse que a merenda chega semana que vem.'));
+assert.ok(trabalhaNaObra('Sou pedreiro da obra e não recebo.'));
+assert.ok(trabalhaNaObra('Trabalho nessa obra e faltou material.'));
+assert.ok(!trabalhaNaObra('Passo todo dia e ninguém trabalha na obra.'));
 
 console.log('check-filter: ok');

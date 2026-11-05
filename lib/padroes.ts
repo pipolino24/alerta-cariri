@@ -132,7 +132,7 @@ export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], rai
 // Nome de escola ou repartição escrito à mão: espaços, siglas e maiúsculas no lugar, para
 // "escola x", "ESCOLA X" e "Escola X " caírem juntas (na página e nos padrões).
 const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
-const SIGLA = /^(eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
+const SIGLA = /^(eeiefti|eefti|eef|eefm|emef|emeif|eem|eemti|eeep|eeief|emeief|emei|cei|ceja|caic|cras|creas|inss|sine|detran|procon|upa|caps|saaec|enel|ifce|urca|ufca|i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i;
 export const nomeLugar = (t?: string) => {
   // "E. E. F. Pedro" e "E.E.F. Pedro" são a "EEF Pedro": sem isso viravam duas escolas, com duas fichas
   const s = t?.trim().replace(/\s+/g, ' ').replace(/(?<![A-Za-zÀ-ÿ])(?:[A-Za-z]\. ?){2,}/g, (m) => `${m.replace(/[. ]/g, '')} `).trim();
@@ -157,23 +157,25 @@ export const nomeRemedio = (t?: string) => {
 // mesma vacina. A dose e o "vacina da…" saem da chave, nunca do nome mostrado. Marca e genérico não se juntam:
 // isso pediria um dicionário.
 // Na saúde, o remédio, a especialidade e o que a pessoa buscava, junto com a unidade e o dia, apontam quem foi lá, e
-// a equipe do posto pode ler. A tela já esconde (`discreto`), mas a API pública entregava: só sai quando ao menos dois
-// relatos do mesmo lugar disseram o mesmo. Quem avisou, a qual órgão e o que responderam não saem na saúde.
-const DISCRETOS_SAUDE = ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'];
+// a equipe do posto pode ler. Na escola, a etapa e a rota de um relato só apontam uma criança. A tela já esconde (`discreto`),
+// mas a API pública entregava: só sai quando ao menos dois relatos do mesmo lugar disseram o mesmo. A rota vale em qualquer
+// bairro: passa por vários. Quem avisou, a qual órgão e o que responderam não saem na saúde.
+const DISCRETOS: Record<string, string[]> = { saude: ['remedio', 'especialidade', 'buscava', 'agendado', 'espera'], educacao: ['etapa', 'rota'] };
 export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
     const v = det(l)[campo];
-    return `${det(l).unidade ?? l.neighborhood}|${campo}|${campo === 'remedio' ? chaveRemedio(v) : v}`;
+    const lugar = campo === 'rota' ? '' : semAcento(det(l).unidade ?? det(l).escola ?? String(l.neighborhood));
+    return `${lugar}|${campo}|${campo === 'remedio' ? chaveRemedio(v) : semAcento(v.trim())}`;
   };
   const n = new Map<string, number>();
-  for (const l of linhas) if (l.area === 'saude') for (const c of DISCRETOS_SAUDE) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
+  for (const l of linhas) for (const c of DISCRETOS[String(l.area)] ?? []) if (det(l)[c]) n.set(chave(l, c), (n.get(chave(l, c)) ?? 0) + 1);
   return linhas.map((l) => {
-    if (l.area !== 'saude') return l;
+    const campos = DISCRETOS[String(l.area)];
+    if (!campos) return l;
     const detalhes = { ...det(l) };
-    delete detalhes.canal;
-    delete detalhes.resposta;
-    for (const c of DISCRETOS_SAUDE) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2) delete detalhes[c];
+    if (l.area === 'saude') { delete detalhes.canal; delete detalhes.resposta; }
+    for (const c of campos) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < 2) delete detalhes[c];
     return { ...l, detalhes };
   });
 }

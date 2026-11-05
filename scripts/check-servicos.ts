@@ -134,6 +134,15 @@ assert.equal(saida[2].detalhes.especialidade, undefined);
 assert.equal(saida[0].detalhes.canal, undefined);
 assert.equal(saida[0].detalhes.resposta, undefined);
 assert.equal(saida[3].detalhes.canal, 'servicos', 'fora da saúde não muda');
+const esc = tirarSozinhos([
+  { area: 'educacao', neighborhood: 'Centro', detalhes: { escola: 'EEF A', etapa: 'Creche', rota: 'Sítio X' } },
+  { area: 'educacao', neighborhood: 'Pimenta', detalhes: { escola: 'EEF B', etapa: 'Creche', rota: 'sitio x' } },
+  { area: 'educacao', neighborhood: 'Centro', detalhes: { escola: 'EEF A', etapa: 'Creche', canal: 'crede' } },
+]) as unknown as { detalhes: Record<string, string> }[];
+assert.equal(esc[1].detalhes.etapa, undefined, 'etapa de um relato só naquela escola não sai');
+assert.equal(esc[0].detalhes.etapa, 'Creche');
+assert.equal(esc[0].detalhes.rota, 'Sítio X', 'a rota passa por vários bairros');
+assert.equal(esc[2].detalhes.canal, 'crede', 'só na saúde sai o canal');
 
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();
@@ -161,8 +170,8 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m23 = readFileSync('db/migrations/0023_casa_e_poste_publico.sql', 'utf8');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m23.includes(`'${t}'`), `0023: falta o tipo sensível ${t}`);
+const m24 = readFileSync('db/migrations/0024_escola_e_obra_publico.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m24.includes(`'${t}'`), `0024: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS)) { const d = (o.contato ?? '').replace(/\D/g, ''); if (d.length >= 10 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
 

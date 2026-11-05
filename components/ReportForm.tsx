@@ -743,7 +743,7 @@ export default function ReportForm() {
           </Field>
         </div>
         {!seg && <PerguntasArea area={area} tipo={subtype} respostas={respostas} aoMudar={(id, v) => setRespostas((r) => ({ ...r, [id]: v }))} erros={errors} />}
-        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.`}>
+        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Dados que identifiquem pessoas são recusados pela checagem automática.${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
           <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
         {/* foto de porta ou de ambulância desfaria o ponto a ~1 km */}
