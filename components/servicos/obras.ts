@@ -1,4 +1,5 @@
 import { RAIO_MESMO_LUGAR, metros } from '@/lib/padroes';
+import { ehFeriado } from '@/lib/feriados';
 import { aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos';
 
 // Uma obra pode ter vários relatos (cada vizinho relata a sua vez). Agrupa por distância de
@@ -6,7 +7,7 @@ import { aberto, diaUtil, diasDesde, somaDias, type Relato } from './useRelatos'
 // tipo (quem não respondeu "Que obra é?" entra na obra que estiver ali). "Parada há pelo menos": o mínimo da
 // resposta "há quanto tempo está assim" mais os dias desde aquele relato, o maior entre os
 // relatos ainda abertos do grupo (obra resolvida não conta tempo).
-const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 180, 'Mais de um ano': 365 };
+const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 meses': 30, '6 meses a 1 ano': 182, 'Mais de um ano': 365 };
 // visitas: quem relatou disse se viu trabalhadores (do mais antigo ao mais recente). É a prova de obra
 // parada que não depende da palavra de uma pessoa só: várias visitas seguidas sem ninguém trabalhando.
 // tipo, placa e faixa valem para a obra (a resposta mais recente de qualquer relato do grupo), não só
@@ -58,7 +59,7 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     for (const x of g) {
       const t = x.detalhes.trabalhadores;
       if ((t !== 'Sim' && t !== 'Não') || (entregue && x.occurred_on <= entregue)) continue;
-      if (t === 'Não' && (new Date(`${x.occurred_on}T12:00:00Z`).getUTCDay() === 0 || x.period === 'noite' || x.period === 'madrugada')) continue;
+      if (t === 'Não' && (new Date(`${x.occurred_on}T12:00:00Z`).getUTCDay() === 0 || ehFeriado(x.occurred_on) || x.period === 'noite' || x.period === 'madrugada')) continue;
       porDia.set(x.occurred_on, t === 'Sim' || !!porDia.get(x.occurred_on));
     }
     const visitas = [...porDia].map(([dia, sim]) => ({ dia, sim }));
@@ -88,6 +89,9 @@ export function agruparObras(relatos: Relato[]): Obra[] {
       placa };
   }).sort((a, b) => Number(b.abertos > 0) - Number(a.abertos > 0) || (b.parada ?? -1) - (a.parada ?? -1) || b.n - a.n);
 }
+
+// relato de 520 dias atrás, sem ninguém confirmar: "abandonada há pelo menos 2 anos" afirma o que ninguém voltou para dizer
+export const semConfirmar = (o: Obra) => diasDesde(o.ultimo) > 180 && !o.vivos.some((x) => x.votos_aberto > 0);
 
 // Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),
 // contados do primeiro dia útil depois do pedido (Decreto municipal 1503001/2018, art. 9º, § 3º). Sem resposta, 10 dias

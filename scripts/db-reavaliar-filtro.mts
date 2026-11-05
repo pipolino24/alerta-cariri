@@ -2,13 +2,13 @@
 // Só lê. Imprime protocolo, data de envio e o tipo do problema; nunca o texto, para o terminal não virar outra cópia do dado.
 // Uso: node --env-file-if-exists=.env.local --experimental-strip-types scripts/db-reavaliar-filtro.mts [dias]
 import postgres from 'postgres';
-import { acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaFerido, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, condicaoDeSaude, filterText, trabalhaNaObra } from '../lib/content-filter.ts';
+import { apontaDeAlguem, apontaDono, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaFerido, apontaVitima, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, condicaoDeSaude, filterText, trabalhaNaObra } from '../lib/content-filter.ts';
 
 // As regras de cada área, as mesmas da API: sem elas, "o professor passa a mão nas meninas" não aparece aqui.
 const POR_AREA: Record<string, ((t: string) => string | boolean)[]> = {
-  educacao: [apontaProfissionalNaEscola, apontaPessoaNaEscola, condicaoDeSaude],
+  educacao: [apontaProfissionalNaEscola, apontaPessoaNaEscola, condicaoDeSaude, apontaDono, apontaDeAlguem],
   saude: [condicaoDeSaude, apontaProfissional],
-  obras: [trabalhaNaObra, apontaCasa],
+  obras: [trabalhaNaObra, apontaCasa, apontaDono, apontaDeAlguem],
   outros: [citaServidor],
   ruas: [apontaFerido, apontaCasaNaRua, apontaCondutor],
   seguranca: [apontaFerido, apontaCasa, apontaVitima],

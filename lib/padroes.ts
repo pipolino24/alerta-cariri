@@ -4,6 +4,8 @@
 // Conta DIAS distintos, não relatos: dez pessoas relatando o mesmo dia contam como um dia.
 // ponytail: janela fixa e limiar simples (≥3 dias); trocar por teste estatístico se o volume crescer.
 
+import { semSigla } from './escolas.ts';
+
 export type RelatoPadrao = { occurred_on: string; detalhes: Record<string, string> };
 export type Padrao = {
   chave: string; // bairro, unidade, escola…
@@ -39,6 +41,8 @@ const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min %
 // Agrupa sem diferença de acento e maiúscula ("São José" e "sao jose" são o mesmo lugar) e
 // devolve o grupo com o primeiro nome escrito.
 export const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// a chave de uma escola, com ou sem a sigla na frente
+export const chaveEscola = (t: string) => semSigla(t) || semAcento(t);
 function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined) {
   const m = new Map<string, { nome: string; rs: R[] }>();
   for (const r of relatos) {
@@ -246,7 +250,7 @@ export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighbo
   if (r.area === 'educacao' && r.subtype === 'Turma sem professor') {
     // sem a etapa, "a turma" pode ser qualquer uma da escola: o voto do infantil fecharia a do fundamental
     const e = nomeLugar(r.detalhes.escola);
-    return e && r.detalhes.etapa ? `${semAcento(e)}|${r.detalhes.etapa}` : null;
+    return e && r.detalhes.etapa ? `${chaveEscola(e)}|${r.detalhes.etapa}` : null;
   }
   return null;
 }

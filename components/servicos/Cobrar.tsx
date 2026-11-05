@@ -2,15 +2,15 @@
 
 import { agruparObras } from './obras';
 import { padroesDaArea } from './Padroes';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Imprimir from '../Imprimir';
 import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
-import { aHora, semAcento, redeDaEscola } from '@/lib/padroes';
+import { aHora, chaveEscola, semAcento, redeDaEscola } from '@/lib/padroes';
 import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
-import { OpcoesBairro } from './pecas';
+import { Copiar, OpcoesBairro } from './pecas';
 import { acharBairro } from '@/lib/bairros';
 import { aberto, diasAcumulados, diasDesde, entraNaFolha, hojeIso, nomeLugar, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 
@@ -34,6 +34,21 @@ const BALCAO: Partial<Record<OrgaoId, string>> = {
 // o lugar escrito à mão de cada área (comparado sem acento, na grafia de nomeLugar)
 const CAMPO_LUGAR: Partial<Record<AreaId, string>> = { educacao: 'escola', outros: 'reparticao' };
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const PEDIDO = 'Pede-se a verificação dos itens acima, o número de protocolo e a resposta no prazo legal.';
+
+// Sem impressora: o mesmo texto do bloco, para colar no WhatsApp do órgão, na Ouvidoria pela internet ou num e-mail.
+// Lê da própria folha: o que se copia é o que está escrito nela.
+function CopiarBloco({ area }: { area: AreaId }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const texto = () => {
+    const bloco = ref.current!.closest('section')!;
+    const titulo = bloco.querySelector('h2')!.innerText;
+    const intro = document.querySelector<HTMLElement>('[data-intro]')?.innerText ?? '';
+    const itens = bloco.querySelector('ol')!.innerText.replace(/^(\d+)\.\s*\n+/gm, '$1. ').replace(/\n{2,}/g, '\n');
+    return `${titulo}\n\n${intro}\n\n${itens}\n\n${PEDIDO}\n\nMapa e relatos atualizados: ${ENDERECO}/${area}`;
+  };
+  return <span ref={ref} className="mt-2 inline-block print:hidden"><Copiar texto={texto} rotulo="Copiar para WhatsApp ou e-mail" feito="Texto copiado" className="btn-secondary text-xs" /></span>;
+}
 
 export default function Cobrar() {
   const params = useSearchParams();
@@ -91,14 +106,15 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const lugar = unidade?.nome ?? local ?? bairro;
   const especial = !!(unidade || local);
   const A = AREAS[area];
-  const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
+  const chaveDe = (t: string) => (area === 'educacao' ? chaveEscola(t) : semAcento(t));
+  const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? chaveDe(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === chaveDe(local) : r.neighborhood === bairro);
   // obra: só os relatos que seguem valendo. O de antes da entrega está "aberto" porque ninguém voltou para dizer
   const obras = area === 'obras' ? agruparObras(relatos ?? []) : [];
   // "mais de um ano", dito depois da entrega, é da vez de antes: a folha e o cartão da obra dão o mesmo tempo
   const tetoDe = new Map(obras.flatMap((o) => o.vivos.map((r) => [r.id, o.parada ?? Infinity] as const)));
   const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
-  const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => semAcento(p.chave) === semAcento(lugar)) : [];
+  const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => chaveDe(p.chave) === chaveDe(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
   const lugarExiste = !local || (relatos ?? []).some(doLugar);
   // a rede de cada escola é a da escola inteira (a da maioria), também na folha do bairro: um relato que pulou a
@@ -106,22 +122,22 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const porEscola = new Map<string, Relato[]>();
   if (area === 'educacao') for (const r of relatos ?? []) {
     const e = nomeLugar(r.detalhes.escola);
-    if (e) { const g = porEscola.get(semAcento(e)); if (g) g.push(r); else porEscola.set(semAcento(e), [r]); }
+    if (e) { const g = porEscola.get(chaveEscola(e)); if (g) g.push(r); else porEscola.set(chaveEscola(e), [r]); }
   }
   const redePorEscola = new Map([...porEscola].map(([k, rs]) => [k, redeDaEscola(rs)] as const));
   // só padrão, sem relato aberto: o mesmo destino do relato (a escola estadual vai à CREDE), pelo relato mais novo do lugar
   const doPadrao = (relatos ?? []).find(doLugar);
-  const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : doPadrao ? destino(area, doPadrao, redePorEscola.get(semAcento(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
+  const destinoDoPadrao = unidade ? responsavelDaUnidade(unidade)[0] : area === 'ruas' ? 'demutran' : area === 'iluminacao' ? 'enel' : doPadrao ? destino(area, doPadrao, redePorEscola.get(chaveEscola(nomeLugar(doPadrao.detalhes.escola) ?? ''))) : A.orgaos[0];
   const nomeDoPadrao = String(destinoDoPadrao).startsWith('rep:') ? `À direção de ${lugar}` : ORGAOS[destinoDoPadrao as OrgaoId].nome;
   const grupos = new Map<Destino, Relato[]>();
   const nomeRep = new Map<string, string>();
   for (const r of abertos) {
-    const k = destino(area, r, redePorEscola.get(semAcento(nomeLugar(r.detalhes.escola) ?? '')));
+    const k = destino(area, r, redePorEscola.get(chaveEscola(nomeLugar(r.detalhes.escola) ?? '')));
     if (k.startsWith('rep:') && !nomeRep.has(k)) nomeRep.set(k, nomeLugar(r.detalhes.reparticao)!);
     grupos.set(k, [...(grupos.get(k) ?? []), r]);
   }
   // "no bairro Centro", "na escola EEF…", "na repartição Agência do INSS", "em Ponta da Serra" (distrito)
-  const noLugar = unidade ? 'na unidade' : local ? (area === 'educacao' ? 'na escola' : 'na repartição') : acharBairro(lugar) ? 'no bairro' : 'em';
+  const noLugar = unidade ? 'na unidade' : local ? (area === 'educacao' ? (/^(?:escola|creche)\b/i.test(local) ? 'na' : 'na escola') : 'na repartição') : acharBairro(lugar) ? 'no bairro' : 'em';
 
   // o nome do PDF salvo sai do título da aba
   useEffect(() => {
@@ -134,7 +150,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const antigo = abertos[0];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-5 md:pt-12" style={{ '--area': A.cor } as React.CSSProperties}>
+    <div className="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-5 md:pt-12 print:max-w-none print:p-0" style={{ '--area': A.cor } as React.CSSProperties}>
       <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 print:hidden">
         <Link href={`/${area}${unidade ? `#${unidade.id}` : ''}`} className="text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Voltar para {A.curto}</Link>
         {!especial && <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
@@ -175,7 +191,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               <p className="mt-5 text-[0.9375rem] leading-relaxed">Nenhum relato em aberto hoje {noLugar} {lugar}, mas o mesmo problema se repete.</p>
               <h2 className="mt-6 text-base font-bold">Para: {nomeDoPadrao}</h2>
             </>}
-            {abertos.length > 0 && <p className="mt-5 text-[0.9375rem] leading-relaxed">
+            {abertos.length > 0 && <p data-intro className="mt-5 text-[0.9375rem] leading-relaxed">
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
               {abertos.length > 1 ? ' O mais antigo foi relatado em ' : ' Foi relatado em '}{dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
               {comunicados > 0 && !(abertos.length < 5 && (['educacao', 'saude', 'outros', 'ambiente'].includes(area) || abertos.some((r) => r.category === 'limpeza_descarte'))) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
@@ -205,6 +221,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                 <section key={k} className="mt-8">
                   <h2 className="break-after-avoid text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
                   <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}${BALCAO[para!.id as OrgaoId] ? ` · ${BALCAO[para!.id as OrgaoId]}` : ''}`}</p>
+                  <CopiarBloco area={area} />
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
                     {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}
                   </ol>
@@ -220,7 +237,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
             })}
 
             {/* a Lei 13.460/2017, art. 10, pede a identificação de quem reclama: o nome vai à mão, e o site não o guarda */}
-            <p className="mt-8 text-sm">Pede-se a verificação dos itens acima, o número de protocolo e a resposta no prazo legal.</p>
+            <p className="mt-8 text-sm">{PEDIDO}</p>
             <dl className="mt-6 grid gap-x-6 gap-y-5 text-xs sm:grid-cols-2">
               {['Entregue por (nome)', 'Entregue em', 'Protocolo nº', 'Recebido por'].map((c) => (
                 <div key={c}><dt className="text-ink-muted">{c}</dt><dd className="mt-6 border-b border-white/40" /></div>
@@ -238,8 +255,9 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           {area === 'obras' && ' Valor, empresa, etapas e prazos de obra pública devem estar na internet (Lei 12.527/2011, art. 8º, § 1º, IV e V). Lista da Prefeitura: crato.ce.gov.br/obras.php.'}
           {area === 'educacao' && ' O ano letivo tem no mínimo 200 dias de trabalho escolar (LDB, art. 24, I), e a criança tem direito a escola pública perto de casa (ECA, art. 53, V; LDB, art. 4º, X).'}
           {area === 'iluminacao' && ' A Enel deve resolver reclamação em até 5 dias úteis, ou 10 com visita técnica (ANEEL, REN 1.000/2021, art. 408). O chamado de lâmpada de poste tem até 5 dias úteis (Carta de Serviços da Prefeitura).'}
-          {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º).'}
-          {area === 'agua' && ' Interrupção programada precisa ser avisada antes ao regulador e aos moradores (Lei 11.445/2007, art. 40, § 1º).'}
+          {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º). Consertar a calçada é obrigação do dono do imóvel; intimado e sem fazer no prazo, a Prefeitura conserta e cobra (Lei municipal 2.280/2005, art. 93).'}
+          {area === 'limpeza' && ' Varrer as ruas, capinar e recolher o lixo são dever da Prefeitura, e terreno com mato ou lixo não é permitido na cidade (Lei municipal 2.280/2005, arts. 175, 178 e 198).'}
+          {area === 'agua' && ' Corte planejado precisa ser avisado 72 horas antes, e o prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede (Resolução ARIS-CE 13/2022, art. 232 e Anexo IV).'}
           {area === 'esgoto' && ' Nos indicadores da concessão, a desobstrução de rede ou ramal de esgoto tem prazo de 72 horas (Resolução ARCE 16/2025).'}
           {' '}Mapa e relatos atualizados: {ENDERECO}/{area}.
         </footer>

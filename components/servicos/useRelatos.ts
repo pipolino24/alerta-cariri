@@ -176,12 +176,14 @@ const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exa
   'Estrada de terra intransitável', 'Calçada obstruída', 'Veículo abandonado',
   // o mato de março já foi cortado ou cresceu de novo: quem ainda passa por isso relata de novo
   'Rua sem varrição', 'Mato alto na rua ou praça',
+  // merenda ruim de novembro e van em mau estado não atravessam o ano sem ninguém dizer que continua
+  'Merenda ruim', 'Transporte escolar em mau estado',
   // o fio caído de abril, sem ninguém dizer que continua, seguia em "Perigo" em novembro
   'Fio caído ou baixo', 'Poste batido ou torto']);
 // turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia
 // "388 dias" e ia assim para a folha da Secretaria. Nem com voto: três "continua" de outubro não falam do ano novo, e
 // quem ainda está sem professor relata de novo. A vaga pedida de outubro em diante é da matrícula do ano seguinte: vale até o fim dele
-const DO_ANO_LETIVO = new Set(['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de material ou fardamento']);
+const DO_ANO_LETIVO = new Set(['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de material ou fardamento', 'Merenda ruim', 'Transporte escolar em mau estado']);
 const anoAnterior = (r: Relato) => {
   if (!DO_ANO_LETIVO.has(r.subtype)) return false;
   const paraOAnoSeguinte = r.subtype === 'Falta de vaga em creche ou escola' && r.occurred_on.slice(5, 7) >= '10';

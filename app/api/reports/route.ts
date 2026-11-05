@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
       if (parada) retem('crianca', 'parada ou hora em que a criança espera', parada);
     }
     // "a professora bateu na criança": na escola pequena, o cargo é a pessoa, e a acusação precisa de quem leia antes
-    const conduta = apontaProfissionalNaEscola(d.description);
+    const conduta = achou(apontaProfissionalNaEscola(d.description), apontaDono(d.description), apontaDeAlguem(d.description), d.category === 'educacao_transporte' ? apontaCondutor(d.description) : '');
     if (conduta) retem('crianca', 'acusação a profissional da escola que dá para reconhecer', conduta);
   }
   // "o vizinho da casa azul", "moro sozinha": a casa de alguém
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
   }
   // "sou pedreiro da obra": com o dia, o mestre de obras sabe quem é
   if (d.area === 'obras') {
-    const trabalha = trabalhaNaObra(d.description);
+    const trabalha = achou(trabalhaNaObra(d.description), apontaDono(d.description), apontaDeAlguem(d.description));
     if (trabalha) retem('servidor', 'quem trabalha na obra e dá para reconhecer', trabalha);
   }
   // "a dona da pousada desmatou a nascente": num lugar pequeno, é ela

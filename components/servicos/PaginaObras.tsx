@@ -6,9 +6,9 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
-import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, VotoSituacao } from './pecas';
-import { diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
-import { agruparObras, prazosLai, type Obra } from './obras';
+import { Carregando, Barras, CabecalhoArea, Compartilhar, Copiar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PerguntasRapidas, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, VotoSituacao } from './pecas';
+import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { agruparObras, prazosLai, semConfirmar, type Obra } from './obras';
 
 const ESTADO_OBRA: Record<string, string> = { 'Obra parada': 'Parada', 'Obra atrasada': 'Atrasada', 'Obra abandonada': 'Abandonada' };
 const br = (iso: string) => iso.split('-').reverse().join('/');
@@ -59,10 +59,10 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   const { r, n, parada, foto } = o;
   const nome = `${o.tipo ?? 'Obra pública'}, ${r.neighborhood}`;
   const andamento = o.vivos.filter((x) => x.category === 'obras_andamento').at(-1);
-  const semConfirmar = diasDesde(o.ultimo) > 180 && !o.vivos.some((x) => x.votos_aberto > 0);
+  const naoConfirmada = semConfirmar(o);
   const selos = <>
     <span className="chip chip-area !bg-night/80">{r.subtype}</span>
-    {o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
+    {o.abertos > 0 && o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
     {r.detalhes.na_lista === 'Não' && <span className="chip !bg-night/80">quem relatou não achou na lista da Prefeitura</span>}
   </>;
   return (
@@ -83,8 +83,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
       <span className="flex flex-1 flex-col gap-1 p-4">
         <span className="flex items-start justify-between gap-2"><span className="text-base font-semibold">{o.tipo ?? 'Obra pública'}</span><Estado r={r} /></span>
         <span className="text-xs text-ink-muted">{r.neighborhood} · {n > 1 ? `${n} relatos, o último ${haQuanto(o.ultimo)}` : `relatada ${haQuanto(o.ultimo)}`}</span>
-        {/* relato de 520 dias atrás, sem ninguém confirmar: "abandonada há pelo menos 2 anos" afirma o que ninguém voltou para dizer */}
-        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{semConfirmar ? `${ESTADO_OBRA[r.subtype] ?? 'Assim'} no último relato, ${haQuanto(o.ultimo)}; ninguém confirmou depois` : `${ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos ${tempo(parada)}`}</span> : null}
+        {parada ? <span className="mt-2 text-sm font-semibold text-(--area-tinta)">{naoConfirmada ? `${ESTADO_OBRA[r.subtype] ?? 'Assim'} no último relato, ${haQuanto(o.ultimo)}; ninguém confirmou depois` : `${ESTADO_OBRA[r.subtype] ?? 'Assim'} há pelo menos ${tempo(parada)}`}</span> : null}
         {o.abertos > 0 ? <Visitas visitas={o.visitas} /> : <span className="mt-auto" />}
         {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
         {andamento && <VotoSituacao id={andamento.id} continua="Continua parada" resolveu="Voltou a andar" sobre={nome} className="pt-3" />}
@@ -110,7 +109,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
           <button type="button" onClick={() => aoPedir(o)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Pedir os dados desta obra<span className="sr-only">: {nome}</span></button>
         </span>
         {/* quem passa todo dia pela obra parada é quem mais cobra: o texto já sai com o tempo e o lugar */}
-        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada && !semConfirmar ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
+        <span className="pt-2 text-xs"><Compartilhar caminho="/obras" rotulo="Compartilhar" sobre={nome} texto={`${o.tipo ? `Obra de ${o.tipo.toLowerCase()}` : 'Obra pública'} ${acharBairro(r.neighborhood) ? 'no bairro' : 'em'} ${r.neighborhood}: ${o.abertos ? `${(ESTADO_OBRA[r.subtype] ?? r.subtype).toLowerCase()}${parada && !naoConfirmada ? ` há pelo menos ${tempo(parada)}` : ''}${o.placa === 'Não' && r.subtype !== 'Obra sem placa' ? ', sem placa' : ''}` : 'resolvida, segundo a comunidade'}. Relatado no Alerta Cariri:`} /></span>
       </span>
     </article>
   );
@@ -123,19 +122,6 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
 const dataDoPedido = (d: string, hoje: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2012-05-16' && (!hoje || d <= hoje);
 // A data do pedido fica guardada neste aparelho: o prazo só importa dali a 20 dias, quando a pessoa volta sem lembrar o dia.
 const CHAVE_LAI = 'ac-pedido-lai';
-
-function Copiar({ texto, rotulo, feito, className }: { texto: string; rotulo: string; feito: string; className: string }) {
-  const [copiado, setCopiado] = useState(false);
-  async function copiar() {
-    const ok = await navigator.clipboard?.writeText(texto).then(() => true, () => false);
-    if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2400); }
-    else prompt('Copie o texto abaixo:', texto); // navegador de aplicativo sem área de transferência
-  }
-  return <>
-    <button type="button" onClick={copiar} className={className}>{copiado ? 'Copiado' : rotulo}</button>
-    <span role="status" className="sr-only">{copiado ? feito : ''}</span>
-  </>;
-}
 
 function PrazoLai() {
   const [dia, setDia] = useState('');
@@ -191,7 +177,7 @@ function PedidoLai({ o }: { o: Obra | null }) {
         <Copiar texto={texto} rotulo="Copiar o pedido" feito="Pedido copiado" className="btn-area" />
         <a href="https://ouvidoria.crato.ce.gov.br/" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Abrir o e-SIC (botão Solicitar Informação)<span className="sr-only"> (abre em outra aba)</span></a>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O e-SIC pede uma conta, com nome, CPF, e-mail e senha. Sem internet, faça o pedido na Ouvidoria: Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h. O pedido exige a sua identificação, mas você não precisa dizer o motivo (art. 10). Guarde o número do pedido: o órgão tem até 20 dias para responder, prorrogáveis por mais 10 com justificativa.</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O e-SIC pede uma conta, com nome, CPF, e-mail e senha. Sem internet, faça o pedido na Ouvidoria: Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h. O pedido exige a sua identificação, mas você não precisa dizer o motivo (art. 10). Guarde o número do pedido: o órgão tem até 20 dias para responder; se explicar o motivo, pode pedir mais 10.</p>
       <PrazoLai />
     </div>
   );
@@ -216,10 +202,13 @@ export default function PaginaObras() {
   // pelo cartão vai sempre: é ele que "ver no mapa" abre
   const noMapa = useMemo(() => relatos && obras.flatMap((o) => [...new Set([...o.vivos, ...o.relatos.filter((x) => x.resolvido_em), o.r])]), [relatos, obras]);
   // por obra: cinco vizinhos falando da mesma obra sem placa são uma obra sem placa
-  const comPlaca = obras.filter((o) => o.placa);
+  // a placa vale enquanto a obra dura: a entregue não entra na conta
+  const comPlaca = obras.filter((o) => o.abertos && o.placa);
   const semPlaca = comPlaca.filter((o) => o.placa === 'Não').length;
   // por obra (não por relato), contando o tempo que passou desde cada relato
-  const longas = obras.filter((o) => (o.parada ?? 0) >= 182).length;
+  const longas = obras.filter((o) => (o.parada ?? 0) >= 182 && !semConfirmar(o)).length;
+  const tipos = contar(obras, (o) => o.tipo);
+  const tempos = contar(obras.filter((o) => o.abertos && !semConfirmar(o)), (o) => o.parada === null ? undefined : o.parada < 30 ? 'Menos de um mês' : o.parada < 182 ? '1 a 6 meses' : o.parada < 365 ? '6 meses a 1 ano' : 'Mais de um ano');
   const comProblema = obras.filter((o) => o.abertos).length;
   // até 4 obras, os cartões e o mapa: "sem placa 100%" com uma obra só não diz nada. Conta obra, não relato
   const poucos = (!!relatos && obras.length < 5) || (erro && !relatos);
@@ -247,12 +236,23 @@ export default function PaginaObras() {
       <CabecalhoArea
         area="obras"
         erro={erro}
-        titulo={<>Obra <span className="t-parada">parada</span> também é dinheiro público.</>}
+        titulo={<>Obra <span className="t-parada" data-obra={comProblema > 0 || undefined}>parada</span> também é dinheiro público.</>}
         texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis (Lei 5.194/1966, art. 16), e valor, empresa e prazo são públicos. Fotografe a obra; da placa, anote o prazo."
         aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos && !comProblema ? 'Ninguém relatou obra com problema em aberto.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
       />
+      <PerguntasRapidas itens={[
+        { pergunta: 'A Prefeitura diz que tem obra parada?', resposta: 'Em 13/05/2026, a Prefeitura publicou que não tem obra parada. Viu uma parada? Relate e peça o motivo.', fonte: 'Prefeitura do Crato, lista de obras, item 10.4.', href: 'https://crato.ce.gov.br/obras.php' },
+        { pergunta: 'Obra parada precisa avisar?', resposta: 'Parada há mais de um mês, em contrato pela lei de licitações nova: precisa de aviso na obra e na internet com o motivo, o responsável e a data de volta.', fonte: 'Lei 14.133/2021, art. 115, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
+        { pergunta: 'Preciso dizer por que quero saber? Paga?', resposta: 'Não e não. O pedido é de graça, e ninguém pode exigir o motivo.', fonte: 'Lei 12.527/2011, arts. 10, § 3º, e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm' },
+        { pergunta: 'Obra nova com defeito. E agora?', resposta: 'A empresa responde por pelo menos 5 anos e tem de consertar, em contrato pela lei de licitações nova.', fonte: 'Lei 14.133/2021, art. 140, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
+        { pergunta: 'Posso fotografar a placa da obra?', resposta: 'Melhor não: a placa traz nomes de pessoas, e a foto é recusada. Anote o prazo, o valor e a empresa, e fotografe a obra.', fonte: 'Lei 5.194/1966, art. 16.' },
+      ]} />
 
       {poucos ? (obras.length ? <>{secaoObras}{secaoMapa}</> : null) : <>
+      {secaoMapa}
+
+      {secaoObras}
+
       <Secao rotulo="Seu bairro" titulo="Obras com problema no seu bairro">
         {relatos ? <NoSeuBairro relatos={obras.map((o) => o.repr)} aoVer={ver} vazio="Ninguém relatou obra com problema em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
@@ -260,34 +260,9 @@ export default function PaginaObras() {
       <Secao rotulo="Perto de você" titulo="Obras perto de você" texto="Obra parada, atrasada ou sem placa a até 1 km de onde você está. Se passar por uma, relate de novo e diga se viu trabalhadores: é o que mostra se a obra andou.">
         {relatos ? <PertoDeVoce relatos={obras.map((o) => o.repr)} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
-
-      <Secao rotulo="Em números" titulo="O que os relatos mostram">
-        {relatos ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Numero rotulo="Obras relatadas" valor={obras.length} nota={`${rs.length} ${rs.length === 1 ? 'relato' : 'relatos'}`} />
-          <Numero rotulo="Sem placa" valor={comPlaca.length >= 5 ? `${Math.round((semPlaca / comPlaca.length) * 100)}%` : '—'} nota={comPlaca.length >= 5 ? 'entre as obras com resposta' : 'aparece com 5 respostas'} />
-          <Numero rotulo="Assim há 6 meses ou mais" valor={longas} />
-          <Numero rotulo="Já resolvidas" valor={obras.filter((o) => !o.abertos).length} />
-        </div> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
-
-      {secaoObras}
-
-      <Secao rotulo="Retrato" titulo="Que obras, e há quanto tempo assim">
-        {relatos ? <div className="grid gap-4 md:grid-cols-2">
-          <div className="card p-6"><h3 className="mb-5 text-base font-semibold">Tipo de obra</h3><Barras linhas={contar(obras, (o) => o.tipo)} /></div>
-          <div className="card p-6"><h3 className="mb-5 text-base font-semibold">Há quanto tempo está assim</h3><Barras linhas={contar(obras.filter((o) => o.abertos), (o) => o.parada === null ? undefined : o.parada < 30 ? 'Menos de um mês' : o.parada < 182 ? '1 a 6 meses' : o.parada < 365 ? '6 meses a 1 ano' : 'Mais de um ano')} /></div>
-        </div> : <Carregando erro={erro} className="h-48" />}
-      </Secao>
-
-      <Secao rotulo="Prazo" titulo="Quanto tempo uma obra fica parada" texto="Do relato até alguém dizer que a obra voltou a andar ou foi entregue, entre os casos já resolvidos, por tipo de obra.">
-        {/* por vez que a obra parou (do primeiro relato até a entrega), não por relato: cinco vizinhos não são cinco obras */}
-        {relatos ? <TempoDeResposta relatos={obras.flatMap((o) => o.prazos)} grupo={(r) => r.detalhes.obra && r.detalhes.obra !== 'Outra' ? r.detalhes.obra : 'Outras obras'} ordem={[...(AREAS.obras.perguntas.find((p) => p.id === 'obra')?.opcoes ?? []).filter((o) => o !== 'Outra'), 'Outras obras']} vazio="Ainda não há obras resolvidas para medir." /> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
-
-      {secaoMapa}
       </>}
 
-      <Secao id="pedido-lai" rotulo="Lei de Acesso à Informação" titulo="Peça os dados da obra" texto={<>A Prefeitura publica uma <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">lista de obras</a>, com valor, empresa, início, previsão e situação: comece por ela. Não achou, ou a lista não bate com o que você vê? O pedido abaixo já sai pronto{obras.length ? '; escolha uma obra acima para preenchê-lo' : ''}. Obra parada há mais de um mês, em contrato pela lei de licitações nova, precisa de aviso na obra e na internet com o motivo, o responsável e a data de volta (Lei 14.133/2021, art. 115).</>}>
+      <Secao id="pedido-lai" rotulo="Lei de Acesso à Informação" titulo="Peça os dados da obra" texto={<>A Prefeitura publica uma <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">lista de obras</a>, com valor, empresa, início, previsão e situação: comece por ela. Não achou, ou a lista não bate com o que você vê? O pedido abaixo já sai pronto{obras.length ? '; escolha uma obra acima para preenchê-lo' : ''}.</>}>
         <PedidoLai o={alvo} />
       </Secao>
 
@@ -301,6 +276,29 @@ export default function PaginaObras() {
         ]} />
         <p className="mt-6 text-sm leading-relaxed text-ink-muted">Obra do Estado: Ceará Transparente, 155. Obra do Governo Federal: Fala.BR.</p>
       </Secao>
+
+      {!poucos && <>
+      <Secao rotulo="Em números" titulo="O que os relatos mostram">
+        {relatos ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Numero rotulo="Obras relatadas" valor={obras.length} nota={`${rs.length} ${rs.length === 1 ? 'relato' : 'relatos'}`} />
+          {comPlaca.length >= 5 && <Numero rotulo="Sem placa" valor={`${Math.round((semPlaca / comPlaca.length) * 100)}%`} nota="entre as obras com resposta" />}
+          <Numero rotulo="Com problema há 6 meses ou mais" valor={longas} />
+          <Numero rotulo="Já resolvidas" valor={obras.filter((o) => !o.abertos).length} />
+        </div> : <Carregando erro={erro} className="h-24" />}
+      </Secao>
+
+      {(!relatos || tipos.length > 0 || tempos.length > 0) && <Secao rotulo="Retrato" titulo="Que obras, e há quanto tempo assim">
+        {relatos ? <div className="grid gap-4 md:grid-cols-2">
+          {tipos.length > 0 && <div className="card p-6"><h3 className="mb-5 text-base font-semibold">Tipo de obra</h3><Barras linhas={tipos} /></div>}
+          {tempos.length > 0 && <div className="card p-6"><h3 className="mb-5 text-base font-semibold">Há quanto tempo está assim</h3><Barras linhas={tempos} /></div>}
+        </div> : <Carregando erro={erro} className="h-48" />}
+      </Secao>}
+
+      {(!relatos || obras.some((o) => o.prazos.some((x) => x.resolvido_em))) && <Secao rotulo="Prazo" titulo="Quanto tempo uma obra fica parada" texto="Do relato até alguém dizer que a obra voltou a andar ou foi entregue, entre os casos já resolvidos, por tipo de obra.">
+        {/* por vez que a obra parou (do primeiro relato até a entrega), não por relato: cinco vizinhos não são cinco obras */}
+        {relatos ? <TempoDeResposta relatos={obras.flatMap((o) => o.prazos)} grupo={(r) => r.detalhes.obra && r.detalhes.obra !== 'Outra' ? r.detalhes.obra : 'Outras obras'} ordem={[...(AREAS.obras.perguntas.find((p) => p.id === 'obra')?.opcoes ?? []).filter((o) => o !== 'Outra'), 'Outras obras']} vazio="Ainda não há obras resolvidas para medir." /> : <Carregando erro={erro} className="h-24" />}
+      </Secao>}
+      </>}
     </PaginaArea>
   );
 }

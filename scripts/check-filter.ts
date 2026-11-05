@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -458,5 +458,18 @@ assert.ok(horaNoTexto('vi as 10 da noite jogando'));
 assert.ok(!horaNoTexto('as 5 lampadas da rua apagaram'));
 naoPassa('o terreno do zeca ta cheio de lixo');
 for (const t of ['poste CRT 1043 apagado', 'poste de numero 1043 apagado', 'poste nro 1043 apagado', 'Crato Conectado nao respondeu', 'perguntei ao vizinho e a casa dele tbm ta sem luz']) ok(t);
+
+// Obras e educação, décima terceira volta: grafia de celular, dono, nome de escola, turma no campo da escola
+for (const t of ['o pedrero tava bebo', 'trabalhei la 3 meses e nao recebi']) assert.ok(trabalhaNaObra(t), t);
+assert.ok(apontaDono('o dono da construtora sumiu'));
+assert.ok(apontaDeAlguem('a empresa do kleber abandonou'));
+assert.ok(!apontaDeAlguem('a empresa da prefeitura abandonou'));
+assert.ok(acusaCargo('o prefeito robo o dinheiro da obra'));
+for (const t of ['a profa bateu no menino', 'o diretor robou a merenda']) assert.ok(apontaProfissionalNaEscola(t), t);
+for (const t of ['meu fi ta sem aula', 'a turma do 3 b ta sem professor']) assert.ok(apontaPessoaNaEscola(t), t);
+for (const t of ['Escola X a professora bateu', 'Escola da Prof Ana', 'EEF X 3b']) assert.equal(filtrarNomeDeLugar(t).severity, 'hold', t);
+for (const t of ['Pedro Felício', 'EEF Pedro Felício', 'Escola Municipal Dom Quintino']) assert.notEqual(filtrarNomeDeLugar(t).severity, 'hold', t);
+assert.equal(filtrarNomeDeLugar('rota do monte alverne').severity, 'ok');
+assert.equal(filterText('CNPJ 12.345.678/0001-90 abandonou a obra').severity, 'hold');
 
 console.log('check-filter: ok');

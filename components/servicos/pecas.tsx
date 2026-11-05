@@ -9,7 +9,7 @@ import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
 import Emblema, { Brisa } from './Emblema';
 import { abrirFotos } from './fotos';
-import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, hojeIso, passou, segueAcontecendo, somaDias, useMeuBairro, type Relato } from './useRelatos';
+import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, hojeIso, nomeLugar, passou, segueAcontecendo, somaDias, useMeuBairro, type Relato } from './useRelatos';
 
 export function Icone({ d, className = 'size-5', largura = 1.9 }: { d: string; className?: string; largura?: number }) {
   return (
@@ -107,7 +107,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
           <Estado r={r} />
         </span>
         <span className="mt-0.5 block break-words text-xs text-ink-muted">
-          {r.detalhes.unidade ?? r.neighborhood} · {haQuanto(r.occurred_on)}
+          {r.detalhes.unidade ?? nomeLugar(r.detalhes.escola) ?? r.neighborhood} · {haQuanto(r.occurred_on)}
         </span>
         {extra ?? (r.comunicado && <span className="mt-1.5 block text-[0.6875rem] text-ink-muted">Órgão: {{ sim: 'já avisado', nao: 'ainda não avisado', nao_sei: 'não se sabe se avisaram' }[r.comunicado]}</span>)}
       </span>
@@ -199,6 +199,21 @@ export function TarifaSocial() {
       <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei federal 14.898/2024</a>
     </div>
   );
+}
+
+// Copia um texto; sem área de transferência (navegador dentro de aplicativo), mostra o texto para copiar à mão.
+export function Copiar({ texto, rotulo, feito, className }: { texto: string | (() => string); rotulo: string; feito: string; className: string }) {
+  const [copiado, setCopiado] = useState(false);
+  async function copiar() {
+    const t = typeof texto === 'function' ? texto() : texto;
+    const ok = await navigator.clipboard?.writeText(t).then(() => true, () => false);
+    if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2400); }
+    else prompt('Copie o texto abaixo:', t);
+  }
+  return <>
+    <button type="button" onClick={copiar} className={className}>{copiado ? 'Copiado' : rotulo}</button>
+    <span role="status" className="sr-only">{copiado ? feito : ''}</span>
+  </>;
 }
 
 // O que quem acabou de ficar sem o serviço pergunta primeiro. Fechadas, para não empurrar o mapa; cada resposta diz de onde veio.

@@ -716,8 +716,10 @@ body {
   content: ''; position: absolute; left: 0; right: 0; bottom: -.1em; height: .14em;
   background: repeating-linear-gradient(90deg, var(--area-tinta) 0 .2em, transparent .2em .4em);
   transform: skewX(-35deg); background-size: .4em 100%;
-  animation: anda-e-trava 8s linear .8s 3;
+  display: none;
 }
+/* a fita só aparece com obra com problema em aberto: anda um pouco, trava e fica */
+.t-parada[data-obra]::after { display: block; animation: anda-e-trava 8s linear .8s; }
 @keyframes anda-e-trava { 0% { background-position-x: 0; } 16%, 100% { background-position-x: 2em; } }
 
 /* Educação: "Falta" sublinhada a giz, como no quadro. */
@@ -853,7 +855,7 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 /* Livro (Educação): abre ao chegar e uma folha vira de um lado para o outro, sem parar. */
 .emblema-livro .livro-esq, .emblema-livro .livro-dir, .emblema-livro .livro-folha { transform-box: view-box; transform-origin: 32px 38px; }
 .emblema-livro .livro-esq, .emblema-livro .livro-dir { animation: livro-abre .9s var(--ease-out) .2s both; }
-.emblema-livro .livro-folha { animation: livro-abre .9s var(--ease-out) .2s both, folha-vira 5s ease-in-out 1.4s 4 alternate; }
+.emblema-livro .livro-folha { animation: livro-abre .9s var(--ease-out) .2s both, folha-vira 5s ease-in-out 1.4s 2 alternate; }
 @keyframes livro-abre { from { transform: scaleX(.05); } }
 @keyframes folha-vira { 0%, 35% { transform: scaleX(1); } 50% { transform: scaleX(0) skewY(-8deg); } 65%, 100% { transform: scaleX(-1); } }
 

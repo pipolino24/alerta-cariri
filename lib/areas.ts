@@ -243,7 +243,7 @@ export const AREAS = {
       { id: 'obra', rotulo: 'Que obra é?', tipo: 'opcao', opcoes: ['Escola ou creche', 'Posto de saúde', 'Praça ou quadra', 'Pavimentação', 'Saneamento', 'Ponte ou passagem', 'Prédio público', 'Outra'] },
       // "Obra sem placa" já responde: perguntar deixava "sem placa, tem placa: Sim" contar como obra com placa
       // (a placa vale "enquanto durar a execução": em obra entregue, "não" não diz nada)
-      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Se puder, fotografe a placa.' },
+      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Anote o prazo. Não fotografe a placa: ela traz nomes de pessoas, e a foto é recusada.' },
       { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
       { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem placa', 'Obra sem sinalização ou cercamento'] },
       // a lista da Prefeitura traz valor, empresa e medição: obra pública que não aparece nela é o que mais vale cobrar
@@ -264,8 +264,8 @@ export const AREAS = {
     },
     perguntas: [
       { id: 'escola', rotulo: 'Qual escola ou creche?', tipo: 'texto', lugar: true, ajuda: 'O nome da escola. Nunca o nome de aluno, professor ou funcionário.' },
-      { id: 'rede', rotulo: 'Qual rede?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Federal (IFCE)', 'Não sei'] },
-      { id: 'etapa', rotulo: 'Qual etapa?', tipo: 'opcao', discreto: true, opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'], tipos: ['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de merenda', 'Transporte escolar não passou', 'Falta de material ou fardamento'] },
+      { id: 'rede', rotulo: 'Quem cuida da escola?', tipo: 'opcao', opcoes: ['Municipal (creche e fundamental)', 'Estadual (ensino médio)', 'Federal (IFCE)', 'Não sei'] },
+      { id: 'etapa', rotulo: 'Creche, fundamental ou ensino médio?', tipo: 'opcao', discreto: true, opcoes: ['Creche', 'Educação infantil', 'Fundamental', 'Ensino médio', 'EJA'], tipos: ['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de merenda', 'Transporte escolar não passou', 'Falta de material ou fardamento'] },
       { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'] },
       { id: 'rota', discreto: true, ajuda: 'O nome da rota ou da comunidade. Nunca o nome do motorista.', rotulo: 'Qual rota ou comunidade?', tipo: 'texto', lugar: true, tipos: ['Transporte escolar não passou', 'Transporte escolar em mau estado'] },
     ],

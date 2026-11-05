@@ -8,7 +8,7 @@ import Logo from '@/components/Logo';
 import { Suspense } from 'react';
 import HeaderNav, { MenuBase } from '@/components/HeaderNav';
 import SeletorArea, { SeletorBase } from '@/components/SeletorArea';
-import AvisoFixo from '@/components/AvisoFixo';
+import AvisoFixo, { AvisoNoPapel } from '@/components/AvisoFixo';
 import AvisoIndependente from '@/components/AvisoIndependente';
 import { CITIES } from '@/lib/cities';
 import { SITE_URL } from '@/lib/site';
@@ -77,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div aria-hidden="true" className="progresso-leitura absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-accent/0 via-accent to-amber" />
         </header>
 
+        <AvisoNoPapel />
         <main id="conteudo" className="flex-1">{children}</main>
 
         <footer className="border-t border-white/5">

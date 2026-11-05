@@ -6,10 +6,11 @@ import { TELEFONES_PUBLICOS, filterText } from '../lib/content-filter';
 import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea, soPeriodoNoRelato } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
+import { ehFeriado } from '../lib/feriados';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
-import { chaveDoMesmoProblema, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
+import { chaveDoMesmoProblema, chaveEscola, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import { situacaoDo } from '../lib/ajuda';
 import { createJiti } from 'jiti';
@@ -168,10 +169,13 @@ assert.equal(agruparObras([relato({ detalhes: { obra: 'Escola ou creche' } }), r
 // A entrega fecha a sinalização de antes dela
 assert.equal(agruparObras([relato({ subtype: 'Obra sem sinalização ou cercamento', category: 'obras_irregular', occurred_on: dia(200) }), relato({ occurred_on: dia(100), resolvido_em: dia(50) })])[0].abertos, 0);
 // Domingo e noite não contam como visita sem trabalhadores; o mesmo dia conta uma vez
-const domingo = Array.from({ length: 14 }, (_, k) => dia(k + 2)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0)!;
-const segunda = new Date(Date.parse(`${domingo}T12:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+const depoisDe = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+// a segunda não pode ser feriado: feriado também não conta como visita sem trabalhadores
+const domingo = Array.from({ length: 60 }, (_, k) => dia(k + 2)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0 && !ehFeriado(depoisDe(d)))!;
+const segunda = depoisDe(domingo);
 const nao = { trabalhadores: 'Não' };
 assert.deepEqual(agruparObras([relato({ occurred_on: domingo, detalhes: nao }), relato({ occurred_on: segunda, period: 'noite', detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao })])[0].visitas, [{ dia: segunda, sim: false }]);
+assert.deepEqual(agruparObras([relato({ occurred_on: '2026-10-12', detalhes: { trabalhadores: 'Não' } })])[0].visitas, []);
 
 // Dia útil: feriado e fim de semana não são repartição fechada
 assert.ok(ehDiaUtil('2026-11-03'));
@@ -331,3 +335,9 @@ assert.ok(readFileSync('components/servicos/PaginaRuas.tsx', 'utf8').includes("r
 }
 assert.match(css, /\.lampada\[data-apagou\] \{ color: color-mix/, 'com poste apagado, a palavra termina fraca');
 assert.ok(!css.includes('.t-passou::after'), 'o caminhão não apaga mais o lixo da palavra');
+
+// Obras: a escola escrita de três jeitos é uma só; feriado não prova obra parada; a placa de obra entregue não conta
+assert.equal(chaveEscola('EEIEF Pedro Felício'), chaveEscola('escola pedro felicio'));
+assert.equal(chaveEscola('Pedro Felício'), chaveEscola('ESCOLA PEDRO FELÍCIO'));
+assert.ok(chaveEscola('Escola'));
+assert.match(css, /\.t-parada\[data-obra\]::after \{ display: block;/, 'sem obra com problema, sem fita');
