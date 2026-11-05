@@ -39,7 +39,7 @@ const paraGeo = (relatos: Relato[]) => ({
   features: relatos.map((r) => ({
     type: 'Feature' as const,
     geometry: { type: 'Point' as const, coordinates: [r.lng, r.lat] },
-    properties: { id: r.id, cor: CATEGORIAS[r.category]?.color ?? AREAS[r.area]?.cor ?? '#C9D1D9', resolvido: !!r.resolvido_em },
+    properties: { id: r.id, cor: CATEGORIAS[r.category]?.color ?? AREAS[r.area]?.cor ?? '#C9D1D9' },
   })),
 });
 
@@ -182,7 +182,14 @@ export default function MapaServico({
 
     m.on('load', () => {
       m.addSource('relatos', { type: 'geojson', data: VAZIO, cluster: true, clusterRadius: 36, clusterMaxZoom: 15 });
+      // resolvido fora dos grupos: o número no mapa somava o que já acabou, e dizia 12 onde a página dizia 7 em aberto
+      m.addSource('resolvidos', { type: 'geojson', data: VAZIO });
       m.addSource('unidades', { type: 'geojson', data: VAZIO });
+      m.addLayer({
+        id: 'r-ponto', type: 'circle', source: 'resolvidos',
+        paint: { 'circle-color': ['get', 'cor'], 'circle-opacity': 0.45, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7.5], 'circle-stroke-color': '#2F9E44', 'circle-stroke-width': 2.5 },
+      });
+      m.addLayer({ id: 'r-toque', type: 'circle', source: 'resolvidos', paint: { 'circle-color': '#000', 'circle-opacity': 0, 'circle-radius': 18 } });
       m.addLayer({ id: 'u-halo', type: 'circle', source: 'unidades', paint: { 'circle-color': cor, 'circle-opacity': ['case', ['>', ['get', 'n'], 0], 0.25, 0.08], 'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 0, 11, 10, 24], 'circle-blur': 0.4 } });
       m.addLayer({ id: 'u-ponto', type: 'circle', source: 'unidades', paint: { 'circle-color': claro ? '#15191D' : '#F2F4F6', 'circle-radius': 5, 'circle-stroke-color': cor, 'circle-stroke-width': 2.5 } });
       // alvo de toque invisível da unidade, do tamanho do halo: o ponto sozinho tinha ~15 px, menos que um dedo
@@ -195,7 +202,7 @@ export default function MapaServico({
         id: 'brilho', type: 'circle', source: 'relatos', filter: ['!', ['has', 'point_count']],
         paint: {
           'circle-color': ['get', 'cor'], 'circle-blur': noite ? 1 : 0.7,
-          'circle-opacity': ['case', ['get', 'resolvido'], 0.06, noite ? 0.55 : 0.22],
+          'circle-opacity': noite ? 0.55 : 0.22,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, noite ? 16 : 9, 16, noite ? 34 : 16],
         },
       });
@@ -203,11 +210,9 @@ export default function MapaServico({
         id: 'ponto', type: 'circle', source: 'relatos', filter: ['!', ['has', 'point_count']],
         paint: {
           'circle-color': ['get', 'cor'],
-          'circle-opacity': ['case', ['get', 'resolvido'], 0.45, 1],
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7.5],
-          // resolvido: anel verde
-          'circle-stroke-color': ['case', ['get', 'resolvido'], '#2F9E44', claro ? '#FFFFFF' : '#0B0E12'],
-          'circle-stroke-width': ['case', ['get', 'resolvido'], 2.5, 1.5],
+          'circle-stroke-color': claro ? '#FFFFFF' : '#0B0E12',
+          'circle-stroke-width': 1.5,
         },
       });
       m.addLayer({ id: 'toque', type: 'circle', source: 'relatos', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#000', 'circle-opacity': 0, 'circle-radius': 18 } });
@@ -215,7 +220,7 @@ export default function MapaServico({
       // Um toque, uma ação. Com ouvintes por camada, tocar no posto também abria o relato
       // (ou o grupo) que fica no mesmo ponto. Ordem: unidade, grupo, relato.
       m.on('click', (e: MapMouseEvent) => {
-        const fs = m.queryRenderedFeatures(e.point, { layers: ['u-toque', 'c', 'toque'] });
+        const fs = m.queryRenderedFeatures(e.point, { layers: ['u-toque', 'c', 'toque', 'r-toque'] });
         const u = fs.find((f) => f.layer.id === 'u-toque');
         if (u) return void ultimo.current.aoEscolherUnidade?.(u.properties.id);
         const c = fs.find((f) => f.layer.id === 'c');
@@ -225,12 +230,12 @@ export default function MapaServico({
             .then((zoom) => m.easeTo({ center: centro, zoom, duration: reduz ? 0 : 600 }));
           return;
         }
-        const ids = new Set(fs.filter((f) => f.layer.id === 'toque').map((f) => f.properties.id));
+        const ids = new Set(fs.filter((f) => f.layer.id === 'toque' || f.layer.id === 'r-toque').map((f) => f.properties.id));
         const rs = (ultimo.current.relatos ?? []).filter((x) => ids.has(x.id));
         if (rs.length === 1) abrir.current(rs[0]);
         else if (rs.length > 1) abrirLista(rs, [e.lngLat.lng, e.lngLat.lat]);
       });
-      for (const l of ['c', 'toque', 'u-toque']) {
+      for (const l of ['c', 'toque', 'r-toque', 'u-toque']) {
         m.on('mouseenter', l, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', l, () => (m.getCanvas().style.cursor = ''));
       }
@@ -244,7 +249,9 @@ export default function MapaServico({
       // o mapa mostra o que vale agora: falta de energia de maio sem voto não brilha ao lado de "2 pontos em
       // aberto". O que foi resolvido fica de anel verde, menos na noite (lá, brilho é lâmpada apagada, e "acesa de
       // dia" não é rua no escuro). "Ver no mapa" de um relato de fora abre do mesmo jeito: usa o relato, não o ponto
-      (m.getSource('relatos') as GeoJSONSource).setData(paraGeo((ultimo.current.relatos ?? []).filter((r) => (aberto(r) ? !noite || r.subtype !== 'Lâmpada acesa de dia' : !noite && !!r.resolvido_em))));
+      const todos = ultimo.current.relatos ?? [];
+      (m.getSource('relatos') as GeoJSONSource).setData(paraGeo(todos.filter((r) => aberto(r) && (!noite || r.subtype !== 'Lâmpada acesa de dia'))));
+      (m.getSource('resolvidos') as GeoJSONSource).setData(paraGeo(noite ? [] : todos.filter((r) => !!r.resolvido_em)));
       const us = ultimo.current.unidades ?? [];
       (m.getSource('unidades') as GeoJSONSource).setData({
         type: 'FeatureCollection',

@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-import { AREAS, type AreaId } from '@/lib/areas';
+import { AREAS, FALTA_DAGUA, type AreaId } from '@/lib/areas';
 import { falhaDeColeta } from '@/lib/coleta';
-import { acharBairro } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
+import { acharBairro, bairroOuDistrito } from '@/lib/bairros'; // num sítio, "o ônibus não passa às 6h" pode ser a rotina de quem espera sozinho
 import { chaveEscola, nomeLinha, padroesPorDiaDaSemana, padroesPorHora, porVolta, semAcento, type Padrao } from '@/lib/padroes';
 import { contar } from './pecas';
 import { fechadoHoje, unidadePorNome } from '@/lib/unidades-saude';
@@ -18,9 +18,9 @@ const postoAberto = (r: Relato) => {
 // porTipo: procura o padrão de cada tipo de problema separado ("a mesma falta"): sem professor numa
 // segunda e sem merenda na outra não são "sem professor às segundas".
 type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (r: Relato) => string | undefined; frase?: string; porTipo?: boolean; normal?: (k: string) => string };
-const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
-// Só em bairro da lista: num sítio, o padrão com o nome e o horário é a rotina de uma família
-const bairroOficial = (r: Relato) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined);
+const FALTA = FALTA_DAGUA;
+// Só em bairro ou distrito: num sítio, o padrão com o nome e o horário é a rotina de uma família
+const bairroOficial = (r: Relato) => (bairroOuDistrito(r.neighborhood) ? r.neighborhood : undefined);
 // Num sítio, "Topic do Baixio às 5h40" é a rotina de uma família: fora de bairro da lista, só linha com número ou entre cidades.
 const linhaDoPadrao = (r: Relato) => { const n = nomeLinha(r.detalhes.linha); return acharBairro(r.neighborhood) ? n ?? r.neighborhood : n && /^Linha \d| x /.test(n) ? n : undefined; };
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {

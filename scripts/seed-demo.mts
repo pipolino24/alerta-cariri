@@ -90,6 +90,7 @@ try {
   if (apagar) {
     const del = await sql`delete from reports where protocol like 'AC-DEMO%' returning protocol`;
     console.log(`apagados: ${del.length}`);
+    console.log('Agora mude DEMONSTRACAO_NO_AR para false em lib/demonstracao.ts: o aviso de demonstração sai do site.');
   } else {
     const linhas = [];
     const hoje = new Date();

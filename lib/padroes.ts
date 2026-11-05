@@ -2,7 +2,7 @@
 // ou no mesmo dia da semana. "Vila Alta fica sem água por volta das 13h em 5 dos últimos
 // 30 dias"; "no posto X falta médico às segundas, em 4 das últimas 8".
 // Conta DIAS distintos, não relatos: dez pessoas relatando o mesmo dia contam como um dia.
-// ponytail: janela fixa e limiar simples (≥3 dias); trocar por teste estatístico se o volume crescer.
+// ponytail: janela fixa, mínimo de 3 dias e conta binomial simples (ver acimaDoAcaso); ainda erra cerca de 1 vez em 10 com relatos ao acaso.
 
 import { semSigla } from './escolas.ts';
 import { ehFeriado } from './feriados.ts';
@@ -37,6 +37,9 @@ const mediaCircular = (mins: number[]) => {
 // "à 01:30" e "às 14:00": 0h e 1h pedem o singular
 export const aHora = (hora: string) => `${parseInt(hora, 10) <= 1 ? 'à' : 'às'} ${hora}`;
 export const porVolta = (hora: string) => `por volta ${parseInt(hora, 10) <= 1 ? 'da' : 'das'} ${hora}`;
+// O mínimo de 3 dias sozinho não bastava: com 20 dias de relato espalhados, todo dia da semana junta 3, e o site dizia
+// "padrão às terças" em 100% dos casos. Precisa passar do que o acaso daria (2,3 desvios acima). Rodízio de segunda, quarta e sexta passa.
+const acimaDoAcaso = (vezes: number, total: number, chance: number) => vezes >= total * chance + 2.3 * Math.sqrt(total * chance * (1 - chance));
 const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
 
 // Agrupa sem diferença de acento e maiúscula ("São José" e "sao jose" são o mesmo lugar) e
@@ -70,7 +73,8 @@ export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: 
       const d = new Set(grupo.map((r) => r.occurred_on));
       if (!melhor || d.size > melhor.dias.size || (d.size === melhor.dias.size && grupo.length > melhor.grupo.length)) melhor = { grupo, dias: d };
     }
-    if (!melhor || melhor.dias.size < minimo) continue;
+    // a janela de 2 horas tem de juntar 60% dos dias: com 20 dias em horas espalhadas, alguma janela sempre junta 3
+    if (!melhor || melhor.dias.size < minimo || melhor.dias.size < 0.6 * new Set(rs.map((r) => r.occurred_on)).size) continue;
     const media = mediaCircular(melhor.grupo.map((r) => minutos(r.detalhes.hora)));
     const lista = Array.from({ length: dias }, (_, i) => menosDias(hoje, dias - 1 - i));
     out.push({
@@ -86,11 +90,12 @@ export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chav
   const desde = menosDias(hoje, semanas * 7 - 1);
   const out: Padrao[] = [];
   for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje), chave, normal)) {
+    const totalDias = new Set(rs.map((r) => r.occurred_on)).size;
     // cada dia da semana que passa do mínimo é um padrão (coleta falha às segundas E às quintas)
     for (let w = 0; w < 7; w++) {
       const grupo = rs.filter((r) => diaDaSemana(r.occurred_on) === w);
       const dias = new Set(grupo.map((r) => r.occurred_on));
-      if (dias.size < minimo) continue;
+      if (dias.size < minimo || !acimaDoAcaso(dias.size, totalDias, 1 / 7)) continue;
       // as últimas `semanas` ocorrências daquele dia da semana, da mais antiga à mais recente
       const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== w) d = menosDias(d, 1); return d; })();
       // o feriado sem relato não entra: "4 das últimas 8 segundas" tinha duas segundas de feriado

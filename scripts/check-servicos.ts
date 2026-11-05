@@ -579,3 +579,49 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   const [p] = padroesPorDiaDaSemana([rel('2026-11-09'), rel('2026-10-26'), rel('2026-10-19')] as never[], (r: { neighborhood: string }) => r.neighborhood, '2026-11-09');
   assert.equal(p.de, 6, 'as segundas 02/11 e 12/10 são feriado, sem relato: ficam de fora');
 }
+
+// Rodada 77: água e esgoto
+{
+  const j77 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j77.import('react');
+  const { situacao, semAguaAgora } = await j77.import<typeof import('../components/servicos/PaginaAgua')>('../components/servicos/PaginaAgua.tsx');
+  const { pontos, deChuva } = await j77.import<typeof import('../components/servicos/PaginaEsgoto')>('../components/servicos/PaginaEsgoto.tsx');
+  const { hojeIso, somaDias, passou, segueAcontecendo } = await j77.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos.ts');
+  const { bairroOuDistrito } = await j77.import<typeof import('../lib/bairros')>('../lib/bairros.ts');
+  const quando = (n: number) => somaDias(hojeIso(), -n);
+  const r77 = (o: Record<string, unknown>) => ({ id: String(Math.random()), area: 'agua', category: 'agua_falta', neighborhood: 'Centro', subtype: 'Falta d’água', occurred_on: quando(0), detalhes: {}, comunicado: null, ainda_acontece: null, votos_aberto: 0, votos_resolvido: 0, resolvido_em: null, lat: -7.234, lng: -39.41, ...o }) as never;
+  // o aviso de demonstração tem uma chave só: quem apaga os relatos lê o lembrete
+  assert.match(readFileSync('scripts/seed-demo.mts', 'utf8'), /DEMONSTRACAO_NO_AR/);
+  // sítio fora, distrito dentro
+  for (const n of ['Centro', 'Ponta da Serra', 'Distrito de Ponta da Serra', 'santa fe', 'Monte Alverne', 'Dom Quintino']) assert.ok(bairroOuDistrito(n), n);
+  for (const n of ['Sítio Baixio', 'Outra localidade', '']) assert.ok(!bairroOuDistrito(n), n);
+  // o alcance é o do relato mostrado
+  assert.equal(situacao('Centro', [r77({ detalhes: { alcance: 'A rua' } }), r77({ occurred_on: quando(2), detalhes: { alcance: 'O bairro todo' } })]).alcance, 'A rua');
+  // a ficha e a caixa dizem o mesmo: falta de 3 dias atrás com "sim" não é "ainda acontece"; 'bueiro' segue a regra de 7 dias
+  assert.equal(segueAcontecendo(r77({ occurred_on: quando(3), ainda_acontece: 'sim' })), false);
+  assert.equal(semAguaAgora(situacao('Centro', [r77({ occurred_on: quando(3), ainda_acontece: 'sim' })])), false);
+  assert.equal(segueAcontecendo(r77({ occurred_on: quando(1), ainda_acontece: 'sim' })), true);
+  assert.equal(segueAcontecendo(r77({ subtype: 'Bueiro entupido', occurred_on: quando(3), ainda_acontece: 'sim' })), true);
+  // perguntas de cada tipo
+  const tem = (a: 'agua' | 'esgoto', t: string, id: string) => perguntasDe(a, t).some((q) => q.id === id);
+  assert.ok(!tem('agua', 'Vazamento na rua', 'alcance'));
+  assert.ok(tem('agua', 'Água suja ou barrenta', 'alcance'));
+  assert.ok(!tem('agua', 'Rodízio sem aviso', 'avisado'));
+  assert.ok(tem('agua', 'Falta d’água', 'dias'));
+  assert.ok(tem('esgoto', 'Esgoto transbordando ou voltando', 'vizinhos'));
+  // hora só onde a hora diz alguma coisa
+  for (const [a, t] of [['esgoto', 'Rua sem rede de esgoto'], ['esgoto', 'Cratera ou erosão depois da chuva'], ['agua', 'Carro-pipa não veio'], ['agua', 'Vazamento no hidrômetro']] as const) assert.ok(soPeriodoNoRelato(a, t), t);
+  for (const [a, t] of [['agua', 'Falta d’água'], ['esgoto', 'Mau cheiro'], ['esgoto', 'Alagamento']] as const) assert.ok(!soPeriodoNoRelato(a, t), t);
+  // o órgão destacado no formulário é o que responde pelo tipo
+  assert.equal(orgaoDoRelato('esgoto', { subtype: 'Bueiro entupido', category: 'esgoto_drenagem', detalhes: {} }), 'servicos');
+  // vazamento e bueiro saem do "em aberto" depois de um mês sem ninguém dizer que continuam
+  assert.ok(passou(r77({ subtype: 'Vazamento na rua', category: 'agua_rede', occurred_on: quando(40) })));
+  assert.ok(passou(r77({ subtype: 'Bueiro entupido', category: 'esgoto_drenagem', occurred_on: quando(40) })));
+  // falta com "3 a 7 dias" não fica um mês na caixa
+  assert.ok(passou(r77({ occurred_on: quando(10), detalhes: { dias: '3 a 7 dias' } })));
+  // temporal: "só quando chove: sim" num bueiro não é dia de chuva; o alagamento dentro de casa conta um ponto por bairro
+  const e77 = (o: Record<string, unknown>) => r77({ area: 'esgoto', category: 'esgoto_drenagem', subtype: 'Alagamento', ...o });
+  assert.equal(deChuva(e77({ subtype: 'Bueiro entupido', detalhes: { chuva: 'Sim' } })), false);
+  assert.equal(deChuva(e77({ detalhes: { dentro: 'Sim' } })), true);
+  assert.equal(pontos([e77({}), e77({ lat: -7.25, lng: -39.42, neighborhood: 'Lobo' }), e77({ neighborhood: 'Pimenta', detalhes: { dentro: 'Sim' } }), e77({ detalhes: { dentro: 'Sim' } })] as never[]), 3);
+}

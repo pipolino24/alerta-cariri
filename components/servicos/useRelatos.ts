@@ -5,7 +5,7 @@ import { semAcento } from '@/lib/padroes';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { acharBairro, semDistrito } from '@/lib/bairros';
 import { proximaColeta } from '@/lib/coleta';
-import type { AreaId } from '@/lib/areas';
+import { FALTA_DAGUA, type AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
 
 // Um relato de serviço público como a API devolve (só dados públicos).
@@ -170,14 +170,16 @@ const DE_UM_DIA = new Set(['Ônibus ou topic não passou', 'Coleta não passou',
 // três votos (redes), como o fechamento no servidor: uma pessoa no Wi-Fi e no 4G conta como duas redes
 const continua = (r: Relato) => r.votos_aberto >= 3 && r.votos_aberto > r.votos_resolvido;
 // "Há quantos dias? Mais de uma semana": já não é falha de um dia, é problema que segue
-const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'].includes(r.detalhes.dias);
+// (falta d'água não: com a pergunta na água, a falta de 3 dias ficaria um mês na caixa do bairro)
+const cronico = (r: Relato) => !FALTA_DAGUA.has(r.subtype) && ['3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'].includes(r.detalhes.dias);
 // falha de um dia que já ficou para trás: histórico, nem aberta nem "resolvida"
 // crônico ("há mais de uma semana") dá mais prazo, não prazo infinito: 30 dias sem ninguém dizer que continua
 // falta de remédio, vacina ou material dura mais que um dia, mas também não é para sempre: 170 dias depois, sem
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
 // foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
 // animal abandonado e som alto: de março, em novembro, não são "aberto há 240 dias" sem ninguém dizer que continuam
-const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente',
+// vazamento na rua e bueiro entupido de abril seguiam "em aberto" 300 dias depois
+const DE_UM_MES = new Set(['Vazamento na rua', 'Bueiro entupido', 'Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída', 'Animal abandonado', 'Som alto recorrente',
   // o alagamento de agosto seguia em "bueiro sem tampa, ligue 153" em novembro, e na folha da Prefeitura. Quem ainda passa por isso relata de novo
   'Alagamento', 'Mau cheiro', 'Esgoto transbordando ou voltando', 'Água suja ou barrenta', 'Cheiro ou gosto ruim', 'Carro-pipa não veio',
   // semáforo apagado em março seguia "+240 dias" na lista e na folha
@@ -214,7 +216,14 @@ const ENERGIA_DO_DIA = new Set(['Falta de energia', 'Energia oscilando']);
 const quedaPassou = (r: Relato) => ENERGIA_DO_DIA.has(r.subtype) && !cronico(r) && !continua(r) && diasDesde(r.occurred_on) >= (r.votos_aberto > r.votos_resolvido ? 7 : 2);
 export const passou = (r: Relato) => coletaVencida(r) || quedaPassou(r) || esquecido(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
-export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
+// Falta d'água muda de um dia para o outro, e o quadro e a ficha precisam dizer o mesmo: a caixa dizia "faltou água" e a ficha, "ainda acontece".
+// ponytail: voto não traz data, então na falta só vale até 2 dias. Com a data do último voto na view, troca por ela
+export const segueAcontecendo = (r: Pick<Relato, 'subtype' | 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => {
+  const d = diasDesde(r.occurred_on);
+  return FALTA_DAGUA.has(r.subtype)
+    ? (r.ainda_acontece === 'sim' && d <= 1) || (r.votos_aberto > r.votos_resolvido && d <= 2)
+    : (r.ainda_acontece === 'sim' && d < 7) || r.votos_aberto > r.votos_resolvido;
+};
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 export const ehDiaUtil = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !ehFeriado(iso);
 // Dia em que a linha costuma rodar: sábado conta, domingo e feriado não

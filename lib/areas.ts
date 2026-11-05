@@ -98,6 +98,8 @@ export type Area = {
 };
 
 const SIM_NAO = ['Sim', 'Não', 'Não sei'] as const;
+const FALTA_TIPOS = ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'];
+export const FALTA_DAGUA = new Set(FALTA_TIPOS);
 // Ruas: o que fica num lugar da rua (o ônibus que não passou não tem tamanho, ponto nem idade)
 const NO_ATENDIMENTO = ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga', 'Demora no atendimento', 'Unidade fechada no horário'];
 const NO_LUGAR = ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra intransitável', 'Asfalto ou calçamento mal refeito', 'Placa caída ou faltando', 'Placa irregular', 'Semáforo com defeito', 'Faixa de pedestre apagada', 'Lombada irregular ou sem pintura', 'Calçada quebrada', 'Calçada obstruída', 'Falta de rampa', 'Ponto sem abrigo ou danificado', 'Veículo abandonado'] as const;
@@ -120,9 +122,12 @@ export const AREAS = {
       agua_rede: { label: 'Rede e ligação', color: '#818CF8', subtypes: [{ label: 'Vazamento na rua' }, { label: 'Vazamento no hidrômetro', tela: 'Vazamento no relógio da água (hidrômetro)' }, { label: 'Buraco deixado pela companhia' }, { label: 'Carro-pipa não veio' }, { label: 'Problema na cisterna ou poço comunitário' }] },
     },
     perguntas: [
-      { id: 'alcance', rotulo: 'Quem está sem água ou é afetado?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'] },
-      { id: 'avisado', rotulo: 'A companhia avisou antes?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'] },
-      { id: 'motivo', rotulo: 'Sabe o motivo?', tipo: 'opcao', opcoes: ['Manutenção avisada', 'Cano rompido', 'Rodízio', 'Falta de energia', 'Não sei'], tipos: ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'] },
+      // "quem está sem água?" num vazamento na rua não fazia sentido, e a resposta tirava o vazamento das listas
+      { id: 'alcance', rotulo: 'Quem está sem água ou é afetado?', tipo: 'opcao', opcoes: ['Só a minha casa', 'A rua', 'O bairro todo', 'Não sei'], tipos: [...FALTA_TIPOS, 'Água suja ou barrenta', 'Cheiro ou gosto ruim', 'Carro-pipa não veio', 'Problema na cisterna ou poço comunitário'] },
+      // a data do relato é o dia em que a pessoa viu; sem esta pergunta, quem está há 5 dias sem água marcava o primeiro dia, e o quadro dizia "faltou"
+      { id: 'dias', rotulo: 'Há quantos dias?', tipo: 'opcao', opcoes: ['Começou hoje', '1 a 2 dias', '3 a 7 dias', 'Mais de uma semana', 'Mais de um mês'], tipos: FALTA_TIPOS },
+      { id: 'avisado', rotulo: 'A companhia avisou antes?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Falta d’água', 'Água fraca'] },
+      { id: 'motivo', rotulo: 'Sabe o motivo?', tipo: 'opcao', opcoes: ['Manutenção avisada', 'Cano rompido', 'Rodízio', 'Falta de energia', 'Não sei'], tipos: FALTA_TIPOS },
       { id: 'intensidade', rotulo: 'Como está o vazamento?', tipo: 'opcao', opcoes: ['Pingando', 'Correndo', 'Jorrando'], tipos: ['Vazamento na rua', 'Vazamento no hidrômetro'] },
     ],
     orgaos: ['saaec', 'ouvidoria', 'arce', 'mpce', 'defesaCivil'],
@@ -140,10 +145,15 @@ export const AREAS = {
       // cada pergunta só onde faz sentido: "mau cheiro, risco de queda: não" diluía as porcentagens
       { id: 'chuva', rotulo: 'Só acontece quando chove?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Mau cheiro', 'Bueiro entupido', 'Alagamento'] },
       { id: 'dentro', rotulo: 'Chega a entrar nas casas?', tipo: 'opcao', discreto: true, opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Esgoto transbordando ou voltando', 'Bueiro entupido', 'Alagamento'] },
+      // só na casa, em geral é a instalação de dentro, por conta do morador (Res. ARIS-CE 13/2022, art. 20); com os vizinhos, pode ser a rede
+      { id: 'vizinhos', rotulo: 'Os vizinhos também têm o problema?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto transbordando ou voltando'] },
       { id: 'risco', rotulo: 'Tem risco de queda ou acidente?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Esgoto a céu aberto', 'Bueiro entupido', 'Bueiro sem tampa', 'Alagamento', 'Cratera ou erosão depois da chuva'] },
     ],
     orgaos: ['ambiental', 'servicos', 'defesaCivil', 'ouvidoria', 'arce'],
-    avisos: [{ tipos: ['Alagamento', 'Bueiro sem tampa', 'Cratera ou erosão depois da chuva'], texto: 'Se há risco para alguém agora, ligue para a Defesa Civil.', ligar: '153' }],
+    avisos: [
+      { tipos: ['Alagamento', 'Bueiro sem tampa', 'Cratera ou erosão depois da chuva'], texto: 'Se há risco para alguém agora, ligue para a Defesa Civil.', ligar: '153' },
+      { tipos: ['Esgoto transbordando ou voltando'], texto: 'Esgoto voltando para dentro de casa? A Ambiental atende 24 horas.', ligar: '08001950300', rotulo: '0800' },
+    ],
   },
   saude: {
     rotulo: 'Saúde', curto: 'Saúde', cor: '#F472B6',
@@ -395,7 +405,7 @@ export const DIAS_SERVICO = 60;
 export const RELACAO_SERVICO = { vitima: 'Me afeta', testemunha: 'Vi ou presenciei', terceiro: 'Soube por outras pessoas' } as const;
 
 // Onde a hora só diria quem relatou, o formulário nem pergunta e o servidor apaga (ver app/api/reports): perguntar e jogar fora só cansava.
-const COM_HORA: Record<string, string[]> = { ambiente: ['Queimada', 'Fumaça ou cheiro forte'], ruas: ['Ônibus ou topic não passou'], iluminacao: ['Falta de energia', 'Energia oscilando'] };
+const COM_HORA: Record<string, string[]> = { agua: [...FALTA_TIPOS, 'Água suja ou barrenta', 'Cheiro ou gosto ruim'], esgoto: ['Mau cheiro', 'Alagamento', 'Esgoto transbordando ou voltando'], ambiente: ['Queimada', 'Fumaça ou cheiro forte'], ruas: ['Ônibus ou topic não passou'], iluminacao: ['Falta de energia', 'Energia oscilando'] };
 export const soPeriodoNoRelato = (area: string, subtype: string) => ['saude', 'limpeza', 'educacao', 'outros', 'obras'].includes(area) || (!!COM_HORA[area] && !COM_HORA[area].includes(subtype));
 
 // Período do dia a partir da hora (o banco guarda o período em todas as áreas).

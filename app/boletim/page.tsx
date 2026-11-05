@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 async function Meses() {
   await connection(); // lista lida a cada pedido (os dados em si ficam em cache por uma hora)
   const meses = await mesesComRelato();
-  if (!meses.length) return <p className="mt-10 text-sm text-ink-muted">Ainda não há relatos publicados.</p>;
+  if (!meses.length) return <p className="mt-10 text-sm text-ink-muted">Ainda não há relatos de segurança publicados.</p>;
   // o mês em andamento não entra na escala nem ganha barra: 16% ao lado de 100% pareceria queda
   const aberto = hojeNoCrato().slice(0, 7);
   const max = Math.max(1, ...meses.filter((m) => m.mes !== aberto).map((m) => m.n));
@@ -27,7 +27,7 @@ async function Meses() {
               <span className="text-lg font-semibold">{nomeDoMes(m.mes)}</span>
               {i === 0 && <span className="text-xs font-semibold text-accent">Mais recente</span>}
             </span>
-            <span className="mt-1 block text-sm text-ink-muted">{m.n} relato{m.n === 1 ? '' : 's'}{m.mes === aberto ? ' até agora' : ''}</span>
+            <span className="mt-1 block text-sm text-ink-muted">{m.n} relato{m.n === 1 ? '' : 's'} de segurança{m.mes === aberto ? ' até agora' : ''}</span>
             {m.mes !== aberto && <span aria-hidden="true" className="mt-4 block h-1 overflow-hidden rounded-full bg-white/7">
               <span className="bar block h-full rounded-full bg-accent/70 group-hover:bg-accent" style={{ width: `${(m.n / max) * 100}%` }} />
             </span>}

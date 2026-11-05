@@ -246,7 +246,7 @@ export function PerguntasRapidas({ itens }: { itens: { pergunta: string; respost
 }
 
 // O prazo de 72 horas do serviço: quando vence e o passo seguinte. Fica só neste aparelho.
-export function Prazo72Horas({ chave, rotulo, venceu }: { chave: string; rotulo: string; venceu: React.ReactNode }) {
+export function Prazo72Horas({ chave, rotulo, venceu, nota }: { chave: string; rotulo: string; venceu: React.ReactNode; nota?: string }) {
   const id = useId();
   const [dia, setDia] = useState('');
   const [hoje, setHoje] = useState('');
@@ -278,6 +278,7 @@ export function Prazo72Horas({ chave, rotulo, venceu }: { chave: string; rotulo:
           ? <>O prazo de 72 horas vence em <span className="font-semibold">{br(vence)}</span>.</>
           : <>O prazo de 72 horas venceu em <span className="font-semibold">{br(vence)}</span>. {venceu}</>)}
       </p>
+      {nota && <p className="mt-1 text-xs text-ink-muted">{nota}</p>}
     </div>
   );
 }

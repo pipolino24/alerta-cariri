@@ -82,7 +82,7 @@ function nota(b: Boletim) {
   const frases: string[] = [];
   const quando = b.fechado ? `Em ${nomeDoMes(b.mes).toLowerCase()}` : `De 1º/${b.mes.slice(5)} até ${dia(b.ate)}`;
   frases.push(
-    `${quando}, o mapa recebeu ${conta(b.total, 'relato publicado', 'relatos publicados')} de fatos ocorridos no ${CITY.label}` +
+    `${quando}, o mapa de segurança recebeu ${conta(b.total, 'relato publicado', 'relatos publicados')} de fatos ocorridos no ${CITY.label}` +
       (b.bairros ? `, de ${conta(b.bairros, 'bairro ou localidade', 'bairros ou localidades')}.` : '.'),
   );
   if (b.fechado && b.anterior) {
@@ -199,7 +199,7 @@ async function Conteudo({ params }: Props) {
 
       {/* mês em andamento: "3 até agora" ao lado de "mês anterior 12" pareceria queda */}
       <dl className={`mt-10 grid grid-cols-2 gap-4 ${b.fechado ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
-        <Numero rotulo="Relatos" valor={b.total} nota={b.fechado ? 'no mês' : 'até agora'} />
+        <Numero rotulo="Relatos de segurança" valor={b.total} nota={b.fechado ? 'no mês' : 'até agora'} />
         {b.fechado && <Numero rotulo="Mês anterior" valor={b.anterior} nota={nomeDoMes(mesAnterior(mes)).split(' ')[0].toLowerCase()} />}
         <Numero rotulo="Bairros com relato" valor={b.bairros} nota="sem ranking" />
         <Numero rotulo="Casos sensíveis" valor={b.sensiveis} nota="só pelo mês" />

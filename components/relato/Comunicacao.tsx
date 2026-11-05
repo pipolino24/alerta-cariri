@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { AREAS, COMUNICADO, COMUNICADO_IDS, MOTIVOS_NAO, ORGAOS, RESPOSTAS_ORGAO, type AreaId, type ComunicadoId } from '@/lib/areas';
+import { AREAS, COMUNICADO, COMUNICADO_IDS, MOTIVOS_NAO, ORGAOS, RESPOSTAS_ORGAO, type AreaId, type ComunicadoId, type OrgaoId } from '@/lib/areas';
 import OrgaoCartao from './OrgaoCartao';
 
 // "Você comunicou ao órgão?" Mede quanto problema nunca chega a quem resolve, e quem
 // comunicou registra a resposta. O protocolo do órgão e o motivo de não comunicar
 // ficam só com a administração; canal e resposta aparecem na ficha pública.
-export default function Comunicacao({ area, erros }: { area: AreaId; erros: Record<string, string> }) {
+export default function Comunicacao({ area, primeiro, erros }: { area: AreaId; primeiro: OrgaoId; erros: Record<string, string> }) {
   const [c, setC] = useState<ComunicadoId | ''>('');
-  const orgaos = AREAS[area].orgaos;
+  // quem responde por ESTE tipo vem primeiro: bueiro entupido destacava a Ambiental, e a tela final dizia Serviços Públicos
+  const orgaos = [primeiro, ...AREAS[area].orgaos.filter((o) => o !== primeiro)];
   return (
     <fieldset>
       <legend className="text-sm font-medium">Alguém já avisou quem resolve?</legend>

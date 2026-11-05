@@ -496,4 +496,8 @@ for (const t of ['o vizinho joga esgoto na rua', 'a vizinha da frente fez uma li
 for (const t of ['protocolo 20261105-0034', 'chamado 1234-5678']) assert.notEqual(filterText(t).severity, 'block', t);
 naoPassa('liguei pro 88 99912-3456');
 
+// a falta que chega aos vizinhos não aponta casa de ninguém; o vizinho com detalhe segue indo à moderação
+for (const t of ['Sem água aqui e nos vizinhos', 'Aqui e nos vizinhos também', 'Sem água na minha casa e na dos vizinhos', 'Na casa do vizinho também está faltando', 'As casas vizinhas também estão sem água', 'Faltando água aqui e na vizinha', 'Esgoto na minha casa e na do vizinho', 'O esgoto também voltou na casa do vizinho', 'A água também não chega no vizinho']) assert.ok(!apontaCasa(t), t);
+for (const t of ['O vizinho da casa azul fez ligação clandestina no esgoto', 'O vizinho joga esgoto na rua', 'Na casa do vizinho tem um cano quebrado']) assert.ok(apontaCasa(t), t);
+
 console.log('check-filter: ok');

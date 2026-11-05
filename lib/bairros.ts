@@ -46,3 +46,6 @@ const chave = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 export const acharBairro = (nome: string) => BAIRROS.find((b) => chave(b.name) === chave(nome));
 // A lista de postos escreve "Distrito de Ponta da Serra"; o relato de buraco, "Ponta da Serra". É o mesmo lugar.
 export const semDistrito = (nome: string) => nome.replace(/^Distrito de /i, '');
+// Distrito não é sítio: tem muita gente, e o nome não aponta uma família. Estes ainda não têm centro conferido, por isso ficam fora de BAIRROS.
+const DISTRITOS = new Set(['dom quintino', 'monte alverne', 'ponta da serra', 'santa fe']);
+export const bairroOuDistrito = (nome: string) => !!acharBairro(semDistrito(nome)) || DISTRITOS.has(chave(semDistrito(nome)));

@@ -1,9 +1,10 @@
 'use client';
 
-import { acharBairro } from '@/lib/bairros';
+import { useMemo } from 'react';
+import { acharBairro, bairroOuDistrito } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
-import { PadroesDaArea } from './Padroes';
-import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PerguntasRapidas, PertoDeVoce, PontosQueVoltam, Prazo72Horas, QuemResolve, Secao, TempoDeResposta, metros, tinta, TarifaSocial } from './pecas';
+import { PadroesDaArea, padroesDaArea } from './Padroes';
+import { Carregando, AlertaRisco, CabecalhoArea, EscadaReclamacao, ListaRelatos, NoSeuBairro, Numero, PaginaArea, PerguntasRapidas, PertoDeVoce, PontosQueVoltam, Prazo72Horas, QuemResolve, Secao, TempoDeResposta, metros, pontosQueVoltam, tinta, TarifaSocial } from './pecas';
 import { aberto, diasDesde, haQuanto, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 import { RAIO_MESMO_LUGAR } from '@/lib/padroes';
 import { ORGAOS, perguntasDe } from '@/lib/areas';
@@ -58,31 +59,35 @@ function ChuvaOuSempre({ relatos }: { relatos: Relato[] }) {
 
 // Dias de chuva que alagaram: dias em que a drenagem falhou em vários pontos ao mesmo tempo.
 // Cada linha é um temporal; os bairros mostram até onde a água chegou.
-// Só alagamento ou relato ligado à chuva (bueiro sem tampa num dia seco não é temporal), e
-// conta LUGARES: duas pessoas relatando o mesmo ponto (a menos de 200 m) são um ponto só.
-// Mau cheiro em dia de chuva não é alagamento.
-// Casa por dentro e sítio vêm numa grade de ~1 km: casas a 1 km pareciam "a menos de 200 metros". Ficam fora das distâncias.
+// Só alagamento: "só acontece quando chove? Sim" num bueiro diz que o problema volta com a chuva, não que choveu naquele dia.
+// Conta LUGARES: duas pessoas relatando o mesmo ponto (a menos de 200 m) são um ponto só.
+// Casa por dentro e sítio vêm numa grade de ~1 km: casas a 1 km pareciam "a menos de 200 metros".
 const pontoLargo = (r: Relato) => r.detalhes.dentro === 'Sim' || !acharBairro(r.neighborhood);
 // Só drenagem: esgoto que transborda quando chove é a rede da Ambiental, não alagamento.
-export const deChuva = (r: Relato) => r.category === 'esgoto_drenagem' && (r.subtype === 'Alagamento' || r.detalhes.chuva === 'Sim') && r.detalhes.chuva !== 'Não' && r.subtype !== 'Mau cheiro' && !pontoLargo(r);
-function pontos(rs: Relato[]) {
+export const deChuva = (r: Relato) => r.category === 'esgoto_drenagem' && r.subtype === 'Alagamento' && r.detalhes.chuva !== 'Não';
+// o alagamento que entrou em casa era o mais grave e ficava fora da conta: ponto largo conta um por bairro, se o bairro não tem ponto exato
+export function pontos(rs: Relato[]) {
   const ancoras: Relato[] = [];
-  for (const r of rs) if (!ancoras.some((a) => metros(a, r) <= 200)) ancoras.push(r);
-  return ancoras.length;
+  for (const r of rs) if (!pontoLargo(r) && !ancoras.some((a) => metros(a, r) <= 200)) ancoras.push(r);
+  const largos = new Set(rs.filter(pontoLargo).map((r) => r.neighborhood));
+  for (const a of ancoras) largos.delete(a.neighborhood);
+  return ancoras.length + largos.size;
 }
-function DiasDeAlagamento({ relatos }: { relatos: Relato[] }) {
+function diasDeTemporal(relatos: Relato[]) {
   const m = new Map<string, Relato[]>();
   for (const r of relatos) {
     if (deChuva(r)) { const g = m.get(r.occurred_on); if (g) g.push(r); else m.set(r.occurred_on, [r]); }
   }
-  const dias = [...m.entries()].map(([d, rs]) => [d, rs, pontos(rs)] as const).filter(([, , n]) => n >= 2)
+  return [...m.entries()].map(([d, rs]) => [d, rs, pontos(rs)] as const).filter(([, , n]) => n >= 2)
     .sort((a, b) => b[2] - a[2] || b[0].localeCompare(a[0])).slice(0, 5);
-  if (!dias.length) return <p className="text-sm text-ink-muted">Ninguém relatou vários pontos alagados no mesmo dia nos últimos 6 meses.</p>;
+}
+function DiasDeAlagamento({ dias }: { dias: ReturnType<typeof diasDeTemporal> }) {
   const max = dias[0][2];
   return (
     <ul className="divide-y divide-white/8 border-y border-white/8">
       {dias.map(([d, rs, n]) => {
-        const bairros = [...new Set(rs.map((r) => r.neighborhood))];
+        // num sítio, o nome e a data apontam a casa
+        const bairros = [...new Set(rs.map((r) => r.neighborhood).filter(bairroOuDistrito))];
         return (
           <li key={d} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 py-3.5">
             <span className="text-sm font-bold tabular-nums">{d.split('-').reverse().slice(0, 2).join('/')}</span>
@@ -104,16 +109,17 @@ function DiasDeAlagamento({ relatos }: { relatos: Relato[] }) {
 // chuva diferentes. Uma gota por temporal. É o trecho a evitar quando o céu fecha, e o que se cobra
 // da Prefeitura (drenagem) antes da quadra chuvosa.
 const GOTA = 'M12 2.5c-.4 0-.7.2-.9.5C8.6 6.6 5 11.3 5 15a7 7 0 0 0 14 0c0-3.7-3.6-8.4-6.1-12-.2-.3-.5-.5-.9-.5Z';
-function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
-  const chuva = relatos.filter(deChuva);
+function lugaresQueAlagam(relatos: Relato[]) {
+  const chuva = relatos.filter((r) => deChuva(r) && !pontoLargo(r));
   const grupos: Relato[][] = [];
   for (const r of chuva) { const g = grupos.find((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR); if (g) g.push(r); else grupos.push([r]); }
-  const lugares = grupos.map((g) => {
+  return grupos.map((g) => {
     const dias = [...new Set(g.map((r) => r.occurred_on))].sort();
     return { r: g.reduce((a, b) => (b.occurred_on > a.occurred_on ? b : a)), dias };
   // a chuva mais recente primeiro (ordem de tempo, não ranking de bairro)
   }).filter((l) => l.dias.length >= 2).sort((a, b) => b.dias.at(-1)!.localeCompare(a.dias.at(-1)!)).slice(0, 6);
-  if (!lugares.length) return <p className="text-sm text-ink-muted">Ninguém relatou o mesmo ponto alagado em mais de uma chuva nos últimos 6 meses.</p>;
+}
+function AlagaSempre({ lugares, aoVer }: { lugares: ReturnType<typeof lugaresQueAlagam>; aoVer: (r: Relato) => void }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {lugares.map(({ r, dias }) => (
@@ -134,6 +140,8 @@ function AlagaSempre({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato)
   );
 }
 
+// avisar a Defesa Civil não é avisar a Ambiental. Sem órgão dito ("prefiro não dizer"), conta
+const CANAL_DE_OUTRO: Record<string, string[]> = { esgoto_esgoto: ['servicos', 'defesaCivil'], esgoto_drenagem: ['ambiental', 'arce'] };
 const RESPONSAVEL: Record<string, string> = { esgoto_esgoto: 'Rede de esgoto (Ambiental)', esgoto_drenagem: 'Bueiro e água da chuva (Prefeitura)' };
 
 // Já avisaram? O que está em aberto, por responsável: quantos casos já foram comunicados a ele, há quanto
@@ -144,9 +152,9 @@ function JaAvisaram({ relatos }: { relatos: Relato[] }) {
   const abertos = relatos.filter(aberto);
   const grupos = Object.entries(RESPONSAVEL).map(([cat, nome]) => {
     const rs = abertos.filter((r) => r.category === cat);
-    const avisados = rs.filter((r) => r.comunicado === 'sim');
-    const com = (...respostas: (string | undefined)[]) => avisados.filter((r) => respostas.includes(r.detalhes.resposta)).length;
-    return { nome, n: rs.length, avisados: avisados.length, mais: Math.max(0, ...avisados.map((r) => diasDesde(r.occurred_on))), semResposta: com('Ainda não', undefined), semSolucao: com('Sim, mas não resolveu'), prazo: com('Sim, deram prazo'), disseram: com('Resolveram') };
+    const avisados = rs.filter((r) => r.comunicado === 'sim' && !CANAL_DE_OUTRO[cat].includes(r.detalhes.canal));
+    const com = (...respostas: string[]) => avisados.filter((r) => respostas.includes(r.detalhes.resposta)).length;
+    return { nome, n: rs.length, avisados: avisados.length, mais: Math.max(0, ...avisados.map((r) => diasDesde(r.occurred_on))), semResposta: com('Ainda não'), semSolucao: com('Sim, mas não resolveu'), prazo: com('Sim, deram prazo'), disseram: com('Resolveram') };
   }).filter((g) => g.n);
   if (!grupos.length) return <p className="text-sm text-ink-muted">Ninguém relatou problema de esgoto ou drenagem em aberto.</p>;
   return (
@@ -170,6 +178,9 @@ function JaAvisaram({ relatos }: { relatos: Relato[] }) {
   );
 }
 
+// até 2040 só com estudo que mostre inviabilidade e aval da agência (art. 11-B, § 9º)
+const PRAZO_LEI = 'A lei manda os contratos chegarem a 90% da população com coleta e tratamento de esgoto até 31 de dezembro de 2033. Se os estudos mostrarem que não é viável, com aval da agência reguladora, o prazo pode ir até 2040.';
+
 export default function PaginaEsgoto() {
   // 190 dias: o gráfico de 6 meses começa no dia 1º do mês mais antigo (até 184 dias atrás)
   const { relatos, erro } = useRelatos('esgoto', 190);
@@ -183,6 +194,13 @@ export default function PaginaEsgoto() {
   // até 4 relatos: o perigo, uma lista e o mapa. O mesmo relato aparecia em até seis seções, e "0 problemas" soava como boa notícia
   const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   const perigo = rs.filter((r) => (r.subtype === 'Bueiro sem tampa' || r.subtype === 'Cratera ou erosão depois da chuva' || r.detalhes.risco === 'Sim') && aberto(r));
+  const dentro = rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r));
+  const dias = diasDeTemporal(seis);
+  const lugares = lugaresQueAlagam(seis);
+  const temPadrao = useMemo(() => padroesDaArea('esgoto', relatos ?? []).length > 0, [relatos]);
+  const voltam = useMemo(() => (relatos ?? []).filter((r) => r.category === 'esgoto_esgoto' && r.subtype !== 'Rua sem rede de esgoto' && !pontoLargo(r)), [relatos]);
+  const temVolta = useMemo(() => pontosQueVoltam(voltam).length > 0, [voltam]);
+  const ruasSemRede = rs.filter((r) => r.subtype === 'Rua sem rede de esgoto' && aberto(r));
   const semRede = (
     <>
       <ul className="mt-5 max-w-2xl list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-muted">
@@ -211,7 +229,9 @@ export default function PaginaEsgoto() {
       ]} />
       <PerguntasRapidas itens={[
         { pergunta: 'O esgoto entrou em casa. E agora?', resposta: 'Evite contato com a água e a lama, e mantenha as crianças longe. Para limpar, use botas e luvas de borracha e 2 xícaras de chá (400 mL) de hipoclorito 2,5% em 20 litros de água; deixe agir 15 minutos. Febre e dor muscular, principalmente na panturrilha, até 30 dias depois: procure um posto, conte que teve contato com essa água e não se automedique, porque pode ser leptospirose.', fonte: 'Ministério da Saúde, leptospirose.', href: 'https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/l/leptospirose' },
-        { pergunta: 'Quem desentope?', resposta: <>Na rede ou na ligação da casa, a Ambiental tem 72 horas para desentupir. Entupiu dentro da casa, em geral o conserto é do morador. <a href="#prazo" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver em que dia o prazo vence</a>.</>, fonte: 'Res. ARCE 16/2025; Res. ARIS-CE 13/2022, art. 20.' },
+        { pergunta: 'Quem desentope?', resposta: <>Na rede ou na ligação da casa, o prazo que a ARCE usa para medir a Ambiental é de 72 horas para desentupir. Entupiu dentro da casa, o conserto é por conta do morador; se os vizinhos também têm o problema, pode ser a rede. <a href="#prazo" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver em que dia o prazo vence</a>.</>, fonte: 'Res. ARCE 16/2025; Res. ARIS-CE 13/2022, art. 20.' },
+        { pergunta: 'A fossa encheu. Quem esgota?', resposta: <>Cliente da SAAEC em dia pode pedir, com documento com foto e o endereço: R$ 35 por m³ na cidade e R$ 40 na zona rural, cobrados na conta seguinte, em até 3 dias úteis. <a href={ORGAOS.saaec.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.saaec.contato}</a>.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=110' },
+        { pergunta: 'A Ambiental abriu a rua e não fechou?', resposta: 'Nos indicadores da concessão, a repavimentação de asfalto ou calçada tem prazo de 7 dias. Peça à Ambiental, anote o protocolo e, se passar, reclame à ARCE.', fonte: 'Res. ARCE 16/2025, Quadro 11.' },
         { pergunta: 'O esgoto estragou minha casa. Quem paga?', resposta: <>Quem presta o serviço responde pelo dano causado por defeito nele, mesmo sem culpa. Guarde fotos, notas e protocolo. Sem acordo: Decon Juazeiro, <a href="tel:+5588988613672" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 98861-3672</a>, ou Defensoria, <a href="tel:129" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">129</a>.</>, fonte: 'Código de Defesa do Consumidor, arts. 14 e 22.' },
         { pergunta: 'Como receber aviso de chuva forte?', resposta: 'Mande o CEP da sua rua por SMS para 40199, ou use o WhatsApp (61) 2034-4611. É de graça.', fonte: 'Defesa Civil nacional.', href: 'https://www.gov.br/pt-br/servicos/solicitar-cadastro-para-recebimento-de-avisos-e-alertas-de-desastres' },
         { pergunta: 'Família de baixa renda paga menos?', resposta: <>Tarifa social: 50% de desconto nos primeiros 15 m³. <a href="#tarifa-social" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">O que levar à SAAEC</a>.</>, fonte: 'Lei 14.898/2024.' },
@@ -222,7 +242,7 @@ export default function PaginaEsgoto() {
           {perigo.length > 0 && <Secao rotulo="Risco de queda" titulo="Onde alguém pode cair" texto="Com risco para alguém agora, ligue 153."><ListaRelatos relatos={perigo} aoVer={ver} /></Secao>}
           {rs.some((r) => !perigo.includes(r)) && <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={rs.filter((r) => !perigo.includes(r))} aoVer={ver} semFoto /></Secao>}
           {rs.length > 0 && <Secao id="mapa-area" rotulo="Mapa" titulo="Onde corre esgoto"><MapaServico relatos={relatos} erro={erro} area="esgoto" foco={foco} /></Secao>}
-          <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto="A lei manda os contratos chegarem a 90% da população com coleta e tratamento de esgoto até 31 de dezembro de 2033.">{semRede}</Secao>
+          <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto={PRAZO_LEI}>{semRede}</Secao>
         </>
       ) : <>
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
@@ -237,13 +257,14 @@ export default function PaginaEsgoto() {
         <MapaServico relatos={relatos} erro={erro} area="esgoto" foco={foco} />
       </Secao>
 
-      <Secao rotulo="Urgente" titulo="Esgoto ou água de chuva entrando em casa" texto="Problemas em aberto em que quem relatou disse que chega dentro das casas. É o que mais pesa num pedido à Ambiental, à Prefeitura e à ARCE.">
-        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.detalhes.dentro === 'Sim' && aberto(r))} aoVer={ver} max={6} semFoto vazio="Ninguém relatou esgoto ou água de chuva entrando em casa em aberto." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {/* seção vazia sai: com 5 relatos, a página tinha seis "ninguém relatou" seguidos */}
+      {(!relatos || dentro.length > 0) && <Secao rotulo="Urgente" titulo="Esgoto ou água de chuva entrando em casa" texto="Problemas em aberto em que quem relatou disse que chega dentro das casas. É o que mais pesa num pedido à Ambiental, à Prefeitura e à ARCE.">
+        {relatos ? <ListaRelatos relatos={dentro} aoVer={ver} max={6} semFoto /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
-      <Secao rotulo="Risco de queda" titulo="Onde alguém pode cair" texto="Bueiro sem tampa, cratera e outros buracos em rua ou calçada, ainda sem solução. Com risco para alguém agora, ligue 153.">
-        {relatos ? <ListaRelatos relatos={perigo} aoVer={ver} max={6} vazio="Ninguém relatou bueiro sem tampa ou cratera em aberto." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || perigo.length > 0) && <Secao rotulo="Risco de queda" titulo="Onde alguém pode cair" texto="Bueiro sem tampa, cratera e outros buracos em rua ou calçada, ainda sem solução. Com risco para alguém agora, ligue 153.">
+        {relatos ? <ListaRelatos relatos={perigo} aoVer={ver} max={6} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
       <Secao rotulo="Em números" titulo="Como é o problema">
         {/* carregando, "0 relatos" pareceria resposta: as caixas só aparecem com os relatos na mão */}
@@ -259,7 +280,7 @@ export default function PaginaEsgoto() {
         {relatos ? <ChuvaOuSempre relatos={rs} /> : <Carregando erro={erro} className="h-56" />}
       </Secao>
 
-      <Secao rotulo="Prazo" titulo="Quanto leva para resolver" texto="Do relato até o conserto, entre os casos já resolvidos: a rede de esgoto é da Ambiental; bueiro e água da chuva, da Prefeitura. É o número para levar à ARCE e à Ouvidoria.">
+      <Secao rotulo="Prazo" titulo="Quanto leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos: a rede de esgoto é da Ambiental; bueiro e água da chuva, da Prefeitura. É o número para levar à ARCE e à Ouvidoria.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
@@ -267,26 +288,26 @@ export default function PaginaEsgoto() {
         {relatos ? <JaAvisaram relatos={rs} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Pode apontar para a bomba ou a saída de excesso da rede, não para um vazamento solto.">
-        {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="Nada se repetiu ainda: é preciso mau cheiro na mesma hora em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
+      {(!relatos || temPadrao) && <Secao rotulo="Padrões" titulo="O cheiro que volta na mesma hora" texto="Bairros com mau cheiro perto da mesma hora, em pelo menos 3 dias diferentes. Conta dias, não relatos. Pode apontar para a bomba ou a saída de excesso da rede, não para um vazamento solto.">
+        {relatos ? <PadroesDaArea area="esgoto" relatos={rs} vazio="" /> : <Carregando erro={erro} className="h-24" />}
+      </Secao>}
 
-      <Secao rotulo="Temporais" titulo="Dias de chuva que alagaram" texto="Dias em que a água da chuva não escoou em vários pontos ao mesmo tempo. A lista mostra onde a cidade não aguenta uma chuva forte.">
-        {relatos ? <DiasDeAlagamento relatos={seis} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || dias.length > 0) && <Secao rotulo="Temporais" titulo="Dias de chuva que alagaram" texto="Dias em que a água da chuva não escoou em vários pontos ao mesmo tempo. A lista mostra onde a cidade não aguenta uma chuva forte.">
+        {relatos ? <DiasDeAlagamento dias={dias} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
-      <Secao rotulo="Alaga sempre" titulo="Onde alaga a cada chuva" texto="O mesmo ponto, até uns 150 metros, relatado alagado em temporais diferentes. Cada gota é uma chuva. Evite esses trechos quando o céu fechar e cobre da Prefeitura o escoamento deles antes da próxima quadra chuvosa.">
-        {relatos ? <AlagaSempre relatos={seis} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || lugares.length > 0) && <Secao rotulo="Alaga sempre" titulo="Onde alaga a cada chuva" texto="O mesmo ponto, até uns 150 metros, relatado alagado em temporais diferentes. Cada gota é uma chuva. Evite esses trechos quando o céu fechar e cobre da Prefeitura o escoamento deles antes da próxima quadra chuvosa.">
+        {relatos ? <AlagaSempre lugares={lugares} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
-      <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto="A lei manda os contratos chegarem a 90% da população com coleta e tratamento de esgoto até 31 de dezembro de 2033.">
-        {relatos ? <ListaRelatos relatos={rs.filter((r) => r.subtype === 'Rua sem rede de esgoto' && aberto(r))} aoVer={ver} max={6} vazio="Ninguém relatou rua sem rede em aberto." /> : <Carregando erro={erro} className="h-24" />}
+      <Secao rotulo="Sem rede" titulo="Rua sem rede de esgoto" texto={PRAZO_LEI}>
+        {relatos ? ruasSemRede.length > 0 && <ListaRelatos relatos={ruasSemRede} aoVer={ver} max={6} /> : <Carregando erro={erro} className="h-24" />}
         {semRede}
       </Secao>
 
-      <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser cano pequeno demais.">
-        {relatos ? <PontosQueVoltam relatos={rs.filter((r) => r.category === 'esgoto_esgoto' && r.subtype !== 'Rua sem rede de esgoto' && !pontoLargo(r))} aoVer={ver} vazio="Ninguém relatou o mesmo ponto em dias diferentes ainda." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
+      {(!relatos || temVolta) && <Secao rotulo="Pontos que voltam" titulo="O mesmo lugar, de novo" texto="Relatos a menos de 200 metros um do outro. Esgoto que volta sempre no mesmo ponto pode ser cano pequeno demais.">
+        {relatos ? <PontosQueVoltam relatos={voltam} aoVer={ver} vazio="" /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
         {relatos ? <ListaRelatos relatos={rs} aoVer={ver} semFoto vazio="Ninguém relatou esgoto ou drenagem no período." /> : <Carregando erro={erro} className="h-32" />}
@@ -308,7 +329,7 @@ export default function PaginaEsgoto() {
           <p className="mb-3 text-sm font-semibold">Se for esgoto, a quem reclamar em ordem</p>
           <EscadaReclamacao area="esgoto" passos={[
             { orgao: 'ambiental', quando: 'Primeiro: a Ambiental, 24 horas. Anote o protocolo. Em pessoa: Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h.' },
-            { orgao: 'arce', quando: 'Cano entupido, na rua ou na ligação da casa: são 72 horas para desentupir (Resolução ARCE 16/2025). Passou disso, ligue para a ARCE, que fiscaliza a empresa.' },
+            { orgao: 'arce', quando: 'Cano entupido, na rua ou na ligação da casa: o prazo que a ARCE usa para medir a empresa é de 72 horas (Resolução ARCE 16/2025). Passou disso, ligue para a ARCE, que fiscaliza.' },
             { orgao: 'ouvidoria', quando: 'A Prefeitura é a dona do contrato e também responde.' },
             { orgao: 'mpce', quando: 'Esgoto que atinge muita gente e segue sem solução: Ministério Público.' },
           ]} />

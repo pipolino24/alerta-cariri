@@ -125,4 +125,26 @@ assert.equal(rede('Não sei', 'Estadual'), 'Estadual');
     assert.equal(grade.perto(p).filter((q) => metros(p, q) <= raio).length, direto, `raio ${raio}`);
   }
 }
+// relatos espalhados não são padrão: com 20 dias ao acaso em 8 semanas, todo dia da semana juntava 3
+let semente = 7;
+const sorte = () => (semente = (semente * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+const diasAoAcaso = (n: number) => { const ds = new Set<string>(); while (ds.size < n) ds.add(new Date(Date.parse(hoje) - Math.floor(sorte() * 56) * 86400_000).toISOString().slice(0, 10)); return [...ds]; };
+for (const n of [8, 20, 30]) {
+  let falsos = 0;
+  for (let t = 0; t < 300; t++) if (padroesPorDiaDaSemana(diasAoAcaso(n).map((d) => r(d, 'X')), (x) => x.detalhes.bairro, hoje).length) falsos++;
+  assert.ok(falsos / 300 < 0.2, `dia da semana, ${n} dias ao acaso: ${falsos}/300 viraram padrão`);
+}
+{
+  let falsos = 0;
+  for (let t = 0; t < 300; t++) {
+    const ds = diasAoAcaso(20).filter((d) => d > '2026-10-03').map((d) => r(d, 'X', `${String(6 + Math.floor(sorte() * 16)).padStart(2, '0')}:00`));
+    if (padroesPorHora(ds, (x) => x.detalhes.bairro, hoje).length) falsos++;
+  }
+  assert.ok(falsos / 300 < 0.2, `hora, ao acaso: ${falsos}/300 viraram padrão`);
+}
+// rodízio de verdade passa: segunda, quarta e sexta, 8 semanas
+const rodizio = Array.from({ length: 8 }, (_, s) => [0, 2, 4].map((d) => new Date(Date.parse('2026-09-14') + (s * 7 + d) * 86400_000).toISOString().slice(0, 10))).flat().filter((d) => d <= hoje).map((d) => r(d, 'Lobo'));
+assert.deepEqual(padroesPorDiaDaSemana(rodizio, (x) => x.detalhes.bairro, hoje).map((p) => p.quando).sort(), ['às quartas', 'às segundas', 'às sextas']);
+// falta sempre na mesma hora, com um dia fora dela, segue padrão
+assert.equal(padroesPorHora([r('2026-11-01', 'Lobo', '06:00'), r('2026-10-30', 'Lobo', '06:30'), r('2026-10-28', 'Lobo', '05:40'), r('2026-10-26', 'Lobo', '20:00')], (x) => x.detalhes.bairro, hoje).length, 1);
 console.log('check-padroes: ok');

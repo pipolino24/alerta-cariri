@@ -27,6 +27,8 @@ const SERVICOS = AREA_IDS.filter((a) => a !== 'seguranca');
 const DEPOIS: Partial<Record<OrgaoId, OrgaoId | null>> = { saaec: 'ouvidoria', defesaCivil: 'falabr', ambiental: 'arce', enel: 'enelOuvidoria', enelOuvidoria: 'arceEnergia', ouvidoria: 'mpce', crede: 'ceara155', arce: 'ceara155', consorcio: 'sesa', sus136: 'saudeMunicipal', falabr: null, conselhoTutelar: 'mpce', tce: null, sesa: 'ceara155', sop: 'ceara155', dnit: null };
 const ENDERECO = 'alertacariri.dumbledore.com.br';
 // Onde entregar a folha em papel (site de cada um, conferido em 05/11/2026; a SAAEC não publica o horário)
+// ("Rodízio sem aviso" já diz isso no nome: o formulário não pergunta de novo)
+const semAviso = (r: Relato) => r.detalhes.avisado === 'Não' || r.subtype === 'Rodízio sem aviso';
 const BALCAO: Partial<Record<OrgaoId, string>> = {
   saaec: 'Av. Teodorico Teles, 30, Centro',
   seinfra: 'Rua Dom Pedro II, 203, Centro',
@@ -223,7 +225,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
               {abertos.length > 1 ? ' O mais antigo foi relatado em ' : ' Foi relatado em '}{dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
               {comunicados > 0 && !(abertos.length < 5 && (['educacao', 'saude', 'outros', 'ambiente'].includes(area) || abertos.some((r) => r.category === 'limpeza_descarte'))) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
-              {area === 'agua' && abertos.some((r) => r.detalhes.avisado === 'Não') && ` Em ${plural(abertos.filter((r) => r.detalhes.avisado === 'Não').length, 'caso', 'casos')}, quem relatou disse que a companhia não avisou antes.`}
+              {area === 'agua' && abertos.some(semAviso) && ` Em ${plural(abertos.filter(semAviso).length, 'caso', 'casos')}, quem relatou disse que a companhia não avisou antes.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
             </p>}
 
@@ -285,7 +287,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
           {area === 'saude' && ' Com dificuldade temporária de atender, a direção e a equipe devem acolher, dar informações claras e encaminhar (Portaria de Consolidação 1/2017, art. 3º, § 5º).'}
           {area === 'ruas' && ' O órgão de trânsito responde por dano causado por falha na manutenção da via e pela falta de sinalização (Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º). Obstáculo que não pode ser retirado deve ser sinalizado de imediato (art. 94). A Seinfra informa visita em até 5 dias úteis (Carta de Serviços). Consertar a calçada é obrigação do dono do imóvel; intimado e sem fazer no prazo, a Prefeitura conserta e cobra (Lei municipal 2.280/2005, art. 93).'}
           {area === 'limpeza' && ' Varrer as ruas, capinar e recolher o lixo são dever da Prefeitura, e terreno com mato ou lixo não é permitido na cidade (Lei municipal 2.280/2005, arts. 175, 178 e 198).'}
-          {area === 'agua' && ' Corte planejado precisa ser avisado 72 horas antes, e o prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede (Resolução ARIS-CE 13/2022, art. 232 e Anexo IV).'}
+          {area === 'agua' && ' Corte planejado precisa ser avisado 72 horas antes, e o prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede (Resolução ARIS-CE 13/2022, alterada pela 34/2023, art. 232 e Anexo IV).'}
           {area === 'esgoto' && ' Nos indicadores da concessão, a desobstrução de rede ou ramal de esgoto tem prazo de 72 horas (Resolução ARCE 16/2025).'}
           {' '}Mapa e relatos atualizados: {ENDERECO}/{area}.
         </footer>

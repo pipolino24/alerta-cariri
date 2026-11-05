@@ -16,18 +16,18 @@ export default function PerguntasArea({ area, tipo, respostas, aoMudar, erros }:
       {avisos.map((a) => (
         // o alerta no invólucro: no próprio <a>, o papel "alert" apagava o de link e o leitor de tela não
         // dizia que dá para ligar
-        <div key={a.texto} role="alert" className="rise">
+        <div key={a.texto} role="alert">
           <a href={`tel:${a.ligar}`} className="flex items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold tabular-nums text-on-accent">{a.rotulo ?? a.ligar}</span>
             <span className="text-sm leading-snug">{a.texto} <span className="font-semibold underline">Toque para ligar.</span></span>
           </a>
         </div>
       ))}
-      {perguntas.map((p, i) => {
+      {perguntas.map((p) => {
         const nome = `detalhes.${p.id}`;
         const erro = erros[nome];
         return p.tipo === 'opcao' ? (
-          <fieldset key={p.id} className="rise" style={{ animationDelay: `${i * 50}ms` }} aria-describedby={erro ? `${nome}-erro` : undefined}>
+          <fieldset key={p.id} aria-describedby={erro ? `${nome}-erro` : undefined}>
             <legend className="text-sm font-medium">{p.rotulo} <span className="font-normal text-ink-muted">(opcional)</span></legend>
             {p.ajuda && <p className="mt-1 text-xs text-ink-muted">{p.ajuda}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
@@ -49,7 +49,7 @@ export default function PerguntasArea({ area, tipo, respostas, aoMudar, erros }:
             {erro && <p id={`${nome}-erro`} role="alert" className="mt-1.5 text-xs font-medium text-accent">{erro}</p>}
           </fieldset>
         ) : (
-          <div key={p.id} className="rise" style={{ animationDelay: `${i * 50}ms` }}>
+          <div key={p.id}>
             <label htmlFor={nome} className="block text-sm font-medium">{p.rotulo} <span className="font-normal text-ink-muted">(opcional)</span></label>
             <input id={nome} name={nome} maxLength={80} value={respostas[p.id] ?? ''} onChange={(e) => aoMudar(p.id, e.target.value)} className="field" aria-invalid={erro ? true : undefined} aria-describedby={[p.ajuda && `${nome}-dica`, erro && `${nome}-erro`].filter(Boolean).join(' ') || undefined} />
             {p.ajuda && <p id={`${nome}-dica`} className="mt-1.5 text-xs text-ink-muted">{p.ajuda}</p>}

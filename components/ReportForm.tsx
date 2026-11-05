@@ -16,7 +16,7 @@ import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, soPeriodoNoRelato, type AreaId, type OrgaoId } from '@/lib/areas';
+import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, FALTA_DAGUA, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, soPeriodoNoRelato, type AreaId, type OrgaoId } from '@/lib/areas';
 import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
@@ -40,7 +40,7 @@ type Errors = Record<string, string>;
 type Status =
   | { kind: 'idle' }
   | { kind: 'sending' }
-  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; fotosMotivo?: string; orgaos: OrgaoId[]; enviandoFotos?: string; repetirFotos?: () => void };
+  | { kind: 'done'; protocol: string; published: boolean; category: string; subtype: string; boletim: string; area: AreaId; fotos: number; fotosFalhas: number; fotosMotivo?: string; orgaos: OrgaoId[]; enviandoFotos?: string; repetirFotos?: () => void; comunicou?: boolean; jaResolveu?: boolean; soCasa?: boolean; entrouEmCasa?: boolean };
 type GeoState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; accuracy: number } | { kind: 'error'; msg: string };
 type CepState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; g: Geocode } | { kind: 'error'; msg: string };
 type View = { center: [number, number]; zoom: number } | null;
@@ -125,6 +125,7 @@ export default function ReportForm() {
     abertoEm.current ??= Date.now();
   }, []);
   const [occurredOn, setOccurredOn] = useState('');
+  const [horaDoLink, setHoraDoLink] = useState('');
 
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
@@ -188,6 +189,8 @@ export default function ReportForm() {
     const c = categoriaDoTipo(a, tipo);
     setCat(c ?? Object.keys(AREAS[a].categorias)[0]);
     if (c) setSubtype(tipo);
+    // ?agora=1 ("faltou água aqui"): às 6h sem água, já chega com o dia e a hora de agora
+    if (q.get('agora')) { setOccurredOn(hojeNoCrato()); setHoraDoLink(horaNoCrato()); }
     // ?plaqueta=10432 (busca de poste), ?reparticao=… ("encontrei fechada" em Outros): a resposta de texto já
     // vem preenchida. Antes só a plaqueta: o relato da repartição saía sem o nome e não somava a ela
     const pre = Object.fromEntries(perguntasDe(a, tipo).filter((p) => p.tipo === 'texto' && q.get(p.id)?.trim()).map((p) => [p.id, q.get(p.id)!.trim().slice(0, 80)]));
@@ -201,9 +204,10 @@ export default function ReportForm() {
   const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
-  const soPeriodo = !!area && soPeriodoNoRelato(area, subtype);
-  const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   const daCasa = respostas.alcance === 'Só a minha casa' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
+  // as mesmas regras do servidor (app/api/reports): perguntar a hora e jogar fora só cansava
+  const soPeriodo = !!area && (soPeriodoNoRelato(area, subtype) || daCasa || (bairro === BAIRRO_OUTRO && ['agua', 'esgoto', 'ambiente', 'ruas', 'iluminacao'].includes(area)));
+  const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   function escolherArea(a: AreaId | null) {
     // outro relato, outra marca: senão a resposta perdida do anterior devolveria o protocolo dele
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -510,6 +514,7 @@ export default function ReportForm() {
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
         area: area!, fotos: 0, fotosFalhas: 0, orgaos, enviandoFotos: j.fotos_token && fotos.length ? `Enviando foto 1 de ${fotos.length}…` : undefined,
+        comunicou: fd.get('comunicado') === 'sim', jaResolveu: fd.get('ainda_acontece') === 'nao', soCasa: respostas.alcance === 'Só a minha casa' || subtype === 'Vazamento no hidrômetro', entrouEmCasa: respostas.dentro === 'Sim',
       });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: comportamento() }));
       // o protocolo aparece já: antes ele esperava as fotos, e quem fechava a página no 3G ficava sem ele
@@ -540,16 +545,16 @@ export default function ReportForm() {
   if (st.kind === 'done' && st.area !== 'seguranca') {
     const X = AREAS[st.area];
     return (
-      <div style={{ '--area': X.cor } as React.CSSProperties} className="card rise relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
+      <div style={{ '--area': X.cor } as React.CSSProperties} className="card relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
         <span className="relative mx-auto mb-5 block w-fit text-(--area-tinta)">
           <svg viewBox="0 0 24 24" className="desenha-ja size-14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m8 12.5 2.7 2.7L16 9.8" />
           </svg>
         </span>
-        <p className="eyebrow relative !text-(--area-tinta)">{st.published ? 'Relato publicado' : 'Relato recebido'} · {X.curto}</p>
+        <p className="relative text-sm font-semibold text-(--area-tinta)">{st.published ? 'Relato publicado' : 'Relato recebido'} · {X.curto}</p>
         <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all whitespace-nowrap font-mono text-[clamp(1.25rem,7vw,2.25rem)] font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
-          {st.published ? `Em até 2 minutos ele aparece na página de ${X.rotulo.toLowerCase()}.` : ehDomiciliar(st.area, st.subtype) ? 'Este tipo não vai ao mapa: uma pessoa lê, e ele entra só no total do mês, para não apontar a casa de quem está doente.' : 'Uma pessoa lê antes de publicar. Pode sair com trechos cobertos, ou não sair se identificar alguém. Não há prazo garantido.'}{' '}
+          {st.published ? (st.soCasa ? `Em até 2 minutos ele entra no mapa da página de ${X.rotulo.toLowerCase()}, em ponto aproximado. Como é só a sua casa, fica fora das listas e do quadro do bairro.` : `Em até 2 minutos ele aparece na página de ${X.rotulo.toLowerCase()}.`) : ehDomiciliar(st.area, st.subtype) ? 'Este tipo não vai ao mapa: uma pessoa lê, e ele entra só no total do mês, para não apontar a casa de quem está doente.' : 'Uma pessoa lê antes de publicar. Pode sair com trechos cobertos, ou não sair se identificar alguém. Não há prazo garantido.'}{' '}
           {st.enviandoFotos && `${st.enviandoFotos} `}
           {st.fotos > 0 && `${st.fotos === 1 ? 'A foto chegou e aparece' : `As ${st.fotos} fotos chegaram e aparecem`} depois da moderação. `}
           {st.fotosFalhas > 0 && `${st.fotosFalhas} foto${st.fotosFalhas === 1 ? ' não foi' : 's não foram'} enviada${st.fotosFalhas === 1 ? '' : 's'}; o relato ficou sem ela${st.fotosFalhas === 1 ? '' : 's'}. `}
@@ -564,13 +569,16 @@ export default function ReportForm() {
           <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="btn-secondary">Acompanhar</Link>
           <Link href={rotaDaArea(st.area)} className="btn-area">Ver {X.curto.toLowerCase()}</Link>
         </div>
-        <section className="rise relative mt-10 border-t border-white/10 pt-8 text-left" style={{ animationDelay: '500ms' }}>
-          <p className="eyebrow !text-(--area-tinta)">Próximo passo</p>
-          <h2 className="mt-2 text-xl font-semibold tracking-[-0.01em]">O relato não chega sozinho a quem resolve.</h2>
+        <section className="relative mt-10 border-t border-white/10 pt-8 text-left">
+          <p className="text-sm font-semibold text-(--area-tinta)">Próximo passo</p>
+          {/* quem disse que já se resolveu, ou que já avisou, lia "comunique o órgão" */}
+          <h2 className="mt-2 text-xl font-semibold tracking-[-0.01em]">{st.jaResolveu ? 'Já se resolveu: fica como registro.' : st.comunicou ? 'Você já avisou. Guarde o protocolo do órgão.' : 'O relato não chega sozinho a quem resolve.'}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-            O Alerta Cariri mostra o problema para a cidade. Para ele entrar na fila de quem conserta, comunique o órgão e
-            anote o protocolo dele. Se não resolverem, cada um destes é um degrau acima:
+            {st.jaResolveu ? 'Voltou a acontecer? Relate de novo: é assim que o que se repete aparece. Quem responde por isto:'
+              : st.comunicou ? 'O Alerta Cariri mostra o problema para a cidade. Se não resolverem, cada um destes é um degrau acima:'
+              : 'O Alerta Cariri mostra o problema para a cidade. Para ele entrar na fila de quem conserta, comunique o órgão e anote o protocolo dele. Se não resolverem, cada um destes é um degrau acima:'}
           </p>
+          {st.entrouEmCasa && <p className="mt-3 text-sm leading-relaxed"><span className="font-semibold">Entrou em casa:</span> evite contato com a água e a lama, e mantenha as crianças longe. Febre e dor muscular até 30 dias depois: procure um posto e conte que teve contato com essa água. <Link href="/esgoto" className="font-semibold underline underline-offset-4">Como limpar</Link></p>}
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {st.orgaos.slice(0, 4).map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0 && st.area !== 'outros'} />)}
           </div>
@@ -581,13 +589,13 @@ export default function ReportForm() {
 
   if (st.kind === 'done') {
     return (
-      <div className="card rise relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
+      <div className="card relative mt-10 overflow-hidden p-8 text-center md:p-12" role="status">
         <span className="relative mx-auto mb-5 block w-fit text-accent">
           <svg viewBox="0 0 24 24" className="desenha-ja size-14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle pathLength="1" cx="12" cy="12" r="9" /><path pathLength="1" d="m8 12.5 2.7 2.7L16 9.8" />
           </svg>
         </span>
-        <p className="eyebrow relative">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
+        <p className="relative text-sm font-semibold text-amber">{st.published ? 'Relato publicado' : 'Relato recebido'}</p>
         <p ref={protocoloRef} tabIndex={-1} className="relative mt-4 select-all whitespace-nowrap font-mono text-[clamp(1.25rem,7vw,2.25rem)] font-medium tracking-[0.04em] outline-none md:text-5xl">{st.protocol}</p>
         <p className="relative mx-auto mt-5 max-w-md text-sm leading-relaxed text-ink-muted">
           {st.published
@@ -794,7 +802,7 @@ export default function ReportForm() {
         {/* foto de porta, de medidor ou de ambulância desfaria o ponto a ~1 km */}
         {!seg && A!.fotos && !domiciliar && !daCasa && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
         {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}
-        <p aria-live="polite" className={aparencia ? 'rise -mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
+        <p aria-live="polite" className={aparencia ? '-mt-2 rounded-2xl border border-amber/30 bg-amber/10 px-4 py-3 text-xs leading-relaxed text-ink-muted' : 'sr-only'}>
           {aparencia && (
             <>
               <span className="font-semibold text-amber">“{aparencia}”</span>: descreva o que a pessoa fez, não a cor da
@@ -824,7 +832,7 @@ export default function ReportForm() {
       <div ref={(n) => { steps.current[2] = n; }} hidden={step !== 2} className={`mt-2 space-y-6 ${step === 2 ? entrada : ''}`}>
         <h2 tabIndex={-1} className="text-2xl font-bold tracking-[-0.02em] outline-none">Quando foi?</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field id="occurred_on" label="Data" error={errors.occurred_on} hint={seg ? 'Digite ou escolha no calendário.' : `Digite ou escolha no calendário. Até ${DIAS_SERVICO} dias atrás.`}>
+          <Field id="occurred_on" label="Data" error={errors.occurred_on} hint={seg ? 'Digite ou escolha no calendário.' : FALTA_DAGUA.has(subtype) ? `Se ainda está faltando, escolha hoje. Até ${DIAS_SERVICO} dias atrás.` : `Digite ou escolha no calendário. Até ${DIAS_SERVICO} dias atrás.`}>
             <DatePicker id="occurred_on" name="occurred_on" value={occurredOn} onChange={(v) => { setOccurredOn(v); if (v) clearErr('occurred_on'); }} foraDoIntervalo={seg ? undefined : `Só os últimos ${DIAS_SERVICO} dias. Se o problema continua, use a data de hoje.`} min={seg ? '2020-01-01' : hojeNoCrato(-DIAS_SERVICO)} maxToday required {...a11y('occurred_on', 'occurred_on-dica')} />
             <span className="mt-2 flex gap-2">
               {([['Hoje', 0], ['Ontem', -1]] as const).map(([rotulo, d]) => <button key={rotulo} type="button" onClick={() => { setOccurredOn(hojeNoCrato(d)); clearErr('occurred_on'); }} className="rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-semibold hover:bg-white/10">{rotulo}</button>)}
@@ -838,8 +846,8 @@ export default function ReportForm() {
               </select>
             </Field>
           ) : (
-            <Field id="hora" label="Hora, mesmo aproximada" error={errors.hora}>
-              <input id="hora" name="hora" type="time" required className="field" {...a11y('hora')} />
+            <Field id="hora" label={FALTA_DAGUA.has(subtype) ? 'A que horas você notou?' : 'Hora, mesmo aproximada'} error={errors.hora}>
+              <input id="hora" name="hora" type="time" required defaultValue={horaDoLink} className="field" {...a11y('hora')} />
               <button type="button" onClick={() => { const h = steps.current[2]?.querySelector<HTMLInputElement>('[name="hora"]'); if (h) { preencher(h, horaNoCrato()); clearErr('hora'); } }} className="mt-2 rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-semibold hover:bg-white/10">Agora</button>
             </Field>
           )}
@@ -895,7 +903,7 @@ export default function ReportForm() {
           {errors.relation && <p role="alert" className="mt-1.5 text-xs font-medium text-accent">{errors.relation}</p>}
         </fieldset>
 
-        {!seg && <Comunicacao area={area} erros={errors} />}
+        {!seg && <Comunicacao area={area} primeiro={orgaoDoRelato(area, { subtype, category: cat, detalhes: respostas })} erros={errors} />}
 
         {/* A resposta não aparece no mapa. Serve para medir quanto crime nunca
             chega à polícia — número que só um registro fora dela consegue ter. */}

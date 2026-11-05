@@ -1,3 +1,4 @@
+import { DEMONSTRACAO_NO_AR } from '@/lib/demonstracao';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Documento, { Lista, type Secao } from '@/components/legal/Documento';
@@ -110,8 +111,8 @@ const SECOES: Secao[] = [
     titulo: 'Como citar',
     corpo: (
       <>
-        <p className="font-semibold">Versão de teste: por enquanto, quase todos os relatos são de demonstração. Não cite estes números como reais.</p>
-        <p>Depois do lançamento, use os dados para pesquisa, ensino, imprensa e políticas públicas, citando a fonte:</p>
+        {DEMONSTRACAO_NO_AR && <p className="font-semibold">Versão de teste: por enquanto, quase todos os relatos são de demonstração. Não cite estes números como reais.</p>}
+        <p>{DEMONSTRACAO_NO_AR ? 'Depois do lançamento, use' : 'Use'} os dados para pesquisa, ensino, imprensa e políticas públicas, citando a fonte:</p>
         <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 font-mono text-xs leading-relaxed text-ink">
           ALERTA CARIRI. Relatos comunitários de ocorrências no Crato (CE). Projeto de extensão em Direito Penal.
           Disponível em: {SITE_URL}/dados. Acesso em: [data].
