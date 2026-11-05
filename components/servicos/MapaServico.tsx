@@ -47,7 +47,7 @@ const paraGeo = (relatos: Relato[]) => ({
 // foi resolvido. Na saúde, as unidades aparecem como alvos que abrem a ficha do posto.
 // A variante "noite" (iluminação) faz os pontos brilharem como lâmpadas.
 export default function MapaServico({
-  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, focoUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px]',
+  relatos, area, foco, variante = 'padrao', unidades, aoEscolherUnidade, focoUnidade, busca = !unidades, className = 'h-[60dvh] min-h-[380px] baixo:min-h-[240px]',
 }: {
   relatos: Relato[] | null; area: AreaId; foco?: Foco | null; variante?: 'padrao' | 'noite'; busca?: boolean;
   unidades?: PontoUnidade[]; aoEscolherUnidade?: (id: string) => void; focoUnidade?: string; className?: string;

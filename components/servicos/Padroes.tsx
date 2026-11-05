@@ -22,7 +22,8 @@ const FALTA = FALTA_DAGUA;
 // Só em bairro ou distrito: num sítio, o padrão com o nome e o horário é a rotina de uma família
 const bairroOficial = (r: Relato) => (bairroOuDistrito(r.neighborhood) ? r.neighborhood : undefined);
 // Num sítio, "Topic do Baixio às 5h40" é a rotina de uma família: fora de bairro da lista, só linha com número ou entre cidades.
-const linhaDoPadrao = (r: Relato) => { const n = nomeLinha(r.detalhes.linha); return acharBairro(r.neighborhood) ? n ?? r.neighborhood : n && /^Linha \d| x /.test(n) ? n : undefined; };
+// (escrito na linha, "Topic Sítio Baixio" também aponta)
+const linhaDoPadrao = (r: Relato) => { const lido = nomeLinha(r.detalhes.linha); const n = lido && !/\b(?:s[ií]tio|fazenda|ch[aá]cara|casa)\b/i.test(lido) ? lido : undefined; return acharBairro(r.neighborhood) ? n ?? r.neighborhood : n && /^Linha \d| x /.test(n) ? n : undefined; };
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
     { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
@@ -48,6 +49,8 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   outros: [{ tipo: 'semana', filtro: (r) => r.subtype === 'Repartição fechada no horário' && ehDiaUtil(r.occurred_on), chave: (r) => nomeLugar(r.detalhes.reparticao), frase: 'fechada no horário' }], // sem o nome, fica de fora (repartições diferentes do mesmo bairro não são "a mesma")
 };
 
+const MEDICO = /^falta de (?:médico|especialista)$/i;
+
 export type PadraoDescrito = Padrao & { area: AreaId; frase: string };
 
 // Todos os padrões de uma área. Sem frase fixa, usa o problema mais citado daquele lugar.
@@ -58,14 +61,15 @@ export function padroesDaArea(area: AreaId, relatos: Relato[], hoje = hojeIso())
     // (sem Map.groupBy: ainda falta em iPhone com iOS 16)
     const porTipo = new Map<string, Relato[]>();
     // push, não cópia: copiar a lista a cada relato era quadrático nos tipos com muitos relatos
-    for (const r of todos) { const g = porTipo.get(r.subtype); if (g) g.push(r); else porTipo.set(r.subtype, [r]); }
+    // num posto pequeno, "falta de médico às segundas" é o horário de uma pessoa, como o do professor na escola: médico e especialista viram "falta atendimento"
+    for (const r of todos) { const k = MEDICO.test(r.subtype) ? 'atendimento' : r.subtype; const g = porTipo.get(k); if (g) g.push(r); else porTipo.set(k, [r]); }
     for (const rs of regra.porTipo ? [...porTipo.values()] : [todos]) {
       const achados = regra.tipo === 'hora' ? padroesPorHora(rs, regra.chave, hoje) : padroesPorDiaDaSemana(rs, regra.chave, hoje, { normal: regra.normal });
       for (const p of achados) {
         // sem frase fixa: o problema mais citado NOS DIAS do padrão, naquele lugar
         const dias = new Set(p.dias);
         const frase = regra.frase ?? (contar(rs.filter((r) => (regra.normal ?? semAcento)(regra.chave(r)?.trim() ?? '') === (regra.normal ?? semAcento)(p.chave) && dias.has(r.occurred_on)), (r) => r.subtype, 1)[0]?.rotulo.toLowerCase() ?? 'problema relatado');
-        out.push({ ...p, area, frase });
+        out.push({ ...p, area, frase: MEDICO.test(frase) ? 'falta atendimento' : frase });
       }
     }
   }

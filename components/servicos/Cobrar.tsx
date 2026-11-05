@@ -2,6 +2,7 @@
 
 import { agruparObras, semConfirmar } from './obras';
 import { padroesDaArea } from './Padroes';
+import { remediosEmFalta } from './remedios';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -34,6 +35,9 @@ const BALCAO: Partial<Record<OrgaoId, string>> = {
   seinfra: 'Rua Dom Pedro II, 203, Centro',
   meioAmbiente: 'Rua Coronel Secundo Chaves, 255, Centro, das 8h às 17h',
   ambiental: 'Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h',
+  saudeMunicipal: 'Rua Sete de Setembro, 150, São Miguel',
+  demutran: 'Av. Perimetral Dom Francisco, 220',
+  controleUrbano: 'CAC, Rua José Carvalho, 348, Centro',
   ouvidoria: 'Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h',
   educacao: 'Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h',
 };
@@ -132,6 +136,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   }
   const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r) && (r.subtype !== 'Coleta não passou' || falhaDeColeta(r))); // coleta em dia sem rota, ou antes do fim do horário, a página diz que não é falha. Uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
+  const faltam = area === 'saude' && unidade ? remediosEmFalta(relatos ?? []).filter((g) => g.onde.some(([l]) => l === unidade.nome)).map((g) => g.nome) : [];
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => chaveDe(p.chave) === chaveDe(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
   const lugarExiste = !local || (relatos ?? []).some(doLugar);
@@ -225,6 +230,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
               {plural(abertos.length, 'relato segue', 'relatos seguem')} em aberto {noLugar} {lugar}, segundo {unidade || (local && area === 'outros') ? 'quem foi atendido ou tentou atendimento' : local ? 'relatos de moradores' : 'quem mora ou passa por lá'}.
               {abertos.length > 1 ? ' O mais antigo foi relatado em ' : ' Foi relatado em '}{dataBr(antigo.occurred_on)}{diasDesde(antigo.occurred_on) > 0 && `, há ${plural(diasDesde(antigo.occurred_on), 'dia', 'dias')}`}.
               {comunicados > 0 && !(abertos.length < 5 && (['educacao', 'saude', 'outros', 'ambiente'].includes(area) || abertos.some((r) => r.category === 'limpeza_descarte'))) && ` Em ${comunicados} ${comunicados === 1 ? 'caso' : 'casos'}, quem relatou já tinha avisado o órgão e o problema continua.`}
+              {faltam.length > 0 && ` Em falta, segundo ao menos dois relatos: ${faltam.join(', ')}.`}
               {area === 'agua' && abertos.some(semAviso) && ` Em ${plural(abertos.filter(semAviso).length, 'caso', 'casos')}, quem relatou disse que a companhia não avisou antes.`}
               {confirmacoes > 0 && (confirmacoes === 1 ? ' Outra pessoa disse que também passa por isso.' : ` Outras ${confirmacoes} pessoas disseram que também passam por isso.`)}
             </p>}
@@ -305,7 +311,8 @@ function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade }: 
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta
   // "está acontecendo agora? Sim" valia na hora do relato; semanas depois, na folha, parece de hoje
-  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && poucos) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'parada' && q.id !== 'agora' && r.detalhes[q.id] && !['Não sei', 'Não procurei', 'Outra'].includes(r.detalhes[q.id]!));
+  // na saúde, nunca item a item: "02/11, especialidade: psiquiatria" com o posto é o paciente. O que falta vai somado, no começo da folha
+  const respostas = perguntasDe(area, r.subtype).filter((q) => !q.privado && !(q.discreto && (poucos || area === 'saude')) && q.id !== CAMPO_LUGAR[area] && q.id !== 'dias' && q.id !== 'parada' && q.id !== 'agora' && r.detalhes[q.id] && !['Não sei', 'Não procurei', 'Outra'].includes(r.detalhes[q.id]!));
   const canal = r.detalhes.canal && r.detalhes.canal in ORGAOS ? ORGAOS[r.detalhes.canal as OrgaoId].nome : null;
   // no posto e na escola, quem recebe a folha pode reconhecer a voz de quem escreveu, ou quem já foi reclamar
   // e na repartição (quem atendia) e no ambiente (o vizinho do som alto)
@@ -321,7 +328,7 @@ function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade }: 
           {semNovidade ? '; ninguém confirmou depois' : dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
         </p>
         {respostas.length > 0 && <p className="mt-1 text-ink-muted">{respostas.map((q) => `${q.rotulo.replace(/\?$/, '')}: ${r.detalhes[q.id]}`).join('. ')}.</p>}
-        {r.public_summary && !discreta && <p className="mt-1 italic">“{r.public_summary}”</p>}
+        {r.public_summary && !discreta && area !== 'saude' && <p className="mt-1 italic">“{r.public_summary}”</p>}
         <p className="mt-1 text-xs text-ink-muted">
           {[
             !discreta && r.comunicado === 'sim' && `Já avisado${canal ? `: ${canal}` : ' ao órgão'}${r.detalhes.resposta ? (r.detalhes.resposta === 'Resolveram' ? ', o órgão disse que resolveu, mas segue em aberto' : `, resposta: ${r.detalhes.resposta.toLowerCase()}`) : ''}`,

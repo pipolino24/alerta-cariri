@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { remedioQueAponta, beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -499,5 +499,21 @@ naoPassa('liguei pro 88 99912-3456');
 // a falta que chega aos vizinhos não aponta casa de ninguém; o vizinho com detalhe segue indo à moderação
 for (const t of ['Sem água aqui e nos vizinhos', 'Aqui e nos vizinhos também', 'Sem água na minha casa e na dos vizinhos', 'Na casa do vizinho também está faltando', 'As casas vizinhas também estão sem água', 'Faltando água aqui e na vizinha', 'Esgoto na minha casa e na do vizinho', 'O esgoto também voltou na casa do vizinho', 'A água também não chega no vizinho']) assert.ok(!apontaCasa(t), t);
 for (const t of ['O vizinho da casa azul fez ligação clandestina no esgoto', 'O vizinho joga esgoto na rua', 'Na casa do vizinho tem um cano quebrado']) assert.ok(apontaCasa(t), t);
+
+// o nome do remédio diz a doença
+for (const t of ['Tenofovir', 'TARV', 'PrEP', 'Zidovudina', 'Rifampicina', 'Coquetel']) assert.ok(condicaoDeSaude(t), t);
+for (const t of ['Dipirona', 'Losartana', 'Vacina da gripe', 'Metformina']) assert.ok(!condicaoDeSaude(t), t);
+for (const t of ['Clozapina', 'Haloperidol', 'Metadona', 'Carbonato de lítio']) assert.ok(remedioQueAponta(t), t);
+assert.ok(!remedioQueAponta('Dipirona'));
+// paciente e profissional que dá para reconhecer
+for (const t of ['Sou diabética e não tem insulina', 'Tenho pressão alta', 'Tenho 72 anos']) assert.ok(apontaPaciente(t), t);
+assert.ok(!apontaPaciente('Faltou médico nas últimas semanas'));
+for (const t of ['O ginecologista me maltratou', 'O pediatra é grosso', 'A gerente do posto é grossa']) assert.ok(apontaProfissional(t), t);
+assert.ok(!apontaProfissional('O pediatra faltou hoje'));
+// transporte
+for (const t of ['O agente do Demutran é corrupto', 'O motorista da linha 3 é ladrão', 'O mototaxista quase atropelou']) assert.ok(apontaCondutor(t), t);
+assert.ok(!apontaCondutor('O motorista desvia do buraco'));
+// linha entre cidades não é nome de alguém
+for (const t of ['Crato x Nova Olinda', 'Crato-Farias Brito', 'Juazeiro/Crato']) assert.equal(filtrarNomeDeLugar(t).severity, 'ok', t);
 
 console.log('check-filter: ok');

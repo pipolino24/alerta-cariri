@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Índice que acompanha a leitura: a seção na tela fica acesa e o marcador desliza até ela.
 export default function IndiceVivo({ secoes }: { secoes: { id: string; titulo: string }[] }) {
@@ -14,8 +14,15 @@ export default function IndiceVivo({ secoes }: { secoes: { id: string; titulo: s
     for (const s of secoes) { const el = document.getElementById(s.id); if (el) io.observe(el); }
     return () => io.disconnect();
   }, [secoes]);
+  // índice maior que a tela (a Ajuda tem 1.076 px, e o notebook 720): ele acompanha a leitura. Mexe só no índice, nunca na página
+  const lista = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const caixa = lista.current?.parentElement;
+    const item = lista.current?.querySelector('[aria-current]');
+    if (caixa && item && caixa.scrollHeight > caixa.clientHeight) caixa.scrollTop += item.getBoundingClientRect().top - caixa.getBoundingClientRect().top - caixa.clientHeight / 2;
+  }, [atual]);
   return (
-    <ol className="mt-3 text-sm">
+    <ol ref={lista} className="mt-3 text-sm">
       {secoes.map((s, i) => {
         const ativa = s.id === atual;
         return (

@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { comportamento } from '@/lib/movimento';
 import OrgaoCartao from '../relato/OrgaoCartao';
-import { CEO, TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, outraFonte, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
+import { PONTO_DO_LUGAR, CEO, TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, outraFonte, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
 import { acharBairro, semDistrito } from '@/lib/bairros';
 import { horaNoCrato } from '@/lib/cities';
 import { AREAS, ORGAOS } from '@/lib/areas';
@@ -24,7 +24,6 @@ const SEMANAS = 8;
 // sem isto, quem mora num distrito só achava o próprio lugar na lista depois que alguém de lá relatasse
 const BAIRROS_DAS_UNIDADES = [...new Set(UNIDADES.map((u) => semDistrito(u.bairro)))];
 // sem ponto no mapa nem bairro na lista: o ponto de outra unidade do mesmo lugar
-const PONTO_DO_LUGAR = new Map(UNIDADES.filter((u) => u.ponto).map((u) => [u.bairro, u.ponto!] as const));
 const menos = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 86400_000).toISOString().slice(0, 10);
 
 // A semana do posto: em cada dia da semana, quais das últimas 8 semanas tiveram relato de
@@ -211,9 +210,20 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
   );
 }
 
-function RemediosEmFalta({ lista }: { lista: ReturnType<typeof remediosEmFalta> }) {
+// A mesma regra da ficha: no feriado, só o que atende 24 horas
+function abertaAgora(u: Unidade) {
+  const [hh, mm] = horaNoCrato().split(':').map(Number);
+  const r = agoraNaUnidade(u.horario, new Date(`${hojeIso()}T12:00:00Z`).getUTCDay(), hh * 60 + mm);
+  return !!r?.aberta && (!ehFeriado(hojeIso()) || /^24 horas/i.test(u.horario ?? ''));
+}
+
+function RemediosEmFalta({ lista: toda }: { lista: ReturnType<typeof remediosEmFalta> }) {
+  // com 10 em falta, ficavam 8, e os dois últimos em ordem alfabética sumiam sem aviso
+  const [todos, setTodos] = useState(false);
+  const lista = todos ? toda : toda.slice(0, 8);
   if (!lista.length) return <p className="text-sm text-ink-muted">Nenhum remédio ou vacina segue em falta nos últimos 30 dias, a partir de 2 relatos do mesmo lugar.</p>;
   return (
+    <>
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {lista.map(({ nome, onde }) => {
         const alvo = onde[0][1].alvo;
@@ -225,7 +235,7 @@ function RemediosEmFalta({ lista }: { lista: ReturnType<typeof remediosEmFalta> 
               {onde.slice(0, 4).map(([lugar, l]) => (
                 <li key={lugar} className="flex justify-between gap-3"><span className="min-w-0 truncate">{lugar}</span><span className="shrink-0 text-ink-muted">{haQuanto(l.alvo.occurred_on)}</span></li>
               ))}
-              {onde.length > 4 && <li className="text-ink-muted">e mais {onde.length - 4}</li>}
+              {onde.length > 4 && <li><details><summary className="cursor-pointer text-ink-muted pointer-coarse:py-2">e mais {onde.length - 4}</summary><ul className="mt-1.5 space-y-1.5">{onde.slice(4).map(([lugar, l]) => <li key={lugar} className="flex justify-between gap-3"><span className="min-w-0 truncate">{lugar}</span><span className="shrink-0 text-ink-muted">{haQuanto(l.alvo.occurred_on)}</span></li>)}</ul></details></li>}
             </ul>
             {/* o voto vale para o relato mais recente, e o cartão diz de onde: quem foi buscar sabe se chegou */}
             <p className="mt-4 text-xs font-semibold">{onde[0][0]}:</p>
@@ -234,12 +244,15 @@ function RemediosEmFalta({ lista }: { lista: ReturnType<typeof remediosEmFalta> 
         );
       })}
     </ul>
+    {!todos && toda.length > 8 && <button type="button" onClick={() => setTodos(true)} className="btn-secondary mt-4">Ver {toda.length === 9 ? 'o outro' : `os outros ${toda.length - 8}`}</button>}
+    </>
   );
 }
 
 // A busca de posto mora aqui, com o próprio estado: cada letra digitada refaz só esta lista, não a
 // página toda (no Android barato, a página inteira a cada letra travava a digitação).
 function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<string, Relato[]>; aoEscolher: (id: string) => void }) {
+  const [soAbertas, setSoAbertas] = useState(false);
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState('');
   const [aqui, setAqui] = useState<{ lat: number; lng: number } | null>(null);
@@ -258,23 +271,27 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
   // as com relato nos últimos 30 dias primeiro, sempre em ordem alfabética: por quantidade seria ranking de bairro (a maioria dos postos tem nome de bairro)
   const lista = useMemo(() => {
     const achou = buscaUnidade(busca);
-    return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && achou(u))
+    return UNIDADES.filter((u) => (!tipo || u.tipo === tipo) && achou(u) && (!soAbertas || abertaAgora(u)))
       .map((u) => ({ u, n: mesPorUnidade.get(u.nome)?.length ?? 0 }))
       .sort((a, b) => (aqui ? longe(a.u) - longe(b.u) : 0) || Number(b.n > 0) - Number(a.n > 0) || a.u.nome.localeCompare(b.u.nome, 'pt-BR'))
       .map(({ u }) => u);
-  }, [busca, tipo, mesPorUnidade, aqui, longe]);
+  }, [busca, tipo, soAbertas, mesPorUnidade, aqui, longe]);
   return (
     <>
       <label htmlFor="busca-posto" className="sr-only">Buscar unidade</label>
       <div className="relative">
         <Icone d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.3-4.3" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-        <input id="busca-posto" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do posto ou bairro" className="field !mt-0 !pl-10" />
+        <input id="busca-posto" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Posto ou bairro" className="field !mt-0 !pl-10" />
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {[['', 'Todas'], ...Object.entries(TIPOS_UNIDADE)].map(([id, rotulo]) => (
           <button key={id} type="button" aria-pressed={tipo === id} onClick={() => setTipo(id)} className={`rounded-full px-3 py-1.5 text-[0.6875rem] font-semibold transition-colors pointer-coarse:py-2.5 ${tipo === id ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>{rotulo}</button>
         ))}
+        <button type="button" aria-pressed={soAbertas} onClick={() => setSoAbertas(!soAbertas)} className={`rounded-full px-3 py-1.5 text-[0.6875rem] font-semibold transition-colors pointer-coarse:py-2.5 ${soAbertas ? 'bg-(--area) text-on-vivid' : 'bg-white/6 text-ink-muted hover:text-ink'}`}>Abertas agora</button>
       </div>
+      {/* às 22h, "emergência" e "upa" terminavam no telefone de uma repartição */}
+      {/emerg|urgen|\bupa\b|samu|socorro/i.test(busca) && <p role="status" className="mt-3 rounded-2xl border border-(--area)/35 bg-(--area)/10 p-3 text-sm leading-relaxed">É urgência? Ligue <a href="tel:192" className="font-semibold underline underline-offset-4">192</a>, o SAMU. A lista não tem UPA: abaixo estão os hospitais. Confirme por telefone qual atende urgência pelo SUS.</p>}
+      {soAbertas && <p className="mt-3 text-xs text-ink-muted">Pelo horário da lista da Prefeitura. Vale ligar antes de ir.</p>}
       <div className="mt-3">
         <button type="button" onClick={localizar} className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">{aqui ? 'Atualizar a distância' : 'Ver as mais perto de mim'}</button>
         <p role="status" className="text-xs text-ink-muted">{avisoAqui || (aqui ? 'Em linha reta. “Pelo bairro” é a conta até o bairro, quando a unidade não tem ponto no mapa; as “sem distância” ficam no fim. A mais perto pode não ser a que atende a sua rua: vale ligar antes. Sua localização fica neste aparelho.' : '')}</p>
@@ -287,8 +304,10 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
               <button type="button" data-unidade={x.id} onClick={() => aoEscolher(x.id)} className="group flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/[.05]">
                 <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${mes.length ? 'bg-(--area)' : 'border border-white/25'}`} />
                 <span className="min-w-0 flex-1 basis-40">
-                  <span className="block truncate text-sm font-medium">{x.nome}</span>
-                  <span className="block truncate text-xs text-ink-muted">{aqui ? (longe(x) < Infinity ? `${x.ponto ? distancia(longe(x)) : `${distancia(Math.max(longe(x), 500))}, pelo bairro`} · ` : 'sem distância · ') : ''}{mes[0] ? `${mes[0].subtype} · ${haQuanto(mes[0].occurred_on)}` : x.bairro}</span>
+                  {/* 37 das 57 unidades tinham o nome cortado em 360 px, e quem tinha relato perdia o bairro */}
+                  <span className="line-clamp-2 block text-sm font-medium">{x.nome}</span>
+                  <span className="block truncate text-xs text-ink-muted">{aqui ? (longe(x) < Infinity ? `${x.ponto ? distancia(longe(x)) : `${distancia(Math.max(longe(x), 500))}, pelo bairro`} · ` : 'sem distância · ') : ''}{x.bairro}</span>
+                  {mes[0] && <span className="block truncate text-xs text-ink-muted">{mes[0].subtype} · {haQuanto(mes[0].occurred_on)}</span>}
                 </span>
                 {mes.length > 0 && <span className="shrink-0 text-xs font-semibold tabular-nums text-(--area-tinta)">{mes.length} em 30 dias</span>}
               </button>
@@ -371,7 +390,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
         <div className="mt-10 grid gap-4 md:grid-cols-2">
           {[
             { esfera: 'Consórcio da região', quem: 'Consórcio de Saúde da Microrregião do Crato', o: 'Administra a Policlínica Aderson Tavares Bezerra e o transporte de pacientes para consulta ou exame em outra cidade da região.', orgao: 'consorcio' as const },
-            { esfera: 'Estado', quem: 'Secretaria da Saúde do Ceará', o: 'A parte do Estado no SUS. A ouvidoria recebe reclamação sobre o que é estadual.', orgao: 'sesa' as const },
+            { esfera: 'Estado', quem: 'Secretaria da Saúde do Ceará', o: 'A parte do Estado no SUS. O SAMU do Crato é do Estado. A ouvidoria recebe reclamação sobre o que é estadual.', orgao: 'sesa' as const },
           ].map((x) => (
             <div key={x.esfera} className="card flex flex-col p-6">
               <p className="text-sm font-semibold text-(--area-tinta)">{x.esfera}</p>
@@ -474,7 +493,7 @@ export default function PaginaSaude() {
         atalho={<a href="#unidades" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Procurar meu posto</a>}
         titulo={<>Seu posto está <span className="t-pulso" data-bate={UNIDADES.some((x) => mesPorUnidade.get(x.nome)?.some(aberto)) || undefined}>funcionando</span>?</>}
         texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
-        aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} ${comProblema === 1 ? 'unidade' : 'unidades'} com relato nos últimos 30 dias` : 'carregando…'}
       />
       <AlertaRisco itens={[{ texto: 'Urgência ou emergência?', numero: '192', quem: 'o SAMU' }, { texto: 'Crise emocional ou pensamento de suicídio?', numero: '188', quem: 'o CVV, 24 horas, de graça' }]} />
       <Secao id="unidades" rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos nos últimos 30 dias.">
@@ -492,16 +511,19 @@ export default function PaginaSaude() {
       </Secao>
 
       <PerguntasRapidas itens={[
-        { pergunta: 'Faltou remédio no posto. E agora?', resposta: <>Tente a <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=81" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Farmácia Central</a>, Rua Sete de Setembro, 150, São Miguel: atende todo o Crato, de graça, com a receita em duas vias. A Farmácia Popular também dá de graça remédio para pressão alta, diabetes, asma e outras doenças, em farmácia credenciada: leve documento com foto, CPF e receita válida. Não pode ir? Outra pessoa pode retirar, com procuração pública ou particular com firma reconhecida ou assinatura eletrônica.</>, fonte: 'Farmácia Popular.', href: 'https://www.gov.br/saude/farmaciapopular' },
+        { pergunta: 'Faltou remédio no posto. E agora?', resposta: <>Tente a <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=81" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Farmácia Central</a>, Rua Sete de Setembro, 150, São Miguel: atende todo o Crato, de graça, com a receita em duas vias, documento com foto, CPF e Cartão SUS. A Farmácia Popular também dá de graça remédio para pressão alta, diabetes, asma, colesterol alto, rinite, Parkinson, glaucoma e anticoncepção, e fralda geriátrica, em farmácia credenciada: leve documento com foto, CPF e receita válida, do SUS ou particular. Não pode ir? Outra pessoa pode retirar, com procuração pública ou particular com firma reconhecida ou assinatura eletrônica.</>, fonte: 'Farmácia Popular.', href: 'https://www.gov.br/saude/farmaciapopular' },
         { pergunta: 'Não tem médico hoje. O que o posto deve fazer?', resposta: 'Mesmo com dificuldade temporária, a direção e a equipe devem acolher, dar informações claras e encaminhar você, sem discriminação nem privilégio. Pergunte para onde ir.', fonte: 'Portaria de Consolidação 1/2017, art. 3º, § 5º.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/gm/2017/prc0001_03_10_2017.html' },
+        { pergunta: 'É urgência e dizem que aqui não atende?', resposta: 'Na urgência ou emergência, qualquer serviço de saúde deve receber, cuidar e encaminhar se precisar. Com risco de vida ou lesão grave, a remoção para outro serviço deve ser em tempo hábil e segura. Na dúvida, 192.', fonte: 'Portaria de Consolidação 1/2017, art. 3º, §§ 2º e 3º.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/gm/2017/prc0001_03_10_2017.html' },
+        { pergunta: 'Estou sem Cartão SUS ou CPF. Podem negar?', resposta: 'Não, se outro documento válido identificar você, e o cadastro pode ser feito depois. Na urgência, a falta de documento também não impede.', fonte: 'Portaria de Consolidação 1/2017, art. 265.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/gm/2017/prc0001_03_10_2017.html' },
+        { pergunta: 'Moro fora da área do posto. Podem me mandar embora?', resposta: 'O posto deve ouvir e avaliar você mesmo de fora da área, e encaminhar conforme a necessidade. Perto da entrada devem estar afixados o horário, o mapa com a cobertura de cada equipe, os serviços e as escalas. E deve haver como registrar reclamação: livro, caixa ou canal eletrônico.', fonte: 'Portaria 2.436/2017, item 3.3.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/gm/2017/prt2436_22_09_2017.html' },
         { pergunta: 'Primeira vez no posto: o que levar?', resposta: 'Para se cadastrar no posto mais perto de casa: CPF, RG, comprovante de endereço e Cartão SUS. O atendimento é agendado; na urgência, há triagem por prioridade.', fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=223' },
         { pergunta: 'Dor de dente à noite ou no sábado?', resposta: 'Urgência de dentista no Centro de Especialidades, Rua José Marrocos, 570, Pinto Madeira: de segunda a sexta, das 17h às 21h, e no sábado, das 7h30 às 11h30.', fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=219' },
         { pergunta: 'Remédio controlado ou de alto custo: onde pedir?', resposta: <>Na Farmácia Central, Rua Sete de Setembro, 150, São Miguel, de graça. Controlado: documento com foto, CPF, Cartão SUS e receita de até 30 dias; atendimento em até 15 dias úteis depois do cadastro. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=80" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Alto custo</a>: pedido presencial, com receita, formulário e laudo do médico, documentos, comprovante de residência e exames, em 10 a 40 dias corridos.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=81' },
         { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa e quem anda com dificuldade. Na saúde, mais de 80 anos vêm antes dos demais idosos, fora emergência. Sem fila própria, é logo depois do atendimento em andamento. Doador de sangue vem depois de todos esses, com comprovante de até 120 dias.', fonte: 'Lei 10.048/2000, arts. 1º e 2º; Estatuto da Pessoa Idosa, art. 15, § 7º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
         { pergunta: 'Mulher pode levar acompanhante?', resposta: 'Toda mulher pode levar um adulto da escolha dela em consulta ou exame, sem avisar antes. No centro cirúrgico e na UTI pode haver restrição.', fonte: 'Lei 14.737/2023.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14737.htm' },
         { pergunta: 'Câncer tem prazo?', resposta: 'Na suspeita, com pedido do médico, os exames devem sair em até 30 dias. Com o diagnóstico, o primeiro tratamento no SUS começa em até 60 dias.', fonte: 'Lei 12.732/2012, art. 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12732.htm' },
-        { pergunta: 'Consulta em outra cidade da região: como vou?', resposta: <>O Consórcio tem transporte para quem tem consulta ou exame marcado: <a href="tel:+558820181891" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 2018-1891</a>. Pela Prefeitura, peça à Secretaria de Saúde, com o agendamento em mãos: <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=89" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">no mínimo 3 dias antes</a> dentro do município e 15 dias antes para passagem.</>, fonte: 'Consórcio de Saúde.', href: 'https://cpsmcrato.ce.gov.br/secretaria/7' },
-        { pergunta: 'Consulta, exame ou cirurgia: como acompanho a fila?', resposta: <>No posto, o pedido entra no sistema e gera um Protocolo de Acesso: peça e guarde. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=93" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Cirurgia</a>: leve a AIH ao Setor de Cirurgias da Secretaria de Saúde. No Ceará, a posição na lista de cirurgias eletivas aparece no Saúde Digital.</>, fonte: 'Carta de Serviços; Secretaria da Saúde do Ceará.', href: 'https://www.ce.gov.br/saude/programa-de-cirurgias-eletivas/' },
+        { pergunta: 'Não tenho como ir à consulta ou exame: quem leva?', resposta: <>O Consórcio tem transporte para quem tem consulta ou exame marcado: <a href="tel:+558820181891" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 2018-1891</a>. Pela Prefeitura, peça à Secretaria de Saúde, com o agendamento e os documentos seus e do acompanhante: <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=89" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">no mínimo 3 dias antes</a> dentro do município, e o carro busca em casa; 15 dias antes para passagem.</>, fonte: 'Consórcio de Saúde.', href: 'https://cpsmcrato.ce.gov.br/secretaria/7' },
+        { pergunta: 'Consulta, exame ou cirurgia: como acompanho a fila?', resposta: <>No posto, o pedido entra no sistema e gera um Protocolo de Acesso: peça e guarde. Pela <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=90" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Central de Regulação</a>, espere o contato dela e depois pegue no posto o Protocolo de Agendamento; mantenha o cadastro em dia no Regula Crato. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=93" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Cirurgia</a>: leve a AIH ao Setor de Cirurgias da Secretaria de Saúde. No Ceará, a posição na lista de cirurgias eletivas aparece no Saúde Digital ou no plantão de cirurgia, 24 horas, ligação ou WhatsApp: (85) 98411-7648.</>, fonte: 'Carta de Serviços; Secretaria da Saúde do Ceará.', href: 'https://www.ce.gov.br/saude/programa-de-cirurgias-eletivas/' },
         { pergunta: 'O tratamento não existe no Crato. Quem ajuda na viagem?', resposta: <>Fica a mais de 50 km e tem dia marcado? O médico do SUS pode pedir ajuda para passagem, alimentação e pernoite, conforme a verba do município. No Crato, vá ao <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=88" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">setor de TFD</a> da Secretaria de Saúde, Rua Sete de Setembro, 150, com receita, laudo, Cartão SUS e comprovante de residência, e saia com o comprovante de fila de espera. O agendamento é da regulação estadual.</>, fonte: 'Portaria SAS 55/1999.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/sas/1999/prt0055_24_02_1999.html' },
       ]} />
 

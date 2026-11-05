@@ -133,9 +133,10 @@ export default function TourMapa() {
     const centro = luz.left + luz.width / 2;
     const left = Math.max(16, Math.min(vw - largura - 16, centro - largura / 2));
     if (vw < 640) cartao = luz.top + luz.height / 2 > vh / 2 ? { ...cartao, left: 16, top: 16 } : { ...cartao, left: 16, bottom: 16 };
-    else if (vh - (luz.top + luz.height) > 230) cartao = { ...cartao, left, top: luz.top + luz.height + 14 };
-    else if (luz.top > 230) cartao = { ...cartao, left, top: luz.top - 14, translate: '0 -100%' };
-    else cartao = { ...cartao, left, top: luz.top + luz.height / 2, translate: '0 -50%' };
+    else if (vh - (luz.top + luz.height) > 290) cartao = { ...cartao, left, top: luz.top + luz.height + 14 };
+    else if (luz.top > 290) cartao = { ...cartao, left, top: luz.top - 14, translate: '0 -100%' };
+    // tela baixa (celular deitado): no meio da tela, sem o botão Próximo cortado
+    else cartao = { ...cartao, left, top: '50%', translate: '0 -50%', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto' };
   }
 
   return (

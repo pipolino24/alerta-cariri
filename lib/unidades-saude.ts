@@ -19,9 +19,12 @@ const NAO_FILTRA = new Set('posto psf ubs usf unidade saude crato de da do das d
 const ROMANO: Record<string, string> = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v' };
 const paraBusca = (t: string) => semAcento(t).replace(/-/g, ' ').replace(/\b(?:doutora?|dra?)\b\.?/g, 'dr').replace(/\bpe\b\.?/g, 'padre').replace(/\b[1-5]\b/g, (n) => ROMANO[n]).replace(/g(?=[ei])/g, 'j').replace(/z/g, 's');
 // O que a pessoa procura quando não sabe o nome da unidade.
+const HOSPITAL = 'emergencia urgencia pronto socorro upa samu';
 const APELIDOS: Record<string, string> = {
   'centro-de-especialidades-odontologicas-do-crato': 'ceo dentista dente',
   'caps-ad': 'mental psicologo psiquiatra alcool drogas', 'caps-iii': 'mental psicologo psiquiatra',
+  // sem UPA na lista (o CNES também não tem): quem procura pela urgência chega aos hospitais, e a tela dá o 192
+  'hospital-sante-cariri': HOSPITAL, 'hospital-sao-raimundo': HOSPITAL, 'hospital-e-maternidade-sao-francisco-de-assis': HOSPITAL,
   'centro-de-zoonoses': 'raiva leishmaniose', 'nucleo-de-endemias': 'dengue mosquito escorpiao',
   'farmacia-central': 'remedio', 'policlinica-regional-do-crato': 'aderson tavares bezerra',
 };
@@ -59,9 +62,12 @@ export function agoraNaUnidade(horario: string | null | undefined, dia: number, 
 }
 // A lista de junho de 2026 e a Carta de Serviços dizem coisas diferentes, e não dá para saber qual é a mais nova: o morador vê as duas.
 export const CEO = 'centro-de-especialidades-odontologicas-do-crato';
+export const PONTO_DO_LUGAR = new Map(UNIDADES.filter((u) => u.ponto).map((u) => [u.bairro, u.ponto!] as const));
 export function outraFonte(u: Pick<Unidade, 'id' | 'tipo' | 'horario'>) {
   if (u.tipo === 'usf' && /8h às 14h/.test(u.horario ?? '')) return 'A Carta de Serviços da Prefeitura cita 7h30 às 17h para os postos.';
   if (u.id === CEO) return 'A Carta de Serviços cita a urgência de dentista de segunda a sexta, das 17h às 21h, e no sábado, das 7h30 às 11h30.';
+  if (u.id === 'centro-de-zoonoses' || u.id === 'nucleo-de-endemias') return 'A Carta de Serviços cita o endereço no bairro Palmeiral.';
+  if (u.id === 'equipe-assistencial-de-cuidados-paliativos-centro-de-especialidades') return 'A Carta de Serviços cita o Ambulatório da Dor e Cuidados Paliativos no (88) 99208-1596.';
   if (u.id === 'caps-iii') return 'A Carta de Serviços cita a farmácia do CAPS na Rua Coronel Antônio Luiz, 1325, (88) 3521-2229.';
   return null;
 }

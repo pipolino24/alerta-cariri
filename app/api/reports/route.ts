@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -107,6 +107,8 @@ export async function POST(req: Request) {
     if (condicaoDeSaude(detalhes.remedio ?? '')) return invalid('detalhes.remedio', 'Escreva só o nome do remédio ou da vacina, sem doença nem diagnóstico.');
     const doenca = condicaoDeSaude(d.description);
     if (doenca) retem('saude', 'doença ou diagnóstico', doenca);
+    const psiquiatrico = remedioQueAponta(`${detalhes.remedio ?? ''} ${d.description}`);
+    if (psiquiatrico) retem('saude', 'remédio que aponta o diagnóstico', psiquiatrico);
     // "a enfermeira me tratou mal": no posto pequeno, é uma pessoa só
     const profissional = apontaProfissional(d.description);
     if (profissional) retem('servidor', 'profissional de saúde que dá para reconhecer', profissional);
@@ -131,7 +133,7 @@ export async function POST(req: Request) {
     if (conduta) retem('crianca', 'acusação a profissional da escola que dá para reconhecer', conduta);
   }
   // "o vizinho da casa azul", "moro sozinha": a casa de alguém
-  if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente'].includes(d.area)) {
+  if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente', 'saude'].includes(d.area)) {
     const casa = apontaCasa(d.description);
     if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
   }

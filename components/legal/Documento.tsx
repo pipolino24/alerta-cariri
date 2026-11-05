@@ -29,7 +29,7 @@ export default function Documento({
 
         <div className="mt-14 gap-12 md:grid md:grid-cols-[220px_1fr]">
           <nav aria-label="Seções desta página" className="mb-10 md:mb-0">
-            <div className="md:sticky md:top-32">
+            <div className="md:sticky md:top-[calc(var(--chrome)+.75rem)] md:max-h-[calc(100dvh-var(--chrome)-1.5rem)] md:overflow-y-auto md:overscroll-contain">
               <p className="eyebrow">Nesta página</p>
               <IndiceVivo secoes={secoes.map(({ id, titulo }) => ({ id, titulo }))} />
             </div>

@@ -134,7 +134,7 @@ export function MenuBase({ path }: { path: string }) {
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[calc(100%+0.5rem)] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
+        <nav id="menu-mobile" aria-label="Principal (celular)" className="absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-var(--chrome)-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}

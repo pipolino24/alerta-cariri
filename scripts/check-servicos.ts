@@ -317,7 +317,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0029_denuncia_em_sitio.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0030_saude_e_veiculo_em_sitio.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -511,7 +511,7 @@ assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fecha
   const { semDistrito } = await j73.import<typeof import('../lib/bairros')>('../lib/bairros.ts');
   const { outraFonte, UNIDADES, CEO } = await j73.import<typeof import('../lib/unidades-saude')>('../lib/unidades-saude.ts');
   assert.equal(orgaoDoRelato('ruas', { subtype: 'Buraco', category: 'ruas_pavimento', detalhes: {} }), 'seinfra');
-  assert.equal(orgaoDoRelato('ruas', { subtype: 'Calçada quebrada', category: 'ruas_calcada', detalhes: {} }), 'servicos');
+  assert.equal(orgaoDoRelato('ruas', { subtype: 'Calçada quebrada', category: 'ruas_calcada', detalhes: {} }), 'controleUrbano');
   assert.equal(semDistrito('Distrito de Ponta da Serra'), 'Ponta da Serra');
   assert.equal(semDistrito('Centro'), 'Centro');
   assert.ok(outraFonte(UNIDADES.find((u) => u.id === CEO)!)?.includes('sábado'));
@@ -624,4 +624,31 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.equal(deChuva(e77({ subtype: 'Bueiro entupido', detalhes: { chuva: 'Sim' } })), false);
   assert.equal(deChuva(e77({ detalhes: { dentro: 'Sim' } })), true);
   assert.equal(pontos([e77({}), e77({ lat: -7.25, lng: -39.42, neighborhood: 'Lobo' }), e77({ neighborhood: 'Pimenta', detalhes: { dentro: 'Sim' } }), e77({ detalhes: { dentro: 'Sim' } })] as never[]), 3);
+}
+
+// Rodada 78: saúde e ruas
+{
+  const j78 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j78.import('react');
+  const { padroesDaArea } = await j78.import<typeof import('../components/servicos/Padroes')>('../components/servicos/Padroes.tsx');
+  const { buscaUnidade, UNIDADES, PONTO_DO_LUGAR } = await j78.import<typeof import('../lib/unidades-saude')>('../lib/unidades-saude.ts');
+  // quem procura pela urgência chega aos hospitais
+  for (const t of ['emergência', 'upa', 'samu', 'pronto socorro']) assert.ok(UNIDADES.filter(buscaUnidade(t)).length >= 3, t);
+  assert.ok(PONTO_DO_LUGAR.size > 0);
+  // "falta de médico às segundas" é o horário de uma pessoa
+  const segundas = ['2026-10-26', '2026-10-19', '2026-10-05'];
+  const p78 = padroesDaArea('saude', segundas.map((d, i) => ({ id: String(i), area: 'saude', category: 'saude_atendimento', subtype: i ? 'Falta de médico' : 'Falta de especialista', occurred_on: d, neighborhood: 'Centro', detalhes: { unidade: 'USF X' } })) as never[], '2026-11-02');
+  assert.equal(p78.length, 1);
+  assert.equal(p78[0].frase, 'falta atendimento');
+  // a folha da saúde não imprime resposta discreta nem o texto, item a item
+  const cob = readFileSync('components/servicos/Cobrar.tsx', 'utf8');
+  assert.ok(cob.includes("q.discreto && (poucos || area === 'saude')"));
+  assert.ok(cob.includes("!discreta && area !== 'saude'"));
+  // órgãos novos, sem telefone fora da lista
+  assert.equal(orgaoDe('ruas', 'ruas_calcada'), 'controleUrbano');
+  assert.equal(ORGAOS.dnit.contato, '(61) 3315-4000');
+  assert.ok(TELEFONES_PUBLICOS.has('33154000'));
+  // o sítio some da saúde sem unidade e do veículo abandonado, nas duas cláusulas
+  assert.ok(m26.includes("(area = 'saude' and detalhes->>'unidade' is null)"));
+  assert.equal((m26.match(/'Veículo abandonado'/g) ?? []).length, 3);
 }

@@ -253,7 +253,7 @@ export const chaveRemedio = (t?: string) => {
 const LINHA_GENERICA = /^(?:n[aã]o sei|sei l[aá]|n[aã]o lembro|qualquer|todas?|topic|[oô]nibus|transporte|linha|rota|van|alternativo)$/i;
 // "Crato x Juazeiro", "crato-juazeiro", "Juazeiro/Crato" e "crato juazeiro do norte": a mesma linha, nos dois sentidos.
 const CIDADE = 'crato|juazeiro(?: do norte)?|barbalha|miss[aã]o velha|cariria[cç]u|farias brito|nova olinda|santana do cariri';
-const ENTRE_CIDADES = new RegExp(`^(${CIDADE})(?:\\s*[-–—/]\\s*|\\s+(?:x|e|para|pra|at[eé]|a)\\s+|\\s+)(${CIDADE})$`, 'i');
+export const ENTRE_CIDADES = new RegExp(`^(${CIDADE})(?:\\s*[-–—/]\\s*|\\s+(?:x|e|para|pra|at[eé]|a)\\s+|\\s+)(${CIDADE})$`, 'i');
 export const nomeLinha = (t?: string) => {
   const s = t?.trim().replace(/\s+/g, ' ').replace(/[.,;:!]+$/, '');
   if (!s || LINHA_GENERICA.test(s)) return undefined;

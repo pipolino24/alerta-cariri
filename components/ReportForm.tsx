@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { BOLETIM, BOLETIM_IDS, PERIODS, PERIOD_IDS, RELATIONS, RELATION_IDS, ehDomiciliar, ehSensivel, legalOf } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, hojeNoCrato, horaNoCrato, type CityId } from '@/lib/cities';
-import { BAIRROS, BAIRRO_OUTRO, acharBairro } from '@/lib/bairros';
+import { BAIRROS, BAIRRO_OUTRO, acharBairro, semDistrito } from '@/lib/bairros';
 import { coletarDoNavegadorCompleto } from '@/lib/device';
 import type { Geocode } from '@/lib/geocode';
 import { useSessionUser } from './useSessionUser';
@@ -17,7 +17,7 @@ import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
 import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, FALTA_DAGUA, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, soPeriodoNoRelato, type AreaId, type OrgaoId } from '@/lib/areas';
-import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
+import { PONTO_DO_LUGAR, responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
 import UnidadeSaude from './relato/UnidadeSaude';
@@ -308,7 +308,8 @@ export default function ReportForm() {
   // sem mapa (aparelho sem WebGL, pedaço cortado no 3G): o ponto vem do GPS, do CEP ou do centro do bairro
   // unidade da lista sem ponto conferido (todos os hospitais, por exemplo): o relato é dela, e o ponto fica no bairro
   // dela se a pessoa não marcar outro
-  const centroDaUnidade = unidadeSel ? acharBairro(unidadeSel.bairro)?.center ?? CITIES[city].center : undefined;
+  // ("Distrito de Ponta da Serra" e os sítios não estão em BAIRROS: o relato ia parar no centro da cidade)
+  const centroDaUnidade = unidadeSel ? acharBairro(semDistrito(unidadeSel.bairro))?.center ?? PONTO_DO_LUGAR.get(unidadeSel.bairro) ?? CITIES[city].center : undefined;
   const reserva = centroDaUnidade ?? (mapaFalhou ? bairroCenter : undefined);
   const pontoFinal = pt ?? (reserva ? { lng: reserva[0], lat: reserva[1] } : null);
   const mapCenter = view?.center ?? centroDaUnidade ?? bairroCenter ?? CITIES[city].center;

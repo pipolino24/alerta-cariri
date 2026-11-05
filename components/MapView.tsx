@@ -125,7 +125,8 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
       attributionControl: false,
     });
     aoFalharEstilo(m, () => setSemEstilo(true));
-    m.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+    // tela baixa: o crédito inteiro cobria metade da largura e os pontos embaixo dele
+    m.addControl(new AttributionControl({ compact: innerHeight < 500 }), 'bottom-left');
     // Só em desenvolvimento: deixa os testes de ponta a ponta clicarem num ponto.
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __mapa?: MLMap }).__mapa = m;
     m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');

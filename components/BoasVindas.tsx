@@ -113,7 +113,8 @@ export default function BoasVindas() {
   // Teclado: Esc fecha, setas trocam de passo, Tab fica dentro da janela.
   useEffect(() => {
     if (!aberto) return;
-    caixa.current?.querySelector<HTMLElement>('[data-foco]')?.focus();
+    // sem rolar: com o celular deitado, o foco no botão do fim escondia o começo do texto
+    caixa.current?.querySelector<HTMLElement>('[data-foco]')?.focus({ preventScroll: true });
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return fechar();
       if (e.key === 'ArrowRight') irPara(-2);

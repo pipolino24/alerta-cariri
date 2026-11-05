@@ -23,6 +23,5 @@ export function remediosEmFalta(relatos: Relato[]) {
   return [...m.values()]
     .map((g) => ({ nome: g.nome, onde: [...g.onde.entries()].filter(([, l]) => l.n >= 2).sort((a, b) => b[1].alvo.occurred_on.localeCompare(a[1].alvo.occurred_on)) }))
     .filter((g) => g.onde.length)
-    .sort((a, b) => b.onde.length - a.onde.length || a.nome.localeCompare(b.nome, 'pt-BR'))
-    .slice(0, 8);
+    .sort((a, b) => b.onde.length - a.onde.length || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
