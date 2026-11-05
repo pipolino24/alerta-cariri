@@ -15,6 +15,7 @@ import { ehFeriado } from '@/lib/feriados';
 import { PadroesDaArea, REGRAS } from './Padroes';
 import { chaveRemedio, metros, nomeRemedio } from '@/lib/padroes';
 import { remediosEmFalta } from './remedios';
+import type { TotaisDaSaude } from '@/lib/padroes';
 import MapaDinamico, { verNoMapa } from './MapaDinamico';
 
 
@@ -91,14 +92,13 @@ function ListaUnidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
 
 // Quem foi lá: das respostas dos últimos 90 dias, se no fim foi atendido no mesmo dia e quanto esperou.
 // É a conta de quem relatou um problema (não de todo mundo que foi ao posto), e o texto diz isso.
-function QuemFoiLa({ relatos }: { relatos: Relato[] }) {
-  const atendido = relatos.filter((r) => r.detalhes.atendido);
-  const espera = relatos.filter((r) => r.detalhes.espera);
-  // com menos de 5 respostas, "2 de 2" e a barra cheia pareciam resultado
-  if (atendido.length < 5 && espera.length < 5) return null;
+function QuemFoiLa({ totais }: { totais?: Record<string, Record<string, number>> }) {
+  // o servidor só manda a soma, e com 5 respostas ou mais: "2 de 2" e a barra cheia pareciam resultado
+  if (!totais) return null;
+  const soma = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
   const linhas = [
-    atendido.length >= 5 && { rotulo: 'Atendidos no mesmo dia', n: atendido.filter((r) => r.detalhes.atendido === 'Sim, no mesmo dia').length, de: atendido.length },
-    espera.length >= 5 && { rotulo: 'Esperaram mais de 3 horas', n: espera.filter((r) => r.detalhes.espera === 'Mais de 3 horas' || r.detalhes.espera === 'Mais de um dia').length, de: espera.length },
+    totais.atendido && { rotulo: 'Atendidos no mesmo dia', n: totais.atendido['Sim, no mesmo dia'] ?? 0, de: soma(totais.atendido) },
+    totais.espera && { rotulo: 'Esperaram mais de 3 horas', n: (totais.espera['Mais de 3 horas'] ?? 0) + (totais.espera['Mais de um dia'] ?? 0), de: soma(totais.espera) },
   ].filter((l): l is { rotulo: string; n: number; de: number } => !!l);
   return (
     <div className="mt-5">
@@ -118,7 +118,7 @@ function QuemFoiLa({ relatos }: { relatos: Relato[] }) {
 
 // carregando ou com a carga falhada, a ficha não mostra contas: "0 relatos" pareceria resposta (e o
 // "Mandar a ficha" mandaria isso para o grupo)
-function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Unidade; relatos: Relato[]; carregando: boolean; erro: boolean; aoVer: (r: Relato) => void; aoFechar: () => void }) {
+function FichaUnidade({ u, relatos, totais, carregando, erro, aoVer, aoFechar }: { u: Unidade; relatos: Relato[]; totais: TotaisDaSaude | null; carregando: boolean; erro: boolean; aoVer: (r: Relato) => void; aoFechar: () => void }) {
   const ok = !carregando && !erro;
   // ao abrir, o foco vai para o nome da unidade (o botão clicado na lista some); só na abertura
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -180,7 +180,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
       {emFalta.length > 0 && <p className="mt-3 text-sm"><span className="font-semibold">Em falta aqui, nos últimos 30 dias:</span> {emFalta.join(', ')}.</p>}
       {/* quem chega pelo link de uma ficha nem passa pelo topo da página: isto não pode parecer dado oficial */}
       <p className="mt-2 text-xs text-ink-muted">Contado do que moradores relataram; ninguém confere cada relato.</p>
-      <QuemFoiLa relatos={recentes} />
+      <QuemFoiLa totais={totais?.unidades[u.nome]} />
       {/* com um ou dois relatos, a semana inteira dizia "ninguém relatou" sobre um posto de que quase não se sabe nada */}
       <SemanaDoPosto relatos={relatos} semHoje={!!semAtenderHoje} />
       {especialidades.length > 0 && (
@@ -324,7 +324,7 @@ function ListaUnidades({ mesPorUnidade, aoEscolher }: { mesPorUnidade: Map<strin
 
 // Tudo o que vem depois das unidades: só se refaz quando os relatos mudam (abrir uma unidade ou tocar
 // em "ver no mapa" não recalcula padrões, remédios e prazos)
-const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos, erro, ver }: { relatos: Relato[] | null; protegidos: Relato[]; erro: boolean; ver: (r: Relato) => void }) {
+const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos, totais, erro, ver }: { relatos: Relato[] | null; protegidos: Relato[]; totais: TotaisDaSaude | null; erro: boolean; ver: (r: Relato) => void }) {
   const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
   const noMes = protegidos.filter((r) => r.occurred_on.startsWith(hojeIso().slice(0, 7))).length;
   // com poucos relatos, as contas não dizem nada e "nenhum" soaria como resposta sobre o posto
@@ -357,14 +357,14 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
       </Secao>
 
       <Secao rotulo="Últimos 90 dias" titulo="O que mais falta" texto="Contado a partir das respostas de quem relatou. Remédio e especialidade só entram quando ao menos dois relatos do mesmo lugar citam o mesmo; nunca doença ou diagnóstico.">
-        {relatos ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {relatos ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[
             ['Tipo de problema', contar(noventa, (r) => r.subtype)],
             ['Especialidade', contar(noventa, (r) => r.detalhes.especialidade).filter((l) => l.n >= 2)],
             ['Remédio ou vacina', contar(noventa, (r) => grafiaRemedio.get(chaveRemedio(r.detalhes.remedio) ?? '')).filter((l) => l.n >= 2)],
-            ['No fim, foi atendido?', contar(noventa, (r) => r.detalhes.atendido)],
+            ['No fim, foi atendido?', Object.entries(totais?.cidade.atendido ?? {}).map(([rotulo, n]) => ({ rotulo, n })).sort((a, b) => b.n - a.n)],
           ].filter(([, linhas]) => (linhas as unknown[]).length > 0).map(([titulo, linhas]) => (
-            <div key={titulo as string} className="card p-6">
+            <div key={titulo as string} className="card min-w-0 p-6 [overflow-wrap:anywhere]">
               <h3 className="mb-5 text-base font-semibold">{titulo as string}</h3>
               <Barras linhas={linhas as { rotulo: string; n: number }[]} />
             </div>
@@ -406,7 +406,7 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
 });
 
 export default function PaginaSaude() {
-  const { relatos, protegidos, erro } = useRelatos('saude');
+  const { relatos, protegidos, totais, erro } = useRelatos('saude');
   const [escolhida, setEscolhida] = useState('');
   const escolhidaRef = useRef('');
   // tocar num relato leva até o mapa: no celular ele fica embaixo da lista; no computador ele só
@@ -499,7 +499,7 @@ export default function PaginaSaude() {
       <Secao id="unidades" rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos nos últimos 30 dias.">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div id="ficha-unidade" className="card min-w-0 p-5">
-            {u && <FichaUnidade key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />}
+            {u && <FichaUnidade totais={totais} key={u.id} u={u} relatos={porUnidade.get(u.nome) ?? []} carregando={relatos === null && !erro} erro={erro} aoVer={ver} aoFechar={() => escolherUnidade('')} />}
             {/* a lista segue montada debaixo da ficha: ao fechar, a busca e o filtro continuam como estavam */}
             <div hidden={!!u}><ListaUnidades mesPorUnidade={mesPorUnidade} aoEscolher={escolherUnidade} /></div>
           </div>
@@ -527,7 +527,7 @@ export default function PaginaSaude() {
         { pergunta: 'O tratamento não existe no Crato. Quem ajuda na viagem?', resposta: <>Fica a mais de 50 km e tem dia marcado? O médico do SUS pode pedir ajuda para passagem, alimentação e pernoite, conforme a verba do município. No Crato, vá ao <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=88" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">setor de TFD</a> da Secretaria de Saúde, Rua Sete de Setembro, 150, com receita, laudo, Cartão SUS e comprovante de residência, e saia com o comprovante de fila de espera. O agendamento é da regulação estadual.</>, fonte: 'Portaria SAS 55/1999.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/sas/1999/prt0055_24_02_1999.html' },
       ]} />
 
-      <AbaixoDasUnidades relatos={relatos} protegidos={protegidos} erro={erro} ver={ver} />
+      <AbaixoDasUnidades relatos={relatos} protegidos={protegidos} totais={totais} erro={erro} ver={ver} />
     </PaginaArea>
   );
 }

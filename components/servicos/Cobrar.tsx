@@ -163,7 +163,13 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   };
   const grupos = new Map<Destino, Relato[]>();
   const nomeRep = new Map<string, string>();
-  for (const r of abertos) {
+  // as datas em fila são o horário de um professor ou de quem cozinha: a página junta numa linha, e a folha também. Fica o mais antigo, com a conta
+  const JUNTA = new Set(['Turma sem professor', 'Merenda ruim']);
+  const chaveJunta = (r: Relato) => `${r.subtype}|${chaveEscola(nomeLugar(r.detalhes.escola) ?? r.id)}`;
+  const vezesDe = new Map<string, number>();
+  for (const r of abertos) if (JUNTA.has(r.subtype)) vezesDe.set(chaveJunta(r), (vezesDe.get(chaveJunta(r)) ?? 0) + 1);
+  const itens = area === 'educacao' ? abertos.filter((r, i, l) => !JUNTA.has(r.subtype) || l.findIndex((x) => chaveJunta(x) === chaveJunta(r)) === i) : abertos;
+  for (const r of itens) {
     const k = destino(area, r, redePorEscola.get(chaveEscola(nomeLugar(r.detalhes.escola) ?? '')));
     if (k.startsWith('rep:') && !nomeRep.has(k)) nomeRep.set(k, nomeLugar(r.detalhes.reparticao)!);
     grupos.set(k, [...(grupos.get(k) ?? []), r]);
@@ -261,10 +267,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                   <p className="break-after-avoid text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : contatoDe(para!)}</p>
                   <CopiarBloco area={area} comPadrao={k === destinoDoPadrao} />
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
-                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} semNovidade={semNovidade.has(r.id)} />)}
+                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} semNovidade={semNovidade.has(r.id)} vezes={JUNTA.has(r.subtype) ? vezesDe.get(chaveJunta(r)) : undefined} />)}
                   </ol>
                   {/* a Carta de Serviços: "denúncias sem identificação do local [...] não poderão ser atendidas" */}
-                  {!reparticao && !unidade && <p className="mt-3 text-xs text-ink-muted">Escreva à mão o endereço ou um ponto de referência de cada item: {para?.id === 'meioAmbiente' ? 'sem o local, a fiscalização não atende a denúncia.' : 'a coordenada sozinha não leva a equipe até o lugar.'}</p>}
+                  {!reparticao && !unidade && area !== 'educacao' && <p className="mt-3 text-xs text-ink-muted">Escreva à mão o endereço ou um ponto de referência de cada item: {para?.id === 'meioAmbiente' ? 'sem o local, a fiscalização não atende a denúncia.' : 'a coordenada sozinha não leva a equipe até o lugar.'}</p>}
                   {/* a mesma orientação da página de Água: água suja em mais de uma casa também é com a Saúde */}
                   {para?.id === 'saaec' && rs.some((r) => r.category === 'agua_qualidade') && <p className="mt-3 text-xs text-ink-muted">Água suja em mais de uma casa: entregue uma cópia à {ORGAOS.saudeMunicipal.nome}, {ORGAOS.saudeMunicipal.contato}.</p>}
                   {reparticao
@@ -306,7 +312,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 }
 
 // comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
-function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number; semNovidade: boolean }) {
+function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade, vezes = 1 }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number; semNovidade: boolean; vezes?: number }) {
   const acumulado = diasAcumulados(r);
   // o teto é do "há quanto tempo": sem essa resposta vale a data do relato, senão "relatado em abril; em aberto há 3 dias"
   const dias = acumulado === null ? diasDesde(r.occurred_on) : Math.min(acumulado, teto);
@@ -327,7 +333,7 @@ function Item({ r, n, area, comUnidade, poucos, teto = Infinity, semNovidade }: 
       <div className="min-w-0">
         <p><span className="font-bold">{r.subtype}</span> <span className="text-ink-muted">· {(comUnidade && (r.detalhes.unidade ?? nomeLugar(r.detalhes[CAMPO_LUGAR[area] ?? '']))) || CATEGORIAS[r.category]?.label}</span></p>
         <p className="mt-0.5">
-          Relatado em {dataBr(r.occurred_on)}{r.detalhes.hora ? `, ${aHora(r.detalhes.hora)}` : ''}
+          {vezes > 1 ? `${vezes} relatos, o primeiro em ` : 'Relatado em '}{dataBr(r.occurred_on)}{r.detalhes.hora ? `, ${aHora(r.detalhes.hora)}` : ''}
           {semNovidade ? '; ninguém confirmou depois' : dias > 0 && <>; em aberto há {acumulado !== null && 'pelo menos '}<span className="font-semibold">{plural(dias, 'dia', 'dias')}</span></>}.
         </p>
         {respostas.length > 0 && <p className="mt-1 text-ink-muted">{respostas.map((q) => `${q.rotulo.replace(/\?$/, '')}: ${r.detalhes[q.id]}`).join('. ')}.</p>}

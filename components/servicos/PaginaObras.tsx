@@ -6,9 +6,9 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { comportamento } from '@/lib/movimento';
 import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
-import { Carregando, Barras, CabecalhoArea, Compartilhar, Copiar, EscadaReclamacao, Estado, LinkCobrar, NoSeuBairro, Numero, PaginaArea, PerguntasRapidas, PertoDeVoce, Secao, TempoDeResposta, contar, VotoSituacao } from './pecas';
+import { AlertaRisco, Carregando, Barras, CabecalhoArea, Compartilhar, Copiar, EscadaReclamacao, Estado, LinkCobrar, NoSeuBairro, Numero, PaginaArea, PerguntasRapidas, PertoDeVoce, Secao, TempoDeResposta, contar, VotoSituacao } from './pecas';
 import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
-import { agruparObras, prazosLai, semConfirmar, ultimoDoAndamento, type Obra } from './obras';
+import { agruparObras, prazosLai, semConfirmar, ultimoDoAndamento, viramGente, type Obra } from './obras';
 
 const ESTADO_OBRA: Record<string, string> = { 'Obra parada': 'Parada', 'Obra atrasada': 'Atrasada', 'Obra abandonada': 'Abandonada', 'Obra sem placa': 'Sem placa', 'Obra sem sinalização ou cercamento': 'Sem sinalização', 'Defeito logo depois de entregue': 'Com defeito' };
 const br = (iso: string) => iso.split('-').reverse().join('/');
@@ -63,8 +63,7 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   // o tempo e o voto falam do andamento da obra: "Obra sem sinalização" é só o relato mais novo
   const estado = ESTADO_OBRA[(andamento ?? r).subtype];
   const naLista = o.abertos > 0 && [...o.relatos].reverse().find((x) => x.detalhes.na_lista && x.detalhes.na_lista !== 'Não procurei')?.detalhes.na_lista === 'Não';
-  // "parada há 16 meses" ao lado de "havia trabalhadores": a última visita vale mais que a conta
-  const viuGente = o.visitas.at(-1)?.sim;
+  const viuGente = viramGente(o);
   const selos = <>
     <span className="chip chip-area !bg-night/80">{r.subtype}</span>
     {o.abertos > 0 && o.placa === 'Não' && r.subtype !== 'Obra sem placa' && <span className="chip !bg-night/80 !text-accent">sem placa</span>}
@@ -92,6 +91,8 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
         {o.abertos > 0 ? <Visitas visitas={o.visitas} /> : <span className="mt-auto" />}
         {/* quem passa em frente todo dia responde em um toque; "voltou a andar" fecha a vez dela, sem relato novo */}
         {andamento && <VotoSituacao id={andamento.id} continua={`Continua ${(estado ?? 'parada').toLowerCase()}`} resolveu={andamento.subtype === 'Obra atrasada' ? 'Já entregaram' : 'Voltou a andar'} sobre={nome} className="pt-3" />}
+        {/* sem isto, a obra sem placa ou sem cerca só fechava pelo mapa, e nunca sai do "em aberto" sozinha */}
+        {!andamento && o.abertos > 0 && <VotoSituacao id={r.id} continua="Continua assim" resolveu={r.subtype === 'Obra sem placa' ? 'Puseram a placa' : r.subtype === 'Obra sem sinalização ou cercamento' ? 'Cercaram' : 'Consertaram'} sobre={nome} className="pt-3" />}
         {/* a obra contada pelos vizinhos, do relato mais novo ao mais antigo: parou, voltou, parou de novo */}
         {n > 1 && (
           <details className="pt-3 text-xs">
@@ -175,7 +176,7 @@ function PedidoLai({ o }: { o: Obra | null }) {
   const tipo = o?.tipo && o.tipo !== 'Outra' ? `obra de ${o.tipo.toLowerCase()}` : 'obra pública';
   const onde = r && (BAIRROS.some((b) => b.name === r.neighborhood) ? `no bairro ${r.neighborhood}` : `em ${r.neighborhood}`);
   const obra = r ? `${tipo} ${onde} (aproximadamente nas coordenadas ${r.lat.toFixed(3)}, ${r.lng.toFixed(3)})` : 'obra pública [descreva a obra e o bairro]';
-  const texto = `Com base na Lei de Acesso à Informação (Lei 12.527/2011), solicito as seguintes informações sobre a ${obra}, no Crato: valor do contrato e quanto já foi pago, empresa contratada, data de início, prazo de entrega previsto e situação atual da obra. Se estiver parada, o motivo, o responsável, a data prevista para voltar e, se o contrato for pela Lei 14.133/2021, onde está o aviso público de obra paralisada (art. 115, § 6º).`;
+  const texto = `Com base na Lei de Acesso à Informação (Lei 12.527/2011), solicito as seguintes informações sobre a ${obra}, no Crato: valor do contrato e quanto já foi pago, empresa contratada, data de início, prazo de entrega previsto e situação atual da obra. Peço também os aditivos de prazo e os registros do fiscal do contrato. Se estiver parada, o motivo, o responsável, a data prevista para voltar e, se o contrato for pela Lei 14.133/2021, onde está o aviso público de obra paralisada (art. 115, § 6º).`;
   return (
     <div className="card p-6">
       <p className="text-sm leading-relaxed">{texto}</p>
@@ -214,9 +215,9 @@ export default function PaginaObras() {
   const comPlaca = obras.filter((o) => o.abertos && o.placa);
   const semPlaca = comPlaca.filter((o) => o.placa === 'Não').length;
   // por obra (não por relato), contando o tempo que passou desde cada relato
-  const longas = obras.filter((o) => (o.parada ?? 0) >= 182 && !semConfirmar(o)).length;
+  const longas = obras.filter((o) => (o.parada ?? 0) >= 182 && !semConfirmar(o) && !viramGente(o)).length;
   const tipos = contar(obras, (o) => o.tipo);
-  const tempos = contar(obras.filter((o) => o.abertos && !semConfirmar(o)), (o) => o.parada === null ? undefined : o.parada < 30 ? 'Menos de um mês' : o.parada < 182 ? '1 a 6 meses' : o.parada < 365 ? '6 meses a 1 ano' : 'Mais de um ano');
+  const tempos = contar(obras.filter((o) => o.abertos && !semConfirmar(o) && !viramGente(o)), (o) => o.parada === null ? undefined : o.parada < 30 ? 'Menos de um mês' : o.parada < 182 ? '1 a 6 meses' : o.parada < 365 ? '6 meses a 1 ano' : 'Mais de um ano');
   const comProblema = obras.filter((o) => o.abertos).length;
   // até 4 obras, os cartões e o mapa: "sem placa 100%" com uma obra só não diz nada. Conta obra, não relato
   const poucos = (!!relatos && obras.length < 5) || (erro && !relatos);
@@ -249,13 +250,15 @@ export default function PaginaObras() {
         texto="Escola que não fica pronta, praça abandonada, calçamento pela metade. Obra precisa de placa com o nome dos responsáveis (Lei 5.194/1966, art. 16), e valor, empresa e prazo são públicos (Lei 12.527/2011, art. 8º)."
         aoVivo={relatos && !obras.length ? 'Ainda sem relatos aqui. O pedido e os telefones abaixo já valem.' : relatos && !comProblema ? 'Ninguém relatou obra com problema em aberto.' : relatos ? `${comProblema} ${comProblema === 1 ? 'obra' : 'obras'} com problema em aberto` : 'carregando…'}
       />
+      <AlertaRisco itens={[{ texto: 'Buraco sem cerca ou muro caindo?', numero: '153', quem: 'a Defesa Civil' }, { texto: 'Alguém se feriu?', numero: '192', quem: 'o SAMU' }]} />
       <PerguntasRapidas itens={[
         { pergunta: 'A Prefeitura diz que tem obra parada?', resposta: 'Em 13/05/2026, a Prefeitura publicou que não tem obra parada. Viu uma parada? Relate e peça o motivo.', fonte: 'Prefeitura do Crato, lista de obras, item 10.4.', href: 'https://crato.ce.gov.br/obras.php' },
         { pergunta: 'Obra parada precisa avisar?', resposta: 'Parada há mais de um mês, em contrato pela lei de licitações nova: precisa de aviso na obra e na internet com o motivo, o responsável e a data de volta.', fonte: 'Lei 14.133/2021, art. 115, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
-        { pergunta: 'Onde vejo o contrato da obra?', resposta: <>Na <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">lista de obras</a> (valor, medição, empresa e prazo) e nos <a href="https://crato.ce.gov.br/contratos.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">contratos da Prefeitura</a>. Pela lei de licitações nova, ela tem 25 dias úteis depois de assinar para publicar quantidades e preços, e 45 dias úteis depois de concluir para publicar o que foi feito.</>, fonte: 'Lei 14.133/2021, art. 94, § 3º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
-        { pergunta: 'Preciso dizer por que quero saber? Paga?', resposta: 'Não e não. O pedido é de graça, e ninguém pode exigir o motivo. Só cópia em papel ou mídia pode ter custo.', fonte: 'Lei 12.527/2011, arts. 10, § 3º, e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm' },
-        { pergunta: 'Obra nova com defeito. E agora?', resposta: 'A empresa responde por pelo menos 5 anos e tem de consertar, em contrato pela lei de licitações nova.', fonte: 'Lei 14.133/2021, art. 140, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
-        { pergunta: 'Posso fotografar a placa da obra?', resposta: 'Melhor não: a placa traz nomes de pessoas, e a foto é recusada. Anote o prazo, o valor e a empresa, e fotografe a obra.', fonte: 'Lei 5.194/1966, art. 16.' },
+        { pergunta: 'Onde vejo o contrato da obra?', resposta: <>Na <a href="https://crato.ce.gov.br/obras.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">lista de obras</a> (valor, medição, empresa e prazo) e nos <a href="https://crato.ce.gov.br/contratos.php" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">contratos da Prefeitura</a>. Pela lei de licitações nova, ela tem 25 dias úteis depois de assinar para publicar quantidades e preços, e 45 dias úteis depois de concluir para publicar o que foi feito. Contrato mais novo também aparece no <a href="https://pncp.gov.br/app/contratos?q=07587975000107%20engenharia&status=todos&pagina=1" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">PNCP</a>, com a lei que vale, em “Amparo Legal”.</>, fonte: 'Lei 14.133/2021, art. 94, § 3º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
+        { pergunta: 'Preciso dizer por que quero saber? Paga?', resposta: 'Não e não. O pedido é de graça, e ninguém pode exigir o motivo. Só cópia em papel ou mídia pode ter custo, e quem não pode pagar é isento.', fonte: 'Lei 12.527/2011, arts. 10, § 3º, e 12, § 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm' },
+        { pergunta: 'Obra nova com defeito. E agora?', resposta: 'Em contrato pela lei de licitações nova, a empresa responde por pelo menos 5 anos e tem de consertar. Em contrato mais antigo, responde 5 anos pela solidez e segurança, e são 180 dias, desde que o defeito aparece, para entrar com a ação: avise a Prefeitura logo.', fonte: 'Lei 14.133/2021, art. 140, § 6º; Código Civil, art. 618.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
+        { pergunta: 'Posso fotografar a placa da obra?', resposta: 'Pode, para guardar. Só não envie aqui: a placa traz nomes de pessoas, e a foto é recusada neste site. Anote o prazo, o valor e a empresa, e envie a foto da obra.', fonte: 'Regra deste site. A placa é exigida pela Lei 5.194/1966, art. 16.' },
+        { pergunta: 'Alguém se machucou na obra. Quem responde?', resposta: 'A empresa responde pelo dano a quem não tem nada com a obra, e o órgão público responde pelos agentes dele. Guarde fotos, o papel do atendimento e o nome de quem viu. A Defensoria orienta de graça: 129.', fonte: 'Lei 14.133/2021, art. 120; Constituição, art. 37, § 6º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm' },
       ]} />
 
       {poucos ? (obras.length ? <>{secaoObras}{secaoMapa}</> : null) : <>
@@ -284,7 +287,7 @@ export default function PaginaObras() {
           { orgao: 'tce', quando: 'Dinheiro público mal usado: Tribunal de Contas. Diga os prováveis responsáveis, o período e os indícios; se faltar algo, ele dá 30 dias para completar.' },
           { orgao: 'mpce', quando: 'Obra abandonada ou com indício de irregularidade: Ministério Público.' },
         ]} />
-        <p className="mt-6 text-sm leading-relaxed text-ink-muted">Obra do Estado: Ceará Transparente, 155. Obra do Governo Federal: Fala.BR.</p>
+        <p className="mt-6 text-sm leading-relaxed text-ink-muted">Obra do Estado: Ceará Transparente, 155. Obra do Governo Federal, ou da Prefeitura com convênio federal (a lista de obras diz): Fala.BR. Obra sem placa ou sem responsável técnico: CREA-CE, (85) 3453-5800, que aceita denúncia pela internet.</p>
       </Secao>
 
       {!poucos && <>

@@ -106,6 +106,8 @@ html {
   scroll-behavior: smooth;
   /* âncora e scrollIntoView param abaixo do cabeçalho fixo, em qualquer largura */
   scroll-padding-top: calc(var(--chrome) + .75rem);
+  /* nome digitado sem espaço ("Dipirona500mgcomprimido...") não estoura o cartão; só quebra a palavra que não cabe */
+  overflow-wrap: break-word;
   /* impede o iOS de inflar o texto ao girar a tela */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

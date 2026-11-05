@@ -11,7 +11,7 @@ import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { ESCOLAS, semSigla } from '../lib/escolas';
 import { UNIDADES, agoraNaUnidade, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorId } from '../lib/unidades-saude';
-import { chaveDoMesmoProblema, chaveEscola, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
+import { chaveDoMesmoProblema, chaveEscola, chaveRemedio, juntarRaros, tirarSozinhos, totaisDaSaude } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import { situacaoDo } from '../lib/ajuda';
 import { createJiti } from 'jiti';
@@ -191,8 +191,8 @@ assert.equal(agruparObras([relato({ subtype: 'Obra sem sinalização ou cercamen
     relato({ occurred_on: dia(90), resolvido_em: dia(60) }),
     relato({ occurred_on: dia(10), detalhes: { parada: 'Mais de um ano' } }),
   ])[0];
-  assert.equal(obra.placa, undefined);
-  assert.ok(obra.parada! <= 60, String(obra.parada)); // o cartão não passa da entrega
+  assert.equal(obra.placa, 'Não'); // voltar a andar não põe a placa
+  assert.ok(obra.parada! <= 60, String(obra.parada)); // o cartão não passa da retomada
   const vez = obra.prazos.at(-1)!;
   assert.equal(diasAcumulados(vez), null); // e o prazo também não diz "mais de um ano"
 }
@@ -231,7 +231,11 @@ assert.equal(DEGRAUS.esgoto_drenagem?.[1], 'seinfra');
   assert.equal(um.comunicado, null);
   assert.equal(um.detalhes.espera, undefined);
   const seis = tirarSozinhos([...Array.from({ length: 6 }, (_, i) => pac('Menos de 1 hora', i)), pac('Mais de um dia', 9)]) as { public_summary: unknown; detalhes: Record<string, string> }[];
-  assert.equal(seis.filter((r) => r.detalhes.espera).length, 7); // "1 de 7", não "0 de 6"
+  assert.equal(seis.filter((r) => r.detalhes.espera).length, 0); // relato a relato, nunca: só a soma
+  const tot = totaisDaSaude([...Array.from({ length: 6 }, (_, i) => pac('Menos de 1 hora', i)), pac('Mais de um dia', 9)].map((x) => ({ ...x, occurred_on: '2026-11-01' })), '2026-10-01');
+  assert.equal(tot.unidades['USF Teste'].espera['Mais de um dia'], 1); // "1 de 7", não "0 de 6"
+  assert.equal(tot.cidade.espera['Menos de 1 hora'], 6);
+  assert.deepEqual(totaisDaSaude([pac('Mais de um dia', 1)].map((x) => ({ ...x, occurred_on: '2026-11-01' })), '2026-10-01'), { cidade: {}, unidades: {} });
   assert.equal(seis[0].public_summary, 'texto');
 }
 // Busca de unidade: número, doutor, hífen e grafia
@@ -317,7 +321,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0031_descarte_e_plaqueta_em_sitio.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0032_turma_em_sitio.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -673,10 +677,39 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.ok(!/só/.test(rotasEmTexto([{ quando: 'só às terças', de: 7, ate: 15 }, { quando: 'só aos sábados', de: 7, ate: 15 }] as never)));
   assert.match(rotasEmTexto([{ quando: 'só às terças', de: 7, ate: 15 }] as never), /^só/);
   // sítio: descarte e plaqueta
-  assert.ok(m26.includes("or category = 'limpeza_descarte') and fora_da_lista"));
+  assert.ok(m26.includes("or category = 'limpeza_descarte' or"));
   assert.ok(m26.includes("then 'plaqueta' else ''"));
   // no papel, a folha é a do tema claro, sem sobra em branco
   const css79 = readFileSync('app/globals.css', 'utf8');
   const imp = css79.slice(css79.indexOf('@media print'));
   assert.ok(imp.includes('--color-amber: #93570A') && imp.includes('--color-white: #0E1317') && imp.includes('main .pb-24'));
+}
+
+// Rodada 80: obras e educação
+{
+  const j80 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j80.import('react');
+  const { agruparObras } = await j80.import<typeof import('../components/servicos/obras')>('../components/servicos/obras.ts');
+  const { hojeIso, somaDias, entraNaFolha } = await j80.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos.ts');
+  const q = (n: number) => somaDias(hojeIso(), -n);
+  const ob = (o: Record<string, unknown>) => ({ id: String(Math.random()), area: 'obras', category: 'obras_andamento', subtype: 'Obra parada', neighborhood: 'Centro', occurred_on: q(40), period: 'manha', lat: -7.23, lng: -39.41, detalhes: {}, fotos: [], votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, comunicado: null, ainda_acontece: null, resolvido_em: null, public_summary: null, ...o }) as never;
+  // "voltou a andar" não fecha o buraco sem cerca; "já entregaram" fecha
+  const seg = ob({ category: 'obras_irregular', subtype: 'Obra sem sinalização ou cercamento', occurred_on: q(20) });
+  assert.equal(agruparObras([ob({ resolvido_em: q(2) }), seg])[0].abertos, 1);
+  assert.equal(agruparObras([ob({ subtype: 'Obra atrasada', resolvido_em: q(2) }), seg])[0].abertos, 0);
+  // defeito antigo não é cortado pela entrega
+  assert.ok(agruparObras([ob({ category: 'obras_irregular', subtype: 'Defeito logo depois de entregue', occurred_on: q(2), detalhes: { parada: 'Mais de um ano' } })])[0].parada! > 360);
+  // secretaria certa
+  assert.equal(orgaoDoRelato('obras', { subtype: 'Obra parada', category: 'obras_andamento', detalhes: { obra: 'Escola ou creche' } }), 'educacao');
+  assert.equal(orgaoDoRelato('obras', { subtype: 'Obra parada', category: 'obras_andamento', detalhes: { obra: 'Posto de saúde' } }), 'saudeMunicipal');
+  assert.equal(orgaoDoRelato('obras', { subtype: 'Obra parada', category: 'obras_andamento', detalhes: { obra: 'Pavimentação' } }), 'seinfra');
+  assert.equal(orgaoDoRelato('educacao', { subtype: 'Falta de merenda', detalhes: { escola: 'EEM Wilson Gonçalves' } }), 'crede');
+  assert.equal(orgaoDoRelato('educacao', { subtype: 'Falta de merenda', detalhes: { escola: 'EEF Pedro Felício' } }), 'educacao');
+  // transporte sem escola fica fora da folha
+  assert.ok(!entraNaFolha({ subtype: 'Transporte escolar não passou', detalhes: {} }));
+  assert.ok(entraNaFolha({ subtype: 'Transporte escolar não passou', detalhes: { escola: 'EEF X' } }));
+  // sítio sem escola
+  assert.ok(m26.includes("category = 'educacao_ensino' and coalesce(detalhes->>'escola', '') = ''"));
+  // risco na obra
+  assert.ok(AREAS.obras.avisos!.some((a) => a.ligar === '153'));
 }

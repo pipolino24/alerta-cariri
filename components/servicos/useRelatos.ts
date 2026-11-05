@@ -1,7 +1,7 @@
 'use client';
 
 import { ehFeriado } from '@/lib/feriados';
-import { semAcento } from '@/lib/padroes';
+import { semAcento, type TotaisDaSaude } from '@/lib/padroes';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { acharBairro, semDistrito } from '@/lib/bairros';
 import { proximaColeta } from '@/lib/coleta';
@@ -30,7 +30,7 @@ export type Relato = {
   lat: number;
 };
 
-type Fc = { features: { geometry: { coordinates: [number, number] }; properties: Omit<Relato, 'lng' | 'lat'> }[] };
+type Fc = { totais?: TotaisDaSaude; features: { geometry: { coordinates: [number, number] }; properties: Omit<Relato, 'lng' | 'lat'> }[] };
 // GeoJSON da API → lista de relatos
 export const deFeatures = (fc: Fc): Relato[] => fc.features.map((f) => ({ ...f.properties, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
 
@@ -53,6 +53,7 @@ export const dia = (desloc: number) => hojeNoCrato(-desloc);
 export function useRelatos(area: AreaId, dias = 180) {
   const [relatos, setRelatos] = useState<Relato[] | null>(null);
   const [protegidos, setProtegidos] = useState<Relato[]>([]);
+  const [totais, setTotais] = useState<TotaisDaSaude | null>(null);
   const [erro, setErro] = useState(false);
   useEffect(() => {
     // Só em desenvolvimento: /agua?demo mostra a página com relatos inventados (lib/demo-servicos.ts)
@@ -106,6 +107,7 @@ export function useRelatos(area: AreaId, dias = 180) {
           const mudancas = lerMudancas();
           const todos = deFeatures(fc).map((r) => (Date.now() - (mudancas[r.id]?.em ?? 0) < 120_000 ? { ...r, ...mudancas[r.id].patch } : r));
           setProtegidos(todos.filter((r) => !r.period));
+          setTotais(fc.totais ?? null);
           setRelatos(todos.filter((r) => r.period && (r.occurred_on >= desde || !!r.resolvido_em || aberto(r))).map((r) => {
             // "Distrito de Ponta da Serra", digitado, contava no topo e não na caixa do bairro
             const nome = semDistrito(r.neighborhood.trim());
@@ -146,7 +148,7 @@ export function useRelatos(area: AreaId, dias = 180) {
     return () => removeEventListener(MUDOU, mudou);
   }, []);
   // erro só quando não há relato nenhum para mostrar: uma atualização que falhou mantém os de antes na tela
-  return { relatos, protegidos, erro: erro && relatos === null };
+  return { relatos, protegidos, totais, erro: erro && relatos === null };
 }
 
 // Datas e prazos, sempre no dia local.
@@ -237,7 +239,8 @@ export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:0
 // Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
 export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
 // O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.
-export const entraNaFolha = (r: Pick<Relato, 'subtype' | 'detalhes'>) => !soUmaCasa(r) && !(r.subtype === 'Falta de vaga em creche ou escola' && !r.detalhes.escola);
+// (transporte sem escola também: a página não mostra, e a folha imprimia "não passou, 04/11" da criança)
+export const entraNaFolha = (r: Pick<Relato, 'subtype' | 'detalhes'>) => !soUmaCasa(r) && !((r.subtype === 'Falta de vaga em creche ou escola' || r.subtype.startsWith('Transporte escolar')) && !r.detalhes.escola);
 // "O órgão respondeu: resolveram", sem dizer que continua: não é "sem água" na caixa nem "sem solução" no topo
 export const aberto = (r: Relato) =>
   !r.resolvido_em && ((r.ainda_acontece !== 'nao' && (r.detalhes.resposta !== 'Resolveram' || r.ainda_acontece === 'sim')) || continua(r)) && !passou(r);

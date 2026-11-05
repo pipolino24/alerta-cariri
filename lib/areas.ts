@@ -256,12 +256,13 @@ export const AREAS = {
       { id: 'obra', rotulo: 'Que obra é?', tipo: 'opcao', opcoes: ['Escola ou creche', 'Posto de saúde', 'Praça ou quadra', 'Pavimentação', 'Saneamento', 'Ponte ou passagem', 'Prédio público', 'Outra'] },
       // "Obra sem placa" já responde: perguntar deixava "sem placa, tem placa: Sim" contar como obra com placa
       // (a placa vale "enquanto durar a execução": em obra entregue, "não" não diz nada)
-      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Anote o prazo. Não fotografe a placa: ela traz nomes de pessoas, e a foto é recusada.' },
+      { id: 'placa', rotulo: 'Tem placa da obra?', tipo: 'opcao', opcoes: ['Sim', 'Não'], tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem sinalização ou cercamento'], ajuda: 'A placa costuma trazer valor, empresa e prazo. Anote o prazo. Não envie foto da placa aqui: ela traz nomes de pessoas, e a foto é recusada.' },
       { id: 'parada', rotulo: 'Há quanto tempo está assim?', tipo: 'opcao', opcoes: ['Menos de um mês', '1 a 6 meses', '6 meses a 1 ano', 'Mais de um ano', 'Não sei'] },
       { id: 'trabalhadores', rotulo: 'Havia trabalhadores quando você passou?', tipo: 'opcao', opcoes: SIM_NAO, tipos: ['Obra parada', 'Obra atrasada', 'Obra abandonada', 'Obra sem placa', 'Obra sem sinalização ou cercamento'] },
       // a lista da Prefeitura traz valor, empresa e medição: obra pública que não aparece nela é o que mais vale cobrar
       { id: 'na_lista', rotulo: 'Achou esta obra na lista da Prefeitura?', tipo: 'opcao', opcoes: ['Sim', 'Não', 'Não procurei'], ajuda: 'A lista fica em crato.ce.gov.br/obras.php. Obra do Estado ou do Governo Federal não aparece nela.' },
     ],
+    avisos: [{ tipos: ['Obra sem sinalização ou cercamento'], texto: 'Buraco sem cerca ou muro caindo, com risco agora? Ligue para a Defesa Civil.', ligar: '153' }],
     orgaos: ['seinfra', 'ouvidoria', 'tce', 'mpce'],
   },
   educacao: {
@@ -380,7 +381,11 @@ export const orgaoDoRelato = (area: AreaId, r: { subtype: string; category?: str
   if (area === 'ambiente' && r.subtype === 'Poda perto da fiação') return 'enel';
   // escola estadual é da CREDE; rede não informada: ensino médio é do Estado, como diz a página da Educação
   if (area === 'educacao' && r.detalhes.rede?.startsWith('Federal')) return 'falabr';
-  if (area === 'educacao') return r.detalhes.rede?.startsWith('Estadual') || (!r.detalhes.rede?.startsWith('Municipal') && r.detalhes.etapa === 'Ensino médio') ? 'crede' : 'educacao';
+  // a sigla diz a rede: EEM, EEMTI e EEEP são do Estado (lista da CREDE 18)
+  if (area === 'educacao') return r.detalhes.rede?.startsWith('Estadual') || (!r.detalhes.rede?.startsWith('Municipal') && (r.detalhes.etapa === 'Ensino médio' || /^\s*(?:EEMTI|EEEP|EEM)\b/i.test(r.detalhes.escola ?? ''))) ? 'crede' : 'educacao';
+  // a escola e a creche são da Educação, o posto da Saúde, na lista de obras da Prefeitura: "a secretaria que contratou"
+  if (area === 'obras' && r.detalhes.obra === 'Escola ou creche') return 'educacao';
+  if (area === 'obras' && r.detalhes.obra === 'Posto de saúde') return 'saudeMunicipal';
   // (a pergunta da rodovia é só de quem aponta um lugar: ônibus que não passou numa CE segue com o Demutran)
   const noLugar = area === 'ruas' && (NO_LUGAR as readonly string[]).includes(r.subtype);
   if (noLugar && r.detalhes.rodovia === 'Rodovia CE') return 'sop';

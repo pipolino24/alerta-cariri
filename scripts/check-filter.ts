@@ -522,4 +522,15 @@ assert.ok(!apontaTrabalhador('A equipe da Enel veio e consertou'));
 for (const t of ['Esse terreno é da família Alencar', 'Moro ao lado do terreno']) assert.ok(apontaDono(t), t);
 assert.ok(!apontaDono('O terreno está cheio de mato'));
 
+// obra: ferido, criança e crime pinçado num cargo
+for (const t of ['meu filho caiu no buraco da obra e quebrou o braço', 'Uma criança caiu na vala ontem']) assert.ok(apontaCrianca(t) || apontaFerido(t), t);
+for (const t of ['o prefeito é ladrão', 'o prefeito sumiu com o dinheiro da obra', 'a prefeita comeu o dinheiro da obra', 'o fiscal recebeu dinheiro da empresa', 'o vereador levou o cimento', 'o engenheiro levou o material pra casa']) assert.ok(acusaCargo(t), t);
+assert.ok(!acusaCargo('o engenheiro explicou o prazo da obra'));
+assert.ok(trabalhaNaObra('o vigia dorme na obra'));
+// escola: a criança, a família e quem cuida dela
+for (const t of ['menina de cadeira de rodas', 'A cuidadora da criança faltou', 'tenho um filho de 3 anos sem vaga', 'sou mãe de um aluno dessa escola', 'O Conselho Tutelar levou uma criança ontem', 'O conselho tutelar foi na casa da menina', 'um aluno levou faca']) assert.ok(apontaPessoaNaEscola(t), t);
+for (const t of ['o menino com TEA ficou sem mediador', 'criança com TDAH sem apoio', 'uma aluna com microcefalia']) assert.ok(condicaoDeSaude(t), t);
+for (const t of ['A escola não tem rampa para cadeira de rodas', 'As crianças da escola ficaram sem aula', 'Falta merenda há 3 dias']) { assert.ok(!apontaPessoaNaEscola(t), t); assert.ok(!condicaoDeSaude(t), t); }
+for (const t of ['Escola da Dona Maria', 'Escola do Seu Raimundo', 'Creche da Tia Rosa']) assert.equal(filtrarNomeDeLugar(t).severity, 'hold', t);
+
 console.log('check-filter: ok');

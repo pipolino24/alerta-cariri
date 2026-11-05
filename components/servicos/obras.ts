@@ -43,20 +43,26 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     const fim = [...fins.values()].sort().at(-1) ?? null;
     // "defeito logo depois de entregue" diz que entregaram: "parada há 11 meses" e "continua parada" não valem mais para o que veio antes
     const defeito = g.filter((x) => x.subtype === 'Defeito logo depois de entregue').map((x) => somaDias(x.occurred_on, -1)).sort().at(-1);
-    const entregaFoi = [fins.get('obras_andamento'), defeito].filter((d): d is string => !!d).sort().at(-1);
-    const vivo = (x: Relato) => aberto(x) && [fins.get(problema(x)), entregaFoi].every((f) => !f || x.occurred_on > f);
+    // entrega é "já entregaram" (a obra atrasada) ou o defeito. "Voltou a andar" fecha o andamento e só: o buraco sem cerca segue aberto, e a obra não saía da folha
+    const entregou = g.filter((x) => x.subtype === 'Obra atrasada' && x.resolvido_em).map((x) => x.resolvido_em!).sort().at(-1);
+    const entregaFoi = [entregou, defeito].filter((d): d is string => !!d).sort().at(-1);
+    const andou = [fins.get('obras_andamento'), entregaFoi].filter((d): d is string => !!d).sort().at(-1);
+    // (o que já tinha mais de 2 meses quando a obra voltou a andar, sem ninguém confirmar, fica para trás com ela)
+    const retomou = fins.get('obras_andamento');
+    const vivo = (x: Relato) => aberto(x) && [fins.get(problema(x)), entregaFoi].every((f) => !f || x.occurred_on > f) && !(retomou && x.occurred_on < somaDias(retomou, -60));
     // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
     // quem respondeu "Não sei" conta do dia do relato: 300 dias depois, com vizinhos dizendo que continua, a obra ficava sem tempo nenhum
     const tempos = g.filter((r) => vivo(r) && (r.category === 'obras_andamento' || r.detalhes.parada in MINIMO_PARADA)).map((r) => {
       const t = (MINIMO_PARADA[r.detalhes.parada] ?? 0) + diasDesde(r.occurred_on);
-      return entregaFoi ? Math.min(t, diasDesde(entregaFoi)) : t;
+      // (só o andamento: "defeito, mais de um ano" é o tempo do defeito, e a entrega não corta)
+      return andou && r.category === 'obras_andamento' ? Math.min(t, diasDesde(andou)) : t;
     });
     // o cartão fala pelo relato aberto mais recente (ou pelo resolvido mais recente); a foto vem de qualquer um
     const recentes = [...g].reverse();
     const r = recentes.find(vivo) ?? recentes.find((x) => x.resolvido_em) ?? recentes[0];
     const abertos = g.filter(vivo).length;
     // obra retomada e parada de novo: as visitas de antes da entrega são de outra vez
-    const entregue = abertos ? entregaFoi : undefined;
+    const entregue = abertos ? andou : undefined;
     // uma visita por dia (cinco vizinhos na mesma tarde são uma só), e "não vi ninguém" de domingo ou de noite não prova obra parada
     const porDia = new Map<string, boolean>();
     for (const x of g) {
@@ -104,6 +110,8 @@ export function agruparObras(relatos: Relato[]): Obra[] {
 // ponytail: um voto antigo ainda confirma, porque a API não diz quando ele foi dado. Com a data do voto na view, troca por ela
 const doAndamento = (o: Obra) => { const a = o.vivos.filter((x) => x.category === 'obras_andamento'); return a.length ? a : o.vivos; };
 export const ultimoDoAndamento = (o: Obra) => doAndamento(o).map((x) => x.occurred_on).sort().at(-1) ?? o.ultimo;
+// "parada há 16 meses" ao lado de "havia trabalhadores": a última visita vale mais que a conta, e só no andamento
+export const viramGente = (o: Obra) => o.vivos.some((x) => x.category === 'obras_andamento') && !!o.visitas.at(-1)?.sim;
 export const semConfirmar = (o: Obra) => o.vivos.length > 0 && diasDesde(ultimoDoAndamento(o)) > 180 && !doAndamento(o).some((x) => x.votos_aberto > 0 || x.confirmacoes > 0);
 
 // Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),

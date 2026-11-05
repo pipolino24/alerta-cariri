@@ -212,6 +212,26 @@ export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown;
     : l));
 }
 
+// "Foi atendido" e "quanto esperou", relato a relato e com o dia, dizem quem foi: o livro do posto mostra. Saem só somados.
+// Por posto, com 5 respostas ou mais; a cidade, com a mesma conta. A API não entrega mais a resposta de cada um.
+export type TotaisDaSaude = { cidade: Record<string, Record<string, number>>; unidades: Record<string, Record<string, Record<string, number>>> };
+export function totaisDaSaude(linhas: { detalhes?: unknown; occurred_on?: unknown }[], desde: string): TotaisDaSaude {
+  const cidade: TotaisDaSaude['cidade'] = {}, unidades: TotaisDaSaude['unidades'] = {};
+  for (const l of linhas) {
+    const d = (l.detalhes ?? {}) as Record<string, string>;
+    if (String(l.occurred_on) < desde) continue;
+    for (const c of ['atendido', 'espera']) {
+      if (!d[c]) continue;
+      (cidade[c] ??= {})[d[c]] = (cidade[c][d[c]] ?? 0) + 1;
+      if (d.unidade) { const u = ((unidades[d.unidade] ??= {})[c] ??= {}); u[d[c]] = (u[d[c]] ?? 0) + 1; }
+    }
+  }
+  const soma = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  for (const c of Object.keys(cidade)) if (soma(cidade[c]) < 5) delete cidade[c];
+  for (const u of Object.keys(unidades)) { for (const c of Object.keys(unidades[u])) if (soma(unidades[u][c]) < 5) delete unidades[u][c]; if (!Object.keys(unidades[u]).length) delete unidades[u]; }
+  return { cidade, unidades };
+}
+
 export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown; detalhes?: unknown; subtype?: unknown; category?: unknown; ainda_acontece?: unknown }>(linhas: T[]): T[] {
   const det = (l: T) => (l.detalhes ?? {}) as Record<string, string>;
   const chave = (l: T, campo: string) => {
@@ -236,6 +256,7 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
     // a resposta sai, o fechamento fica: "Resolveram" era o que dizia que o relato terminou, e sem ela ele voltava a ficar aberto
     const fechou = (l.area === 'saude' || poucos) && detalhes.resposta === 'Resolveram' && l.ainda_acontece !== 'sim';
     if (l.area === 'saude' || poucos) { delete detalhes.canal; delete detalhes.resposta; }
+    if (l.area === 'saude') { delete detalhes.atendido; delete detalhes.espera; delete detalhes.aviso_desmarcou; }
     for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && (l.subtype === 'Repartição fechada no horário' || l.subtype === 'Falta de acessibilidade em prédio público')) && !(c === 'etapa' && detalhes[c] === 'Ensino médio')) delete detalhes[c]; // ensino médio escolhe a CREDE na folha, e não aponta criança pequena
     return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}), ...(fechou ? { ainda_acontece: 'nao' } : {}) };
   });

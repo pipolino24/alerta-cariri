@@ -116,7 +116,8 @@ export function MenuBase({ path }: { path: string }) {
         <TrocarTema className="max-sm:hidden" comNome />
         <span className="max-md:hidden"><PainelDuvidas /></span>
         {onReport ? (
-          <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs">Ver o mapa</Link>
+          // em 320 px, "Ver o mapa" empurrava o Menu para outra linha, e o topo comia um terço da tela
+          <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs"><span className="max-[359px]:hidden">Ver o mapa</span><span className="min-[360px]:hidden">Mapa</span></Link>
         ) : (
           <Link href={area && area !== 'seguranca' ? `/relatar?area=${area}` : '/relatar'} data-tour="relatar" className="btn-primary !px-5 !py-2.5 text-xs">Relatar</Link>
         )}

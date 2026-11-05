@@ -36,9 +36,9 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   saude: [{ tipo: 'semana', filtro: (r) => (r.category === 'saude_atendimento' || r.category === 'saude_insumos') && postoAberto(r), chave: (r) => unidadePorNome(r.detalhes.unidade)?.nome ?? r.detalhes.unidade, porTipo: true }],
   iluminacao: [{ tipo: 'hora', filtro: (r) => (r.subtype === 'Falta de energia' || r.subtype === 'Energia oscilando') && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem energia ou com energia oscilando' }],
   limpeza: [{ tipo: 'semana', filtro: (r) => falhaDeColeta(r), chave: bairroOficial, frase: 'a coleta falhou' }],
-  // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
+  // turma sem professor sempre no mesmo dia da semana é o horário de um professor, e merenda ruim às terças, o de uma merendeira: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
-  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), normal: chaveEscola, porTipo: true }],
+  educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Merenda ruim' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), normal: chaveEscola, porTipo: true }],
   ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: linhaDoPadrao, frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa

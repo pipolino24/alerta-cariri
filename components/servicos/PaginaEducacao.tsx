@@ -12,6 +12,7 @@ import { aberto, dia, diaDeAula, diasAcumulados, diasDesde, haQuanto, hojeIso, n
 // Dias sem professor em marcas de giz, de cinco em cinco, como no quadro (até 30; depois o número basta).
 // Dias sem aula: turma sem professor ou escola fechada sem aviso (dias distintos, não relatos)
 const SEM_AULA = new Set(['Turma sem professor', 'Escola fechada sem aviso']);
+const UMA_LINHA = new Set(['Turma sem professor', 'Merenda ruim']);
 // turma sem professor: o que quem relatou contou mais os dias desde o relato
 const diasSemProfessor = (r: Relato) => diasAcumulados(r) ?? diasDesde(r.occurred_on);
 // dias sem aula nos últimos 30, em "há k dias": escola fechada é o dia do relato; turma sem professor vai
@@ -106,13 +107,14 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
                 <Estado r={r} />
               </span>
               <span className="flex items-end gap-3">
-                {n ? <>
+                {/* sem nome de escola, ou sem ninguém confirmar, o número grande afirmava o que ninguém viu */}
+                {n && (semConfirmar || !nomeLugar(r.detalhes.escola)) ? <span className="text-sm font-semibold">Relatada {haQuanto(r.occurred_on)}.{semConfirmar ? ' Ninguém confirmou depois.' : ''}</span> : n ? <>
                   <span className="text-3xl font-extrabold leading-none tabular-nums">{n}</span>
-                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia' : 'dias'}{semConfirmar ? ', contando sábado e domingo, mas ninguém confirmou depois do relato' : ' sem professor, pelo menos, contando sábado e domingo'}</span>
+                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia' : 'dias'} sem professor, pelo menos, contando sábado e domingo</span>
                 </> : <span className="text-sm font-semibold">Relatado hoje</span>}
               </span>
               {/* sem ninguém confirmar, as marcas contariam dias que ninguém viu */}
-              {!semConfirmar && <span className="flex items-center gap-2">{n > 0 && <Tracos n={n} />}{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>}
+              {!semConfirmar && nomeLugar(r.detalhes.escola) && <span className="flex items-center gap-2">{n > 0 && <Tracos n={n} />}{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>}
               <VotoSituacao id={r.id} continua="Continua sem professor" resolveu="O professor chegou" sobre={nome} className="mt-auto pt-1" />
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold">
                 <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
@@ -194,7 +196,8 @@ export default function PaginaEducacao() {
                 <p className="mt-1 text-base font-semibold">{nome}</p>
                 <p className="mt-0.5 text-xs text-ink-muted">{lista.length} {lista.length === 1 ? 'relato' : 'relatos'} · {lista.filter((r) => aberto(r)).length} em aberto</p>
                 {(() => {
-                  const dias = diasSemAula(lista);
+                  // sem o nome, são escolas diferentes do bairro: a conta não diz nada
+                  const dias = nome.startsWith('Escola não informada') ? 0 : diasSemAula(lista);
                   return dias > 0 && (
                     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <Tracos n={dias} />
@@ -208,8 +211,9 @@ export default function PaginaEducacao() {
                 </div>
                 <ul className="mt-3 space-y-1.5">
                   {/* a turma numa linha só: as datas em fila ("há 7 dias", "há 14 dias") mostram o horário de um professor, que os padrões escondem de propósito */}
-                  {lista.filter((r, i, l) => r.subtype !== 'Turma sem professor' || l.findIndex((x) => x.subtype === r.subtype) === i).slice(0, 4).map((r) => {
-                    const turmas = r.subtype === 'Turma sem professor' ? lista.filter((x) => x.subtype === r.subtype).length : 0;
+                  {/* (a merenda ruim também: é o horário de quem cozinha.) O aberto representa a linha: o mais novo resolvido dizia "Resolvido" com a turma aberta */}
+                  {lista.filter((r) => !UMA_LINHA.has(r.subtype) || (lista.find((x) => x.subtype === r.subtype && aberto(x)) ?? lista.find((x) => x.subtype === r.subtype)) === r).slice(0, 4).map((r) => {
+                    const turmas = UMA_LINHA.has(r.subtype) ? lista.filter((x) => x.subtype === r.subtype).length : 0;
                     return (
                     <li key={r.id}>
                       <button type="button" onClick={() => ver(r)} className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl px-2 py-1.5 text-left text-xs transition-colors hover:bg-white/5">
@@ -253,7 +257,10 @@ export default function PaginaEducacao() {
         { pergunta: 'Escola fechada ou sem professor. E os dias de aula?', resposta: <>A lei pede pelo menos 200 dias de aula por ano, e cabe à escola cumprir os dias e as horas-aula. Pergunte à Secretaria como vai cumprir. <Copiar texto="Peço informar como a escola [nome da escola] vai repor os dias sem aula e cumprir os dias letivos e as horas-aula (LDB, arts. 12, III, e 24, I)." rotulo="Copiar o pedido" feito="Pedido copiado" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current" /></>, fonte: 'LDB, arts. 12, III, e 24, I.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9394.htm' },
         { pergunta: 'Quem cuida do transporte escolar?', resposta: <>Aluno de escola municipal: a Prefeitura. De escola estadual: o Estado. Para quem mora na zona rural, o governo federal ajuda a pagar (<a href="https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/programas/pnate" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">PNATE</a>), e o Conselho do Fundeb fiscaliza.</>, fonte: 'LDB, arts. 10, VII, e 11, VI.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9394.htm' },
         { pergunta: 'O que olhar no transporte?', resposta: 'Autorização afixada dentro do veículo, com a lotação. Faixa escrita ESCOLAR, cinto em todos os assentos e inspeção a cada seis meses. Motorista com mais de 21 anos, categoria D e curso próprio.', fonte: 'Código de Trânsito, arts. 136 a 138.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
-        { pergunta: 'Que documentos levar para a matrícula?', resposta: 'Aluno novo: certidão de nascimento, CPF e RG, transferência ou declaração de escolaridade, duas fotos 3x4, comprovante de residência, cartão de vacinação, cópia do cartão do SUS e do Crato Cuidando de Você, uma pasta escolar e o histórico, quando houver. Quem já estuda: comprovante de residência, vacinação, a ficha de matrícula, telefones e cópia do CPF e do RG dos pais; com 18 anos ou mais, os do estudante. Confirme na Secretaria, Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h: a lista pública ainda cita a ficha de 2021.', fonte: 'Carta de Serviços, Matrícula Escolar.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=136' },
+        { pergunta: 'Viu criança sofrendo violência?', resposta: <>Não relate aqui. Disque 100: é de graça, não precisa dizer o nome e atende 24 horas. Ou o Conselho Tutelar, <a href={ORGAOS.conselhoTutelar.href} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{ORGAOS.conselhoTutelar.contato}</a>.</>, fonte: 'Carta de Serviços da Prefeitura; ECA, art. 13.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=124' },
+        { pergunta: 'Criança com deficiência: podem negar a matrícula?', resposta: 'Não: recusar a matrícula por causa da deficiência é crime. A rede deve oferecer atendimento especializado, profissional de apoio e intérprete de Libras, quando precisar. Não escreva a condição da criança no relato.', fonte: 'Lei 7.853/1989, art. 8º, I; Lei 13.146/2015, arts. 27 e 28; ECA, art. 54, III.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm' },
+        { pergunta: 'A escola está sem água ou sem banheiro?', resposta: 'A Prefeitura ou o Estado, conforme quem cuida da escola, deve fazer o saneamento, inclusive em caráter de emergência, e garantir água potável. A escola também pode usar o dinheiro do PDDE para isso. Relate como estrutura precária e peça o protocolo.', fonte: 'Lei 11.947/2009, arts. 2º, VII, 17, VII, e 23, §§ 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
+        { pergunta: 'Que documentos levar para a matrícula?', resposta: 'Aluno novo: certidão de nascimento, CPF e RG, transferência ou declaração de escolaridade, duas fotos 3x4, comprovante de residência, cartão de vacinação, cópia do cartão do SUS e do Crato Cuidando de Você, uma pasta escolar e o histórico, quando houver. Quem já estuda: comprovante de residência, vacinação, a ficha de matrícula, telefones e cópia do CPF e do RG dos pais; com 18 anos ou mais, os do estudante. Confirme na Secretaria, Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h: a lista pública ainda cita a ficha de 2021. Escola pública é de graça. Sem o cartão de vacinas, ou com vacina faltando, a escola encaminha ao posto e avisa por escrito: a lei do Crato não fala em negar a matrícula. Sem histórico escolar, a escola pode avaliar e colocar na série certa, menos no 1º ano.', fonte: 'Carta de Serviços, Matrícula Escolar.; Lei municipal 3.609/2019, arts. 1º e 2º; LDB, art. 24, II', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=136' },
         { pergunta: 'Meu filho precisa de merenda especial. Tem?', resposta: 'Para quem precisa de atenção individualizada, deve haver cardápio especial, com base em recomendação médica e nutricional. Peça à escola ou à Secretaria. Não escreva a condição da criança no relato.', fonte: 'Lei 11.947/2009, art. 12, § 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
         { pergunta: 'Merenda ruim ou faltando. A quem reclamar?', resposta: <>Dúvida: FNDE, <a href="tel:0800616161" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">0800 616161</a>, opção 1, de segunda a sexta, das 8h às 20h. Denúncia: <a href={ORGAOS.falabr.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Fala.BR</a>, Ministério Público ou Conselho de Alimentação Escolar.</>, fonte: 'Lei 11.947/2009, art. 10.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm' },
       ]} />
@@ -279,7 +286,7 @@ export default function PaginaEducacao() {
             { rotulo: 'Municipal (creche e fundamental)', orgaos: ['educacao', 'ouvidoria'], nota: 'Merenda e transporte escolar da rede municipal também são da Secretaria Municipal de Educação.' },
             { rotulo: 'Estadual (ensino médio)', orgaos: ['crede', 'ceara155'], nota: 'A CREDE 18 coordena as escolas estaduais da região do Crato.' },
             { rotulo: 'Federal (IFCE)', orgaos: ['falabr'], nota: 'O IFCE é federal: a reclamação vai pelo Fala.BR.' },
-            { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: <>Cada criança pode exigir a vaga em creche e pré-escola (<a href="https://noticias.stf.jus.br/postsnoticias/supremo-decide-que-oferta-de-creche-e-pre-escola-e-obrigacao-do-poder-publico/" target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-4 hover:decoration-current">STF, Tema 548</a>). A rede deve divulgar a lista de espera, com a ordem e os critérios (LDB, art. 5º, § 1º, IV). Leve a negativa, o protocolo ou o número na lista à Defensoria, que cobra na Justiça, de graça.</> },
+            { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: <>O município deve levantar todo ano quantas crianças de até 3 anos precisam de vaga, e publicar o resultado (Lei 14.851/2024). Cada criança pode exigir a vaga em creche e pré-escola (<a href="https://noticias.stf.jus.br/postsnoticias/supremo-decide-que-oferta-de-creche-e-pre-escola-e-obrigacao-do-poder-publico/" target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-4 hover:decoration-current">STF, Tema 548</a>). A rede deve divulgar a lista de espera, com a ordem e os critérios (LDB, art. 5º, § 1º, IV). Leve a negativa, o protocolo ou o número na lista à Defensoria, que cobra na Justiça, de graça.</> },
             { rotulo: 'Criança fora da escola', orgaos: ['conselhoTutelar', 'defensoria'], nota: 'O Conselho Tutelar atende a criança e pode acionar a família e o poder público. Não escreva o nome dela no relato.' },
             { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: <>Veja as listas das <a href="https://crato.ce.gov.br/unidadeeducacao.php" target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-4 hover:decoration-current">escolas municipais</a> e das <a href="https://www.crede18.seduc.ce.gov.br/crato" target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-4 hover:decoration-current">estaduais</a>. Na dúvida, a Ouvidoria da Prefeitura recebe a reclamação.</> },
           ]}

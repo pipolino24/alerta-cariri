@@ -8,7 +8,7 @@ import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCo
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
-import { juntarRaros, tirarSozinhos } from '@/lib/padroes';
+import { juntarRaros, tirarSozinhos, totaisDaSaude } from '@/lib/padroes';
 import { currentUser } from '@/lib/auth';
 import { aparelhoHash, exigeRevisao, montarDispositivo } from '@/lib/device';
 import { chaveIp, clientIp, clientKey, ipHash, limited } from '@/lib/rate-limit';
@@ -125,7 +125,8 @@ export async function POST(req: Request) {
     if (doenca || apontaPessoaNaEscola(textoEscola)) retem('crianca', 'criança, turma ou professor que dá para reconhecer', doenca);
     // "a van passa às 5h40 na porteira do Sítio Baixio": o ponto foi a ~1 km e o nome do sítio saiu, e o texto devolvia os dois
     if (d.category === 'educacao_transporte') {
-      const parada = achou(apontaCasa(d.description), acharBairro(d.neighborhood) ? '' : horaNoTexto(d.description));
+      // a hora vale em qualquer bairro: é quando a criança está sozinha esperando
+      const parada = achou(apontaCasa(d.description), horaNoTexto(d.description), /\bporteira\b/i.exec(d.description)?.[0] ?? '');
       if (parada) retem('crianca', 'parada ou hora em que a criança espera', parada);
     }
     // "a professora bateu na criança": na escola pequena, o cargo é a pessoa, e a acusação precisa de quem leia antes
@@ -170,7 +171,8 @@ export async function POST(req: Request) {
   }
   // "sou pedreiro da obra": com o dia, o mestre de obras sabe quem é
   if (d.area === 'obras') {
-    const trabalha = achou(trabalhaNaObra(d.description), apontaDono(d.description), apontaDeAlguem(d.description));
+    // "meu filho caiu no buraco da obra": ferido e criança, no ponto exato e com o dia, publicava na hora
+    const trabalha = achou(trabalhaNaObra(d.description), apontaDono(d.description), apontaDeAlguem(d.description), apontaFerido(d.description), apontaCrianca(d.description));
     if (trabalha) retem('servidor', 'quem trabalha na obra e dá para reconhecer', trabalha);
   }
   // "a dona da pousada desmatou a nascente": num lugar pequeno, é ela
@@ -367,7 +369,7 @@ export async function GET(req: Request) {
   while (features.length && JSON.stringify(features).length > MAIOR_RESPOSTA) { features = features.slice(0, Math.floor(features.length * 0.8)); truncado = true; }
 
   return NextResponse.json(
-    { type: 'FeatureCollection', features, ...(truncado ? { truncado: true } : {}) },
+    { type: 'FeatureCollection', features, ...(truncado ? { truncado: true } : {}), ...(rows.some((l) => l.area === 'saude') ? { totais: totaisDaSaude(rows.filter((l) => l.area === 'saude'), hojeNoCrato(-90)) } : {}) },
     // s-maxage: a CDN da Vercel guarda a resposta e o mapa deixa de bater no banco a cada
     // visita. Curto de propósito: relato tirado do ar some do mapa em no máximo ~90 s.
     { headers: { 'Cache-Control': 'public, max-age=30, s-maxage=30, stale-while-revalidate=60' } },
