@@ -221,11 +221,6 @@ body {
 .grade { position: relative; isolation: isolate; overflow-x: clip; }
 }
 
-/* Ondas do logo emitindo sinal, uma depois da outra. */
-@keyframes sinal { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-.onda-1 { animation: sinal 2.8s ease-in-out 3; }
-.onda-2 { animation: sinal 2.8s ease-in-out .35s 3; }
-
 /* Traço que se desenha (ícones com pathLength="1"). */
 @keyframes traco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @supports (animation-timeline: view()) {
@@ -580,18 +575,11 @@ body {
   --apagada: color-mix(in srgb, var(--area) 18%, #3a3f46);
   color: var(--acesa); text-shadow: var(--brilho);
 }
-/* só com poste apagado em aberto: falha duas vezes e fica fraca. Parada, a palavra diz o mesmo que o dado. 45% mantém 3:1 no fundo da noite */
-.lampada[data-apagou] { color: color-mix(in srgb, var(--area) 45%, #3a3f46); text-shadow: none; animation: falha-energia 5.5s steps(1, end) .4s 2; }
+/* só com poste apagado em aberto: tenta acender, não segura e fica fraca. Uma volta só, e já começa apagada: o dado diz que apagou. 45% mantém 3:1 no fundo da noite */
+.lampada[data-apagou] { color: color-mix(in srgb, var(--area) 45%, #3a3f46); text-shadow: none; animation: falha-energia 2.2s steps(1, end) .4s 1; }
 @keyframes falha-energia {
-  /* logo ao abrir, duas piscadas (a primeira em menos de um segundo) */
-  0%, 3%, 4.6%, 6.4%, 100% { color: var(--acesa); text-shadow: var(--brilho); }
-  3.8%, 5.6% { color: var(--apagada); text-shadow: none; }
-  /* a queda longa: apaga, tenta voltar fraca, apaga de novo, volta */
-  58% { color: var(--acesa); text-shadow: var(--brilho); }
-  58.5% { color: var(--apagada); text-shadow: none; }
-  65.5% { color: var(--acesa); text-shadow: var(--brilho); }
-  66.2% { color: var(--apagada); text-shadow: none; }
-  66.8% { color: var(--acesa); text-shadow: var(--brilho); }
+  0%, 12%, 20%, 52%, 100% { color: var(--apagada); text-shadow: none; }
+  8%, 16%, 48% { color: var(--acesa); text-shadow: var(--brilho); }
 }
 .noite-cartao { background: linear-gradient(135deg, color-mix(in srgb, var(--area) 7%, transparent), color-mix(in srgb, var(--color-white) 2%, transparent)); transition: border-color .3s ease, box-shadow .3s ease, transform .3s var(--ease-out); }
 .noite-cartao:hover { border-color: color-mix(in srgb, var(--area) 40%, transparent); }
@@ -704,7 +692,7 @@ body {
 .t-passou .lixo i { position: absolute; bottom: -.03em; display: block; width: .24em; height: .22em; border-radius: 45% 55% 40% 60%; background: color-mix(in srgb, var(--color-ink) 10%, #F9FAFB); box-shadow: inset 0 0 0 .03em color-mix(in srgb, var(--color-ink) 50%, transparent); animation: lixo-cai 2.4s ease-in 1s backwards; }
 .t-passou .lixo i:nth-child(1) { left: 30%; }
 .t-passou .lixo i:nth-child(2) { left: 58%; width: .15em; height: .27em; border-radius: .04em; background: #DC2626; box-shadow: inset 0 .05em 0 #FCA5A5; animation-delay: 1.25s; }
-.t-passou .lixo i:nth-child(3) { left: 84%; width: .27em; height: .22em; border-radius: .12em .12em .04em .04em; background: color-mix(in srgb, var(--color-ink) 72%, #1F2937); box-shadow: none; animation-delay: 1.5s; }
+.t-passou .lixo i:nth-child(3) { left: 84%; width: .27em; height: .22em; border-radius: .12em .12em .04em .04em; background: #6B7280; box-shadow: none; animation-delay: 1.5s; }
 @keyframes lixo-cai {
   0% { transform: translateY(-.9em) rotate(-140deg); opacity: 0; }
   12% { opacity: 1; }
@@ -765,7 +753,7 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 @keyframes tema-gira { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tema-icone { animation: none; } }
 
-/* Uma entrada só para o topo da página, em vez de cada elemento subindo um depois do outro */
+/* A caixa do bairro, ao trocar de bairro (Água): a resposta nova entra */
 .entrada-cabecalho { animation: rise .6s var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) { .entrada-cabecalho { animation: none; } }
 

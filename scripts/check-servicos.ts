@@ -5,7 +5,7 @@ import { horaNoCrato } from '../lib/cities';
 import { TELEFONES_PUBLICOS, filterText } from '../lib/content-filter';
 import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea, soPeriodoNoRelato } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
-import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
+import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, rotasDoDia, rotasEmTexto, seletivaDe } from '../lib/coleta';
 import { ehFeriado } from '../lib/feriados';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
@@ -390,3 +390,32 @@ const falta = (id: string, unidade: string, remedio = 'Insulina') => ({ id, area
 const semAcentoDe = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const lista68 = remediosEmFalta([falta('a', USF.nome), falta('b', semAcentoDe(USF.nome)), falta('c', USF.nome, 'Losartana')]);
 assert.deepEqual(lista68.map((g) => [g.nome, g.onde.map(([l]) => l)]), [['Insulina', [USF.nome]]]);
+
+// Rodada 69: atraso não é falha, e a coleta perdida vale até a próxima da rota
+{
+  const noite = { subtype: 'Coleta não passou', neighborhood: 'Pimenta', occurred_on: '2026-11-04', period: 'noite', resolvido_em: null };
+  assert.equal(falhaDeColeta(noite), true);
+  assert.equal(falhaDeColeta({ ...noite, ainda_acontece: 'nao' }), false);
+  assert.equal(falhaDeColeta({ ...noite, ainda_acontece: 'nao', confirmacoes: 1 }), true);
+  const { aberto: abertoAgora, dia: diaAtras } = await createJiti(import.meta.url, { alias: { '@': process.cwd() } }).import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
+  const perdida = (neighborhood: string, occurred_on: string, votos_aberto = 0) => ({ id: 'x', subtype: 'Coleta não passou', neighborhood, occurred_on, period: 'noite', resolvido_em: null, confirmacoes: 0, votos_aberto, votos_resolvido: 0, ainda_acontece: null, detalhes: {} }) as unknown as Relato;
+  // rota de segunda, quarta e sexta: de 3 a 6 dias atrás, já houve coleta depois
+  const antiga = [3, 4, 5, 6].map((n) => diaAtras(n)).find((d) => rotasDoDia('Vila Alta', d).length);
+  assert.equal(abertoAgora(perdida('Vila Alta', antiga!)), false, antiga);
+  // três vizinhos dizendo que continua: segue aberta
+  assert.equal(abertoAgora(perdida('Vila Alta', antiga!, 3)), true, antiga);
+  // rota semanal: perdeu há menos de uma semana, a próxima ainda não veio
+  const dias = [1, 2, 3, 4, 5, 6].map((n) => diaAtras(n));
+  const semanal = ['Guaribas', 'Sítio Rosto', 'Vila Malhada'].flatMap((b) => dias.filter((d) => rotasDoDia(b, d).length).map((d) => [b, d] as const))[0];
+  assert.equal(abertoAgora(perdida(semanal[0], semanal[1])), true, semanal.join());
+  // de hoje segue aberta em qualquer rota
+  assert.equal(abertoAgora(perdida('Vila Alta', diaAtras(0))), true);
+}
+// coleta seletiva: só os bairros das rotas da AARC, em qualquer grafia
+assert.equal(seletivaDe('Vila Lobo'), 'terça, a partir das 7h');
+assert.equal(seletivaDe('centro'), 'segunda a sexta, a partir das 13h');
+assert.equal(seletivaDe('Parque Granjeiro'), 'terça, a partir das 13h');
+assert.equal(seletivaDe('Pimenta'), undefined);
+assert.equal(seletivaDe(''), undefined);
+// a página cita o prazo certo da ANEEL
+assert.match(readFileSync('components/servicos/PaginaIluminacao.tsx', 'utf8'), /até 5 anos para pedir o ressarcimento/);

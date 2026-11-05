@@ -42,10 +42,12 @@ function Compartilhar({ resumo }: { resumo: string }) {
   async function compartilhar() {
     const url = window.location.href;
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ title: 'Alerta Cariri', text: resumo, url }).catch(() => {});
-      return;
+      // desistir não é falha; aparelho que recusa o compartilhar cai no copiar, em vez de sumir sem aviso
+      try { await navigator.share({ title: 'Alerta Cariri', text: resumo, url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
     }
-    await navigator.clipboard?.writeText(url).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2200); }).catch(() => {});
+    const ok = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+    if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2200); }
+    else prompt('Copie o link abaixo:', url);
   }
   // o aviso fora do botão: dentro dele, o conteúdo é só apresentação e o "copiado" não era lido
   return (

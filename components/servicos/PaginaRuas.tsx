@@ -133,7 +133,7 @@ export default function PaginaRuas() {
                     </span>
                   </button>
                   {/* quem passa todo dia ali é quem mais cobra: o texto já sai com o tempo e o bairro */}
-                  <span className="block px-4 pb-3 text-xs"><Compartilhar caminho="/ruas" rotulo="Compartilhar" sobre={`${r.subtype}, ${r.neighborhood}`} texto={`${r.subtype} em ${r.neighborhood}: aberto há ${minimo ? 'pelo menos ' : ''}${n} ${n === 1 ? 'dia' : 'dias'}, segundo moradores. Alerta Cariri:`} /></span>
+                  <span className="block px-4 pb-3 text-xs"><Compartilhar caminho={`/ruas?ver=${r.id}`} rotulo="Compartilhar" sobre={`${r.subtype}, ${r.neighborhood}`} texto={`${r.subtype} em ${r.neighborhood}: aberto há ${minimo ? 'pelo menos ' : ''}${n} ${n === 1 ? 'dia' : 'dias'}, segundo moradores. Alerta Cariri:`} /></span>
                   </div>
                 </li>
               );

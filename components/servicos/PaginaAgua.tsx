@@ -7,7 +7,7 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { aHora, porVolta } from '@/lib/padroes';
 import { Carregando, CabecalhoArea, Compartilhar, EscadaReclamacao, LinkCobrar, ListaRelatos, OpcoesBairro, PerguntasRapidas, PertoDeVoce, PaginaArea, PontosQueVoltam, Prazo72Horas, Secao, TarifaSocial, TempoDeResposta, Vazio, VotoSituacao, tinta } from './pecas';
-import { aberto, diasDesde, entraNaFolha, haQuanto, hojeIso, soUmaCasa, useMeuBairro, useRelatos, type Relato } from './useRelatos';
+import { aberto, diasDesde, entraNaFolha, haQuanto, hojeIso, soUmaCasa, useChegadaDoBairro, useMeuBairro, useRelatos, type Relato } from './useRelatos';
 import { acharBairro } from '@/lib/bairros';
 
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
@@ -195,13 +195,14 @@ function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
 // Meu bairro: escolhido uma vez, fica guardado neste aparelho (ver useMeuBairro).
 function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const [bairro, escolher] = useMeuBairro();
+  const caixa = useChegadaDoBairro();
   const dias = DIAS_30();
   const meus = relatos.filter((r) => r.neighborhood === bairro && FALTA.has(r.subtype) && !soUmaCasa(r));
   const semana = meus.filter((r) => diasDesde(r.occurred_on) < 7 || aberto(r));
   const agora = semana.length ? situacao(bairro, semana) : null;
   const cheios = new Set(meus.filter((r) => diasDesde(r.occurred_on) < 30).map((r) => r.occurred_on));
   return (
-    <div className="card p-5 md:p-6">
+    <div ref={caixa} className="card p-5 md:p-6">
       <label htmlFor="meu-bairro" className="text-sm font-semibold">Seu bairro</label>
       <select id="meu-bairro" value={bairro} onChange={(e) => escolher(e.target.value)} className="field">
         <option value="">Escolha para acompanhar</option>
@@ -222,7 +223,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
             <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
             <a href={ORGAOS.saaec.href} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ligar para a SAAEC</a>
             {/* só com falta relatada, e em bairro da lista: num sítio, o nome e a falta apontam a família */}
-            {agora && acharBairro(bairro) && <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
+            {agora && acharBairro(bairro) && <Compartilhar caminho={`/agua?${new URLSearchParams({ bairro })}`} texto={`${bairro}: ${agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
             {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>}
             {relatos.some((r) => r.neighborhood === bairro && aberto(r) && entraNaFolha(r)) && <LinkCobrar area="agua" bairro={bairro} />}
           </div>

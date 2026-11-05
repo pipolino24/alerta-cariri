@@ -35,7 +35,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, atalho, child
 }) {
   const [meu] = useMeuBairro();
   return (
-    <header className="entrada-cabecalho relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
+    <header className="relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
       <Emblema area={area} className="size-16 text-(--area-tinta)" />
       <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] [overflow-wrap:anywhere] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>
@@ -308,12 +308,12 @@ export function Numero({ rotulo, valor, nota }: { rotulo: string; valor: React.R
 }
 
 // Nenhum relato ainda: convite para o primeiro, na voz da área.
-export function Vazio({ area, texto }: { area: AreaId; texto: string }) {
+export function Vazio({ area, texto, tipo, rotulo = 'Ser o primeiro a relatar' }: { area: AreaId; texto: string; tipo?: string; rotulo?: string }) {
   return (
     <div className="card flex flex-col items-start gap-4 p-7 sm:flex-row sm:items-center">
       <IconeArea area={area} className="size-8 shrink-0 text-(--area-tinta)" />
       <p className="flex-1 text-sm leading-relaxed text-ink-muted">{texto}</p>
-      <Link href={`/relatar?area=${area}`} className="btn-area shrink-0">Ser o primeiro a relatar</Link>
+      <Link href={`/relatar?${new URLSearchParams({ area, ...(tipo ? { tipo } : {}) })}`} className="btn-area shrink-0">{rotulo}</Link>
     </div>
   );
 }

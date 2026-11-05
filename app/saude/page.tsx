@@ -11,7 +11,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { u } = await searchParams;
   const unidade = typeof u === 'string' ? unidadePorId(u) : undefined;
   return unidade
-    ? { title: unidade.nome, description: `O que moradores relataram sobre ${unidade.nome}, e a quem cobrar.` }
+    ? { title: unidade.nome, description: `O que moradores relataram sobre ${unidade.nome}, e a quem cobrar.`, alternates: { canonical: `/saude?u=${unidade.id}` } }
     : { title: 'Saúde', description: descricao };
 }
 

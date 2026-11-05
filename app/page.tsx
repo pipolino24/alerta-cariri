@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import Explorer from '@/components/Explorer';
 import CaminhoDoRelato from '@/components/CaminhoDoRelato';
@@ -6,11 +7,14 @@ import { AREAS, AREA_IDS, rotaDaArea } from '@/lib/areas';
 import IconeArea from '@/components/IconeArea';
 import Emblema from '@/components/servicos/Emblema';
 
+// "./" dava /index para WhatsApp, Facebook e Telegram, que o Next atende por outro caminho
+export const metadata: Metadata = { alternates: { canonical: '/' } };
+
 export default function Page() {
   return (
     <>
       {/* Antes do mapa, só o que é e o que não é: o detalhe de cada coisa fica em "Como ler este mapa". O mapa aparece já na primeira tela */}
-      <header style={{ '--area': AREAS.seguranca.cor } as React.CSSProperties} className="entrada-cabecalho mx-auto flex max-w-6xl items-start gap-3 px-5 pb-4 pt-5 md:gap-4 md:pb-5 md:pt-7 print:hidden">
+      <header style={{ '--area': AREAS.seguranca.cor } as React.CSSProperties} className="mx-auto flex max-w-6xl items-start gap-3 px-5 pb-4 pt-5 md:gap-4 md:pb-5 md:pt-7 print:hidden">
         <Emblema area="seguranca" className="size-11 shrink-0 text-(--area-tinta) md:size-14" />
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-[-0.03em] md:text-4xl">O que acontece nas ruas do {CITY.label}.</h1>

@@ -94,6 +94,8 @@ export default function BoasVindas() {
     const t = setTimeout(() => {
       // chegou por /#tour: o tour já explica tudo, a apresentação não abre por cima
       if (location.hash === '#tour') return marcarVisto();
+      // chegou por um link com filtro: veio ver aquilo. A apresentação fica para a próxima visita
+      if (location.search) return;
       if (!jaViu()) {
         anterior.current = document.activeElement as HTMLElement | null;
         setAberto(true);

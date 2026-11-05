@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   description: 'Mapa colaborativo do Crato: segurança e serviços públicos (água, esgoto, saúde, ruas, iluminação e mais), relatados por quem mora aqui.',
   // iPhone: aberto da tela inicial, vira app de tela cheia com a barra de status escura
   appleWebApp: { capable: true, title: 'Alerta Cariri', statusBarStyle: 'black' },
+  openGraph: { siteName: 'Alerta Cariri', locale: 'pt_BR', type: 'website' },
 };
 export const viewport: Viewport = {
   themeColor: [

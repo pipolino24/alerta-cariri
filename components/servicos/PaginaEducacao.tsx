@@ -94,7 +94,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
                 <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
                 {/* o grupo dos pais é onde está quem pode dizer se o professor chegou. Sem nome de aluno nem de professor */}
                 {nomeLugar(r.detalhes.escola) && <LinkCobrar area="educacao" lugar={nome} />}
-                {!sozinho && <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n && !semConfirmar ? ` há pelo menos ${n} ${n === 1 ? 'dia' : 'dias'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />}
+                {!sozinho && <Compartilhar caminho={`/educacao?ver=${r.id}`} rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n && !semConfirmar ? ` há pelo menos ${n} ${n === 1 ? 'dia' : 'dias'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />}
               </span>
             </article>
           </li>

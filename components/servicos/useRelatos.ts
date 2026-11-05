@@ -2,7 +2,9 @@
 
 import { ehFeriado } from '@/lib/feriados';
 import { semAcento } from '@/lib/padroes';
-import { startTransition, useEffect, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
+import { acharBairro } from '@/lib/bairros';
+import { proximaColeta } from '@/lib/coleta';
 import type { AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
 
@@ -198,7 +200,13 @@ const anoAnterior = (r: Relato) => {
   return +r.occurred_on.slice(0, 4) + (paraOAnoSeguinte ? 1 : 0) < +hojeIso().slice(0, 4);
 };
 // o voto dá mais prazo, não prazo infinito: não se sabe quando foi dado, e três "continua" de agosto mandavam à SAAEC "há 90 dias" em novembro
-export const passou = (r: Relato) => anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
+// a coleta perdida vale até a próxima da rota: com duas coletas depois, "em aberto há 5 dias" já não é verdade. Sítio com rota semanal segue a semana toda
+const coletaVencida = (r: Relato) => {
+  if (r.subtype !== 'Coleta não passou' || continua(r)) return false;
+  const p = proximaColeta(r.neighborhood, r.occurred_on);
+  return !!p && diasDesde(r.occurred_on) > p.dias;
+};
+export const passou = (r: Relato) => coletaVencida(r) || anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= (continua(r) ? 60 : 30) : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) || continua(r) ? 30 : 7));
 // "está acontecendo agora?" valia no dia do relato: o "sim" de um mês atrás não é "ainda acontece". O voto vale enquanto o relato estiver aberto
 export const segueAcontecendo = (r: Pick<Relato, 'ainda_acontece' | 'occurred_on' | 'votos_aberto' | 'votos_resolvido'>) => (r.ainda_acontece === 'sim' && diasDesde(r.occurred_on) < 7) || r.votos_aberto > r.votos_resolvido;
 export const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
@@ -232,19 +240,30 @@ const CHAVE_BAIRRO = 'ac-meu-bairro';
 // Cada componente que usa o bairro escuta a troca: escolher no cartão da Água já muda o
 // calendário da mesma página (evento próprio) e as outras abas abertas (evento storage).
 const TROCOU_BAIRRO = 'ac-meu-bairro';
+// O link de um vizinho (/agua?bairro=Centro) mostra aquele bairro nesta visita, sem trocar o que a pessoa guardou.
+// Só bairro da lista: o nome de um sítio no link apontaria a família.
+const bairroDoLink = () => { const b = new URLSearchParams(location.search).get('bairro'); return b ? acharBairro(b)?.name : undefined; };
 export function useMeuBairro() {
   const [bairro, setBairro] = useState('');
   useEffect(() => {
-    const ler = () => { try { setBairro(localStorage.getItem(CHAVE_BAIRRO) ?? ''); } catch { /* sem armazenamento */ } };
+    const ler = () => { try { setBairro(bairroDoLink() ?? localStorage.getItem(CHAVE_BAIRRO) ?? ''); } catch { setBairro(bairroDoLink() ?? ''); } };
     ler();
     addEventListener(TROCOU_BAIRRO, ler);
     addEventListener('storage', ler);
     return () => { removeEventListener(TROCOU_BAIRRO, ler); removeEventListener('storage', ler); };
   }, []);
   const escolher = (b: string) => {
+    // escolheu outro: o bairro do link já não vale
+    if (bairroDoLink()) { const u = new URL(location.href); u.searchParams.delete('bairro'); history.replaceState(history.state, '', u); }
     setBairro(b);
     try { localStorage.setItem(CHAVE_BAIRRO, b); } catch { return; /* só nesta visita, só aqui */ }
     dispatchEvent(new Event(TROCOU_BAIRRO));
   };
   return [bairro, escolher] as const;
+}
+// Quem chega pelo link de um bairro vê a caixa dele, não o topo da página
+export function useChegadaDoBairro() {
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (bairroDoLink()) caixa.current?.scrollIntoView({ block: 'center' }); }, []);
+  return caixa;
 }

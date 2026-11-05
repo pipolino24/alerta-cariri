@@ -63,6 +63,14 @@ export default function MapaDinamico(props: Props) {
     if (caixa.current) io.observe(caixa.current);
     return () => { removeEventListener(VER, ouvir); io.disconnect(); };
   }, []);
+  // Link de um relato (/ruas?ver=id, do botão Compartilhar): quem recebe cai no mapa, com o relato aberto. Só na chegada
+  const chegou = useRef(false);
+  useEffect(() => {
+    if (chegou.current || !props.relatos) return;
+    chegou.current = true;
+    const id = new URLSearchParams(location.search).get('ver');
+    if (id && props.relatos.some((r) => r.id === id)) { verNoMapa(id); caixa.current?.scrollIntoView({ block: 'center' }); }
+  }, [props.relatos]);
   return (
     <div ref={caixa}>
       {/* só depois dos relatos: no 3G, o mapa (~460 KB) não disputa com o que a página mostra primeiro. As unidades da
