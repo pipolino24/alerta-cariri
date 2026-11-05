@@ -100,7 +100,7 @@ export function CartaoRelato({ r, aoVer, extra, semFoto = false }: { r: Relato; 
       onClick={() => aoVer?.(r)}
       className="group flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-white/8 bg-white/[.03] p-3 text-left transition-[border-color,background-color] duration-300 hover:border-white/15 hover:bg-white/[.06]"
     >
-      <span aria-hidden="true" className="w-1 shrink-0 rounded-full" style={{ background: c?.color ?? 'var(--area)' }} />
+      <span aria-hidden="true" className="w-1 shrink-0 rounded-full" style={{ background: c?.color ? tinta(c.color) : 'var(--area)' }} />
       {r.fotos[0] && !semFoto && (
         // eslint-disable-next-line @next/next/no-img-element -- foto servida pela API, já reduzida no servidor
         <img src={`/api/fotos/${r.fotos[0]}`} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" />
@@ -133,7 +133,7 @@ export function ListaRelatos({ relatos, aoVer, max = 9, vazio, semFoto }: { rela
         ))}
       </ul>
       <div className="flex flex-wrap gap-x-5">
-        {relatos.length > n && <button type="button" onClick={() => setN((v) => v + 30)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline pointer-coarse:py-2.5">Ver mais {Math.min(30, relatos.length - n)}, de {relatos.length} relatos</button>}
+        {relatos.length > n && <button type="button" onClick={() => setN((v) => v + 30)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber underline underline-offset-4 pointer-coarse:py-2.5">Ver mais {Math.min(30, relatos.length - n)}, de {relatos.length} relatos</button>}
         {n > max && <button type="button" onClick={() => setN(max)} className="mt-4 inline-block py-1 text-xs font-semibold text-ink-muted hover:underline">Mostrar menos</button>}
       </div>
     </>
@@ -440,7 +440,7 @@ export function Categorias({ area, relatos }: { area: AreaId; relatos: Relato[];
             <p className="text-4xl font-bold leading-none tabular-nums">{n}</p>
             <p className="mt-2 text-sm text-ink-muted">{c.label}</p>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/8">
-              <div className="bar h-full rounded-full" style={{ width: `${(n / max) * 100}%`, background: c.color, animationDelay: `${i * 80}ms` }} />
+              <div className="bar h-full rounded-full" style={{ width: `${(n / max) * 100}%`, background: tinta(c.color), animationDelay: `${i * 80}ms` }} />
             </div>
           </li>
         );

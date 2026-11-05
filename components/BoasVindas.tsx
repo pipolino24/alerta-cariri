@@ -147,7 +147,7 @@ export default function BoasVindas() {
       >
         <div className="flex items-center justify-between gap-3">
           {/* a apresentação abre na primeira visita, e essa pode ser a de quem está em perigo: o 190 não espera três telas */}
-          <p className="text-sm font-semibold">Em perigo agora? <a href="tel:190" className="text-accent underline underline-offset-4">Ligue 190</a></p>
+          <p className="text-sm font-semibold">Em perigo agora? <a href="tel:190" className="text-accent underline underline-offset-4">Ligue 190</a> · <Link href="/ajuda#roubado" onClick={fechar} className="whitespace-nowrap underline underline-offset-4">Fui roubado</Link></p>
           <button type="button" onClick={fechar} className="text-xs font-medium text-ink-muted transition-colors hover:text-ink">
             Pular
           </button>
@@ -189,8 +189,8 @@ export default function BoasVindas() {
           <p className="mt-5 text-center text-xs text-ink-muted">
             <button type="button" onClick={fechar} className="font-semibold text-ink hover:underline">Ir direto ao mapa</button> ·{' '}
             Prefere ler antes?{' '}
-            <Link href="/regras" onClick={marcarVisto} className="text-amber hover:underline">Regras do relato</Link> ·{' '}
-            <Link href="/duvidas" onClick={marcarVisto} className="text-amber hover:underline">Dúvidas</Link>
+            <Link href="/regras" onClick={marcarVisto} className="text-amber underline underline-offset-4">Regras do relato</Link> ·{' '}
+            <Link href="/duvidas" onClick={marcarVisto} className="text-amber underline underline-offset-4">Dúvidas</Link>
           </p>
         )}
       </div>

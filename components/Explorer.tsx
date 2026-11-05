@@ -7,6 +7,7 @@ import Link from 'next/link';
 import SaidaRapida from '@/components/SaidaRapida';
 import { SemMapa } from './servicos/MapaDinamico';
 import { situacaoDo } from '@/lib/ajuda';
+import { tinta } from '@/lib/areas';
 import { ALL_SUBTYPES, CATEGORIES, CATEGORY_IDS, PERIODS, PERIOD_IDS, categoryOf, ehSensivel, type CategoryId, type PeriodId } from '@/lib/categories';
 import { CITY, hojeNoCrato } from '@/lib/cities';
 import { semAcento } from '@/lib/padroes';
@@ -135,7 +136,7 @@ function Bars({ rows, max, vis, vazio = 'Nenhum relato neste filtro.' }: { rows:
             <span className="tabular-nums text-ink-muted">{r.n}</span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/7">
-            <div className={`h-full rounded-full ${vis ? 'bar' : 'scale-x-0'}`} style={{ width: `${(r.n / max) * 100}%`, background: r.color, animationDelay: `${i * 50 + 120}ms` }} />
+            <div className={`h-full rounded-full ${vis ? 'bar' : 'scale-x-0'}`} style={{ width: `${(r.n / max) * 100}%`, background: tinta(r.color), animationDelay: `${i * 50 + 120}ms` }} />
           </div>
         </li>
       ))}
@@ -442,24 +443,30 @@ export default function Explorer() {
     // cabeçalho fixo, para a barra de filtros não ficar escondida embaixo dele
     document.getElementById('mapa')?.scrollIntoView({ behavior: comportamento(), block: 'start' });
   }
+  // até 30 dias, caso sensível entra pelo mês inteiro (é a única data dele): as barras diziam "Extorsão 9" numa semana com 1 relato.
+  // As contas ficam com o que tem dia, e o caso sensível, na linha dele. Só caso sensível no filtro: é o que há para mostrar
+  const contaveis = useMemo(() => {
+    const fs = shown?.features ?? [];
+    return days <= 30 && fs.some((f) => f.properties.period) ? fs.filter((f) => f.properties.period) : fs;
+  }, [shown, days]);
   const perCat = useMemo(() => {
     const m = new Map<CategoryId, number>();
-    for (const f of shown?.features ?? []) {
+    for (const f of contaveis) {
       const c = f.properties.category as CategoryId;
       m.set(c, (m.get(c) ?? 0) + 1);
     }
     return m;
-  }, [shown]);
+  }, [contaveis]);
   const perSub = useMemo(() => {
     const m = new Map<string, number>();
-    for (const f of shown?.features ?? []) {
+    for (const f of contaveis) {
       const s = f.properties.subtype ?? '';
       m.set(s, (m.get(s) ?? 0) + 1);
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [shown]);
+  }, [contaveis]);
   const ranked = useMemo(() => [...perCat.entries()].sort((a, b) => b[1] - a[1]), [perCat]);
-  const bairros = useMemo(() => new Set(shown?.features.map((f) => f.properties.neighborhood).filter((n) => n !== OUTRA_LOCALIDADE)).size, [shown]);
+  const bairros = useMemo(() => new Set(contaveis.map((f) => f.properties.neighborhood).filter((n) => n !== OUTRA_LOCALIDADE)).size, [contaveis]);
   const porPeriodo = useMemo(() => {
     const m = new Map<string, number>();
     for (const f of shown?.features ?? []) if (f.properties.period) m.set(f.properties.period, (m.get(f.properties.period) ?? 0) + 1);
@@ -640,7 +647,7 @@ export default function Explorer() {
                   </button>
                 );
               })}
-              <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="shrink-0 px-2 py-2 text-xs font-medium text-amber hover:underline">
+              <button type="button" onClick={() => setCats(allOn ? new Set() : new Set(CATEGORY_IDS))} className="shrink-0 px-2 py-2 text-xs font-medium text-amber underline underline-offset-4">
                 {allOn ? 'limpar' : 'todas'}
               </button>
             </div>
@@ -819,8 +826,8 @@ export default function Explorer() {
             </button>
           </div>
           <p className="mt-3 text-xs text-ink-muted print:hidden">
-            <Link href="/boletim" className="text-amber hover:underline">Boletim mensal</Link> ·{' '}
-            <Link href="/dados" className="text-amber hover:underline">Dados abertos</Link>
+            <Link href="/boletim" className="text-amber underline underline-offset-4">Boletim mensal</Link> ·{' '}
+            <Link href="/dados" className="text-amber underline underline-offset-4">Dados abertos</Link>
           </p>
         </div>
 
@@ -858,13 +865,13 @@ export default function Explorer() {
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}
-          <Stat label="Relatos no período" value={shown ? contado(total) : '—'} note={loading ? 'carregando…' : `últimos ${days} dias${sensiveis ? `, com ${sensiveis} ${sensiveis === 1 ? 'caso sensível contado' : 'casos sensíveis contados'} pelo mês inteiro` : ''}`} />
+          <Stat label="Relatos no período" value={shown ? contado(days <= 30 && comDia ? comDia : total) : '—'} note={loading ? 'carregando…' : `últimos ${days} dias${sensiveis ? (days <= 30 && comDia ? `, mais ${sensiveis} ${sensiveis === 1 ? 'caso sensível, só com o mês' : 'casos sensíveis, só com o mês'}` : `, com ${sensiveis} ${sensiveis === 1 ? 'caso sensível contado' : 'casos sensíveis contados'} pelo mês inteiro`) : ''}`} />
           {bairro ? (
             <Stat compact label="Recorte" value={bairro} note="bairro escolhido" />
           ) : (
             <Stat label="Bairros com relato" value={shown ? contado(bairros) : '—'} />
           )}
-          <Stat compact label="Tipo mais relatado" value={semEmpate ? comum[0] : '—'} note={!comum ? undefined : !semEmpate ? 'empate entre tipos' : `${comum[1]} ${comum[1] === 1 ? 'relato' : 'relatos'}${tiposComDia[0] && sensiveis ? ' com dia certo' : ''}`} />
+          <Stat compact label="Tipo mais relatado" value={semEmpate && (comDia >= MIN_AGGREGATE || !tiposComDia[0]) ? comum[0] : '—'} note={!comum ? undefined : tiposComDia[0] && comDia < MIN_AGGREGATE ? 'poucos relatos com dia certo' : !semEmpate ? 'empate entre tipos' : `${comum[1]} ${comum[1] === 1 ? 'relato' : 'relatos'}${tiposComDia[0] && sensiveis ? ' com dia certo' : ''}`} />
           <Stat label="Relato mais recente" value={latest ? fmt(latest) : '—'} note="data do fato" />
         </dl>
 

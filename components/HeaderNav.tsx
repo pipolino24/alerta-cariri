@@ -112,7 +112,7 @@ export function MenuBase({ path }: { path: string }) {
           <Link href="/entrar" className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:text-ink md:inline">Entrar</Link>
         ) : null}
         {/* celular: as dúvidas vão para o menu, o espaço do topo é do seletor de área */}
-        <TrocarTema className="max-sm:hidden" />
+        <TrocarTema className="max-sm:hidden" comNome />
         <span className="max-md:hidden"><PainelDuvidas /></span>
         {onReport ? (
           <Link href="/" className="btn-secondary !px-4 !py-2.5 text-xs">Ver o mapa</Link>
@@ -135,14 +135,12 @@ export function MenuBase({ path }: { path: string }) {
       </div>
       {open && (
         <nav id="menu-mobile" aria-label="Principal (celular)" className="rise absolute inset-x-3 top-[calc(100%+0.5rem)] rounded-2xl border border-white/10 bg-surface p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,.8)] lg:hidden">
-          {LINKS.map((l, i) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} style={{ animationDelay: `${60 + i * 45}ms` }} className={`rise block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
+          {LINKS.map((l) => (
+            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 ${cls(l.match)}`}>
               {l.label}
             </Link>
           ))}
-          <div className="flex items-center justify-between rounded-xl px-4 py-1 text-sm font-medium text-ink-muted sm:hidden">
-            Tema <TrocarTema />
-          </div>
+          <TrocarTema naLinha className="sm:hidden" />
           <Link href="/duvidas" onClick={() => setOpen(false)} className={`block rounded-xl px-4 py-3 text-sm font-medium transition-colors hover:bg-white/8 md:hidden ${cls('/duvidas')}`}>
             Dúvidas
           </Link>

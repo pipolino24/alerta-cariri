@@ -635,7 +635,7 @@ export default function ReportForm() {
           <IconeArea area={area} className="size-5 text-(--area-tinta)" />
           {A!.rotulo}
         </p>
-        <button type="button" onClick={() => { if (!subtype && !pt && !cep || confirm('Trocar de área apaga o que você já preencheu. Continuar?')) escolherArea(null); }} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
+        <button type="button" onClick={() => { if (!subtype && !pt && !cep || confirm('Trocar de área apaga o que você já preencheu. Continuar?')) escolherArea(null); }} className="text-xs font-semibold text-amber underline underline-offset-4">Trocar área</button>
       </div>
       {avisoUltimo}
       {recuperado && (
@@ -646,7 +646,7 @@ export default function ReportForm() {
       )}
       {/* a unidade só aparece no passo 1: sem isto, dava para publicar na unidade errada sem ver qual era */}
       {unidadeSel && step > 0 && (
-        <p className="mb-4 text-sm">Sobre: <span className="font-semibold">{unidadeSel.nome}</span> · <button type="button" onClick={() => go(0)} className="text-xs font-semibold text-amber hover:underline">Trocar</button></p>
+        <p className="mb-4 text-sm">Sobre: <span className="font-semibold">{unidadeSel.nome}</span> · <button type="button" onClick={() => go(0)} className="text-xs font-semibold text-amber underline underline-offset-4">Trocar</button></p>
       )}
       <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do relato">
         {PASSOS.map((s, i) => (
@@ -814,7 +814,7 @@ export default function ReportForm() {
               : 'Relate o serviço, não a pessoa: nada de nome de médico, professor, servidor ou vizinho. O problema é o posto sem médico, não quem estava de plantão.'}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-            <Link href="/regras" target="_blank" rel="noopener" className="text-amber hover:underline">Ver as regras do relato</Link>, com exemplo do
+            <Link href="/regras" target="_blank" rel="noopener" className="text-amber underline underline-offset-4">Ver as regras do relato</Link>, com exemplo do
             que funciona e do que não funciona.
           </p>
         </div>
@@ -872,7 +872,7 @@ export default function ReportForm() {
             ? vincular
               ? <>Relatando com a conta <span className="text-ink">{sessionUser.email}</span>. O relato fica no seu histórico; o mapa nunca mostra quem relatou.</>
               : <>Este relato <span className="text-ink">não vai ficar na conta {sessionUser.email}</span>. Guarde o protocolo: é o único jeito de acompanhar.</>
-            : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" target="_blank" rel="noopener" className="text-amber hover:underline">entre</Link> ou <Link href="/cadastro" target="_blank" rel="noopener" className="text-amber hover:underline">crie uma conta</Link> (opcional).</>}
+            : <>Relato anônimo. Se quiser guardar o histórico dos seus relatos, <Link href="/entrar?next=/relatar" target="_blank" rel="noopener" className="text-amber underline underline-offset-4">entre</Link> ou <Link href="/cadastro" target="_blank" rel="noopener" className="text-amber underline underline-offset-4">crie uma conta</Link> (opcional).</>}
         </p>
         {sessionUser && (
           <label className="flex items-start gap-3 text-sm">
@@ -934,8 +934,8 @@ export default function ReportForm() {
               ? 'Entendi que o relato é público e não substitui o boletim de ocorrência, que passa por checagem automática e pode ser removido pela administração,'
               : 'Entendi que o relato é público e não é enviado ao órgão responsável, que fotos só aparecem depois da moderação, que passa por checagem automática e pode ser removido pela administração,'} que não devo incluir dados que identifiquem pessoas, e que o site registra meu
             endereço de IP e informações do aparelho para apurar relatos falsos e abusos. Li os{' '}
-            <Link href="/termos" target="_blank" rel="noopener" className="text-amber hover:underline">termos de uso</Link> e a{' '}
-            <Link href="/privacidade" target="_blank" rel="noopener" className="text-amber hover:underline">política de privacidade</Link>.
+            <Link href="/termos" target="_blank" rel="noopener" className="text-amber underline underline-offset-4">termos de uso</Link> e a{' '}
+            <Link href="/privacidade" target="_blank" rel="noopener" className="text-amber underline underline-offset-4">política de privacidade</Link>.
           </span>
         </label>
         {errors.consent && <p id="consent-erro" role="alert" className="-mt-3 text-xs font-medium text-accent">Marque para continuar.</p>}

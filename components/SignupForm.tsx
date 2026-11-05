@@ -32,7 +32,7 @@ export default function SignupForm() {
     return (
       <div className="card mt-8 p-6" role="status">
         <p className="font-semibold">Confira seu e-mail</p>
-        <p className="mt-2 text-sm text-ink-muted">Enviamos um link de confirmação para {email}. Depois de confirmar, é só <Link href="/entrar" className="text-amber hover:underline">entrar</Link>.</p>
+        <p className="mt-2 text-sm text-ink-muted">Enviamos um link de confirmação para {email}. Depois de confirmar, é só <Link href="/entrar" className="text-amber underline underline-offset-4">entrar</Link>.</p>
       </div>
     );
   }
@@ -59,12 +59,12 @@ export default function SignupForm() {
       <p className="text-xs leading-relaxed text-ink-muted">
         Seus dados ficam privados; o mapa nunca mostra quem relatou. Nome e nascimento são opcionais e só servem para a sua
         conta. Ao criar a conta você aceita os{' '}
-        <Link href="/termos" className="text-amber hover:underline">termos de uso</Link> e a{' '}
-        <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
+        <Link href="/termos" className="text-amber underline underline-offset-4">termos de uso</Link> e a{' '}
+        <Link href="/privacidade" className="text-amber underline underline-offset-4">política de privacidade</Link>.
       </p>
       {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}
       <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{busy ? 'Criando…' : 'Criar conta'}</button>
-      <p className="text-center text-xs text-ink-muted">Já tem conta? <Link href="/entrar" className="text-amber hover:underline">Entrar</Link></p>
+      <p className="text-center text-xs text-ink-muted">Já tem conta? <Link href="/entrar" className="text-amber underline underline-offset-4">Entrar</Link></p>
     </form>
   );
 }

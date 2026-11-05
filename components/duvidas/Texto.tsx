@@ -15,7 +15,7 @@ export default function Texto({ t, aoNavegar }: { t: string; aoNavegar?: () => v
             aoNavegar?.();
             if (link[2] === '/#tour' && location.pathname === '/') { e.preventDefault(); window.dispatchEvent(new Event('ac:tour')); }
           };
-          return <Link key={i} href={link[2]} onClick={clique} className="font-medium text-amber hover:underline">{link[1]}</Link>;
+          return <Link key={i} href={link[2]} onClick={clique} className="font-medium text-amber underline underline-offset-4">{link[1]}</Link>;
         }
         return p;
       })}

@@ -32,7 +32,7 @@ export default function RecuperarSenhaForm() {
           Se {email} tiver conta, chega em instantes um link para criar uma senha nova. Ele vale por uma hora. Não achou?
           Olhe o spam.
         </p>
-        <p className="mt-4 text-xs text-ink-muted"><Link href="/entrar" className="text-amber hover:underline">Voltar para entrar</Link></p>
+        <p className="mt-4 text-xs text-ink-muted"><Link href="/entrar" className="text-amber underline underline-offset-4">Voltar para entrar</Link></p>
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default function RecuperarSenhaForm() {
       </div>
       {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}
       <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{busy ? 'Enviando…' : 'Enviar link'}</button>
-      <p className="text-center text-xs text-ink-muted">Lembrou? <Link href="/entrar" className="text-amber hover:underline">Entrar</Link></p>
+      <p className="text-center text-xs text-ink-muted">Lembrou? <Link href="/entrar" className="text-amber underline underline-offset-4">Entrar</Link></p>
     </form>
   );
 }

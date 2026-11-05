@@ -136,7 +136,7 @@ function BoletimDepois({ protocolo }: { protocolo: string }) {
         <button type="button" onClick={marcar} disabled={st === 'enviando'} className="btn-secondary text-xs">
           {st === 'enviando' ? 'Salvando…' : 'Sim, registrei'}
         </button>
-        <Link href="/ajuda#bo" className="text-xs font-semibold text-amber hover:underline">Ainda não. Como registrar?</Link>
+        <Link href="/ajuda#bo" className="text-xs font-semibold text-amber underline underline-offset-4">Ainda não. Como registrar?</Link>
       </div>
       {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
     </div>

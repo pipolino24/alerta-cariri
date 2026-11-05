@@ -145,10 +145,10 @@ export default function AccountPanel({ data }: { data: AccountData }) {
           </div>
         </form>
         <p className="mt-4 text-sm text-ink-muted">
-          Senha: <Link href="/nova-senha" className="text-amber hover:underline">trocar a senha</Link>
+          Senha: <Link href="/nova-senha" className="text-amber underline underline-offset-4">trocar a senha</Link>
         </p>
         <p className="mt-2 text-sm text-ink-muted">
-          <a href="/api/account" download className="text-amber hover:underline">Baixar meus dados</a>: um arquivo com o perfil e os relatos desta conta.
+          <a href="/api/account" download className="text-amber underline underline-offset-4">Baixar meus dados</a>: um arquivo com o perfil e os relatos desta conta.
         </p>
       </section>
 
@@ -171,7 +171,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
               <p>
                 <strong className="text-ink">Fica:</strong> os relatos, que já não mostram quem relatou. O IP e os dados do aparelho
                 deles são guardados até completar 12 meses, para apurar fraude, como diz a{' '}
-                <Link href="/privacidade#quanto-tempo" className="text-amber hover:underline">política de privacidade</Link>.
+                <Link href="/privacidade#quanto-tempo" className="text-amber underline underline-offset-4">política de privacidade</Link>.
               </p>
             </div>
             {data.reports.some((r) => r.status !== 'removido') && (

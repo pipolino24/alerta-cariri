@@ -192,7 +192,7 @@ async function Conteudo({ params }: Props) {
           </Link>
         )}
         <span className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto">
-          <Link href="/boletim" className="px-3 py-2 text-xs font-semibold text-amber hover:underline">Todos os meses</Link>
+          <Link href="/boletim" className="px-3 py-2 text-xs font-semibold text-amber underline underline-offset-4">Todos os meses</Link>
           <Imprimir />
         </span>
       </nav>

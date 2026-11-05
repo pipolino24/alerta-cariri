@@ -441,7 +441,7 @@ function Cartao({
           <>
             {/* 4 casas (~10 m): basta para conferir o lugar, sem mandar o ponto exato para fora;
                 caso sensível vai com 3 (~110 m), a mesma precisão que o mapa público nunca passa disso */}
-            <a href={(() => { const k = r.sensitive_lock || ehSensivel(r.category, r.subtype) ? 3 : 4; const la = (+r.lat).toFixed(k), lo = (+r.lng!).toFixed(k); return `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=${k === 3 ? 15 : 17}/${la}/${lo}`; })()} target="_blank" rel="noreferrer" className="text-amber hover:underline">ver o ponto</a>
+            <a href={(() => { const k = r.sensitive_lock || ehSensivel(r.category, r.subtype) ? 3 : 4; const la = (+r.lat).toFixed(k), lo = (+r.lng!).toFixed(k); return `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=${k === 3 ? 15 : 17}/${la}/${lo}`; })()} target="_blank" rel="noreferrer" className="text-amber underline underline-offset-4">ver o ponto</a>
             {' · '}
           </>
         )}

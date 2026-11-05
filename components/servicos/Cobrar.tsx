@@ -30,6 +30,7 @@ const ENDERECO = 'alertacariri.dumbledore.com.br';
 const BALCAO: Partial<Record<OrgaoId, string>> = {
   saaec: 'Av. Teodorico Teles, 30, Centro',
   seinfra: 'Rua Dom Pedro II, 203, Centro',
+  meioAmbiente: 'Rua Coronel Secundo Chaves, 255, Centro, das 8h às 17h',
   ambiental: 'Rua André Cartaxo, 195, Centro, de segunda a sexta, das 8h às 17h',
   ouvidoria: 'Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h',
   educacao: 'Rua Teodorico Teles Neto, s/n, Mirandão, das 8h às 17h',
@@ -105,7 +106,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const router = useRouter();
   const [meu] = useMeuBairro();
   // a mesma janela da página de Obras: com 180 dias, a obra entregue há 185 voltava a ser cobrada
-  const { relatos, erro } = useRelatos(area, area === 'obras' ? 365 : 180);
+  const { relatos, erro } = useRelatos(area, ['obras', 'outros', 'ambiente'].includes(area) ? 365 : 180); // a página destas três olha um ano: com 180 dias, o nome que ela mostra podia sumir da folha
   // bairro do endereço: na grafia oficial ("centro" → "Centro") ou como aparece nos relatos (distrito,
   // sítio); qualquer outro texto não vai para o título da folha
   const bairro = bairroUrl ? acharBairro(bairroUrl)?.name ?? (relatos ?? []).find((r) => semAcento(r.neighborhood) === semAcento(bairroUrl))?.neighborhood ?? '' : meu;

@@ -6,7 +6,7 @@ import { AREAS, ORGAOS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
-import { aHora, semAcento } from '@/lib/padroes';
+import { semAcento } from '@/lib/padroes';
 import { aberto, diaUtil, diasDesde, ehDiaUtil, haQuanto, hojeIso, nomeLugar, somaDias, useRelatos, type Relato } from './useRelatos';
 
 // Quanto a Ouvidoria tem para responder: 30 dias, prorrogáveis uma vez por igual período, com justificativa (Lei 13.460/2017, art. 16).
@@ -52,17 +52,19 @@ function PrazoOuvidoria() {
 // Escolhe-se pelo nome escrito nos relatos (grafias agrupadas sem acento).
 const FECHADA = 'Repartição fechada no horário';
 const SEMANA_LONGA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
+const NO_PERIODO: Record<string, string> = { madrugada: 'de madrugada', manha: 'de manhã', tarde: 'à tarde', noite: 'à noite' };
 function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const id = useId();
   // lembrada neste aparelho: quem depende do CRAS volta a olhar o mesmo CRAS
   const [guardada, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
   // celular dividido: abrir já em "CREAS" ou "CAPS AD" conta da família o que ela talvez não queira contar
-  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', /creas|caps|conselho tutelar|delegacia|casa da mulher|hospital/i.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
+  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', /creas|caps|conselho tutelar|delegacia|mulher|ddm|deam|\bcrm\b|defensoria|juizado|hospital/i.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
   const grafia = new Map<string, string>();
   for (const r of relatos) { const n = nomeLugar(r.detalhes.reparticao); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   const nomes = [...grafia.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   // a guardada que saiu da lista: o seletor dizia "Escolha", e o aviso, o nome dela
-  const escolhida = nomes.includes(guardada) ? guardada : '';
+  // sem acento: um relato novo com outra grafia zerava a repartição guardada
+  const escolhida = nomes.find((n) => semAcento(n) === semAcento(guardada)) ?? '';
   if (!nomes.length) return null;
   const fechadas = relatos.filter((r) => r.subtype === FECHADA && semAcento(nomeLugar(r.detalhes.reparticao) ?? '') === semAcento(escolhida));
   const deHoje = fechadas.filter((r) => r.occurred_on === hojeIso());
@@ -75,8 +77,7 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
   // a partir de 3 dias: "mais às segundas" com 2 dias já é o horário de alguém
   const piores = max >= 3 ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
   // "Ninguém relatou fechada" no domingo soa como "está aberta"
-  const hoje = new Date(hojeIso() + 'T12:00:00Z').getUTCDay();
-  const fimDeSemana = hoje === 0 || hoje === 6;
+  const semExpediente = !ehDiaUtil(hojeIso());
   // só dia útil, como a conta das 8 semanas: "a última vez foi há 3 dias. Nenhum relato nas últimas 8 semanas" vinha de um feriado
   const ultima = fechadas.filter((r) => ehDiaUtil(r.occurred_on)).map((r) => r.occurred_on).sort().at(-1);
   return (
@@ -88,10 +89,10 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       </select>
       <p role="status" className="mt-4 text-sm">
         {escolhida && (deHoje.length
-          ? alvo ? <><span className="font-semibold">Hoje alguém encontrou {escolhida} fechada{alvo.detalhes.hora ? ` ${aHora(alvo.detalhes.hora)}` : ' no horário'}.</span> Ligue antes de ir, se puder.</>
+          ? alvo ? <><span className="font-semibold">Hoje alguém encontrou {escolhida} fechada{alvo.period ? ` ${NO_PERIODO[alvo.period]}` : ' no horário'}.</span> Ligue antes de ir, se puder.</>
             : <>Hoje encontraram {escolhida} fechada, mas depois disseram que <span className="font-semibold">já abriu</span>.</>
-          : <>Ninguém relatou {escolhida} fechada hoje, o que não quer dizer que abriu{fimDeSemana ? ': hoje é fim de semana, e a maioria das repartições não abre' : ''}.{ultima ? ` A última vez foi ${haQuanto(ultima)}.` : ''}</>)}
-        {escolhida && ` ${dias.length ? `Nas últimas 8 semanas, foi encontrada fechada em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : 'Nenhum relato de fechada no horário nas últimas 8 semanas.'}`}
+          : <>Ninguém relatou {escolhida} fechada hoje, o que não quer dizer que abriu{semExpediente ? ': hoje é fim de semana ou feriado, e a maioria das repartições não abre' : ''}.{ultima ? ` A última vez foi ${haQuanto(ultima)}.` : ''}</>)}
+        {escolhida && ` ${dias.length ? `Nas últimas 8 semanas, foi encontrada fechada em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}${piores.length ? `, mais ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(piores)}` : ''}.` : deHoje.length ? '' : 'Nenhum relato de fechada no horário nas últimas 8 semanas.'}`}
       </p>
       {escolhida && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -156,17 +157,21 @@ export default function PaginaOutros() {
       <CabecalhoArea
         area="outros"
         erro={erro}
-        atalho={<a href={ORGAOS.ouvidoria.href} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Reclamar na Ouvidoria</a>}
+        atalho={<>
+          {/* o telefone só atende em dia útil; pelo portal, a qualquer hora e sem se identificar */}
+          <a href={ORGAOS.ouvidoria.extra!.href} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Reclamar na Ouvidoria</a>
+          <Link href={`/relatar?${new URLSearchParams({ area: 'outros', tipo: FECHADA })}`} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Encontrei fechada</Link>
+        </>}
         titulo={<>Serviço público que <span className="t-carimbo" data-carimba={(relatos ?? []).some((r) => aberto(r)) || undefined}>não funcionou</span>.</>}
         texto="Repartição fechada no horário, atendimento que demorou o dia todo, prédio público sem rampa. O que não cabe nas outras áreas entra aqui."
-        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? (ano.length ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : `Nenhum relato novo no último ano; ${relatos.filter((r) => aberto(r)).length} de antes seguem em aberto`) : 'carregando…'}
+        aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? (ano.length ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : (() => { const n = relatos.filter((r) => aberto(r)).length; return n === 0 ? 'Nenhum relato novo no último ano.' : `Nenhum relato novo no último ano; ${n} de antes ${n === 1 ? 'segue' : 'seguem'} em aberto`; })()) : 'carregando…'}
       />
       <PerguntasRapidas itens={[
         { pergunta: 'Fui mal atendido. O que posso fazer?', resposta: 'O atendimento tem de ser com respeito e cortesia. Reclame na Ouvidoria: pode ser falando, ninguém pode exigir o motivo, e o seu nome é protegido.', fonte: 'Lei 13.460/2017, arts. 5º, I, e 10, §§ 2º, 4º e 7º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
-        { pergunta: 'Exigiram firma reconhecida ou cópia autenticada?', resposta: 'Em regra, não podem. O próprio servidor confere a assinatura e compara a cópia com o original, sem cobrar. Vale para a Prefeitura também.', fonte: 'Lei 13.726/2018, arts. 1º e 3º, I e II.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13726.htm' },
+        { pergunta: 'Exigiram firma reconhecida ou cópia autenticada?', resposta: 'Em regra, não podem. O próprio servidor confere a assinatura e compara a cópia com o original, sem cobrar. Certidão de nascimento pode ser trocada por identidade, e título de eleitor só é exigido para votar ou ser candidato. Vale para a Prefeitura também.', fonte: 'Lei 13.726/2018, arts. 1º e 3º, I, II, IV e V.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13726.htm' },
         { pergunta: 'Podem recusar minha reclamação?', resposta: 'Não, e têm de dar comprovante.', fonte: 'Lei 13.460/2017, arts. 11 e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
         { pergunta: 'A repartição tem de informar o horário?', resposta: 'Tem: no próprio lugar e na internet.', fonte: 'Lei 13.460/2017, art. 6º, VI.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
-        { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa, quem anda com dificuldade e doador de sangue.', fonte: 'Lei 10.048/2000, arts. 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
+        { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa e quem anda com dificuldade. Mais de 80 anos vêm antes dos demais idosos. Sem fila própria, é logo depois do atendimento em andamento. Doador de sangue vem depois de todos esses, com comprovante de até 120 dias.', fonte: 'Lei 10.048/2000, arts. 1º e 2º; Estatuto da Pessoa Idosa, art. 3º, § 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
         { pergunta: 'Prédio público sem rampa pode?', resposta: 'Não. Prédio público já existente deve garantir acessibilidade.', fonte: 'Lei 13.146/2015, art. 57.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm' },
       ]} />
       {poucos ? (relatos?.length ? (
@@ -201,7 +206,7 @@ export default function PaginaOutros() {
       {(!relatos || temAcesso) && <Secao rotulo="Acessibilidade" titulo="Prédios sem rampa ou sem acesso" texto="Quem depende de rampa precisa saber antes de sair de casa. Este defeito não passa com o tempo: fica na lista até alguém dizer que adaptaram.">
         {relatos ? <SemAcessibilidade relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
-      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="Repartição fechada sempre no mesmo dia" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
+      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="Repartição fechada no mesmo dia da semana" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
         {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="" /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
       <Secao rotulo="Recentes" titulo="Últimos relatos">

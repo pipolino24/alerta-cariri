@@ -19,10 +19,11 @@ const SECOES: Secao[] = [
     corpo: (
       <>
         <p>{s.quando}</p>
+        {/* o que fazer vem antes dos telefones: os cartões empurravam os passos para 760 px abaixo do título */}
+        {'passos' in s && <Lista itens={[...s.passos]} />}
         <div className="grid gap-3 sm:grid-cols-2">
           {s.canais.map((c) => <CanalCartao key={c} id={c} />)}
         </div>
-        {'passos' in s && <Lista itens={[...s.passos]} />}
       </>
     ),
   })),
@@ -51,7 +52,7 @@ const SECOES: Secao[] = [
     titulo: AREAS[a].rotulo,
     corpo: (
       <>
-        <p>{AREAS[a].frase} <Link href={rotaDaArea(a)} className="text-amber hover:underline">Ver o que foi relatado</Link>.</p>
+        <p>{AREAS[a].frase} <Link href={rotaDaArea(a)} className="text-amber underline underline-offset-4">Ver o que foi relatado</Link>.</p>
         <div className="grid gap-3 sm:grid-cols-2" style={{ '--area': AREAS[a].cor } as React.CSSProperties}>
           {AREAS[a].orgaos.map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0} />)}
         </div>
@@ -102,7 +103,7 @@ export default function Page() {
           <>
             A quem recorrer em cada situação, com o telefone que atende. Em emergência, ligue{' '}
             <a href="tel:190" className="font-semibold text-ink hover:underline">190</a>. Para contar o que aconteceu ao
-            mapa, <Link href="/relatar" className="text-amber hover:underline">relate aqui</Link>.
+            mapa, <Link href="/relatar" className="text-amber underline underline-offset-4">relate aqui</Link>.
           </>
         }
         secoes={SECOES}

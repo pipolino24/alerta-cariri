@@ -82,7 +82,7 @@ function ListaUnidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
     <>
       {(todos ? relatos : relatos.slice(0, 6)).map((r) => <CartaoRelato key={r.id} r={r} aoVer={aoVer} />)}
       {relatos.length > 6 && (
-        <button type="button" onClick={() => setTodos((t) => !t)} className="text-xs font-semibold text-amber hover:underline">
+        <button type="button" onClick={() => setTodos((t) => !t)} className="text-xs font-semibold text-amber underline underline-offset-4">
           {todos ? 'Mostrar menos' : `Ver todos os ${relatos.length}`}
         </button>
       )}

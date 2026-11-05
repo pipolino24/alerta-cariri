@@ -71,7 +71,7 @@ export default function CaminhoDoRelato({ className = '' }: { className?: string
         <p className="text-sm leading-relaxed text-ink-muted">
           <strong className="text-ink">O relato não vai para a polícia.</strong> O Alerta Cariri não investiga, não aciona
           ninguém e não procura quem relatou: ele só mapeia, para dar visibilidade. Para um caso ser investigado, é
-          preciso o <Link href="/ajuda#bo" className="font-medium text-amber hover:underline">boletim de ocorrência</Link>.
+          preciso o <Link href="/ajuda#bo" className="font-medium text-amber underline underline-offset-4">boletim de ocorrência</Link>.
         </p>
       </figcaption>
     </figure>

@@ -25,7 +25,7 @@ export default function UnidadeSaude({ valor, aoEscolher, erro }: { valor: strin
             {escolhida.bairro} · {escolhida.ponto ? 'o ponto no mapa é o da unidade' : 'se puder, marque o local no mapa abaixo'}
           </p>
         </div>
-        <button type="button" onClick={() => aoEscolher('')} className="shrink-0 text-xs font-semibold text-amber hover:underline">Trocar</button>
+        <button type="button" onClick={() => aoEscolher('')} className="shrink-0 text-xs font-semibold text-amber underline underline-offset-4">Trocar</button>
       </div>
     );
   }

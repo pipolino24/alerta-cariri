@@ -291,7 +291,7 @@ export default function Page() {
         <>
           Em português claro: o que o site registra quando você relata, o que vai parar no mapa, o que nunca sai do banco,
           por quanto tempo fica e como pedir para ver ou apagar. Para as regras de uso, veja os{' '}
-          <Link href="/termos" className="text-amber hover:underline">termos de uso</Link>.
+          <Link href="/termos" className="text-amber underline underline-offset-4">termos de uso</Link>.
         </>
       }
       secoes={SECOES}

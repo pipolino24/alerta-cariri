@@ -244,7 +244,7 @@ export default function Page() {
         <>
           Em português claro, antes de você escrever: o que é um relato daqui, o que fica de fora, e a regra que mais
           derruba relato, que é identificar alguém. Para o texto formal, veja os{' '}
-          <Link href="/termos" className="text-amber hover:underline">termos de uso</Link>.
+          <Link href="/termos" className="text-amber underline underline-offset-4">termos de uso</Link>.
         </>
       }
       secoes={SECOES}

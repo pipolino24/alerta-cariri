@@ -23,7 +23,7 @@ export default function OrgaoCartao({ id, compacto, destaque }: { id: OrgaoId; c
         <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight">{o.contato}</p>
       )}
       {'extra' in o && o.extra && (
-        <a href={o.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block py-1 text-xs font-semibold text-amber hover:underline pointer-coarse:py-2">
+        <a href={o.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block py-1 text-xs font-semibold text-amber underline underline-offset-4 pointer-coarse:py-2">
           {o.extra.rotulo}
         </a>
       )}

@@ -168,7 +168,7 @@ export default function TourMapa() {
         </div>
         <div className="mt-5 flex items-center justify-between gap-2">
           {ultimo ? (
-            <button type="button" onClick={() => { fechar(); abrirDuvida(); }} className="text-xs font-semibold text-amber hover:underline">Abrir as dúvidas</button>
+            <button type="button" onClick={() => { fechar(); abrirDuvida(); }} className="text-xs font-semibold text-amber underline underline-offset-4">Abrir as dúvidas</button>
           ) : <span />}
           <div className="flex gap-2">
             {i > 0 && <button type="button" onClick={() => ir(i - 1)} className="btn-secondary !px-4 !py-2.5 text-xs">Voltar</button>}

@@ -79,6 +79,7 @@ export const CANAIS = {
     nome: 'Conselho Tutelar do Crato',
     contato: '(88) 3521-6425',
     href: 'tel:+558835216425',
+    extra: { rotulo: 'Plantão 24 horas, (88) 99439-6745', href: 'tel:+5588994396745' },
     nota: 'Criança ou adolescente com direito ameaçado. Qualquer pessoa pode procurar.',
   },
   direitos: {
@@ -93,7 +94,7 @@ export const CANAIS = {
     contato: '181',
     href: 'tel:181',
     extra: { rotulo: 'WhatsApp (85) 3101-0181', href: wa('85 3101-0181') },
-    nota: 'Anônimo. Aceita texto, áudio, foto e vídeo pelo WhatsApp.',
+    nota: 'Anônimo. Aceita texto, áudio, foto e vídeo pelo WhatsApp. Também pelo site E-Denúncias, disquedenuncia181.sspds.ce.gov.br, com anexo.',
   },
   // portal da Polícia Civil, lido em 05/11/2026: "registre BO e solicite medidas protetivas". O envio não foi testado
   espacoLilas: {
@@ -146,8 +147,8 @@ export const SITUACOES = [
     passos: [
       'Em perigo ou ferido: 190 ou 192, antes de tudo.',
       'Celular: de outro aparelho, peça à operadora o bloqueio da linha. Basta o número (Anatel).',
-      'Banco e cartão: bloqueie pelo aplicativo em outro aparelho ou ligue para o banco.',
-      'Pix feito pelo ladrão depois do roubo, ou sob ameaça: peça a devolução (MED) ao seu banco, em até 80 dias. Guarde o protocolo (Banco Central).',
+      'Banco e cartão: bloqueie pelo aplicativo em outro aparelho ou ligue para o banco. Se o celular tinha biometria, peça a revogação do login por biometria (Ministério da Justiça).',
+      'Pix feito pelo ladrão depois do roubo, ou sob ameaça: peça a devolução (MED) ao seu banco, em até 80 dias, pela área do Pix no aplicativo. O banco não deve exigir boletim para abrir o pedido. Guarde o protocolo (Banco Central).',
       'Depois registre o boletim: furto e roubo sem ferimento são aceitos pela internet.',
     ],
   },
@@ -221,6 +222,8 @@ export const SITUACOES = [
     passos: [
       'Peça à operadora o bloqueio da linha: basta o número do celular, não precisa do IMEI (Anatel). A polícia também pode bloquear ao registrar a ocorrência.',
       'No Celular Seguro, com a conta gov.br e a linha no seu CPF: o modo recuperação bloqueia a linha e os bancos parceiros; o bloqueio total bloqueia também o aparelho, e aí é mais difícil recuperá-lo. Nada se desfaz pelo aplicativo, e o alerta não substitui o boletim.',
+      'Troque as senhas dos bancos, do cartão, do e-mail, das redes e dos aplicativos de mensagem. Se puder, apague os dados à distância: Find My Device no Android, Buscar iPhone no iOS (Ministério da Justiça).',
+      'Depois, confira no Registrato, do Banco Central, as contas e os empréstimos no seu CPF.',
       'Vai comprar um usado? O Celular Seguro consulta o IMEI antes.',
     ],
   },

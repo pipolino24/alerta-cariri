@@ -293,7 +293,7 @@ export const AREAS = {
       { tipos: ['Queimada'], texto: 'Fogo agora? Ligue para os Bombeiros antes de relatar.', ligar: '193' },
       { tipos: ['Som alto recorrente'], texto: 'Som alto agora? Quem atende na hora é a polícia.', ligar: '190' },
       { tipos: ['Escorpião ou animal peçonhento'], texto: 'Alguém foi picado? Ligue para o SAMU antes de relatar.', ligar: '192' },
-      { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Se a árvore caiu na fiação ou ameaça alguém, não chegue perto e ligue para os Bombeiros.', ligar: '193' },
+      { tipos: ['Árvore caída', 'Árvore com risco de cair'], texto: 'Árvore caindo, ou caída na fiação ou na rua: não chegue perto e ligue para os Bombeiros. Sem urgência, peça a vistoria ao Meio Ambiente.', ligar: '193' },
     ],
   },
   outros: {

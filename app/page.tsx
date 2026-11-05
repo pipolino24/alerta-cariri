@@ -39,7 +39,7 @@ export default function Page() {
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">Do relato ao mapa, em poucos minutos.</h2>
           <p className="mt-4 text-ink-muted md:text-lg">
             A gente não investiga: mapeia. Um filtro barra dado pessoal e ofensa antes de publicar, e o que fica em dúvida
-            espera revisão. Tem pergunta? Veja as <Link href="/duvidas" className="text-amber hover:underline">dúvidas frequentes</Link>.
+            espera revisão. Tem pergunta? Veja as <Link href="/duvidas" className="text-amber underline underline-offset-4">dúvidas frequentes</Link>.
           </p>
         </div>
         <CaminhoDoRelato />

@@ -5,6 +5,7 @@
 // ponytail: janela fixa e limiar simples (≥3 dias); trocar por teste estatístico se o volume crescer.
 
 import { semSigla } from './escolas.ts';
+import { ehFeriado } from './feriados.ts';
 
 export type RelatoPadrao = { occurred_on: string; detalhes: Record<string, string> };
 export type Padrao = {
@@ -92,14 +93,15 @@ export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chav
       if (dias.size < minimo) continue;
       // as últimas `semanas` ocorrências daquele dia da semana, da mais antiga à mais recente
       const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== w) d = menosDias(d, 1); return d; })();
-      const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7));
+      // o feriado sem relato não entra: "4 das últimas 8 segundas" tinha duas segundas de feriado
+      const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7)).filter((d) => !ehFeriado(d) || dias.has(d));
       const comHora = grupo.filter((r) => /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? ''));
       // faltas às 6h, às 13h e às 20h não são "quase sempre por volta das 13h": a hora só sai se 70% dos relatos ficam perto dela
       const media = comHora.length >= minimo ? mediaCircular(comHora.map((r) => minutos(r.detalhes.hora))) : null;
       const hora = media !== null && comHora.filter((r) => distMin(minutos(r.detalhes.hora), media) <= 60).length / comHora.length >= 0.7 ? hhmm(media) : undefined;
       out.push({
         chave: k, tipo: 'semana', quando: `${w === 0 || w === 6 ? 'aos' : 'às'} ${SEMANA[w]}`, hora,
-        vezes: dias.size, de: semanas, ultimo: [...dias].sort().at(-1)!, marcas: lista.map((d) => dias.has(d)), dias: [...dias].sort(),
+        vezes: dias.size, de: lista.length, ultimo: [...dias].sort().at(-1)!, marcas: lista.map((d) => dias.has(d)), dias: [...dias].sort(),
       });
     }
   }

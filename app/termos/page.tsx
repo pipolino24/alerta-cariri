@@ -216,7 +216,7 @@ export default function Page() {
         <>
           O que você pode relatar, o que não é permitido, como a moderação funciona e até onde vai a responsabilidade do
           projeto. Para os dados, veja a{' '}
-          <Link href="/privacidade" className="text-amber hover:underline">política de privacidade</Link>.
+          <Link href="/privacidade" className="text-amber underline underline-offset-4">política de privacidade</Link>.
         </>
       }
       secoes={SECOES}

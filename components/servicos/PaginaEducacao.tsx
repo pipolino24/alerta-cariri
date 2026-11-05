@@ -125,7 +125,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
         );
       })}
     </ul>
-    {lista.length > 6 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline pointer-coarse:py-2.5">{todas ? 'Mostrar menos' : `Ver todas as ${lista.length} turmas`}</button>}
+    {lista.length > 6 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber underline underline-offset-4 pointer-coarse:py-2.5">{todas ? 'Mostrar menos' : `Ver todas as ${lista.length} turmas`}</button>}
     </>
   );
 }
@@ -224,7 +224,7 @@ export default function PaginaEducacao() {
             ))}
           </ul>
         ) : <Vazio area="educacao" rotulo={rs.length ? 'Relatar' : undefined} texto="Ninguém citou uma escola pelo nome ainda." />)}
-        {escolas.length > 9 && !procurada && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${escolas.length}`}</button>}
+        {escolas.length > 9 && !procurada && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber underline underline-offset-4">{todas ? 'Mostrar menos' : `Ver todas as ${escolas.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-48" />}
       </Secao>
   );

@@ -229,7 +229,7 @@ export default function PaginaObras() {
             {(todas ? nosCartoes : nosCartoes.slice(0, 12)).map((o) => <li key={o.relatos[0].id} className="min-w-0"><CartaoObra o={o} aoVer={ver} aoPedir={pedir} /></li>)}
           </ul>
         )}
-        {obras.length > 12 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${obras.length}`}</button>}
+        {obras.length > 12 && <button type="button" onClick={() => setTodas((t) => !t)} className="mt-4 text-xs font-semibold text-amber underline underline-offset-4">{todas ? 'Mostrar menos' : `Ver todas as ${obras.length}`}</button>}
         {!relatos && <Carregando erro={erro} className="h-64" />}
       </Secao>
   );

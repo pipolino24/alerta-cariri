@@ -317,7 +317,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0028_sossego_e_casa_a_um_km.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0029_denuncia_em_sitio.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -567,4 +567,15 @@ assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fecha
   assert.equal(semConfirmar(agruparObras([ob(520, { votos_aberto: 1 })])[0]), false);
   const sabado = (() => { let d = q(7); while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 6) d = soma(d, -1); return d; })();
   assert.equal(agruparObras([{ ...(ob(0, { occurred_on: sabado, period: 'tarde', detalhes: { trabalhadores: 'Não' } }) as object) } as never])[0].visitas.length, 0, 'sábado à tarde não prova obra parada');
+}
+
+// Rodada 76: denúncia em sítio não aponta a família; feriado não conta nas "últimas 8"; a barra do navegador e a outra aba seguem o tema
+assert.ok((m26.match(/'Corte de árvore irregular', 'Ocupação de área protegida', 'Animal abandonado'/g) ?? []).length === 3, '0029: os três tipos nas três cláusulas');
+assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastChannel') && readFileSync('components/TrocarTema.tsx', 'utf8').includes('theme-color'));
+{
+  const j76 = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
+  const { padroesPorDiaDaSemana } = await j76.import<typeof import('../lib/padroes')>('../lib/padroes.ts');
+  const rel = (d: string) => ({ neighborhood: 'Centro', occurred_on: d, detalhes: {} });
+  const [p] = padroesPorDiaDaSemana([rel('2026-11-09'), rel('2026-10-26'), rel('2026-10-19')] as never[], (r: { neighborhood: string }) => r.neighborhood, '2026-11-09');
+  assert.equal(p.de, 6, 'as segundas 02/11 e 12/10 são feriado, sem relato: ficam de fora');
 }

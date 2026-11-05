@@ -46,13 +46,13 @@ export default function LoginForm() {
       <div>
         <div className="flex items-baseline justify-between gap-3">
           <label htmlFor="password" className="block text-sm font-medium">Senha</label>
-          <Link href="/entrar/recuperar" className="-my-2 py-2 text-xs text-amber hover:underline">Esqueci a senha</Link>
+          <Link href="/entrar/recuperar" className="-my-2 py-2 text-xs text-amber underline underline-offset-4">Esqueci a senha</Link>
         </div>
         <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
       </div>
       {err && <p role="alert" className="text-xs font-medium text-accent">{err}</p>}
       <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{busy ? 'Entrando…' : 'Entrar'}</button>
-      <p className="text-center text-xs text-ink-muted">Ainda não tem conta? <Link href="/cadastro" className="text-amber hover:underline">Cadastre-se</Link></p>
+      <p className="text-center text-xs text-ink-muted">Ainda não tem conta? <Link href="/cadastro" className="text-amber underline underline-offset-4">Cadastre-se</Link></p>
     </form>
   );
 }

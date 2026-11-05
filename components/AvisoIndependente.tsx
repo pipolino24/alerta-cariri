@@ -35,7 +35,7 @@ export default function AvisoIndependente() {
             <strong className="text-ink">O relato aqui não é denúncia policial</strong> e não substitui o boletim de
             ocorrência: ninguém é acionado e nada é investigado. Em emergência ou urgência, ligue para um destes números.
           </p>
-          <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-amber hover:underline pointer-coarse:py-2.5">Toda a rede de apoio, por situação</Link>
+          <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-amber underline underline-offset-4 pointer-coarse:py-2.5">Toda a rede de apoio, por situação</Link>
         </div>
         <ul className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Telefones de emergência e apoio">
           {TELEFONES.map((t) => (

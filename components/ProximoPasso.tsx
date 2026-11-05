@@ -33,7 +33,7 @@ export default function ProximoPasso({ category, subtype, boletim }: { category:
           ))}
         </ul>
       )}
-      <Link href={`/ajuda#${s.id}`} className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-amber hover:underline">
+      <Link href={`/ajuda#${s.id}`} className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-amber underline underline-offset-4">
         Ver toda a rede de apoio
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg>
       </Link>

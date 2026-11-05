@@ -52,7 +52,7 @@ export default function NovaSenhaForm() {
           <label htmlFor="atual" className="block text-sm font-medium">Senha atual</label>
           <input id="atual" type="password" required autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} className="field" />
           <p className="mt-1.5 text-xs text-ink-muted">
-            Esqueceu? <Link href="/entrar/recuperar" className="text-amber hover:underline">Peça um link pelo e-mail</Link>.
+            Esqueceu? <Link href="/entrar/recuperar" className="text-amber underline underline-offset-4">Peça um link pelo e-mail</Link>.
           </p>
         </div>
       )}

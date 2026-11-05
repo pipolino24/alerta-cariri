@@ -3,10 +3,9 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AREAS } from '@/lib/areas';
-import { acharBairro } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea, padroesDaArea } from './Padroes';
-import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, PertoDeVoce, PontosQueVoltam, pontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
+import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, PertoDeVoce, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 
 // Queimada e fumaça mês a mês, num ano: no Cariri a seca (segundo semestre) aparece aqui.
@@ -58,7 +57,7 @@ function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => 
         ))}
       </ul>
       {/* a lista começa pelas de risco e pelas mais antigas: a relatada esta semana pode ficar depois do corte */}
-      {relatos.length > 6 && <button type="button" aria-expanded={todas} onClick={() => setTodas((t) => !t)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber hover:underline">{todas ? 'Mostrar menos' : `Ver todas as ${relatos.length} árvores`}</button>}
+      {relatos.length > 6 && <button type="button" aria-expanded={todas} onClick={() => setTodas((t) => !t)} className="mt-4 inline-block py-1 text-xs font-semibold text-amber underline underline-offset-4">{todas ? 'Mostrar menos' : `Ver todas as ${relatos.length} árvores`}</button>}
     </>
   );
 }
@@ -80,29 +79,35 @@ export default function PaginaAmbiente() {
   // os mesmos 12 meses de calendário do gráfico: a queimada de 360 dias atrás abria a seção com o gráfico vazio
   const dozeMeses = ultimosMeses(12);
   const temFogo = rs.some((r) => (r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte') && dozeMeses.some((m) => r.occurred_on.startsWith(m)));
-  const linhasSom = contar(ano, (r) => r.detalhes.quando_som);
-  // só em bairro da lista: num sítio, o nome e a repetição apontam a casa
-  const somQueVolta = rs.filter((r) => r.subtype === 'Som alto recorrente' && !!acharBairro(r.neighborhood));
-  const voltaSom = pontosQueVoltam(somQueVolta, 3).length > 0;
+  // a partir de 5 respostas: com uma só, "quando o som alto incomoda" é a noite de uma casa
+  const quandoSom = contar(ano, (r) => r.detalhes.quando_som);
+  const linhasSom = quandoSom.reduce((t, l) => t + l.n, 0) >= 5 ? quandoSom : [];
 
   return (
     <PaginaArea area="ambiente">
       <CabecalhoArea
         area="ambiente"
         erro={erro}
-        atalho={<Link href={`/relatar?${new URLSearchParams({ area: 'ambiente', tipo: 'Árvore com risco de cair' })}`} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Relatar árvore com risco</Link>}
+        atalho={<>
+          <a href="tel:193" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Fogo ou árvore caindo: 193</a>
+          <Link href={`/relatar?${new URLSearchParams({ area: 'ambiente', tipo: 'Árvore com risco de cair' })}`} className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Relatar árvore com risco</Link>
+        </>}
         titulo={<>O <span className="t-verde" data-vento={arvores.length > 0 || undefined}>verde</span> do Crato também se relata.</>}
-        texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
+        texto="Árvore com risco, queimada, lixo no riacho, som alto, escorpião, animal abandonado."
         aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (agora.length ? `${agora.length} em andamento, ${agora.length === 1 ? 'relatado' : 'relatados'} hoje ou ontem` : 'Ninguém relatou nada em andamento hoje ou ontem.') : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
         { texto: 'Árvore caindo, ou caída na fiação ou na rua?', numero: '193', quem: 'os Bombeiros, sem chegar perto' },
+        { texto: 'Som alto agora?', numero: '190', quem: 'a polícia' },
       ]} />
       <PerguntasRapidas itens={[
-        { pergunta: 'Árvore com risco: quem chamo?', resposta: 'Caindo agora, ou sobre a fiação: 193. Sem urgência, peça a vistoria ao Meio Ambiente, de graça: leve RG ou CNH, CPF e o endereço, na Rua Coronel Secundo Chaves, 255. Leva até 15 dias úteis. Em área pública, só a Prefeitura pode podar ou cortar; em terreno particular, cortar precisa de licença.', fonte: 'Carta de Serviços, fiscalização ambiental; Lei municipal 2.280/2005, arts. 241 e 246.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=190' },
+        { pergunta: 'Árvore com risco: quem chamo?', resposta: 'Caindo agora, ou sobre a fiação: 193. Sem urgência, peça a vistoria ao Meio Ambiente, de graça: RG ou CNH, CPF e o endereço, na Rua Coronel Secundo Chaves, 255, ou por protocolo.meioambiente@crato.ce.gov.br. Leva até 15 dias úteis; com risco, diga isso, porque a prioridade depende da urgência. Em área pública, só a Prefeitura pode podar ou cortar, e a remoção a pedido pode ser cobrada, com o replantio. Autorização de poda leva de 5 a 90 dias e pede escritura, planta ou croqui.', fonte: 'Carta de Serviços, fiscalização ambiental; Lei municipal 2.280/2005, arts. 241 e 246.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=190' },
+        { pergunta: 'Escorpião picou. O que fazer?', resposta: 'Ligue 192 e procure atendimento. Não corte, não amarre, não sugue nem ponha nada no local. Deixe o membro em repouso, tire anéis, pulseiras e calçado apertado e lave só com água e sabão. Se puder, tire foto do animal.', fonte: 'Secretaria da Saúde do Ceará, 2026.', href: 'https://www.ce.gov.br/saude/2026/02/05/hrc-atendimento-especializado-acidentes-animais-peconhentos/' },
         { pergunta: 'Som alto tem hora permitida?', resposta: 'Não existe “pode até as 22h” na lei federal: perturbar o sossego com barulho é proibido a qualquer hora, e a lei do Crato também proíbe. No momento, é com a polícia, 190.', fonte: 'Decreto-Lei 3.688/1941, art. 42; Lei municipal 2.280/2005, art. 212.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
-        { pergunta: 'Carro com som alto na rua pode?', resposta: 'Não. Carro com som ouvido do lado de fora, na rua, é proibido no Ceará: multa e apreensão do aparelho. Evento religioso, popular ou do calendário da cidade fica de fora.', fonte: 'Lei estadual 13.711/2005, arts. 1º e 2º.', href: 'https://belt.al.ce.gov.br/index.php/legislacao-do-ceara/organizacao-tematica/meio-ambiente-e-desenvolvimento-do-semiarido/item/download/5170_b48de11f85246edd263f688711bc3877' },
+        { pergunta: 'Carro com som alto na rua pode?', resposta: 'Não. Carro com som ouvido do lado de fora, na rua, é proibido no Ceará: multa e apreensão do aparelho. Propaganda eleitoral e evento religioso, popular ou do calendário turístico e cultural do Ceará ficam de fora.', fonte: 'Lei estadual 13.711/2005, arts. 1º e 2º.', href: 'https://belt.al.ce.gov.br/index.php/legislacao-do-ceara/organizacao-tematica/meio-ambiente-e-desenvolvimento-do-semiarido/item/download/5170_b48de11f85246edd263f688711bc3877' },
+        { pergunta: 'Som que se repete: como pedir medição?', resposta: 'Peça a aferição sonora ao Meio Ambiente, de graça, com o endereço do lugar. Vale para comércio e casa, e a denúncia pode ser anônima.', fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=190' },
+        { pergunta: 'Festa na rua precisa de licença?', resposta: 'Festa ou evento em rua, praça ou lugar aberto ao público precisa de licença da Prefeitura. Reunião em casa, não.', fonte: 'Lei municipal 2.280/2005, art. 217.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Obra ou serviço barulhento: até que horas?', resposta: 'Perto de casa, escola ou hospital: só das 7h às 19h.', fonte: 'Lei municipal 2.280/2005, art. 216.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Bater em cachorro ou gato dá cadeia?', resposta: <>Pode dar de 2 a 5 anos, multa e proibição de ter o animal. No flagrante, 190. <Link href={`/relatar?${new URLSearchParams({ area: 'seguranca', tipo: 'Maus-tratos a animais' })}`} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar maus-tratos</Link>.</>, fonte: 'Lei 9.605/1998, art. 32, § 1º-A.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9605.htm' },
         { pergunta: 'Animal ferido, e não tenho como pagar?', resposta: 'A UPAA Lessa atende de graça animal com risco de morte ou muito machucado, de tutor do Crato com baixa renda. Fica na Rua Cel. Francisco José de Brito, Palmeiral. Leve comprovante de residência, documento e o NIS ou a conta de energia.', fonte: 'Carta de Serviços, UPAA Lessa.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=210' },
@@ -148,15 +153,9 @@ export default function PaginaAmbiente() {
         {relatos ? <FogoNoAno relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
       </Secao>}
 
-      {(!relatos || linhasSom.length > 0 || voltaSom) && <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
+      {(!relatos || linhasSom.length > 0) && <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
         {relatos ? (
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            {linhasSom.length > 0 && <div className="card p-6"><Barras linhas={linhasSom} /></div>}
-            {voltaSom && <div>
-              <p className="mb-3 text-sm font-semibold">Onde volta a acontecer, em 3 dias ou mais</p>
-              <PontosQueVoltam relatos={somQueVolta} aoVer={ver} minDias={3} semDatas vazio="" />
-            </div>}
-          </div>
+          <div className="card max-w-xl p-6"><Barras linhas={linhasSom} /></div>
         ) : <Carregando erro={erro} className="h-40" />}
       </Secao>}
 
