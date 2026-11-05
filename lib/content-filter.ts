@@ -71,7 +71,7 @@ jeep nissan peugeot citroen titan biz fan bros pop start factor lander crosser g
 corsa fox sandero kwid argo mobi ranger pix whatsapp instagram facebook mercado livre shopee olx nubank iphone samsung
 motorola xiaomi segunda terca quarta quinta sexta sabado domingo feira janeiro fevereiro abril maio junho julho agosto
 setembro outubro novembro dezembro natal carnaval semana santa pascoa pediatra cardiologista clinico geral obstetra
-lei decreto ensino educacao infantil fundamental medio lingua portuguesa religioso transporte alimentacao sala obra publica governo estado placa comunidade rota fisica ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe`.split(/\s+/),
+escolar saude lei decreto ensino educacao infantil fundamental medio lingua portuguesa religioso transporte alimentacao sala obra publica governo estado placa comunidade rota fisica ginecologista ortopedista psiquiatra dermatologista oftalmologista neurologista plantonista enfermagem chefe`.split(/\s+/),
 );
 const naoEhPessoa = (w: string) => NAO_PESSOA.has(norm(w));
 
@@ -214,7 +214,7 @@ queiroz rangel goncalves fernandes lopes marques medeiros andrade melo mello xav
 );
 
 // Telefones que a própria página mostra (os 8 últimos dígitos); scripts/check-servicos.ts confere contra os órgãos
-export const TELEFONES_PUBLICOS = new Set('20181891 20181892 31021243 31082894 31258335 35212698 35216425 35217082 35219600 35231050 35231692 35232044 35238268 35868000 82366073 93091769 93524212 93729281'.split(' '));
+export const TELEFONES_PUBLICOS = new Set('20181891 20181892 31021243 31082894 31258335 35212698 35216425 35217082 35219600 35231050 35231692 35232044 35238268 35868000 82366073 93091769 93524212 93729281 21130540 31021250 35212875 81288071 31063145 94415122 94405478'.split(' '));
 // Avenidas e ruas do Crato com nome de gente, escritas sem "Rua" (as avenidas estão na programação da coleta da Prefeitura)
 const sem = (s: string) => s.replace(/[aeiouc]/g, (c) => ({ a: '[aáàâã]', e: '[eéê]', i: '[ií]', o: '[oóôõ]', u: '[uúü]', c: '[cç]' })[c] ?? c);
 const RUA_CONHECIDA = new RegExp(
@@ -224,10 +224,13 @@ const RUA_CONHECIDA = new RegExp(
 const TEMPO_NO_MEIO = /(?<![A-Za-zÀ-ÿ])(?:há|ha|tem|faz|com|sem|desde|está|esta|estão|estao|são|sao|foi|ficou|fica|virou|mais|menos|quase|uns|umas|cerca|já|ja|por|para|pra|que|às|as|até|ate|em|km|dias?|meses|anos?|semanas?|horas?|buracos?|postes?|de baixo|de cima)(?![A-Za-zÀ-ÿ])/i;
 const UNIDADE_DEPOIS = /^\s*(?:[:/]\d|noites?|l[aâ]mpadas?|sacos?|lixeiras?|pontos?|dias?|m[eê]s(?:es)?|anos?|semanas?|horas?|h\b|min|buracos?|vezes|metros?|m\b|km|postes?|casas?|carros?|pessoas?)/i;
 
+// quem abre a frase de um relato sem ser nome de ninguém
+const QUEM_COMUM = new Set('ele ela eles elas alguem ninguem quem dois duas tres um uma homem mulher rapaz moca moco menino menina jovem adolescente bandido bandidos ladrao ladroes assaltante assaltantes motoqueiro motoqueiros criminoso criminosos suspeito suspeitos vizinho vizinha policial cara sujeito individuo marido esposa namorado namorada ex'.split(' '));
+
 export function filterText(input: string): FilterResult {
   const original = limparEntrada(input);
   // "na José Horácio Pequeno": avenida, com nome de gente. Para a análise, é como se tivesse escrito "Rua"
-  const text = original.replace(RUA_CONHECIDA, 'rua $&');
+  const text = original.replace(/\blei maria da penha\b/gi, 'Lei').replace(RUA_CONHECIDA, 'rua $&');
   const flat = norm(text);
   const colapsado = colapsar(text);
   const flatColapsado = norm(colapsado);
@@ -243,9 +246,15 @@ export function filterText(input: string): FilterResult {
   scan(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, 'email', 'e-mail', 'block');
   scan(/\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|app|io)(?:\/\S*)?\b/gi, 'url', 'link', 'block');
   // "das 6h30" e "ano 2025" têm a forma de placa, e recusavam "a topic das 6h30 não passou"
-  scan(/(?<![A-Za-zÀ-ÿ0-9])(?![a-z]{3}\s+\d[h:]\d{2}\b)(?!(?:diz|pac|ldb|tce|ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
+  scan(/(?<![A-Za-zÀ-ÿ0-9])(?![a-z]{3}\s+\d[hmx:]\d{2}\b)(?!(?:diz|pac|ldb|tce|ano|das|dos|dia|mes|rua|via|lei|ate|por|sao|num|nas|nos|pra|faz|sem|com|uma|que|seg|ter|qua|qui|sex|sab|dom)\s+\d)[A-Z]{3}[\s.\-]?\d[\s.\-]?[A-Z0-9][\s.\-]?\d{2}\b/gi, 'placa', 'placa de veículo', 'block');
   if (colapsado !== text) {
     for (const m of colapsado.matchAll(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
+  }
+  // "dia 1D23": letra no meio não é ano nem hora. "placa sem 1234", "placa A.B.C 1234", "ABC/1234": a palavra placa manda
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ0-9])[A-Z]{3}[\s.\-]?\d[A-GI-LN-WYZ]\d{2}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ0-9])[A-Z]{3}[/_,:;](?!(?:19|20)\d{2}\b)\d{4}\b/gi)) push('placa', 'placa de veículo', m[0], 'block');
+  for (const m of text.matchAll(/\bplaca\b[\s:]*(?:(?:é|e|era|do|da|dele|dela|n[ºo°.]?)\s+)*(?!diz\b)((?:[\p{L}\p{N}][^\p{L}\p{N}]{0,2}){7})/giu)) {
+    if (/^[A-Z]{3}\d[A-Z0-9]\d{2}$/i.test(m[1].replace(/[^\p{L}\p{N}]/gu, ''))) push('placa', 'placa de veículo', m[1].trim(), 'block');
   }
   // formas escritas por extenso ou disfarçadas
   for (const m of flat.matchAll(EMAIL_OFUSCADO)) push('email', 'e-mail', m[0].trim(), 'block');
@@ -259,9 +268,18 @@ export function filterText(input: string): FilterResult {
   // "Rua A, 45" e "Rua 12, 45": conjunto habitacional. "Minha rua" nunca é o nome de uma rua
   for (const m of text.matchAll(/\b(?:rua|r\.|av\.?|avenida|travessa|tv\.|alameda)\s+(?:[^,\d\n]{1,40},?|\d{1,3},)\s*(?:n[ºo°.]?\s*)?\d{1,5}\b/gi)) {
     const inicio = m.index ?? 0;
-    if (/\b(?:minha|nossa|essa|esta|aquela|sua|tua|mesma|toda|toda a)\s+$/i.test(text.slice(Math.max(0, inicio - 8), inicio))) continue;
-    if (TEMPO_NO_MEIO.test(m[0]) || UNIDADE_DEPOIS.test(text.slice(inicio + m[0].length))) continue;
-    push('endereco', 'endereço com número', m[0].trim(), 'block');
+    if (UNIDADE_DEPOIS.test(text.slice(inicio + m[0].length)) || /(?<![A-Za-zÀ-ÿ])(?:às|as|até|ate)\s+\d{1,2}$/i.test(m[0])) continue;
+    if (TEMPO_NO_MEIO.test(m[0].split(/\s+/)[1] ?? '')) continue;
+    const minha = /\b(?:minha|nossa|essa|esta|aquela|sua|tua|mesma|toda|toda a)\s+$/i.test(text.slice(Math.max(0, inicio - 8), inicio));
+    push('endereco', 'endereço com número', m[0].trim(), minha || TEMPO_NO_MEIO.test(m[0]) ? 'hold' : 'block');
+  }
+
+  for (const m of text.matchAll(/\b(?:minha|nossa|essa|aquela|mesma)\s+rua,?\s+\d{1,5}\b|\bmor[ao]\b[^.,\d]{0,40}?\s\d{1,5}\b/gi)) {
+    if (!UNIDADE_DEPOIS.test(text.slice((m.index ?? 0) + m[0].length))) push('endereco', 'endereço com número', m[0], 'hold');
+  }
+  for (const m of text.matchAll(/(?<![\p{L}])(?:casa|n[uú]mero|n[º°]|apto|apartamento|lote)\s*(?:de\s+n[uú]mero\s*)?(?!(?:19\d|18[01]|100|136|153|156|167)\b)\d{1,5}\b/giu)) {
+    const antes = text.slice(0, m.index ?? 0);
+    if (!/(?:conv[eê]nio|contrato|lei|decreto|portaria|processo|licita[cç][aã]o|edital|of[ií]cio|termo|linha|[oô]nibus|plaqueta|poste)\s*$/i.test(antes)) push('endereco', 'endereço com número', m[0], 'hold');
   }
 
   // Números longos: separa CPF, CEP e telefone depois de tirar os separadores.
@@ -274,19 +292,25 @@ export function filterText(input: string): FilterResult {
     const antes = (m.input ?? '').slice(0, m.index ?? 0);
     // "protocolo da Enel 123456789": a página manda guardar esse número (no texto público, sai mascarado). "dias 12 14 16 19" não é CEP
     if (/^\d+$/.test(raw) && /(?:protocolo|chamado)\D{0,25}$/i.test(antes)) continue;
-    if (/\b(?:dias?|noites?)\s*$/i.test(antes)) continue;
+    if (/\b(?:dias?|noites?)\s*$/i.test(antes) && raw.split(/\D+/).every((n) => +n >= 1 && +n <= 31)) continue;
     // valor e número de contrato vêm na placa da obra: "R$ 12.009.410,98" não é CEP, "Contrato 0045/2024" não é telefone
-    if (!/\s/.test(raw) && /(?:R\$|\b(?:lei|decreto|portaria|contrato|licita[cç][aã]o|preg[aã]o|edital|processo|licitat[oó]rio|concorr[eê]ncia|pre[cç]os|conv[eê]nio|termo|of[ií]cio))\s*(?:n[ºo°.]*\s*)?$/i.test(antes)) continue;
+    if (!/\s/.test(raw) && (/^\d+$/.test(raw) || digits.length < 10 || digits.length > 11 || /^(?:19|20)\d{2}\D/.test(raw)) && /(?:R\$|\b(?:lei|decreto|portaria|contrato|licita[cç][aã]o|preg[aã]o|edital|processo|licitat[oó]rio|concorr[eê]ncia|pre[cç]os|conv[eê]nio|termo|of[ií]cio))\s*(?:n[ºo°.]*\s*)?$/i.test(antes)) continue;
     // "liguei no 3521-9600": número do próprio órgão, que a página mostra
     if (TELEFONES_PUBLICOS.has(digits.slice(-8))) continue;
     // 0800 é o telefone público do órgão: "liguei no 0800 da Enel" é o relato pedido
-    if (/^0?800/.test(digits)) continue;
+    if (/^(?:0800|800)\d{7}$/.test(digits)) continue;
     // Celular com DDD e CPF têm 11 dígitos; o nono dígito 9 depois de um DDD válido indica telefone.
     const looksPhone = digits.length === 11 && Number(digits.slice(0, 2)) >= 11 && digits[2] === '9';
     // "protocolo da SAAEC 20261234567" não é CPF. Número corrido sai mascarado no texto público de qualquer jeito
-    if (digits.length === 11 && !looksPhone) { if (/[.-]/.test(raw) || !/protocolo/i.test(text)) push('cpf', 'CPF', raw, 'block'); }
+    if (digits.length === 11 && !looksPhone) { if (/\D/.test(raw) || !/protocolo/i.test(text)) push('cpf', 'CPF', raw, 'block'); }
     else if (digits.length === 8 && /^\d{5}-?\d{3}$/.test(raw.replace(/[\s.]/g, ''))) push('cep', 'CEP', raw, 'block');
     else if (digits.length >= 8 && digits.length <= 13) push('telefone', 'número de telefone', raw, 'block');
+  }
+
+  // "8899,9991,234", "8899:9991:234", "8899 e 9991 e 234": nenhum grupo tem 5 dígitos, e sai inteiro no texto público
+  for (const m of text.matchAll(/(?<![\d.])\d{2,5}(?:\s*(?:[,:;+*~=x]|\be\b)\s*\d{1,5}){2,}(?![\d/])/gi)) {
+    const g = m[0].split(/\D+/);
+    if (g.join('').length >= 10 && !g.every((n) => +n >= 1 && +n <= 31)) push('telefone', 'número de telefone', m[0], 'block');
   }
 
   // Nomes de pessoas: tratamento, apelido, marcador pessoal e par de palavras capitalizadas.
@@ -305,6 +329,7 @@ export function filterText(input: string): FilterResult {
   for (const m of text.matchAll(NICKNAME)) {
     if (!isPlaceName(m[1]) && !isPlaceWord(m[1])) push('nome', 'apelido de pessoa', m[0].trim(), 'block');
   }
+  for (const m of flat.matchAll(/\b(?:(?:ele|ela|que|cara|homem|mulher|moca|rapaz)\s+se\s+chama|chama-se|nome\s+d[ea]l[ea]\s+e)\s+[a-z]{3,}/g)) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
   for (const m of text.matchAll(PERSONAL_MARKER)) {
     const word = m[1];
     const key = norm(word);
@@ -341,7 +366,7 @@ export function filterText(input: string): FilterResult {
     const idx = m.index ?? 0;
     const sentenceStart = idx === 0 || /[.!?]\s*$/.test(text.slice(0, idx));
     if (placeContext(text, idx) || isPlaceName(m[0]) || isPlaceWord(m[1]) || (m[2] && isPlaceWord(m[2]))) continue;
-    if (naoEhPessoa(m[1]) || (m[2] && naoEhPessoa(m[2]))) continue;
+    if ((naoEhPessoa(m[1]) && !m[2]) || (m[2] && naoEhPessoa(m[2]))) continue;
     if (FIRST_NAMES.has(first)) {
       if (m[2]) push('nome', 'nome de pessoa', m[0], 'block');
       else if (!sentenceStart) push('nome', 'nome de pessoa', m[0], 'block');
@@ -351,6 +376,14 @@ export function filterText(input: string): FilterResult {
       // a primeira palavra da frase sempre tem maiúscula. Retém, não recusa.
       push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
     }
+  }
+
+  // "Escola Maria da Silva me bateu", "Senador João me bateu", "o Kleber me bateu": lugar não bate em ninguém
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ])([A-ZÀ-Ú][a-zà-ÿ]{2,})\s+(?:(?:me|nos|lhe|te|a|o)\s+)?(?:bateu|agrediu|roubou|furtou|assaltou|amea[cç]ou|matou|esfaqueou|atirou|abusou|estuprou|assediou|espancou|xingou|vendeu|foi quem)\b/g)) {
+    if (!QUEM_COMUM.has(norm(m[1])) && !naoEhPessoa(m[1]) && !isPlaceWord(m[1]) && !isPlaceName(m[1])) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
+  }
+  for (const m of text.matchAll(/(?<![A-Za-zÀ-ÿ])foi\s+(?:o|a)\s+([A-ZÀ-Ú][a-zà-ÿ]{2,})\b/g)) {
+    if (!QUEM_COMUM.has(norm(m[1])) && !naoEhPessoa(m[1]) && !isPlaceWord(m[1]) && !isPlaceName(m[1])) push('nome_possivel', 'possível nome de pessoa', m[0], 'hold');
   }
 
   // Sobrenome comum solto ("o josenildo ferreira bateu"): retém para o admin olhar.
@@ -446,7 +479,7 @@ export const apontaPessoaNaEscola = (t: string) => PESSOA_NA_ESCOLA.test(norm(t)
 // Crime atribuído a um cargo: num lugar pequeno o cargo é o nome da pessoa, e o relato não prova nada.
 const ACUSACAO = /\b(?:prefeit[oa]|vereador[a]?|secretari[oa]|engenheir[oa]|gestor[a]?|diretor[a]?|(?<!nota )fiscal|empreiteir[oa])\b.{0,60}\b(?:desviou|desviaram|desvio de (?:verba|dinheiro|recurso\w*|merenda)|roubou|roubaram (?:o dinheiro|a verba)|embols\w*|superfatur\w*|propina\w*|corrup\w*)\b/;
 export const acusaCargo = (t: string) => ACUSACAO.test(norm(t));
-const SERVIDOR = /\b(?:atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
+const SERVIDOR = /\b(?:assistente social|coordenador[a]?|diretor[a]?|secretari[oa](?! d[aeo]\b)|atendente|recepcionista|guarda(?!-)|perito|(?<!nenhum )funcionari[oa]s?|servidor[a]?(?! do sistema)|estagiari[oa]|escrivao|tabeliao|gerente|chefe(?! de familia))\b/;
 export const citaServidor = (t: string) => SERVIDOR.test(norm(t));
 // Água e esgoto: "o vizinho fez ligação clandestina", "minha casa é a de portão azul", "moro sozinha": a casa de alguém.
 const CASA = /\b(?:clandestin\w*|gato (?:de|d[ao]) (?:agua|esgoto)|ligac\w+ irregular|(?:o|a|do|da|meu|minha) vizinh[oa]\b|moro sozinh[oa]|meu quarto|minha sala|portao|casa (?:\d+|de|do|da|azul|verde|amarela|branca|rosa|ao lado)|numero \d+)/;

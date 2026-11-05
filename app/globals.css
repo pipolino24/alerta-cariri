@@ -359,7 +359,9 @@ body {
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-amber); }
 .maplibregl-map .maplibregl-ctrl-bottom-left { max-width: calc(100% - 5rem); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact { background: color-mix(in srgb, var(--color-surface) 85%, transparent); color: var(--color-ink-muted); }
-.maplibregl-map .maplibregl-ctrl-attrib-inner { color: var(--color-ink-muted); }
+/* a biblioteca fixa o texto numa linha só e a largura no mapa inteiro: no celular, corria por baixo do zoom */
+.maplibregl-map .maplibregl-ctrl-attrib { white-space: normal; max-width: calc(100% - 10px) !important; border-radius: 14px; }
+.maplibregl-map .maplibregl-ctrl-attrib-inner { color: var(--color-ink-muted); white-space: normal; }
 .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(var(--ctrl-inv)); }
 /* Ponto "você está aqui" na cor de apoio da marca, com o anel de radar. */
 .maplibregl-map .maplibregl-user-location-dot, .maplibregl-map .maplibregl-user-location-dot::before { background-color: var(--color-amber); }

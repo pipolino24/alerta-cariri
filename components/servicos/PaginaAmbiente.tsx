@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { AREAS } from '@/lib/areas';
+import { acharBairro } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
@@ -82,7 +83,7 @@ export default function PaginaAmbiente() {
         erro={erro}
         titulo={<>O <span className="t-verde">verde</span> do Crato também se relata.</>}
         texto="Aos pés da Chapada do Araripe: árvore com risco, queimada, lixo no riacho, som alto toda noite, escorpião, animal abandonado."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (agora.length ? `${agora.length} em andamento, relatados hoje ou ontem` : 'nada em andamento relatado hoje ou ontem') : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos ? (agora.length ? `${agora.length} em andamento, ${agora.length === 1 ? 'relatado' : 'relatados'} hoje ou ontem` : 'Ninguém relatou nada em andamento hoje ou ontem.') : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
@@ -128,10 +129,12 @@ export default function PaginaAmbiente() {
       <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
         {relatos ? (
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Nenhum relato de som alto com horário informado." /></div>
+            <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Ninguém informou o horário do som alto." /></div>
             <div>
               <p className="mb-3 text-sm font-semibold">Onde volta a acontecer, em 3 dias ou mais</p>
-              <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente')} aoVer={ver} minDias={3} semDatas vazio="Nenhum lugar com som alto relatado em 3 dias ou mais." />
+              {/* só em bairro da lista: num sítio, o nome e a repetição apontam a casa */}
+              <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente' && !!acharBairro(r.neighborhood))} aoVer={ver} minDias={3} semDatas vazio="Ninguém relatou som alto no mesmo lugar em 3 dias ou mais." />
+              <p className="mt-4 text-sm leading-relaxed text-ink-muted">Não existe “pode até as 22h” na lei federal: perturbar o sossego com barulho é contravenção a qualquer hora (Decreto-Lei 3.688/1941, art. 42). No momento, é com a polícia, 190.</p>
             </div>
           </div>
         ) : <Carregando erro={erro} className="h-40" />}

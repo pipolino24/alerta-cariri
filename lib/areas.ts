@@ -20,7 +20,7 @@ export const ESFERAS: Record<Esfera, string> = {
 export type Orgao = { id: string; nome: string; esfera: Esfera; contato: string; href?: string; extra?: { rotulo: string; href: string }; nota?: string };
 
 const O = {
-  ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal, também sem se identificar. Por lei, não pode recusar a manifestação e tem 30 dias, prorrogáveis uma vez, para responder (Lei 13.460/2017).' },
+  ouvidoria: { id: 'ouvidoria', nome: 'Ouvidoria da Prefeitura do Crato', esfera: 'municipal', contato: '(88) 3521-7082', href: 'tel:+558835217082', extra: { rotulo: 'ouvidoria.crato.ce.gov.br', href: 'https://ouvidoria.crato.ce.gov.br/' }, nota: 'Recebe reclamação sobre qualquer serviço municipal; o portal aceita manifestação anônima, com protocolo e senha. Pela Lei 13.460/2017, a manifestação identificada não pode ser recusada e tem resposta em até 30 dias, prorrogáveis uma vez.' },
   saaec: { id: 'saaec', nome: 'SAAEC · água do Crato', esfera: 'concessionaria', contato: '(88) 3523-2044', href: 'tel:+558835232044', extra: { rotulo: 'WhatsApp (88) 99928-0974', href: 'https://wa.me/5588999280974' }, nota: 'Serviço de água do município. A conta de água e esgoto, a segunda via e o hidrômetro também são com ela (Lei municipal 4.217/2024). Ouvidoria em saaeccrato.com.br.' },
   ambiental: { id: 'ambiental', nome: 'Ambiental Crato · esgoto', esfera: 'concessionaria', contato: '0800 195 0300', href: 'tel:08001950300', extra: { rotulo: 'ambientalcrato.com.br', href: 'https://www.ambientalcrato.com.br/contato' }, nota: 'Empresa privada (grupo Aegea) que cuida da rede de esgoto por concessão do município, na sede e nos distritos de Dom Quintino e Ponta da Serra. 24 horas, gratuito, também por WhatsApp no mesmo número.' },
   arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', nota: 'Quando a empresa não resolve. Regula a água e o esgoto do Crato e recebe reclamação do transporte entre cidades.' },
@@ -49,7 +49,7 @@ const O = {
   ceara155: { id: 'ceara155', nome: 'Ceará Transparente', esfera: 'estadual', contato: '155', href: 'tel:155', nota: 'Ouvidoria de qualquer órgão do Governo do Estado.' },
   tce: { id: 'tce', nome: 'Tribunal de Contas do Ceará · Ouvidoria', esfera: 'controle', contato: '0800 079 6660', href: 'tel:08000796660', extra: { rotulo: '(85) 3125-8335', href: 'tel:+558531258335' }, nota: 'Fiscaliza o uso do dinheiro público. Responde em até 20 dias corridos.' },
   conselhoTutelar: { id: 'conselhoTutelar', nome: 'Conselho Tutelar do Crato', esfera: 'municipal', contato: '(88) 3521-6425', href: 'tel:+558835216425', nota: 'Criança fora da escola ou com direito ameaçado.' },
-  falabr: { id: 'falabr', nome: 'Fala.BR · ouvidoria federal', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Órgãos e obras do Governo Federal, como o IFCE.' },
+  falabr: { id: 'falabr', nome: 'Fala.BR · ouvidoria federal', esfera: 'federal', contato: 'Fala.BR', href: 'https://falabr.cgu.gov.br/', nota: 'Órgãos e obras do Governo Federal, como o INSS e o IFCE.' },
   mpce: { id: 'mpce', nome: 'Ministério Público · Promotorias do Crato', esfera: 'controle', contato: '(88) 3523-8268', href: 'tel:+558835238268', nota: 'Quando o poder público não resolve um problema que afeta muita gente (omissão).' },
   defensoria: { id: 'defensoria', nome: 'Defensoria Pública do Crato', esfera: 'controle', contato: '129', href: 'tel:129', nota: 'Orientação jurídica gratuita para cobrar um direito (ex.: tratamento de saúde negado).' },
   policia190: { id: 'policia190', nome: 'Polícia Militar', esfera: 'estadual', contato: '190', href: 'tel:190', nota: 'Emergência.' },
@@ -303,7 +303,7 @@ export const AREAS = {
       { id: 'reparticao', rotulo: 'Qual repartição ou serviço?', tipo: 'texto', lugar: true, ajuda: 'O nome do órgão ou do prédio (CRAS, INSS, cartório, Detran…). Nunca o nome de servidor.' },
       { id: 'espera', rotulo: 'Quanto tempo esperou?', tipo: 'opcao', discreto: true, opcoes: ['Menos de 1 hora', '1 a 3 horas', 'Mais de 3 horas', 'Voltei outro dia'], tipos: ['Demora ou descaso no atendimento'] },
     ],
-    orgaos: ['ouvidoria', 'ceara155', 'mpce', 'defensoria'],
+    orgaos: ['ouvidoria', 'ceara155', 'falabr', 'mpce', 'defensoria'],
   },
 } as const satisfies Record<string, Area>;
 

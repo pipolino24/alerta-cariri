@@ -494,8 +494,8 @@ export default function Explorer() {
   const frase = shown && total && !loading
     ? `${bairro || CITY.label}, últimos ${days} dias${activeSubtype ? `, ${activeSubtype.toLowerCase()}` : ''}: ` +
       [comDia && `${comDia} ${comDia === 1 ? 'relato' : 'relatos'}`, sensiveis && `${sensiveis} ${sensiveis === 1 ? 'caso sensível, que só tem' : 'casos sensíveis, que só têm'} o mês`].filter(Boolean).join(' e ') +
-      (!activeSubtype && comum && comum[1] > 1 && semEmpate ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
-      (turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
+      (total >= MIN_AGGREGATE && !activeSubtype && comum && comum[1] > 1 && semEmpate ? `; mais comum, ${comum[0].toLowerCase()}` : '') +
+      (total >= MIN_AGGREGATE && turnos[0].n > 1 && turnos[0].n > turnos[1].n ? `; período mais citado, ${TURNO[turnos[0].key as PeriodId][0].toLowerCase()}` : '') + '.'
     : '';
   // sem dados: enquanto chegam (ou se a carga falhou), "Nenhum relato" seria mentira
   const semDados = (altura: string) => (err ? <p className="mt-6 text-sm text-ink-muted">{err}</p> : <div className={`shimmer mt-6 ${altura} rounded-lg`} />);
@@ -823,6 +823,8 @@ export default function Explorer() {
           </div>
         )}
         {!poucos && <>
+        {/* "onde faço o BO?" não some quando há relatos */}
+        <p className="mt-6 text-sm leading-relaxed text-ink-muted print:hidden">Aconteceu com você? Emergência, <a href="tel:190" className="font-semibold text-ink underline underline-offset-4">190</a>. Denúncia anônima, <a href="tel:181" className="font-semibold text-ink underline underline-offset-4">181</a>. <Link href="/ajuda#bo" className="font-semibold text-ink underline underline-offset-4">Como fazer o boletim de ocorrência</Link>.</p>
         <dl className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
           {/* contam a partir de zero quando a seção aparece na tela */}
           {/* na impressão o número vai cru: a contagem animada começaria do zero e o papel sairia com 0 */}

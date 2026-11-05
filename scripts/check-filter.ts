@@ -265,4 +265,28 @@ assert.ok(trabalhaNaObra('Sou pedreiro da obra e não recebo.'));
 assert.ok(trabalhaNaObra('Trabalho nessa obra e faltou material.'));
 assert.ok(!trabalhaNaObra('Passo todo dia e ninguém trabalha na obra.'));
 
+// Brechas abertas ao aceitar frases comuns: número, endereço, placa e nome disfarçados não passam
+const naoPassa = (s: string) => { const r = filterText(s); assert.notEqual(r.severity, 'ok', `deveria barrar ou reter: ${s}`); };
+for (const s of [
+  'dia 88 9 9999-1234', 'dias 529.982.247-25', 'contrato 529.982.247-25', 'processo 8899.9991.234', 'R$ 123.456.789-00',
+  'Abri protocolo. O cpf dele é 123 456 789 00', '800.123.456-78', '8899,9991,234', '8899:9991:234', '8899 e 9991 e 234',
+  'Rua Fulano de Tal há 45', 'minha rua, número 45', 'a casa fica na minha rua 45', 'número 45 da Rua Senador Pompeu',
+  'Ele mora na Senador Pompeu 45', 'quadra 3 casa 45',
+  'Escola Maria da Silva me bateu', 'Creche Maria Silva bateu na minha filha', 'Rua João Silva foi quem me bateu', 'Senador João me bateu', 'o Kleber me bateu', 'Kleber me bateu', 'Quem fez isso foi o Kleber',
+  'Chefe Kleber Diniz me bateu', 'Sala Kleber Diniz', 'Rota Kleber Diniz', 'Obra do Kleber Diniz', 'ele se chama kleber', 'Nome dele é Kleber',
+  'placa dia 1D23', 'placa sem 1234', 'placa ABC/1234', 'placa A.B.C 1234', 'placa ABC 1 2 3 4',
+]) naoPassa(s);
+// e o que é comum continua passando
+ok('Pedi medida pela Lei Maria da Penha.');
+ok('Liguei na delegacia (88) 2113-0540 e ninguém atendeu.');
+ok('Liguei para o número 190 e ninguém veio.');
+ok('O buraco tem 1m20 de fundo.');
+ok('Buraco com 1m20 de largura.');
+ok('Dois homens me roubaram no ponto de ônibus.');
+ok('Bandido roubou meu celular na praça.');
+ok('Ele me ameaçou na saída do mercado.');
+assert.ok(citaServidor('A assistente social me tratou mal.'));
+assert.ok(citaServidor('O coordenador me destratou.'));
+assert.ok(!citaServidor('A secretaria de assistência fechou cedo.'));
+
 console.log('check-filter: ok');

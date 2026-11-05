@@ -16,7 +16,9 @@ const FECHADA = 'Repartição fechada no horário';
 const SEMANA_LONGA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
 function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const id = useId();
-  const [escolhida, setEscolhida] = useState('');
+  // lembrada neste aparelho: quem depende do CRAS volta a olhar o mesmo CRAS
+  const [escolhida, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
+  const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', v); } catch { /* sem armazenamento */ } };
   const grafia = new Map<string, string>();
   for (const r of relatos) { const n = nomeLugar(r.detalhes.reparticao); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   const nomes = [...grafia.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -161,6 +163,7 @@ export default function PaginaOutros() {
         <EscadaReclamacao passos={[
           { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias.' },
           { orgao: 'ceara155', quando: 'Órgão do Governo do Estado: Ceará Transparente.' },
+          { orgao: 'falabr', quando: 'INSS, Receita, Correios e outros órgãos federais: Fala.BR.' },
           { orgao: 'defensoria', quando: 'Direito negado (saúde, educação, assistência): orientação de graça.' },
           { orgao: 'mpce', quando: 'Problema coletivo que ninguém resolve: Ministério Público.' },
         ]} />
