@@ -153,7 +153,7 @@ export const config = {
   matcher: [
     '/api/:path*',
     {
-      source: '/((?!api/|_next/static|_next/image|maplibre/|favicon.ico|icon.svg|apple-icon|opengraph-image|pwa-icone|manifest.webmanifest|robots.txt|sitemap.xml).*)',
+      source: '/((?!api/|_next/static|_next/image|maplibre/|favicon.ico|icon.svg|apple-icon|opengraph-image|pwa-icone|manifest.webmanifest|sw.js|robots.txt|sitemap.xml).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

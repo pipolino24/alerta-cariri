@@ -44,3 +44,5 @@ export const OUTRA_LOCALIDADE = 'Outra localidade';
 // sem acento) caem no mesmo. Sem isso o relato ficava fora do "seu bairro", do calendário e dos padrões.
 const chave = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 export const acharBairro = (nome: string) => BAIRROS.find((b) => chave(b.name) === chave(nome));
+// A lista de postos escreve "Distrito de Ponta da Serra"; o relato de buraco, "Ponta da Serra". É o mesmo lugar.
+export const semDistrito = (nome: string) => nome.replace(/^Distrito de /i, '');

@@ -9,10 +9,6 @@ export const metadata: Metadata = { title: 'Relatar' };
 export default function Page() {
   return (
     <div className="grade relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.16),transparent_70%)]"
-      />
       <div className="relative mx-auto max-w-2xl px-5 pb-24 pt-8 text-center md:pt-20">
         <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-5xl">Relatar.</h1>
         {/* no celular, o formulário aparece mais cedo: o resto do que este texto diz está em "O que acontece depois?" */}

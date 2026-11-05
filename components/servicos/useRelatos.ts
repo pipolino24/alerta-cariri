@@ -3,7 +3,7 @@
 import { ehFeriado } from '@/lib/feriados';
 import { semAcento } from '@/lib/padroes';
 import { startTransition, useEffect, useRef, useState } from 'react';
-import { acharBairro } from '@/lib/bairros';
+import { acharBairro, semDistrito } from '@/lib/bairros';
 import { proximaColeta } from '@/lib/coleta';
 import type { AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
@@ -249,7 +249,7 @@ const bairroDoLink = () => { const b = new URLSearchParams(location.search).get(
 export function useMeuBairro() {
   const [bairro, setBairro] = useState('');
   useEffect(() => {
-    const ler = () => { try { setBairro(bairroDoLink() ?? localStorage.getItem(CHAVE_BAIRRO) ?? ''); } catch { setBairro(bairroDoLink() ?? ''); } };
+    const ler = () => { try { setBairro(bairroDoLink() ?? semDistrito(localStorage.getItem(CHAVE_BAIRRO) ?? '')); } catch { setBairro(bairroDoLink() ?? ''); } };
     ler();
     addEventListener(TROCOU_BAIRRO, ler);
     addEventListener('storage', ler);

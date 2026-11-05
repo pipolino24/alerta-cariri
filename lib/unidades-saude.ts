@@ -57,6 +57,14 @@ export function agoraNaUnidade(horario: string | null | undefined, dia: number, 
   const depois = trechos.find(([a]) => a > minutos);
   return { aberta: false, texto: depois ? `Pela lista, fechada agora. Abre às ${escreveHora(depois[0])}.` : 'Pela lista, já fechou por hoje.' };
 }
+// A lista de junho de 2026 e a Carta de Serviços dizem coisas diferentes, e não dá para saber qual é a mais nova: o morador vê as duas.
+export const CEO = 'centro-de-especialidades-odontologicas-do-crato';
+export function outraFonte(u: Pick<Unidade, 'id' | 'tipo' | 'horario'>) {
+  if (u.tipo === 'usf' && /8h às 14h/.test(u.horario ?? '')) return 'A Carta de Serviços da Prefeitura cita 7h30 às 17h para os postos.';
+  if (u.id === CEO) return 'A Carta de Serviços cita a urgência de dentista de segunda a sexta, das 17h às 21h, e no sábado, das 7h30 às 11h30.';
+  if (u.id === 'caps-iii') return 'A Carta de Serviços cita a farmácia do CAPS na Rua Coronel Antônio Luiz, 1325, (88) 3521-2229.';
+  return null;
+}
 // Quem responde por cada tipo de unidade (a pessoa não precisa saber a estrutura do SUS). Hospital: quem
 // administra cada um ainda não foi conferido no CNES, então o primeiro é o 136, que encaminha ao responsável.
 export const responsavelDaUnidade = (u: Unidade): OrgaoId[] =>

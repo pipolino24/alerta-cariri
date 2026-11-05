@@ -34,7 +34,7 @@ function ConsertoQueNaoDurou({ pares, aoVer }: { pares: ReturnType<typeof conser
             <span aria-hidden="true" className="relative block h-2 rounded-full bg-white/[.06]">
               <span className="bar absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-ok to-(--area)" style={{ width: `${Math.max(3, Math.min(100, (dias / LIMITE_DO_CONSERTO) * 100))}%`, animationDelay: `${i * 60}ms` }} />
             </span>
-            <span className="text-xs text-ink-muted">Consertado em {dataBr(antes.resolvido_em!)}; relatado de novo perto dali em {dataBr(novo.occurred_on)}.</span>
+            <span className="text-xs text-ink-muted">Dado como consertado em {dataBr(antes.resolvido_em!)}; relatado de novo perto dali em {dataBr(novo.occurred_on)}.</span>
           </button>
         </li>
       ))}
@@ -56,7 +56,7 @@ export default function PaginaRuas() {
   // afirmação sobre a cidade. Até 4 relatos, uma lista e o mapa; as contas voltam quando há o que contar.
   const poucos = (!!relatos && rs.length < 5) || (erro && !relatos);
   // seção sem nada a mostrar fica de fora: seis "ninguém relatou" seguidos empurravam a página para baixo
-  const pares = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => r.category === 'ruas_pavimento'), undefined, (r) => idade(r) - diasDesde(r.occurred_on)).filter((p) => p.dias <= LIMITE_DO_CONSERTO).slice(0, 6), [relatos]);
+  const pares = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => r.category === 'ruas_pavimento'), undefined, (r) => idade(r) - diasDesde(r.occurred_on)).filter((p) => p.dias <= LIMITE_DO_CONSERTO && p.novo.subtype === p.antes.subtype).slice(0, 6), [relatos]);
   const padroes = useMemo(() => padroesDaArea('ruas', relatos ?? []), [relatos]);
   const calcadas = rs.filter((r) => (r.category === 'ruas_calcada' || r.subtype === 'Faixa de pedestre apagada') && aberto(r));
   const comAcidente = rs.filter((r) => r.detalhes.acidente === 'Sim' && aberto(r));
@@ -74,19 +74,27 @@ export default function PaginaRuas() {
           </Fragment>
         ))}</span></span> não é paisagem.</>}
         texto="Buraco, calçamento solto, calçada quebrada, placa caída ou irregular, semáforo apagado. Com foto e lugar, fica difícil dizer que ninguém avisou."
-        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos && !abertos ? 'Ninguém relatou problema em aberto agora.' : relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto${acidentes ? ` · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda` : ''}` : 'carregando…'}
+        aoVivo={relatos && !rs.length ? 'Ainda sem relatos aqui. Os telefones lá embaixo já valem.' : relatos && !abertos ? 'Ninguém relatou problema em aberto agora.' : relatos ? `${abertos} ${abertos === 1 ? 'problema' : 'problemas'} em aberto${acidentes ? ` · ${acidentes} ${acidentes === 1 ? 'já causou' : 'já causaram'} acidente ou queda, segundo quem relatou` : ''}` : 'carregando…'}
       />
       <AlertaRisco itens={[
         { texto: 'Alguém se feriu?', numero: '192', quem: 'o SAMU' },
         { texto: 'Cratera ou risco para quem passa agora?', numero: '153', quem: 'a Defesa Civil' },
       ]} />
       <PerguntasRapidas itens={[
-        { pergunta: 'Caí ou bati por causa do buraco. E agora?', resposta: <>Quem cuida da rua paga o estrago quando falta conserto ou placa. Guarde fotos, notas e o boletim, se tiver: o dono ou o condutor do veículo tira o <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=156" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">boletim de acidente</a> de graça, em uns 20 minutos, na Av. Perimetral Dom Francisco, 220. Em regra, você tem até 5 anos para cobrar, a partir do acidente. A Defensoria orienta de graça ({ORGAOS.defensoria.contato}), e o Juizado da Fazenda Pública julga causas de até 60 salários mínimos.</>, fonte: 'Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º; Decreto 20.910/1932, art. 1º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
-        { pergunta: 'De quem é o conserto da calçada?', resposta: 'No Crato, consertar a calçada é obrigação do dono do imóvel. Se a Prefeitura mandar e ele não fizer no prazo, ela conserta e cobra o custo com multa de 30%.', fonte: 'Lei municipal 2.280/2005, art. 93.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Caí ou bati por causa do buraco. E agora?', resposta: <>
+          <span className="mb-1 block">1. Alguém se feriu: SAMU, 192.</span>
+          <span className="mb-1 block">2. Guarde fotos do lugar, notas e o papel do atendimento médico.</span>
+          <span className="mb-1 block">3. De veículo: o dono ou o condutor tira o <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=156" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">boletim de acidente</a> de graça, em uns 20 minutos, na Av. Perimetral Dom Francisco, 220. A pé, esse boletim não se aplica: guarde também o nome de quem viu.</span>
+          <span className="mb-1 block">4. <Link href={`/relatar?${new URLSearchParams({ area: 'ruas', tipo: 'Buraco' })}`} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Relate o buraco</Link> e diga que houve acidente.</span>
+          <span className="mb-1 block">5. Quem cuida da rua paga o estrago quando falta conserto ou placa. Em regra, você tem até 5 anos para cobrar, a partir do acidente. A Defensoria orienta de graça ({ORGAOS.defensoria.contato}), e o Juizado da Fazenda Pública julga causas de até 60 salários mínimos.</span>
+        </>, fonte: 'Código de Trânsito, art. 1º, § 3º, e art. 90, § 1º; Decreto 20.910/1932, art. 1º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
+        { pergunta: 'De quem é o conserto da calçada?', resposta: <>No Crato, consertar a calçada é obrigação do dono do imóvel. Se a Prefeitura mandar e ele não fizer no prazo, ela conserta e cobra o custo com multa de 30%. Terreno baldio sem calçada, ou banca tomando a passagem: <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=230" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Controle Urbano</a>, <a href="mailto:controleurbano@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">controleurbano@crato.ce.gov.br</a>.</>, fonte: 'Lei municipal 2.280/2005, art. 93.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
         { pergunta: 'Posso pedir placa ou faixa na minha rua?', resposta: 'Pode. Qualquer pessoa pode pedir por escrito ao Demutran placa, faixa ou fiscalização, e ele tem de responder por escrito.', fonte: 'Código de Trânsito, arts. 72 e 73.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
         { pergunta: 'O que o ponto de ônibus deve informar?', resposta: 'De graça: o caminho do ônibus, o horário e o preço.', fonte: 'Lei 12.587/2012, art. 14.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12587.htm' },
         { pergunta: 'Tenho deficiência. Pago ônibus ou topic?', resposta: 'Com a Carteira do Passe Livre, não paga nas linhas urbanas fiscalizadas pela Prefeitura. Vale também para autismo, sem exigência de renda nem de comprovante de residência; criança com deficiência leva acompanhante de graça. O pedido é na Secretaria de Assistência Social, não precisa ir em pessoa para dar entrada e tem avaliação médica; aprovado, a carteira sai em 30 dias. Cada viagem garante até 10% dos lugares: acabou a cota, você tem prioridade no veículo seguinte. Recusaram? Denuncie ao Demutran ou à Ouvidoria e peça o protocolo.', fonte: 'Decreto municipal 128/2026, arts. 1º, 3º a 6º, 8º, 13 e 17.', href: 'https://www.crato.ce.gov.br/decretos.php?id=3618' },
-        { pergunta: 'Tenho 65 anos ou mais. Pago ônibus?', resposta: 'Não paga no ônibus dentro da cidade nem no que liga a cidade às vizinhas perto dela. Na linha entre cidades, confirme na ARCE.', fonte: 'Estatuto da Pessoa Idosa, art. 39.' },
+        { pergunta: 'Tenho 65 anos ou mais. Pago ônibus?', resposta: 'Não paga no ônibus dentro da cidade nem no que liga a cidade às vizinhas perto dela: basta um documento que prove a idade. Serviço seletivo ou especial fica de fora. 10% dos assentos são reservados. Na linha entre cidades, confirme na ARCE.', fonte: 'Estatuto da Pessoa Idosa, art. 39.', href: 'https://www.planalto.gov.br/ccivil_03/leis/2003/l10.741.htm' },
+        { pergunta: 'Quanto tempo têm para ver o buraco?', resposta: 'A Seinfra informa visita em até 5 dias úteis; com risco iminente, o serviço começa de imediato. Peça pela Ouvidoria, que aceita anônimo e foto, ou na Rua Dom Pedro II, 203, Centro. Buraco que não dá para tapar logo deve ser sinalizado na hora, e quem faz a obra sinaliza.', fonte: 'Carta de Serviços; Código de Trânsito, arts. 94 e 95, § 1º.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=77' },
+        { pergunta: 'Semáforo apagado: quem passa primeiro?', resposta: 'Sem sinalização, a preferência é de quem vem pela direita. Em rotatória, de quem já está nela; num cruzamento com rodovia, de quem está na rodovia. Relate o semáforo: quem cuida é o Demutran.', fonte: 'Código de Trânsito, art. 29, III.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm' },
       ]} />
 
       {poucos ? (rs.length ? (
@@ -114,11 +122,11 @@ export default function PaginaRuas() {
       {(!relatos || antigos.length > 0) && <Secao rotulo="Há mais tempo" titulo="Sem conserto há mais tempo" texto="Dias desde o relato (ou desde antes, quando quem relatou disse que já vinha de semanas), enquanto ninguém disser que consertaram. Se já resolveram, diga no mapa: o contador para.">
         {!relatos ? <Carregando erro={erro} className="h-32" /> : (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {antigos.map((r, i) => {
+            {antigos.map((r) => {
               const n = idade(r);
               const minimo = diasAcumulados(r) !== null;
               return (
-                <li key={r.id} className="rise min-w-0" style={{ animationDelay: `${i * 50}ms` }}>
+                <li key={r.id} className="min-w-0">
                   <div className="rounded-3xl border border-white/8 bg-white/[.03] transition-colors hover:bg-white/[.06]">
                   <button type="button" onClick={() => ver(r)} className="flex w-full items-center gap-4 p-4 pb-2 text-left">
                     {/* placa de advertência: preto sobre amarelo, com o filete das placas de trânsito */}
@@ -127,7 +135,7 @@ export default function PaginaRuas() {
                       <span className="mt-0.5 block text-[0.6875rem] font-bold">{n === 1 ? 'dia' : 'dias'}{minimo && <span className="sr-only"> ou mais</span>}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
+                      <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1"><span className="line-clamp-2 text-sm font-semibold">{r.subtype}</span><Estado r={r} /></span>
                       <span className="block truncate text-xs text-ink-muted">{r.neighborhood}{r.detalhes.tamanho ? ` · ${r.detalhes.tamanho.toLowerCase()}` : ''}</span>
                       {r.detalhes.acidente === 'Sim' && <span className="mt-1 block text-[0.6875rem] font-semibold text-(--area-tinta)">Já causou acidente ou queda</span>}
                     </span>
@@ -163,7 +171,7 @@ export default function PaginaRuas() {
         {relatos ? <Categorias area="ruas" relatos={rs.filter((r) => diasDesde(r.occurred_on) < 180)} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
-      {(!relatos || pares.length > 0) && <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo, em até 3 meses, a até uns 150 metros de um ponto que já tinha sido consertado. Pode ser outro buraco; se for o mesmo, é dinheiro público gasto duas vezes: leve à Secretaria de Serviços Públicos ou à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
+      {(!relatos || pares.length > 0) && <Secao rotulo="Conserto" titulo="Conserto que não durou" texto="Buraco ou calçamento relatado de novo, em até 3 meses, a até uns 150 metros de um ponto que já tinha sido consertado. Pode ser outro buraco; se for o mesmo, é dinheiro público gasto duas vezes: leve à Seinfra (Secretaria de Infraestrutura) e à Ouvidoria.">
         {relatos ? <ConsertoQueNaoDurou pares={pares} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
@@ -188,7 +196,7 @@ export default function PaginaRuas() {
         <QuemResolve
           pergunta="Onde é o problema?"
           opcoes={[
-            { rotulo: 'Rua ou calçada da cidade', orgaos: ['servicos', 'seinfra', 'ouvidoria'], nota: 'Conservação de rua e calçamento é da Prefeitura. Consertar a calçada é obrigação do dono do imóvel, e a Prefeitura fiscaliza.' },
+            { rotulo: 'Rua ou calçada da cidade', orgaos: ['seinfra', 'servicos', 'ouvidoria'], nota: 'Buraco e conserto de rua, na cidade e na zona rural: a Carta de Serviços põe na Seinfra, e a Secretaria de Serviços Públicos também cuida de conservação. Pela Prefeitura, dá para mandar foto no app Crato Conectado, em “Resolve aí”. Consertar a calçada é obrigação do dono do imóvel, e a Prefeitura fiscaliza.' },
             { rotulo: 'Placa, faixa ou semáforo', orgaos: ['demutran', 'ouvidoria'], nota: 'Sinalização de trânsito dentro da cidade é do Demutran, o trânsito da Prefeitura. Placa irregular (posta sem autorização, que confunde ou esconde outra) também é com ele.' },
             { rotulo: 'Ônibus ou topic', orgaos: ['demutran', 'arce'], nota: 'Linha dentro do Crato: Demutran. Linha entre cidades, como Crato–Juazeiro, é do Estado, e a ouvidoria da ARCE recebe a reclamação.' },
             { rotulo: 'Rodovia CE', orgaos: ['sop', 'ceara155'], nota: 'Estrada com placa CE (como a CE-292) é do Governo do Ceará.' },

@@ -38,6 +38,8 @@ export function MenuBase({ path }: { path: string }) {
   const user = useSyncExternalStore(nenhum, temSessao, () => undefined);
   const [open, setOpen] = useState(false);
   const [instalar, setInstalar] = useState<PedidoInstalar | null>(null);
+  // o iPhone não oferece o pedido de instalar: lá o caminho é pelo botão de compartilhar do Safari
+  const [noIphone, setNoIphone] = useState(false);
   // O voltar do navegador devolve a rolagem de uma vez: com a animação das âncoras, era mais de um segundo de página correndo
   useEffect(() => {
     const voltou = () => { const h = document.documentElement; h.style.scrollBehavior = 'auto'; setTimeout(() => { h.style.scrollBehavior = ''; }, 400); };
@@ -60,6 +62,10 @@ export function MenuBase({ path }: { path: string }) {
     const instalado = () => setInstalar(null);
     window.addEventListener('beforeinstallprompt', guardar);
     window.addEventListener('appinstalled', instalado);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- só o navegador sabe o aparelho
+    setNoIphone(/iP(hone|ad|od)/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches);
+    // sem internet, abre uma página com os telefones (public/sw.js), em vez do erro do navegador
+    if (process.env.NODE_ENV === 'production') navigator.serviceWorker?.register('/sw.js').catch(() => {});
     return () => {
       window.removeEventListener('beforeinstallprompt', guardar);
       window.removeEventListener('appinstalled', instalado);
@@ -147,6 +153,7 @@ export function MenuBase({ path }: { path: string }) {
               Instalar app no celular
             </button>
           )}
+          {noIphone && <p className="mt-1 border-t border-white/8 px-4 py-3 text-sm text-ink-muted"><span className="font-semibold text-ink">Instalar no iPhone:</span> no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p>}
         </nav>
       )}
     </div>

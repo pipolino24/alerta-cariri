@@ -21,6 +21,8 @@ type Regra = { tipo: 'hora' | 'semana'; filtro: (r: Relato) => boolean; chave: (
 const FALTA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 // Só em bairro da lista: num sítio, o padrão com o nome e o horário é a rotina de uma família
 const bairroOficial = (r: Relato) => (acharBairro(r.neighborhood) ? r.neighborhood : undefined);
+// Num sítio, "Topic do Baixio às 5h40" é a rotina de uma família: fora de bairro da lista, só linha com número ou entre cidades.
+const linhaDoPadrao = (r: Relato) => { const n = nomeLinha(r.detalhes.linha); return acharBairro(r.neighborhood) ? n ?? r.neighborhood : n && /^Linha \d| x /.test(n) ? n : undefined; };
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
     { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
@@ -36,7 +38,7 @@ export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   // turma sem professor sempre no mesmo dia da semana é o horário de um professor: não vira padrão público
   // transporte de domingo e merenda de sábado não são falha: nesses dias não tem aula
   educacao: [{ tipo: 'semana', filtro: (r) => diaDeAula(r.occurred_on) && r.category !== 'educacao_estrutura' && r.subtype !== 'Transporte escolar em mau estado' && r.subtype !== 'Turma sem professor' && r.subtype !== 'Falta de vaga em creche ou escola', chave: (r) => nomeLugar(r.detalhes.escola), normal: chaveEscola, porTipo: true }],
-  ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: (r) => nomeLinha(r.detalhes.linha) ?? (acharBairro(r.neighborhood) ? r.neighborhood : undefined), frase: 'o ônibus ou a topic não passa' }],
+  ruas: [{ tipo: 'hora', filtro: (r) => r.subtype === 'Ônibus ou topic não passou' && diaDeLinha(r.occurred_on), chave: linhaDoPadrao, frase: 'o ônibus ou a topic não passa' }],
   // som alto que volta na mesma noite da semana (a hora saiu: era a rotina de um vizinho); queimada de lixo costuma ter hora.
   // Só em bairro da lista: num sítio, o nome e o dia apontam a casa
   ambiente: [

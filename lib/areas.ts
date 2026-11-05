@@ -26,7 +26,7 @@ const O = {
   arce: { id: 'arce', nome: 'ARCE · agência reguladora do Ceará', esfera: 'regulador', contato: '0800 275 3838', href: 'tel:08002753838', extra: { rotulo: 'Ouvidoria no WhatsApp, (85) 98229-3093', href: 'https://wa.me/5585982293093' }, nota: 'Quando a empresa não resolve: procure ela primeiro e anote o protocolo; depois da reclamação, ela tem 10 dias para responder. Regula a água e o esgoto do Crato e recebe reclamação do transporte entre cidades.' },
   arceEnergia: { id: 'arceEnergia', nome: 'ANEEL · energia elétrica', esfera: 'regulador', contato: '167', href: 'tel:167', extra: { rotulo: '0800 727 0167', href: 'tel:08007270167' }, nota: 'Depois da Ouvidoria da Enel, com o protocolo. Seg a sáb, 8h às 20h.' },
   iluminacaoPublica: { id: 'iluminacaoPublica', nome: 'Iluminação pública · abrir chamado', esfera: 'municipal', contato: 'WhatsApp (85) 4042-1754', href: 'https://wa.me/558540421754', extra: { rotulo: '0800 799 8550', href: 'tel:08007998550' }, nota: 'Serviço da Prefeitura, feito por empresa contratada. A Carta de Serviços traz este 0800 e o aplicativo Cidade Iluminada; a notícia de 2025, o 0800 799 8580 e o aplicativo IP Crato. Um não atendeu? Tente o outro ou o WhatsApp. Também no guichê do CAC, Rua José Carvalho, s/n, Centro, onde se pede luminária ou braço novo. Guarde o número do chamado: o prazo é de até 5 dias úteis, e rua inteira no escuro tem urgência.' },
-  seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
+  seinfra: { id: 'seinfra', nome: 'Secretaria de Infraestrutura (Seinfra)', esfera: 'municipal', contato: '(88) 3521-9600', href: 'tel:+558835219600', extra: { rotulo: 'seinfra@crato.ce.gov.br', href: 'mailto:seinfra@crato.ce.gov.br' }, nota: 'Conserto de buraco, obras públicas e iluminação das ruas. No Crato a iluminação é da Prefeitura, não da Enel.' },
   servicos: { id: 'servicos', nome: 'Secretaria de Serviços Públicos e Conservação', esfera: 'municipal', contato: '(88) 3523-1692', href: 'tel:+558835231692', extra: { rotulo: 'servicospublicos@crato.ce.gov.br', href: 'mailto:servicospublicos@crato.ce.gov.br' }, nota: 'Conservação das ruas, coleta de lixo, varrição e capina. Seg a sex, 8h às 17h.' },
   demutran: { id: 'demutran', nome: 'Demutran · trânsito', esfera: 'municipal', contato: '(88) 99372-9281', href: 'tel:+5588993729281', extra: { rotulo: 'demutran@crato.ce.gov.br', href: 'mailto:demutran@crato.ce.gov.br' }, nota: 'Departamento Municipal de Trânsito. Na urgência (semáforo apagado em cruzamento, acidente), o 153 é da Guarda Municipal, que tem a patrulha do trânsito.' },
   defesaCivil: { id: 'defesaCivil', nome: 'Defesa Civil do Crato', esfera: 'municipal', contato: '153', href: 'tel:153', nota: 'Alagamento, desabamento, risco. Gratuito, 24 horas.' },
@@ -174,7 +174,7 @@ export const AREAS = {
     icone: 'M9.3 3h5.4l5.1 18H4.2L9.3 3Zm1.9 3v2.8h1.6V6Zm-.2 5v3.4h2V11Zm-.3 5.6V20h2.6v-3.4Z',
     fotos: true,
     categorias: {
-      ruas_pavimento: { label: 'Buraco e calçamento', color: '#FBBF24', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
+      ruas_pavimento: { label: 'Buraco e calçamento', color: '#FBBF24', orgao: 'seinfra', subtypes: [{ label: 'Buraco' }, { label: 'Calçamento solto ou afundado' }, { label: 'Estrada de terra intransitável' }, { label: 'Asfalto ou calçamento mal refeito' }] },
       ruas_sinalizacao: { label: 'Sinalização', color: '#60A5FA', orgao: 'demutran', subtypes: [{ label: 'Placa caída ou faltando' }, { label: 'Placa irregular' }, { label: 'Semáforo com defeito' }, { label: 'Faixa de pedestre apagada' }, { label: 'Lombada irregular ou sem pintura' }] },
       ruas_calcada: { label: 'Calçada e acessibilidade', color: '#34D399', subtypes: [{ label: 'Calçada quebrada' }, { label: 'Calçada obstruída' }, { label: 'Falta de rampa' }] },
       ruas_transporte: { label: 'Transporte e veículos', color: '#F97316', orgao: 'demutran', subtypes: [{ label: 'Ônibus ou topic não passou' }, { label: 'Ponto sem abrigo ou danificado' }, { label: 'Ponto sem horário ou itinerário' }, { label: 'Veículo abandonado' }] },
@@ -342,6 +342,7 @@ export const tinta = (cor: string) => `color-mix(in oklab, ${cor} var(--tinta), 
 export const DEGRAUS_DE_FORA: Partial<Record<OrgaoId, readonly OrgaoId[]>> = { sop: ['sop', 'ceara155'], arce: ['arce', 'ceara155'], dnit: ['dnit', 'falabr'] };
 export const DEGRAUS: Partial<Record<string, readonly OrgaoId[]>> = {
   // depois de relatar bueiro, a tela mostrava a Ambiental em segundo; no esgoto, a ARCE ficava de fora
+  ruas_pavimento: ['seinfra', 'servicos', 'ouvidoria'],
   esgoto_esgoto: ['ambiental', 'arce', 'ouvidoria', 'mpce'],
   esgoto_drenagem: ['servicos', 'seinfra', 'defesaCivil', 'ouvidoria'],
   iluminacao_publica: ['iluminacaoPublica', 'seinfra', 'ouvidoria', 'mpce'],

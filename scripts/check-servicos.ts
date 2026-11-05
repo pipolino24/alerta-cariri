@@ -495,3 +495,30 @@ assert.equal(chaveDoMesmoProblema({ area: 'outros', subtype: 'Repartição fecha
   assert.equal(deChuva(e72({ category: 'esgoto_esgoto', subtype: 'Esgoto a céu aberto', detalhes: { chuva: 'Sim' } })), false);
   assert.equal(deChuva(e72({ detalhes: { chuva: 'Não' } })), false);
 }
+
+// Rodada 73: os telefones da página sem internet são os mesmos do site
+{
+  const sw = readFileSync('public/sw.js', 'utf8');
+  for (const o of [ORGAOS.saaec, ORGAOS.ambiental, ORGAOS.enel, ORGAOS.ouvidoria, ORGAOS.bombeiros, ORGAOS.defesaCivil]) {
+    assert.ok(sw.includes(`'${o.href.replace('tel:', '')}'`) && sw.includes(`'${o.contato}'`), `sw.js sem ${o.nome}`);
+  }
+  assert.ok(!/caches\.|indexedDB|localStorage/.test(sw), 'o service worker não guarda nada');
+}
+
+// Rodada 73: buraco vai à Seinfra; distrito é o mesmo lugar; sítio não vira padrão pelo nome da linha; a outra fonte aparece
+{
+  const j73 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  const { semDistrito } = await j73.import<typeof import('../lib/bairros')>('../lib/bairros.ts');
+  const { outraFonte, UNIDADES, CEO } = await j73.import<typeof import('../lib/unidades-saude')>('../lib/unidades-saude.ts');
+  assert.equal(orgaoDoRelato('ruas', { subtype: 'Buraco', category: 'ruas_pavimento', detalhes: {} }), 'seinfra');
+  assert.equal(orgaoDoRelato('ruas', { subtype: 'Calçada quebrada', category: 'ruas_calcada', detalhes: {} }), 'servicos');
+  assert.equal(semDistrito('Distrito de Ponta da Serra'), 'Ponta da Serra');
+  assert.equal(semDistrito('Centro'), 'Centro');
+  assert.ok(outraFonte(UNIDADES.find((u) => u.id === CEO)!)?.includes('sábado'));
+  assert.equal(outraFonte({ id: 'x', tipo: 'usf', horario: 'De segunda a sexta das 7h30 às 11h30 e 13h às 17h' }), null);
+  assert.ok(outraFonte({ id: 'x', tipo: 'usf', horario: 'De segunda a sexta das 8h às 14h' }));
+  const { padroesDaArea } = await j73.import<typeof import('../components/servicos/Padroes')>('../components/servicos/Padroes.tsx');
+  const onibus = (neighborhood: string, linha: string) => [1, 2, 3, 4, 5, 6].map((n, i) => ({ id: `${neighborhood}${i}`, area: 'ruas', category: 'ruas_transporte', subtype: 'Ônibus ou topic não passou', neighborhood, occurred_on: new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), detalhes: { linha, hora: '05:40' }, comunicado: null, ainda_acontece: null, resolvido_em: null, votos_aberto: 0, votos_resolvido: 0, confirmacoes: 0, fotos: [] })) as never[];
+  assert.equal(padroesDaArea('ruas', onibus('Sítio Baixio do Muquém', 'Topic do Sitio Baixio')).length, 0);
+  assert.ok(padroesDaArea('ruas', onibus('Sítio Baixio do Muquém', 'Linha 3')).length > 0, 'linha com número continua');
+}

@@ -18,7 +18,6 @@ export default function Documento({
 }) {
   return (
     <div className="grade relative">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.12),transparent_70%)]" />
 
       <div className="relative mx-auto max-w-5xl px-5 pb-24 pt-16 md:pt-20">
         <header className="rise max-w-2xl">

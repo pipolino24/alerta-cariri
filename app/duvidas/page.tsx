@@ -25,7 +25,6 @@ export default function Page() {
   return (
     <div className="grade relative overflow-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(55%_45%_at_50%_0%,rgba(255,90,61,0.14),transparent_70%)]" />
       <div className="relative mx-auto max-w-5xl px-5 pb-24 pt-16 md:pt-20">
         <header className="rise mx-auto max-w-2xl text-center">
           <h1 className="text-4xl font-bold tracking-[-0.03em] md:text-6xl">Como funciona?</h1>

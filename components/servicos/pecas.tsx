@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AREAS, CATEGORIAS, tinta, type AreaId, type OrgaoId, ORGAOS } from '@/lib/areas';
-import { BAIRROS, OUTRA_LOCALIDADE, acharBairro } from '@/lib/bairros';
+import { BAIRROS, OUTRA_LOCALIDADE, acharBairro, semDistrito } from '@/lib/bairros';
 import { gradeDePontos, metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
@@ -577,7 +577,7 @@ export function PertoDeVoce({ relatos, aoVer, raio = 1000 }: { relatos: Relato[]
 // Opções de bairro: a lista oficial e, à parte, distritos e sítios que aparecem nos relatos (posto
 // da zona rural, lugar digitado). O bairro guardado em outra página também fica valendo aqui.
 export function OpcoesBairro({ relatos, atual, extras = [] }: { relatos: Relato[]; atual: string; extras?: readonly string[] }) {
-  const outros = [...new Set([...relatos.map((r) => r.neighborhood), ...extras])].filter((n) => n && n !== OUTRA_LOCALIDADE && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const outros = [...new Set([...relatos.map((r) => r.neighborhood), ...extras].map(semDistrito))].filter((n) => n && n !== OUTRA_LOCALIDADE && !BAIRROS.some((b) => b.name === n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
     <>
       {BAIRROS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -593,7 +593,7 @@ export function OpcoesBairro({ relatos, atual, extras = [] }: { relatos: Relato[
 export function NoSeuBairro({ relatos, aoVer, extras, vazio }: { relatos: Relato[]; aoVer: (r: Relato) => void; extras?: readonly string[]; vazio: string }) {
   const [bairro, escolher] = useMeuBairro();
   const id = useId();
-  const abertos = relatos.filter((r) => r.neighborhood === bairro && aberto(r)).sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
+  const abertos = relatos.filter((r) => semDistrito(r.neighborhood) === bairro && aberto(r)).sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
 
   return (
     <div>
@@ -605,7 +605,7 @@ export function NoSeuBairro({ relatos, aoVer, extras, vazio }: { relatos: Relato
         </select>
         {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
         <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
-        {abertos.some(entraNaFolha) && <LinkCobrar area={abertos[0].area} bairro={bairro} />}
+        {abertos.some(entraNaFolha) && <LinkCobrar area={abertos[0].area} bairro={abertos[0].neighborhood} />}
       </div>
       {bairro && abertos.length > 0 && <div className="mt-4"><ListaRelatos relatos={abertos} aoVer={aoVer} max={6} /></div>}
     </div>

@@ -297,6 +297,7 @@ export default function Explorer() {
   const [loadedKey, setLoadedKey] = useState('');
   const [atualizado, setAtualizado] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   // Números agregados da seção pública: subnotificação e quando foi o último relato.
   const [estat, setEstat] = useState<{ janela_dias: number; subnotificacao: { percentual: number | null; base: number | null } } | null>(null);
   const urlLida = useRef(false);
@@ -365,7 +366,14 @@ export default function Explorer() {
       // falhou: sem dados (os números mostram "—"), nunca os do filtro anterior com o rótulo do novo
       .catch((e: Error) => { if (e.name !== 'AbortError') { setData(null); setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
     return () => ctrl.abort();
-  }, [cats, days, activeSubtype, key]);
+  }, [cats, days, activeSubtype, key, tentativa]);
+  // a internet voltou: sem isto, o mapa seguia em "não foi possível" até mudar o filtro ou recarregar
+  useEffect(() => {
+    if (!err) return;
+    const denovo = () => setTentativa((n) => n + 1);
+    addEventListener('online', denovo);
+    return () => removeEventListener('online', denovo);
+  }, [err]);
 
   // A estatística só existe em janelas fixas de 30, 90 ou 365 dias (ver a rota):
   // neste filtro de 7 dias ela mostra os últimos 30.
@@ -716,7 +724,7 @@ export default function Explorer() {
             <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </a>
 
-          {err && <p role="alert" className="glass absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-4 py-2 text-sm">{err}</p>}
+          {err && <p role="alert" className="glass absolute left-1/2 top-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl px-4 py-2 text-center text-sm">{err} <button type="button" onClick={() => setTentativa((n) => n + 1)} className="font-semibold underline underline-offset-4 pointer-coarse:py-1.5">Tentar de novo</button></p>}
         </div>
 
         {/* Folha de filtros do celular: as 7 categorias cabem todas de uma vez,
