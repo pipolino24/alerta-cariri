@@ -23,7 +23,7 @@ export default function CanalCartao({ id, compacto }: { id: CanalId; compacto?: 
         <p className="mt-1 text-lg font-semibold tabular-nums tracking-tight text-ink">{c.contato}</p>
       )}
       {'extra' in c && (
-        <a href={c.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block text-xs font-semibold text-amber hover:underline pointer-coarse:py-2">
+        <a href={c.extra.href} target="_blank" rel="noopener noreferrer" className="mt-0.5 block py-1 text-xs font-semibold text-amber hover:underline pointer-coarse:py-2">
           {c.extra.rotulo}
         </a>
       )}

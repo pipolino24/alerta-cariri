@@ -33,7 +33,7 @@ export default function AvisoIndependente() {
           </p>
           <p className="mt-3 text-sm leading-relaxed text-ink-muted">
             <strong className="text-ink">O relato aqui não é denúncia policial</strong> e não substitui o boletim de
-            ocorrência: ninguém é acionado e nada é investigado. Em emergência ou urgência, ligue para um dos números ao lado.
+            ocorrência: ninguém é acionado e nada é investigado. Em emergência ou urgência, ligue para um destes números.
           </p>
           <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-amber hover:underline pointer-coarse:py-2.5">Toda a rede de apoio, por situação</Link>
         </div>
@@ -42,7 +42,7 @@ export default function AvisoIndependente() {
             <li key={t.n}>
               <a
                 href={t.href}
-                className={`group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 transition-colors ${t.destaque ? 'border-accent/40 bg-accent/10 hover:bg-accent/20' : 'border-white/8 bg-night/40 hover:border-white/20 hover:bg-white/[0.06]'}`}
+                className={`group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 transition-colors ${t.destaque ? 'border-accent/40 bg-accent/[0.05] hover:border-accent' : 'border-white/8 bg-night/40 hover:border-white/20 hover:bg-white/[0.06]'}`}
               >
                 <span className={`shrink-0 text-base font-semibold tabular-nums ${t.destaque ? 'text-accent' : 'text-ink'}`}>{t.n}</span>
                 <span className="min-w-0 text-xs leading-snug text-ink-muted group-hover:text-ink">{t.nome}</span>

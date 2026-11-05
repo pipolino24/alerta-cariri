@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
 import { tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
+import { createJiti } from 'jiti';
+import type { Relato } from '../components/servicos/useRelatos';
 import sharp from 'sharp';
 import { reprocessar } from '../lib/fotos';
 
@@ -143,6 +145,32 @@ assert.equal(esc[1].detalhes.etapa, undefined, 'etapa de um relato só naquela e
 assert.equal(esc[0].detalhes.etapa, 'Creche');
 assert.equal(esc[0].detalhes.rota, 'Sítio X', 'a rota passa por vários bairros');
 assert.equal(esc[2].detalhes.canal, 'crede', 'só na saúde sai o canal');
+
+// os componentes importam com "@/": este script não passa pelo tsconfig
+const jiti = createJiti(import.meta.url, { alias: { '@': process.cwd() } });
+const { agruparObras, prazosLai } = await jiti.import<typeof import('../components/servicos/obras')>('../components/servicos/obras');
+const { aberto, dia, diaDeAula } = await jiti.import<typeof import('../components/servicos/useRelatos')>('../components/servicos/useRelatos');
+// Pedido de informação: primeiro dia útil, feriado e último dia em fim de semana
+assert.deepEqual(prazosLai('2026-11-05'), { prazo: '2026-11-25', prorrogado: '2026-12-07', recurso: '2026-12-17' });
+assert.equal(prazosLai('2026-10-30').prazo, '2026-11-23'); // 02/11 é Finados: conta de 03/11 e 22/11 é domingo
+// Dia de aula: sem fim de semana, janeiro e julho
+assert.ok(diaDeAula('2026-11-05'));
+for (const d of ['2026-11-08', '2026-11-07', '2027-01-12', '2027-07-06']) assert.ok(!diaDeAula(d), d);
+const relato = (o: Partial<Relato> & { detalhes?: Record<string, string> }) => ({ id: Math.random().toString(), subtype: 'Obra parada', category: 'obras_andamento', occurred_on: dia(40), period: 'tarde', lat: -7.23, lng: -39.41, neighborhood: 'Centro', resolvido_em: null, ainda_acontece: 'sim', votos_aberto: 0, votos_resolvido: 0, fotos: [], detalhes: {}, ...o }) as unknown as Relato;
+// Turma do ano passado fecha mesmo com votos; vaga pedida de outubro em diante vale para o ano seguinte
+const anoAtual = +dia(0).slice(0, 4);
+assert.ok(!aberto(relato({ subtype: 'Turma sem professor', category: 'educacao_ensino', occurred_on: `${anoAtual - 1}-10-05`, votos_aberto: 5 })));
+assert.ok(aberto(relato({ subtype: 'Falta de vaga em creche ou escola', category: 'educacao_ensino', occurred_on: `${anoAtual - 1}-12-10` })));
+assert.ok(!aberto(relato({ subtype: 'Falta de vaga em creche ou escola', category: 'educacao_ensino', occurred_on: `${anoAtual - 1}-06-10` })));
+// "Outra" não separa obra
+assert.equal(agruparObras([relato({ detalhes: { obra: 'Escola ou creche' } }), relato({ detalhes: { obra: 'Outra' } }), relato({ detalhes: { obra: 'Prédio público' } })]).length, 2);
+// A entrega fecha a sinalização de antes dela
+assert.equal(agruparObras([relato({ subtype: 'Obra sem sinalização ou cercamento', category: 'obras_irregular', occurred_on: dia(200) }), relato({ occurred_on: dia(100), resolvido_em: dia(50) })])[0].abertos, 0);
+// Domingo e noite não contam como visita sem trabalhadores; o mesmo dia conta uma vez
+const domingo = Array.from({ length: 14 }, (_, k) => dia(k + 2)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0)!;
+const segunda = new Date(Date.parse(`${domingo}T12:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+const nao = { trabalhadores: 'Não' };
+assert.deepEqual(agruparObras([relato({ occurred_on: domingo, detalhes: nao }), relato({ occurred_on: segunda, period: 'noite', detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao }), relato({ occurred_on: segunda, detalhes: nao })])[0].visitas, [{ dia: segunda, sim: false }]);
 
 console.log(`check-servicos: ok (${a.length} relatos de demonstração válidos; fotos só JPG/PNG/WEBP, sem EXIF)`);
 })();

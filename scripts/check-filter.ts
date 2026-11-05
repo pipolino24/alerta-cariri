@@ -351,4 +351,17 @@ assert.ok(apontaTrabalhador('O motorista do caminhão do lixo estava bêbado.'))
 assert.ok(!apontaTrabalhador('O técnico da Enel não veio.'));
 assert.ok(!apontaTrabalhador('O gari não passou.'));
 
+// Escola e obra: abuso contra criança e nome com cargo não podem sair direto; o relato comum não pode ficar retido
+for (const t of ['O professor passa a mão nas meninas', 'A tia da creche bate nas crianças', 'O vigia da escola mexe com as alunas']) assert.ok(apontaProfissionalNaEscola(t), t);
+for (const t of ['A aluna de 14 anos engravidou do professor', 'A menina de 7 anos usa cadeira de rodas']) assert.ok(apontaPessoaNaEscola(t), t);
+for (const t of ['O engenheiro Wilame sumiu da obra', 'A secretária Zefinha não atende', 'A obra é do Kleber']) naoPassa(t);
+for (const t of ['O vigia da obra estava bêbado', 'Sou o pedreiro dessa obra', 'Meu marido trabalha na obra']) assert.ok(trabalhaNaObra(t), t);
+assert.ok(acusaCargo('A empreiteira é do cunhado do prefeito'));
+assert.ok(!trabalhaNaObra('Sou morador e passo nessa obra'));
+assert.ok(!apontaProfissionalNaEscola('A professora disse que a merenda veio ruim'));
+ok('A Professora Substituta faltou de novo.');
+ok('A placa da obra traz ART 1320240012345.');
+for (const t of ['A obra é do Estado.', 'A escola é da Prefeitura.', 'O bairro é o Pimenta.', 'O poste é da Enel.', 'A água é da Saaec.', 'A merenda é da Secretaria.', 'O dono é o Governo Federal.']) ok(t);
+naoPassa('Contrato 8899-9123 da empresa.');
+
 console.log('check-filter: ok');

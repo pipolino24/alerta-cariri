@@ -121,9 +121,9 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             {!relatos ? null : deHoje.length && (foraDoDia || aindaVai)
               // dia sem rota, ou antes de o horário acabar: "aqui também não passou" e o aviso aos vizinhos diriam que houve falha
-              ? <button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
+              ? <button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
               : deHoje.length
-              ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
+              ? <><EuTambem r={deHoje[0]} rotulo="Aqui também não passou" /><button type="button" onClick={() => aoVer(deHoje[0])} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>
                 {/* o vizinho que ainda não pôs o lixo para fora fica sabendo antes */}
                 <Compartilhar caminho="/limpeza" texto={`${meu}: a coleta de lixo não passou hoje (${pessoas === 1 ? '1 pessoa relatou' : `${pessoas} pessoas relataram`}). Se a sua também não passou, diga no Alerta Cariri:`} /></>
               : !passouDepois && <Link href={`/relatar?${new URLSearchParams({ area: 'limpeza', bairro: meu, tipo: 'Coleta não passou' })}`} className={foraDoDia || aindaVai ? 'inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4' : 'btn-area'}>{foraDoDia || aindaVai ? 'Relatar mesmo assim' : 'A coleta não passou aqui'}</Link>}

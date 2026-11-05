@@ -86,7 +86,10 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   const A = AREAS[area];
   const doLugar = (r: Relato) => (unidade ? unidadePorNome(r.detalhes.unidade)?.id === unidade.id : local ? semAcento(nomeLugar(r.detalhes[CAMPO_LUGAR[area]!]) ?? '') === semAcento(local) : r.neighborhood === bairro);
   // obra: só os relatos que seguem valendo. O de antes da entrega está "aberto" porque ninguém voltou para dizer
-  const emAberto = area === 'obras' ? agruparObras(relatos ?? []).flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
+  const obras = area === 'obras' ? agruparObras(relatos ?? []) : [];
+  // "mais de um ano", dito depois da entrega, é da vez de antes: a folha e o cartão da obra dão o mesmo tempo
+  const tetoDe = new Map(obras.flatMap((o) => o.vivos.map((r) => [r.id, o.parada ?? Infinity] as const)));
+  const emAberto = area === 'obras' ? obras.flatMap((o) => o.vivos) : (relatos ?? []).filter((r) => aberto(r) && entraNaFolha(r)); // uma casa só (o disjuntor, a vaga sem escola): a folha apontaria a família
   const abertos = emAberto.filter(doLugar).sort((x, y) => x.occurred_on.localeCompare(y.occurred_on));
   const repetem = lugar ? padroesDaArea(area, relatos ?? []).filter((p) => semAcento(p.chave) === semAcento(lugar)) : [];
   // escola ou repartição do endereço que não aparece em relato nenhum: não monta folha com texto do link
@@ -185,7 +188,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
                   <h2 className="text-base font-bold">Para: {reparticao ?? para!.nome}</h2>
                   <p className="text-sm text-ink-muted">{reparticao ? 'À direção. Entregue no atendimento e peça o número do protocolo.' : `${para!.contato}${para!.extra ? ` · ${para!.extra.rotulo}` : ''}`}</p>
                   <ol className="mt-4 divide-y divide-white/12 border-y border-white/12">
-                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} />)}
+                    {rs.map((r, i) => <Item key={r.id} r={r} n={i + 1} area={area} comUnidade={!especial} poucos={abertos.length < 5} teto={tetoDe.get(r.id)} />)}
                   </ol>
                   {/* a Carta de Serviços: "denúncias sem identificação do local [...] não poderão ser atendidas" */}
                   {para?.id === 'meioAmbiente' && <p className="mt-3 text-xs text-ink-muted">Escreva à mão o endereço ou um ponto de referência: sem o local, a fiscalização não atende a denúncia.</p>}
@@ -224,9 +227,9 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
 }
 
 // comUnidade: no documento de um bairro, cada item diz a unidade de saúde ou a escola; no de uma delas, não repete
-function Item({ r, n, area, comUnidade, poucos }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean }) {
+function Item({ r, n, area, comUnidade, poucos, teto = Infinity }: { r: Relato; n: number; area: AreaId; comUnidade: boolean; poucos: boolean; teto?: number }) {
   const acumulado = diasAcumulados(r);
-  const dias = acumulado ?? diasDesde(r.occurred_on);
+  const dias = Math.min(acumulado ?? diasDesde(r.occurred_on), teto);
   // "não sei" não ajuda a cobrar: fica de fora da folha
   // a escola ou a repartição já está no título do item (ou do documento): não repete nas respostas
   // "há quantos dias" já está somado no "em aberto há pelo menos N dias": repetido, contradizia a conta

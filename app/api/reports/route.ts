@@ -310,8 +310,9 @@ export async function GET(req: Request) {
                then occurred_on between date_trunc('month', ${from}::date)::date and ${to}
                else occurred_on between ${from} and ${to} end
            -- abertos=1: os que seguem abertos, de qualquer data, e os antigos RESOLVIDOS dentro do período
-           -- (senão o conserto mais demorado sumia das contas de prazo e do "conserto que não durou")
-           ${abertos ? sql`or (occurred_on <= ${to} and (resolvido_em is null or resolvido_em >= ${from}::date))` : sql``})
+           -- (senão o conserto mais demorado sumia das contas de prazo e do "conserto que não durou").
+           -- Em obras, todo resolvido: a entrega de mais de um ano fecha os relatos irmãos que ninguém voltou para fechar
+           ${abertos ? sql`or (occurred_on <= ${to} and (resolvido_em is null or resolvido_em >= ${from}::date or area = 'obras'))` : sql``})
       ${subtype ? sql`and subtype = ${subtype}` : sql``}
     order by occurred_on desc
     limit 5000`;

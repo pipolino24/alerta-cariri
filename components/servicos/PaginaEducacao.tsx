@@ -6,7 +6,7 @@ import MapaServico, { useVer } from './MapaDinamico';
 import { PadroesDaArea } from './Padroes';
 import { redeDaEscola, semAcento } from '@/lib/padroes';
 import { Carregando, Barras, CabecalhoArea, Categorias, Compartilhar, Estado, LinkCobrar, NoSeuBairro, PaginaArea, QuemResolve, Secao, TempoDeResposta, Vazio, VotoSituacao, contar } from './pecas';
-import { aberto, diasAcumulados, diasDesde, haQuanto, nomeLugar, useRelatos, type Relato } from './useRelatos';
+import { aberto, dia, diaDeAula, diasAcumulados, diasDesde, haQuanto, nomeLugar, useRelatos, type Relato } from './useRelatos';
 
 // Dias sem professor em marcas de giz, de cinco em cinco, como no quadro (até 30; depois o número basta).
 // Dias sem aula: turma sem professor ou escola fechada sem aviso (dias distintos, não relatos)
@@ -25,7 +25,7 @@ const faixa = (r: Relato): [number, number] => {
 };
 const diasSemAula = (lista: Relato[]) => {
   const fs = lista.filter((r) => SEM_AULA.has(r.subtype)).map(faixa);
-  return Array.from({ length: 30 }, (_, k) => k).filter((k) => fs.some(([de, ate]) => k <= de && k >= ate)).length;
+  return Array.from({ length: 30 }, (_, k) => k).filter((k) => diaDeAula(dia(k)) && fs.some(([de, ate]) => k <= de && k >= ate)).length;
 };
 
 function Tracos({ n }: { n: number }) {
@@ -65,6 +65,8 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {lista.map((r) => {
         const n = dias(r);
+        // relato de junho sem voto, em dezembro: "192 dias, pelo menos" afirma o que ninguém voltou para dizer
+        const semConfirmar = !r.votos_aberto && diasDesde(r.occurred_on) > 30;
         const nome = nomeLugar(r.detalhes.escola) ?? `Escola não informada, ${r.neighborhood}`;
         // um relato só: numa escola com uma turma por etapa, a etapa e o dia já são um professor, e a falta pode ser licença
         const sozinho = !nomeLugar(r.detalhes.escola) || quantos.get(chaveTurma(r)) === 1;
@@ -82,7 +84,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
               <span className="flex items-end gap-3">
                 {n ? <>
                   <span className="text-3xl font-extrabold leading-none tabular-nums">{n}</span>
-                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia corrido' : 'dias corridos'} sem professor, pelo menos</span>
+                  <span className="pb-0.5 text-xs text-ink-muted">{n === 1 ? 'dia corrido' : 'dias corridos'}{semConfirmar ? ', mas ninguém confirmou depois do relato' : ' sem professor, pelo menos'}</span>
                 </> : <span className="text-sm font-semibold">Relatado hoje</span>}
               </span>
               <span className="flex items-center gap-2">{n > 0 && <Tracos n={n} />}{n > 30 && <span className="text-xs font-semibold text-ink-muted">+{n - 30}</span>}</span>
@@ -91,7 +93,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
                 <button type="button" onClick={() => aoVer(r)} className="inline-block underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {nome}</span></button>
                 {/* o grupo dos pais é onde está quem pode dizer se o professor chegou. Sem nome de aluno nem de professor */}
                 {nomeLugar(r.detalhes.escola) && <LinkCobrar area="educacao" lugar={nome} />}
-                {!sozinho && <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n ? ` há pelo menos ${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />}
+                {!sozinho && <Compartilhar caminho="/educacao" rotulo="Compartilhar" sobre={nome} texto={`${nome}: turma sem professor${n && !semConfirmar ? ` há pelo menos ${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : ''}. O professor já chegou aí? Diga no Alerta Cariri:`} />}
               </span>
             </article>
           </li>
@@ -104,7 +106,7 @@ function SemProfessor({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato
 function Rotas({ relatos }: { relatos: Relato[] }) {
   // "Sítio Baixio" e "Sitio Baixio" são a mesma rota: agrupa sem acento, mostra a primeira grafia
   // ônibus em mau estado não é dia de falha
-  const rs = relatos.filter((r) => r.subtype === 'Transporte escolar não passou');
+  const rs = relatos.filter((r) => r.subtype === 'Transporte escolar não passou' && diaDeAula(r.occurred_on));
   const grafia = new Map<string, string>();
   for (const r of rs) { const n = nomeLugar(r.detalhes.rota); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   // dias, não relatos: quatro pais da mesma manhã são uma falha só, não quatro
@@ -155,7 +157,7 @@ export default function PaginaEducacao() {
                   return dias > 0 && (
                     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <Tracos n={dias} />
-                      <span><span className="font-semibold">{dias} {dias === 1 ? 'dia' : 'dias'}</span> com turma sem professor ou escola fechada, nos últimos 30</span>
+                      <span><span className="font-semibold">{dias} {dias === 1 ? 'dia de aula' : 'dias de aula'}</span> com turma sem professor ou escola fechada, nos últimos 30 dias</span>
                     </p>
                   );
                 })()}
@@ -203,7 +205,7 @@ export default function PaginaEducacao() {
             { rotulo: 'Federal (IFCE)', orgaos: ['falabr'], nota: 'O IFCE é federal: a reclamação vai pelo Fala.BR.' },
             { rotulo: 'Falta vaga em creche', orgaos: ['educacao', 'defensoria', 'mpce'], nota: 'Vaga em creche e pré-escola é direito da criança, e o município tem o dever de oferecer (STF, 2022). Leve a negativa, o protocolo ou o número na lista de espera à Defensoria, que cobra na Justiça, de graça.' },
             { rotulo: 'Criança fora da escola', orgaos: ['conselhoTutelar', 'defensoria'], nota: 'O Conselho Tutelar atende a criança e pode acionar a família e o poder público. Não escreva o nome dela no relato.' },
-            { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: 'As listas estão em crato.ce.gov.br/unidadeeducacao.php (municipais) e crede18.seduc.ce.gov.br/crato (estaduais). Na dúvida, a Ouvidoria da Prefeitura recebe a reclamação.' },
+            { rotulo: 'Não sei', orgaos: ['ouvidoria', 'mpce'], nota: 'As listas estão em crato.ce.gov.br/unidadeeducacao.php (municipais) e www.crede18.seduc.ce.gov.br/crato (estaduais). Na dúvida, a Ouvidoria da Prefeitura recebe a reclamação.' },
           ]}
         />
         <div className="mt-8 grid gap-4 md:grid-cols-3">

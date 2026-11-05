@@ -436,7 +436,7 @@ export function Compartilhar({ texto, caminho, rotulo = 'Avisar no grupo', sobre
   }
   return (
     <>
-      <button type="button" onClick={enviar} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">
+      <button type="button" onClick={enviar} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">
         {feito ? 'Copiado' : rotulo}{sobre && <span className="sr-only">: {sobre}</span>}
       </button>
       {/* o aviso fica fora do botão: dentro, ele mudava o nome do botão para "Copiado Texto copiado" */}

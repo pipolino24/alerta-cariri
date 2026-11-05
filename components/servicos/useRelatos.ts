@@ -36,7 +36,7 @@ export const MUDOU = 'ac-relato-mudou';
 export const avisarMudanca = (id: string, patch: Partial<Relato>) => dispatchEvent(new CustomEvent(MUDOU, { detail: { id, patch } }));
 
 // dias atrás, no calendário do Crato (não no do celular)
-const dia = (desloc: number) => hojeNoCrato(-desloc);
+export const dia = (desloc: number) => hojeNoCrato(-desloc);
 
 // Relatos de uma área nos últimos `dias` (a API aceita até um ano), mais os que seguem
 // abertos, de qualquer data. Contas "dos últimos N dias" filtram pela data do relato.
@@ -166,11 +166,19 @@ const cronico = (r: Relato) => ['3 a 7 dias', 'Mais de uma semana', 'Mais de um 
 // ninguém dizer que continua, a folha mandava à Secretaria "em aberto há 170 dias" de algo que a página não citava
 // foco de mosquito, escorpião e árvore caída: de janeiro, sem voto, em novembro ainda era "perigo perto de você"
 const DE_UM_MES = new Set(['Falta de remédio', 'Falta de vacina', 'Falta de exame ou material', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Árvore caída']);
-// turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado, sem
-// voto, dizia "388 dias" e ia assim para a folha da Secretaria. Quem ainda está sem professor relata de novo ou vota
+// turma sem professor não passa em dias, mas também não atravessa o ano letivo: a de outubro do ano passado dizia
+// "388 dias" e ia assim para a folha da Secretaria. Nem com voto: três "continua" de outubro não falam do ano novo, e
+// quem ainda está sem professor relata de novo. A vaga pedida de outubro em diante é da matrícula do ano seguinte: vale até o fim dele
 const DO_ANO_LETIVO = new Set(['Turma sem professor', 'Falta de vaga em creche ou escola', 'Falta de material ou fardamento']);
-const anoAnterior = (r: Relato) => DO_ANO_LETIVO.has(r.subtype) && r.occurred_on.slice(0, 4) < hojeIso().slice(0, 4);
-export const passou = (r: Relato) => !continua(r) && (anoAnterior(r) || (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
+const anoAnterior = (r: Relato) => {
+  if (!DO_ANO_LETIVO.has(r.subtype)) return false;
+  const paraOAnoSeguinte = r.subtype === 'Falta de vaga em creche ou escola' && r.occurred_on.slice(5, 7) >= '10';
+  return +r.occurred_on.slice(0, 4) + (paraOAnoSeguinte ? 1 : 0) < +hojeIso().slice(0, 4);
+};
+export const passou = (r: Relato) => anoAnterior(r) || (!continua(r) && (DE_UM_MES.has(r.subtype) ? diasDesde(r.occurred_on) >= 30 : DE_UM_DIA.has(r.subtype) && diasDesde(r.occurred_on) >= (cronico(r) ? 30 : 7)));
+// Dia com aula, por aproximação: o calendário da rede do Crato não está publicado.
+// ponytail: tira fim de semana, janeiro e julho; recesso de dezembro e sábado letivo ficam como estão. Troca pelo calendário se a Secretaria publicar
+export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !['01', '07'].includes(iso.slice(5, 7));
 // Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
 export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
 // O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.

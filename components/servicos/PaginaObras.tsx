@@ -8,7 +8,7 @@ import { AREAS } from '@/lib/areas';
 import { BAIRROS, acharBairro } from '@/lib/bairros';
 import { Carregando, Barras, CabecalhoArea, Compartilhar, EscadaReclamacao, Estado, NoSeuBairro, Numero, PaginaArea, PertoDeVoce, Secao, TempoDeResposta, Vazio, contar, VotoSituacao } from './pecas';
 import { haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
-import { agruparObras, type Obra } from './obras';
+import { agruparObras, prazosLai, type Obra } from './obras';
 
 const ESTADO_OBRA: Record<string, string> = { 'Obra parada': 'Parada', 'Obra atrasada': 'Atrasada', 'Obra abandonada': 'Abandonada' };
 const br = (iso: string) => iso.split('-').reverse().join('/');
@@ -114,15 +114,27 @@ function CartaoObra({ o, aoVer, aoPedir }: { o: Obra; aoVer: (r: Relato) => void
   );
 }
 
-const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 // Pedido de informação pela Lei de Acesso à Informação, pronto para copiar e mandar à Ouvidoria.
-// Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),
-// contados do primeiro dia útil depois do pedido (Decreto municipal 1503001/2018, art. 9º). Negado ou sem resposta:
-// recurso à Controladoria e Ouvidoria (arts. 13 e 14).
-// ponytail: feriado não entra na conta do dia útil; quem pediu na véspera de um feriado tem um dia a mais que o aviso.
-const primeiroUtil = (iso: string) => { let d = somaDias(iso, 1); while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) d = somaDias(d, 1); return d; };
+// o campo de data do Chrome aceita ano com 5 dígitos ("20266-11-02"): sem esta conferência a conta da
+// data dava "Invalid time value" e derrubava a página inteira
+// e enquanto digita o ano o campo manda "0002-11-02": só vale desde a lei (16/05/2012) e até hoje
+const dataDoPedido = (d: string, hoje: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= '2012-05-16' && (!hoje || d <= hoje);
 // A data do pedido fica guardada neste aparelho: o prazo só importa dali a 20 dias, quando a pessoa volta sem lembrar o dia.
 const CHAVE_LAI = 'ac-pedido-lai';
+
+function Copiar({ texto, rotulo, feito, className }: { texto: string; rotulo: string; feito: string; className: string }) {
+  const [copiado, setCopiado] = useState(false);
+  async function copiar() {
+    const ok = await navigator.clipboard?.writeText(texto).then(() => true, () => false);
+    if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2400); }
+    else prompt('Copie o texto abaixo:', texto); // navegador de aplicativo sem área de transferência
+  }
+  return <>
+    <button type="button" onClick={copiar} className={className}>{copiado ? 'Copiado' : rotulo}</button>
+    <span role="status" className="sr-only">{copiado ? feito : ''}</span>
+  </>;
+}
+
 function PrazoLai() {
   const [dia, setDia] = useState('');
   const [hoje, setHoje] = useState('');
@@ -134,56 +146,50 @@ function PrazoLai() {
   /* eslint-enable react-hooks/set-state-in-effect */
   const escolher = (v: string) => {
     setDia(v);
-    try { if (v) localStorage.setItem(CHAVE_LAI, v); else localStorage.removeItem(CHAVE_LAI); } catch { /* só nesta visita */ }
+    // só guarda data que vale: o "0002-11-02" do meio da digitação apagava a guardada
+    try { if (!v) localStorage.removeItem(CHAVE_LAI); else if (dataDoPedido(v, hoje)) localStorage.setItem(CHAVE_LAI, v); } catch { /* só nesta visita */ }
   };
-  // o campo de data do Chrome aceita ano com 5 dígitos ("20266-11-02"): sem esta conferência a conta da
-  // data dava "Invalid time value" e derrubava a página inteira
-  // e enquanto digita o ano o campo manda "0002-11-02": só vale desde a lei (16/05/2012) e até hoje
-  const valido = /^\d{4}-\d{2}-\d{2}$/.test(dia) && !Number.isNaN(Date.parse(dia)) && dia >= '2012-05-16' && (!hoje || dia <= hoje);
-  const prazo = valido ? somaDias(primeiroUtil(dia), 19) : '';
-  const prorrogado = valido ? somaDias(primeiroUtil(dia), 29) : '';
+  const valido = dataDoPedido(dia, hoje);
+  const { prazo, prorrogado, recurso } = valido ? prazosLai(dia) : { prazo: '', prorrogado: '', recurso: '' };
+  const vencido = valido && hoje > prazo;
+  const reclamar = `Recurso ao pedido de acesso à informação nº [número do protocolo], feito em ${br(dia)}. ${hoje > prorrogado ? `O prazo de resposta, com a prorrogação, acabou em ${br(prorrogado)}` : `O prazo de resposta acabou em ${br(prazo)}, sem aviso de prorrogação,`} e não recebi resposta. Com base no art. 13, § 1º, IV, do Decreto municipal 1503001/2018, peço à Controladoria e Ouvidoria Geral do Município a resposta completa ao pedido.`;
   return (
     <div className="mt-5 border-t border-white/8 pt-5">
       <label htmlFor="dia-lai" className="text-sm font-semibold">Já mandou? Quando?</label>
       <input id="dia-lai" type="date" max={hoje || undefined} value={dia} onChange={(e) => escolher(e.target.value)} className="field !w-auto" />
       {/* a região de aviso fica montada desde o início: montada junto com a 1ª mensagem, o leitor de tela não a lê */}
       <p role="status" className="mt-3 text-sm leading-relaxed">
+        {dia && !valido && 'Confira a data: precisa ser de hoje para trás.'}
         {valido && (hoje <= prazo
             ? <>Resposta até <span className="font-semibold">{br(prazo)}</span>. Se o órgão justificar a prorrogação, até <span className="font-semibold">{br(prorrogado)}</span>.</>
             : hoje <= prorrogado
-              ? <>Os 20 dias acabaram em {br(prazo)}. Só vale esperar até <span className="font-semibold">{br(prorrogado)}</span> se o órgão avisou, com justificativa, que precisava de mais 10.</>
-              : <>O prazo acabou em {br(prorrogado)}, mesmo com prorrogação. Sem resposta, você pode recorrer à Controladoria e Ouvidoria do Município, citando o número do pedido; se continuar sem resposta, o Ministério Público pode cobrar. Se vier uma recusa, o recurso é em até 10 dias depois de recebê-la.</>)}
+              ? <>Os 20 dias acabaram em {br(prazo)}. Só vale esperar até <span className="font-semibold">{br(prorrogado)}</span> se o órgão avisou, com justificativa, que precisava de mais 10. Sem esse aviso, você já pode recorrer à Controladoria e Ouvidoria.</>
+              : hoje <= recurso
+                ? <>O prazo acabou em {br(prorrogado)}, mesmo com prorrogação. Você tem até <span className="font-semibold">{br(recurso)}</span> para recorrer à Controladoria e Ouvidoria, citando o número do pedido.</>
+                : <>O prazo acabou em {br(prorrogado)}, e o de recorrer em {br(recurso)}. Você pode fazer um pedido novo, que é de graça, ou levar o caso ao Ministério Público.</>)}
       </p>
-      {valido && <p className="mt-2 text-xs text-ink-muted">Prazo contado em dias corridos, a partir do primeiro dia útil depois do pedido. Se o último dia cair em fim de semana ou feriado, costuma valer o dia útil seguinte.</p>}
+      {vencido && hoje <= recurso && <p className="mt-3"><Copiar texto={reclamar} rotulo="Copiar o recurso" feito="Recurso copiado" className="inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5" /></p>}
+      {valido && <p className="mt-2 text-xs text-ink-muted">Conta em dias corridos, do primeiro dia útil depois do pedido; último dia em fim de semana ou feriado passa para o dia útil seguinte. Vale o início que o e-SIC informou no protocolo. Se vier uma recusa ou resposta incompleta, o recurso é em até 10 dias depois de recebê-la.</p>}
     </div>
   );
 }
 
 function PedidoLai({ o }: { o: Obra | null }) {
-  const [copiado, setCopiado] = useState(false);
   const r = o?.r;
   // "a obra de prédio público", não "a prédio público". O ponto público é arredondado (~100 m): vai com
   // 3 casas e "aproximadamente", sem fingir precisão de metro
   const tipo = o?.tipo && o.tipo !== 'Outra' ? `obra de ${o.tipo.toLowerCase()}` : 'obra pública';
   const onde = r && (BAIRROS.some((b) => b.name === r.neighborhood) ? `no bairro ${r.neighborhood}` : `em ${r.neighborhood}`);
   const obra = r ? `${tipo} ${onde} (aproximadamente nas coordenadas ${r.lat.toFixed(3)}, ${r.lng.toFixed(3)})` : 'obra pública [descreva a obra e o bairro]';
-  async function copiar() {
-    const ok = await navigator.clipboard?.writeText(texto).then(() => true, () => false);
-    if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2400); }
-    else prompt('Copie o pedido abaixo:', texto); // navegador de aplicativo sem área de transferência
-  }
-  const texto = `Com base na Lei de Acesso à Informação (Lei 12.527/2011), solicito as seguintes informações sobre a ${obra}, no Crato: valor do contrato e quanto já foi pago, empresa contratada, data de início, prazo de entrega previsto e situação atual da obra. Se estiver parada, o motivo, o responsável e a data prevista para voltar.`;
+  const texto = `Com base na Lei de Acesso à Informação (Lei 12.527/2011), solicito as seguintes informações sobre a ${obra}, no Crato: valor do contrato e quanto já foi pago, empresa contratada, data de início, prazo de entrega previsto e situação atual da obra. Se estiver parada, o motivo, o responsável, a data prevista para voltar e, se o contrato for pela Lei 14.133/2021, onde está o aviso público de obra paralisada (art. 115, § 6º).`;
   return (
     <div className="card p-6">
       <p className="text-sm leading-relaxed">{texto}</p>
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <button type="button" onClick={copiar} className="btn-area">
-          {copiado ? 'Copiado' : 'Copiar o pedido'}
-        </button>
+        <Copiar texto={texto} rotulo="Copiar o pedido" feito="Pedido copiado" className="btn-area" />
         <a href="https://ouvidoria.crato.ce.gov.br/" target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline decoration-white/25 underline-offset-4">Abrir o e-SIC (botão Solicitar Informação)<span className="sr-only"> (abre em outra aba)</span></a>
       </div>
-      <p role="status" className="sr-only">{copiado ? 'Pedido copiado' : ''}</p>
-      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O órgão tem até 20 dias para responder, prorrogáveis por mais 10 com justificativa. Guarde o número do pedido. O pedido exige a sua identificação, mas você não precisa dizer o motivo (art. 10).</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink-muted">O e-SIC pede uma conta, com nome, CPF, e-mail e senha. Sem internet, faça o pedido na Ouvidoria: Largo Júlio Saraiva, s/n, Centro, de segunda a sexta, das 8h às 17h. O pedido exige a sua identificação, mas você não precisa dizer o motivo (art. 10). Guarde o número do pedido: o órgão tem até 20 dias para responder, prorrogáveis por mais 10 com justificativa.</p>
       <PrazoLai />
     </div>
   );
@@ -254,12 +260,12 @@ export default function PaginaObras() {
       </Secao>
 
       <Secao rotulo="Em números" titulo="O que os relatos mostram">
-        {relatos ? <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {relatos ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Numero rotulo="Obras relatadas" valor={obras.length} nota={`${rs.length} ${rs.length === 1 ? 'relato' : 'relatos'}`} />
           <Numero rotulo="Sem placa" valor={comPlaca.length >= 5 ? `${Math.round((semPlaca / comPlaca.length) * 100)}%` : '—'} nota={comPlaca.length >= 5 ? 'entre as obras com resposta' : 'aparece com 5 respostas'} />
           <Numero rotulo="Assim há 6 meses ou mais" valor={longas} />
           <Numero rotulo="Já resolvidas" valor={obras.filter((o) => !o.abertos).length} />
-        </dl> : <Carregando erro={erro} className="h-24" />}
+        </div> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       {secaoObras}

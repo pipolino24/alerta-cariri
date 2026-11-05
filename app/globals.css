@@ -108,6 +108,14 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+
+/* link no meio de uma frase precisa de mais que a cor: quem não distingue o âmbar do texto não acha o link */
+:where(p) a:not([class*="btn-"]) {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: .2em;
+}
+:where(p) a:not([class*="btn-"]):hover { text-decoration-color: currentColor; }
 body {
   @apply bg-night text-ink font-sans antialiased;
   /* evita o arrasto lateral elástico no celular */

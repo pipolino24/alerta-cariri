@@ -212,7 +212,7 @@ function MeuBairro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
             <Link href={`/relatar?${new URLSearchParams({ area: 'agua', bairro, tipo: 'Falta d’água' })}`} className="btn-area">Faltou água aqui</Link>
             {/* só com falta relatada, e em bairro da lista: num sítio, o nome e a falta apontam a família */}
             {agora && acharBairro(bairro) && <Compartilhar caminho="/agua" texto={`${bairro}: ${agora ? (agora.status === 'voltou' ? 'a água voltou' : agora.status === 'seca' ? 'falta d’água relatada' : 'água fraca relatada') : 'nenhuma falta relatada na última semana'}. ${cheios.size} ${cheios.size === 1 ? 'dia' : 'dias'} com falta nos últimos 30. Alerta Cariri:`} />}
-            {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>}
+            {agora && agora.status !== 'voltou' && <button type="button" onClick={() => aoVer(agora.alvo ?? agora.ultimo)} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa</button>}
             {relatos.some((r) => r.neighborhood === bairro && aberto(r) && entraNaFolha(r)) && <LinkCobrar area="agua" bairro={bairro} />}
           </div>
           {agora && agora.status !== 'voltou' && agora.alvo && <VotoSituacao key={bairro} id={agora.alvo.id} continua="Continua sem água" resolveu="A água voltou" className="mt-4 max-w-sm" />}

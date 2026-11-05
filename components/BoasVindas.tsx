@@ -44,7 +44,7 @@ const PASSOS = [
     titulo: 'Como usar.',
     texto: (
       <>
-        Arraste e aproxime o mapa para ver a sua região. Toque num ponto para ler o relato. No botão ao lado do logo você
+        Arraste e aproxime o mapa para ver a sua região. Toque num ponto para ler o relato. No botão com o nome da área, no topo, você
         troca de área: <strong>segurança, água, saúde, ruas</strong> e outras. Em <strong>Filtros</strong> você escolhe
         o período e o tipo. Aconteceu algo? Toque em <strong>Relatar</strong>: leva dois minutos e
         não precisa de conta. Ninguém é identificado e o ponto no mapa é sempre aproximado.

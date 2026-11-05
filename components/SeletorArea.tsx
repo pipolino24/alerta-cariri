@@ -76,7 +76,7 @@ export function SeletorBase({ path }: { path: string }) {
                     <IconeArea area={a} className="mt-0.5 size-5 shrink-0 text-(--cor-tinta)" />
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold leading-tight">{x.curto}</span>
-                      <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-ink-muted">{x.frase}</span>
+                      <span className={`mt-0.5 line-clamp-2 text-xs leading-snug ${aqui ? 'text-ink' : 'text-ink-muted'}`}>{x.frase}</span>
                     </span>
                   </Link>
                 </li>

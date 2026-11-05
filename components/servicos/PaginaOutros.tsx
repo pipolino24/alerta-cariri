@@ -53,7 +53,7 @@ function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) =
       {escolhida && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {alvo
-            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="inline-block text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {escolhida}</span></button></>
+            ? <><EuTambem key={alvo.id} r={alvo} rotulo="Também encontrei fechada" /><button type="button" onClick={() => aoVer(alvo)} className="inline-block py-0.5 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Ver no mapa<span className="sr-only">: {escolhida}</span></button></>
             : <Link href={`/relatar?${new URLSearchParams({ area: 'outros', tipo: FECHADA, reparticao: escolhida })}`} className="btn-area">Encontrei fechada</Link>}
         </div>
       )}

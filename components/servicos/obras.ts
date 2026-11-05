@@ -16,13 +16,16 @@ const MINIMO_PARADA: Record<string, number> = { 'Menos de um mês': 0, '1 a 6 me
 // vivos: os relatos que seguem valendo (a folha de cobrança e o mapa contam estes, não os de antes da entrega).
 // prazos: cada vez que a obra parou, do primeiro relato até a entrega, para "quanto tempo fica parada".
 export type Obra = { r: Relato; repr: Relato; ultimo: string; foto?: string; n: number; parada: number | null; abertos: number; visitas: { dia: string; sim: boolean }[]; tipo?: string; placa?: string; relatos: Relato[]; vivos: Relato[]; prazos: Relato[] };
+// "Outra" não diz que obra é: vale como sem resposta, senão "Escola", "Outra" e "Prédio público" no mesmo ponto dão três obras
+const tipoDe = (x: Relato) => (x.detalhes.obra === 'Outra' ? undefined : x.detalhes.obra);
 export function agruparObras(relatos: Relato[]): Obra[] {
   const grupos: Relato[][] = [];
   for (const r of [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on))) {
-    const tipo = (g: Relato[]) => g.find((x) => x.detalhes.obra)?.detalhes.obra;
+    const tipo = (g: Relato[]) => g.map(tipoDe).find(Boolean);
+    const este = tipoDe(r);
     // a obra mais perto entre as que servem (não a primeira achada): relato sem tipo ao lado da obra C,
     // mas a 150 m da A, fica na C
-    const g = grupos.filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!r.detalhes.obra || !tipo(g) || tipo(g) === r.detalhes.obra))
+    const g = grupos.filter((g) => metros(g[0], r) <= RAIO_MESMO_LUGAR && (!este || !tipo(g) || tipo(g) === este))
       .sort((a, b) => metros(a[0], r) - metros(b[0], r))[0];
     if (g) g.push(r);
     else grupos.push([r]);
@@ -31,14 +34,15 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     // a obra entregue (ou retomada) fecha os relatos de antes do conserto: vizinho que relatou antes e não
     // voltou para dizer "resolveu" não deixa a obra aberta para sempre. Cada problema fecha só o seu: pôr
     // os cones (sinalização resolvida) não entrega a escola parada ao lado. Parada, atrasada e abandonada
-    // são o mesmo problema (a obra não anda).
+    // são o mesmo problema (a obra não anda). A entrega fecha tudo o que veio antes dela: a sinalização que faltava
+    // em fevereiro não deixa "com problema" a escola entregue em setembro.
     const problema = (x: Relato) => (x.category === 'obras_andamento' ? x.category : x.subtype);
     const fins = new Map<string, string>();
     for (const x of g) if (x.resolvido_em && x.resolvido_em > (fins.get(problema(x)) ?? '')) fins.set(problema(x), x.resolvido_em);
     const fim = [...fins.values()].sort().at(-1) ?? null;
-    const vivo = (x: Relato) => { const f = fins.get(problema(x)); return aberto(x) && (!f || x.occurred_on > f); };
-    // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
     const entregaFoi = fins.get('obras_andamento');
+    const vivo = (x: Relato) => aberto(x) && [fins.get(problema(x)), entregaFoi].every((f) => !f || x.occurred_on > f);
+    // o tempo parada não passa da última entrega: "mais de um ano", dito meses depois de entregue, é da vez de antes
     const tempos = g.filter((r) => vivo(r) && r.detalhes.parada in MINIMO_PARADA).map((r) => {
       const t = MINIMO_PARADA[r.detalhes.parada] + diasDesde(r.occurred_on);
       return entregaFoi ? Math.min(t, diasDesde(entregaFoi)) : t;
@@ -49,10 +53,18 @@ export function agruparObras(relatos: Relato[]): Obra[] {
     const abertos = g.filter(vivo).length;
     // obra retomada e parada de novo: as visitas de antes da entrega são de outra vez
     const entregue = abertos ? fins.get('obras_andamento') : undefined;
-    const visitas = g.filter((x) => (x.detalhes.trabalhadores === 'Sim' || x.detalhes.trabalhadores === 'Não') && (!entregue || x.occurred_on > entregue)).map((x) => ({ dia: x.occurred_on, sim: x.detalhes.trabalhadores === 'Sim' }));
+    // uma visita por dia (cinco vizinhos na mesma tarde são uma só), e "não vi ninguém" de domingo ou de noite não prova obra parada
+    const porDia = new Map<string, boolean>();
+    for (const x of g) {
+      const t = x.detalhes.trabalhadores;
+      if ((t !== 'Sim' && t !== 'Não') || (entregue && x.occurred_on <= entregue)) continue;
+      if (t === 'Não' && (new Date(`${x.occurred_on}T12:00:00Z`).getUTCDay() === 0 || x.period === 'noite' || x.period === 'madrugada')) continue;
+      porDia.set(x.occurred_on, t === 'Sim' || !!porDia.get(x.occurred_on));
+    }
+    const visitas = [...porDia].map(([dia, sim]) => ({ dia, sim }));
     // a resposta mais recente que diz algo ("não sei" não apaga um "sim" ou "não" de antes)
     const resposta = (id: string) => recentes.find((x) => x.detalhes[id] && x.detalhes[id] !== 'Não sei')?.detalhes[id];
-    const tipoObra = resposta('obra');
+    const tipoObra = recentes.map(tipoDe).find(Boolean) ?? resposta('obra');
     // a placa pelo que se sabe por último: "obra sem placa" aberta diz não, resolvida diz que puseram
     let placa: string | undefined;
     for (const x of recentes) {
@@ -76,3 +88,18 @@ export function agruparObras(relatos: Relato[]): Obra[] {
       placa };
   }).sort((a, b) => Number(b.abertos > 0) - Number(a.abertos > 0) || (b.parada ?? -1) - (a.parada ?? -1) || b.n - a.n);
 }
+
+const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+// Até quando o órgão tem para responder: 20 dias, mais 10 se ele justificar a prorrogação (Lei 12.527/2011, art. 11),
+// contados do primeiro dia útil depois do pedido (Decreto municipal 1503001/2018, art. 9º, § 3º). Sem resposta, 10 dias
+// para o recurso à Controladoria e Ouvidoria (arts. 13, § 1º, IV, e 14; o prazo depois dos 30 dias é o da página do e-SIC).
+// ponytail: feriados de data fixa, nacionais e do Ceará. Carnaval, Sexta-feira Santa, Corpus Christi e feriado municipal ficam
+// de fora, então a data pode vir um dia antes; o aviso manda conferir o início que o e-SIC informa no protocolo (art. 9º, § 4º)
+const FERIADOS = new Set(['01-01', '03-19', '03-25', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
+const diaUtil = (iso: string) => { let d = iso; while ([0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()) || FERIADOS.has(d.slice(5))) d = somaDias(d, 1); return d; };
+export const prazosLai = (pedido: string) => {
+  const inicio = diaUtil(somaDias(pedido, 1));
+  const prazo = diaUtil(somaDias(inicio, 19));
+  const prorrogado = diaUtil(somaDias(inicio, 29));
+  return { prazo, prorrogado, recurso: diaUtil(somaDias(prorrogado, 10)) };
+};

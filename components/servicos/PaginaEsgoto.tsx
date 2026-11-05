@@ -264,12 +264,12 @@ export default function PaginaEsgoto() {
 
       <Secao rotulo="Em números" titulo="Como é o problema">
         {/* carregando, "0 relatos" pareceria resposta: as caixas só aparecem com os relatos na mão */}
-        {!relatos ? <Carregando erro={erro} className="h-24" /> : <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {!relatos ? <Carregando erro={erro} className="h-24" /> : <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Numero rotulo="Relatos em 6 meses" valor={seis.length} />
           <Numero rotulo="Só quando chove" valor={pct(comPergunta(seis, 'chuva'), 'chuva')} nota={quemRespondeu(comPergunta(seis, 'chuva'), 'chuva')} />
           <Numero rotulo="Entra nas casas" valor={pct(comPergunta(seis, 'dentro'), 'dentro')} nota={quemRespondeu(comPergunta(seis, 'dentro'), 'dentro')} />
           <Numero rotulo="Risco de queda" valor={pct(comPergunta(seis, 'risco'), 'risco')} nota={quemRespondeu(comPergunta(seis, 'risco'), 'risco')} />
-        </dl>}
+        </div>}
       </Secao>
 
       <Secao rotulo="Chuva ou sempre" titulo="Esgoto ou água da chuva?" texto="Quando o problema só aparece com chuva, pode ser falha da drenagem (Prefeitura) ou água de chuva ligada à rede de esgoto, o que é irregular. Quando corre todo dia, é rede de esgoto (concessionária).">
