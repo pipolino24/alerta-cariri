@@ -7,8 +7,9 @@ import OrgaoCartao from '../relato/OrgaoCartao';
 import { TIPOS_UNIDADE, TIPO_UNIDADE, UNIDADES, buscaUnidade, fechadoHoje, responsavelDaUnidade, unidadePorNome, type Unidade } from '@/lib/unidades-saude';
 import { AREAS, ORGAOS } from '@/lib/areas';
 import { ehDomiciliar } from '@/lib/categories';
-import { AlertaRisco, Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar, distancia } from './pecas';
+import { AlertaRisco, Carregando, Barras, CabecalhoArea, CartaoRelato, Compartilhar, EscadaReclamacao, Icone, LinkCobrar, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar, distancia } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, useRelatos, type Relato } from './useRelatos';
+import { ehFeriado } from '@/lib/feriados';
 import { PadroesDaArea, REGRAS } from './Padroes';
 import { chaveRemedio, metros, nomeRemedio } from '@/lib/padroes';
 import MapaDinamico, { verNoMapa } from './MapaDinamico';
@@ -121,6 +122,8 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
   const especialidades = contar(recentes, (r) => r.detalhes.especialidade, 4).filter((e) => e.n >= 2);
   const diaHoje = new Date(`${hojeIso()}T12:00:00Z`).getUTCDay();
   const semAtenderHoje = fechadoHoje(u.horario, diaHoje);
+  // feriado numa sexta: para quem atende de segunda a sexta, é como domingo
+  const noFeriado = !semAtenderHoje && ehFeriado(hojeIso()) ? fechadoHoje(u.horario, 0) : null;
   return (
     <div className="entra-dir">
       <button type="button" onClick={aoFechar} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink">
@@ -133,6 +136,7 @@ function FichaUnidade({ u, relatos, carregando, erro, aoVer, aoFechar }: { u: Un
       {(u.horario || u.endereco || u.telefone) && (
         <div className="mt-4 rounded-2xl border border-white/8 p-4 text-sm leading-relaxed">
           {semAtenderHoje && <p className="mb-1 font-semibold">Hoje é {DIAS_LONGOS[diaHoje]}: pela lista, esta unidade atende {semAtenderHoje}.</p>}
+          {noFeriado && <p className="mb-1 font-semibold">Hoje é feriado: pela lista, esta unidade atende {noFeriado}. Confirme antes de ir.</p>}
           {u.horario && <p>{u.horario}</p>}
           {u.endereco && <p className="text-ink-muted">{u.endereco}</p>}
           {u.telefone && <a href={`tel:+55${u.telefone.replace(/\D/g, '')}`} className="mt-1 inline-block py-1 font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">{u.telefone}</a>}
@@ -299,7 +303,8 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
   const noventa = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 90), [relatos]);
   const noMes = protegidos.filter((r) => r.occurred_on.startsWith(hojeIso().slice(0, 7))).length;
   // com poucos relatos, as contas não dizem nada e "nenhum" soaria como resposta sobre o posto
-  const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
+  // as contas daqui são de 90 dias: seis relatos de quatro meses atrás davam quatro caixas de "sem dados"
+  const poucos = (!!relatos && noventa.length < 5) || (erro && !relatos);
   // "Insulína", "insulina" e "Losartana 50mg" e "Losartana" são uma barra só, com a primeira grafia escrita
   const grafiaRemedio = useMemo(() => {
     const m = new Map<string, string>();
@@ -316,22 +321,22 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
       {poucos && noMes > 0 && <p className="mx-auto max-w-6xl px-5 pt-10 text-sm text-ink-muted">Este mês, {noMes === 1 ? '1 relato' : `${noMes} relatos`} de transporte de paciente ou atendimento em casa, sem lugar nem dia: o lugar seria a casa de quem está doente.</p>}
 
       {!poucos && <>
-      <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">
-        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nada se repetiu ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
       <Secao rotulo="Remédios" titulo="Remédio e vacina em falta, posto por posto" texto="Nos últimos 30 dias, a partir de 2 relatos do mesmo remédio no mesmo lugar: citado uma vez só, o nome e o lugar juntos poderiam dizer quem foi buscar. Antes de sair de casa, veja se o seu posto aparece; o remédio pode estar em outra unidade.">
         {relatos ? <RemediosEmFalta relatos={relatos} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>
+
+      <Secao rotulo="Padrões" titulo="O que se repete" texto="Unidades onde o mesmo problema volta no mesmo dia da semana, nas últimas 8 semanas. É o histórico que vale levar à Secretaria de Saúde.">
+        {relatos ? <PadroesDaArea area="saude" relatos={relatos} vazio="Nada se repetiu ainda: é preciso o mesmo problema na mesma unidade, no mesmo dia da semana, em pelo menos 3 semanas." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       <Secao rotulo="Últimos 90 dias" titulo="O que mais falta" texto="Contado a partir das respostas de quem relatou. Remédio e especialidade só entram quando ao menos dois relatos do mesmo lugar citam o mesmo; nunca doença ou diagnóstico.">
         {relatos ? <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[
             ['Tipo de problema', contar(noventa, (r) => r.subtype)],
-            ['Especialidade', contar(noventa, (r) => r.detalhes.especialidade)],
+            ['Especialidade', contar(noventa, (r) => r.detalhes.especialidade).filter((l) => l.n >= 2)],
             ['Remédio ou vacina', contar(noventa, (r) => grafiaRemedio.get(chaveRemedio(r.detalhes.remedio) ?? '')).filter((l) => l.n >= 2)],
             ['No fim, foi atendido?', contar(noventa, (r) => r.detalhes.atendido)],
-          ].map(([titulo, linhas]) => (
+          ].filter(([, linhas]) => (linhas as unknown[]).length > 0).map(([titulo, linhas]) => (
             <div key={titulo as string} className="card p-6">
               <h3 className="mb-5 text-base font-semibold">{titulo as string}</h3>
               <Barras linhas={linhas as { rotulo: string; n: number }[]} />
@@ -349,12 +354,16 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Saúde tem mais de um dono. O posto é da Prefeitura." texto="O SUS é um sistema nacional, e cada unidade tem quem responda por ela. Reclamar no lugar certo encurta o caminho.">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <EscadaReclamacao area="saude" passos={[
+          { orgao: 'saudeMunicipal', quando: 'Primeiro: a Secretaria Municipal de Saúde, que cuida de posto, CAPS, centros de especialidades, Zoonoses e farmácia do posto.' },
+          { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias para responder.' },
+          { orgao: 'sus136', quando: 'Também vale o 136: telefone do governo federal, que passa a reclamação a quem cuida da unidade.' },
+          { orgao: 'defensoria', quando: 'Tratamento ou remédio negado: a Defensoria cobra na Justiça, de graça.' },
+        ]} />
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
           {[
-            { esfera: 'Município', quem: 'Secretaria Municipal de Saúde', o: 'Postos (USF), CAPS, centros de especialidades, Zoonoses, farmácia do posto. É quem responde pela falta de médico no posto.', orgao: 'saudeMunicipal' as const },
             { esfera: 'Consórcio da região', quem: 'Consórcio de Saúde da Microrregião do Crato', o: 'Administra a Policlínica Aderson Tavares Bezerra e o transporte de pacientes para consulta ou exame em outra cidade da região.', orgao: 'consorcio' as const },
             { esfera: 'Estado', quem: 'Secretaria da Saúde do Ceará', o: 'A parte do Estado no SUS. A ouvidoria recebe reclamação sobre o que é estadual.', orgao: 'sesa' as const },
-            { esfera: 'União', quem: 'Ministério da Saúde', o: 'Financia e define regras do SUS. A Ouvidoria 136 recebe a reclamação e encaminha para quem cuida da unidade.', orgao: 'sus136' as const },
           ].map((x) => (
             <div key={x.esfera} className="card flex flex-col p-6">
               <p className="text-sm font-semibold text-(--area-tinta)">{x.esfera}</p>
@@ -363,31 +372,6 @@ const AbaixoDasUnidades = memo(function AbaixoDasUnidades({ relatos, protegidos,
               <div className="mt-4"><OrgaoCartao id={x.orgao} compacto /></div>
             </div>
           ))}
-        </div>
-        <div className="mt-10">
-          <EscadaReclamacao area="saude" passos={[
-            { orgao: 'saudeMunicipal', quando: 'Primeiro: a Secretaria Municipal de Saúde, que cuida do posto.' },
-            { orgao: 'ouvidoria', quando: 'Sem resposta: Ouvidoria da Prefeitura, que tem 30 dias para responder.' },
-            { orgao: 'sus136', quando: 'Também vale o 136, canal federal que encaminha ao município.' },
-            { orgao: 'defensoria', quando: 'Tratamento ou remédio negado: a Defensoria cobra na Justiça, de graça.' },
-          ]} />
-        </div>
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          <div className="card p-6">
-            <h3 className="text-lg font-semibold">Remédio de graça</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Faltou no posto? A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento oficial com foto, CPF e receita válida. Quem não pode ir pode mandar representante legal ou procurador; a procuração particular precisa de firma reconhecida.</p>
-            <a href="https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/farmacia-popular" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Itens e farmácias</a>
-          </div>
-          <div className="card p-6">
-            <h3 className="text-lg font-semibold">Câncer tem prazo na lei</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Na suspeita, com pedido do médico, os exames devem sair em até 30 dias. Com o diagnóstico, o primeiro tratamento no SUS começa em até 60 dias.</p>
-            <a href="https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12732.htm" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Lei 12.732/2012, art. 2º</a>
-          </div>
-          <div className="card p-6">
-            <h3 className="text-lg font-semibold">Consulta em outra cidade</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para consulta ou exame especializado na região, o Consórcio tem o Sistema de Transporte de Pacientes Eletivos: <a href="tel:+558820181891" className="font-semibold text-ink underline decoration-white/25 underline-offset-4">(88) 2018-1891</a>. Com cirurgia indicada, a posição na fila aparece no Meu SUS Digital.</p>
-            <a href="https://cpsmcrato.ce.gov.br/secretaria/7" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Sobre o serviço</a>
-          </div>
         </div>
       </Secao>
     </>
@@ -477,11 +461,19 @@ export default function PaginaSaude() {
       <CabecalhoArea
         area="saude"
         erro={erro}
-        titulo={<>Seu posto está <span className="t-pulso" data-bate={comProblema > 0 || undefined}>funcionando</span>?</>}
+        titulo={<>Seu posto está <span className="t-pulso" data-bate={UNIDADES.some((x) => mesPorUnidade.get(x.nome)?.some(aberto)) || undefined}>funcionando</span>?</>}
         texto="Faltou médico, a consulta foi desmarcada, não tinha remédio? Cada unidade de saúde do Crato tem a sua ficha, com o que os moradores relataram e a quem cobrar."
         aoVivo={relatos && !relatos.length ? `Ainda sem relatos${protegidos.length ? ' por unidade' : ''}. As unidades e os telefones abaixo já valem.` : relatos && !comProblema ? 'Ninguém relatou problema em unidade nos últimos 30 dias.' : relatos ? `${comProblema} de ${UNIDADES.length} unidades com relato nos últimos 30 dias` : 'carregando…'}
       />
       <AlertaRisco itens={[{ texto: 'Urgência ou emergência?', numero: '192', quem: 'o SAMU' }, { texto: 'Crise emocional ou pensamento de suicídio?', numero: '188', quem: 'o CVV, 24 horas, de graça' }]} />
+      <PerguntasRapidas itens={[
+        { pergunta: 'Faltou remédio no posto. E agora?', resposta: 'A Farmácia Popular dá de graça 41 itens para a saúde em farmácia credenciada. Leve documento com foto, CPF e receita válida. Não pode ir? Mande outra pessoa, com procuração reconhecida em cartório.', fonte: 'Farmácia Popular.', href: 'https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/farmacia-popular' },
+        { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa, quem anda com dificuldade e doador de sangue.', fonte: 'Lei 10.048/2000, arts. 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
+        { pergunta: 'Mulher pode levar acompanhante?', resposta: 'Toda mulher pode levar um adulto da escolha dela em consulta ou exame, sem avisar antes. No centro cirúrgico e na UTI pode haver restrição.', fonte: 'Lei 14.737/2023.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14737.htm' },
+        { pergunta: 'Câncer tem prazo?', resposta: 'Na suspeita, com pedido do médico, os exames devem sair em até 30 dias. Com o diagnóstico, o primeiro tratamento no SUS começa em até 60 dias.', fonte: 'Lei 12.732/2012, art. 2º.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12732.htm' },
+        { pergunta: 'Consulta em outra cidade da região: como vou?', resposta: <>O Consórcio tem transporte para quem tem consulta ou exame marcado: <a href="tel:+558820181891" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">(88) 2018-1891</a>. Com cirurgia indicada, a posição na fila aparece no Meu SUS Digital.</>, fonte: 'Consórcio de Saúde.', href: 'https://cpsmcrato.ce.gov.br/secretaria/7' },
+        { pergunta: 'O tratamento não existe no Crato. Quem ajuda na viagem?', resposta: 'Fica a mais de 50 km e tem dia marcado? O médico do SUS pode pedir ajuda para passagem, alimentação e pernoite, conforme a verba do município.', fonte: 'Portaria SAS 55/1999.', href: 'https://bvsms.saude.gov.br/bvs/saudelegis/sas/1999/prt0055_24_02_1999.html' },
+      ]} />
 
       <Secao rotulo="Unidades" titulo="Procure a sua unidade" texto="A lista é a da Prefeitura, mais os hospitais e a Policlínica. No mapa, quanto maior o círculo, mais relatos no último mês.">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">

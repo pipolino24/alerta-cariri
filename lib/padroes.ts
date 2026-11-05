@@ -211,7 +211,7 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
 export const chaveRemedio = (t?: string) => {
   const s = t && semAcento(t.trim().replace(/\s+/g, ' ')).replace(/[.,;:!]+$/, '');
   if (!s) return undefined;
-  return s.replace(/^vacinas? (?:(?:d[aeo]s?|contra) )?/, '').replace(/ ?\d+([.,]\d+)? ?(?:mg|mcg|g|ml|ui)\b.*$/, '') || s;
+  return s.replace(/^vacinas? (?:(?:d[aeo]s?|contra(?: [ao])?|pra|para|p\/?) )?/, '').replace(/ ?\d+([.,]\d+)? ?(?:mg|mcg|g|ml|ui)\b.*$/, '').replace(/ (?:de )?\d+([.,]\d+)?$/, '') || s;
 };
 
 // A linha de ônibus escrita à mão: "3", "03", "Linha 03", "Ônibus 3" e "nº 3." são a mesma; "3A", "03a" e "Linha 3A"

@@ -16,7 +16,7 @@ import DatePicker from './DatePicker';
 import ProximoPasso from './ProximoPasso';
 import { guardarProtocolo } from './ProtocolLookup';
 import { descreveAparencia } from '@/lib/aparencia';
-import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, type AreaId, type OrgaoId } from '@/lib/areas';
+import { DEGRAUS, DEGRAUS_DE_FORA, AREAS, DIAS_SERVICO, RELACAO_SERVICO, categoriaDoTipo, ehAreaId, orgaoDoRelato, perguntasDe, rotaDaArea, soPeriodoNoRelato, type AreaId, type OrgaoId } from '@/lib/areas';
 import { responsavelDaUnidade, unidadePorId } from '@/lib/unidades-saude';
 import EscolhaArea from './relato/EscolhaArea';
 import IconeArea from './IconeArea';
@@ -196,8 +196,7 @@ export default function ReportForm() {
   const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
-  // nestas áreas o servidor apaga a hora para proteger quem relatou: pedir a hora exata e jogar fora só cansava
-  const soPeriodo = !!area && ['saude', 'limpeza', 'educacao', 'outros', 'obras'].includes(area);
+  const soPeriodo = !!area && soPeriodoNoRelato(area, subtype);
   const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
   const daCasa = respostas.alcance === 'Só a minha casa' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
   function escolherArea(a: AreaId | null) {

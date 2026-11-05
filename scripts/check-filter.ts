@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { acusaCargo, apontaCasa, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -429,5 +429,21 @@ assert.ok(apontaTrabalhador('o pipeiro cobrou 50 reais'));
 for (const t of ['sem agua desde out 2026', 'tem merda correndo na rua', 'a rua nao tem agua desde o dia 3', 'meu vizinho tbm ta sem agua', 'liguei pro numero 3523-2044', 'o tecnico ta vendo o vazamento', 'liguei no decon (88) 98861-3672']) ok(t);
 assert.ok(!apontaCasa('meu vizinho tbm ta sem agua'));
 assert.ok(!apontaTrabalhador('o tecnico ta vendo o vazamento'));
+
+// Saúde e ruas, décima terceira volta: escrita de celular, cartão do SUS, nome de posto, motorista que desvia do buraco
+naoPassa('meu cartao sus e 898 0012 3456 7890');
+for (const t of ['o medico tava bebo', 'a enfermera me tratou mal', 'a moca da recepcao me destratou', 'o dotor chegou tarde, gritou com todo mundo']) assert.ok(apontaProfissional(t), t);
+for (const t of ['minha mae ta com canser']) assert.ok(condicaoDeSaude(t), t);
+assert.ok(apontaPaciente('quero morrer'));
+for (const t of ['o posto ta ruim sem medico', 'a medica e otima, mas a estrutura e pessima']) assert.ok(!apontaProfissional(t), t);
+assert.notEqual(filterText('usf maria duarte sem medico').severity, 'block');
+for (const t of ['painho caiu nesse buraco', 'cai aqui ontem', 'um idoso de 80 anos caiu aqui e ta internado']) assert.ok(apontaFerido(t), t);
+assert.ok(apontaCasa('o buraco fica em frente ao 123'));
+for (const t of ['o motora tava bebo', 'o motorista da linha 3 me xingou']) assert.ok(apontaCondutor(t), t);
+assert.ok(!apontaCondutor('o motorista tem que desviar do buraco'));
+assert.ok(!apontaCasaNaRua('cadeirante nao consegue passar nessa calcada'));
+for (const t of ['sou cadeirante e nao passo aqui', 'minha mae e cadeirante']) assert.ok(apontaCasaNaRua(t), t);
+assert.equal(filterText('na rua coronel antonio luiz tem buraco').severity, 'hold');
+assert.notEqual(filtrarNomeDeLugar('Topic do Pedro').severity, 'ok');
 
 console.log('check-filter: ok');

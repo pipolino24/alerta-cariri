@@ -4,8 +4,8 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { acusaCargo, apontaCasa, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
-import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, type AreaId } from '@/lib/areas';
+import { acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
 import { juntarRaros, tirarSozinhos } from '@/lib/padroes';
@@ -155,10 +155,10 @@ export async function POST(req: Request) {
   }
   if (d.area === 'ruas') {
     // "meu pai caiu nesse buraco": quem se feriu, no ponto exato
-    const ferido = achou(apontaCasa(d.description), apontaFerido(d.description), apontaDono(d.description));
+    const ferido = achou(apontaCasaNaRua(d.description), apontaFerido(d.description), apontaDono(d.description));
     if (ferido) retem('ferido', 'casa ou pessoa ferida que dá para reconhecer', ferido);
     // "o motorista da topic estava bêbado": a linha tem poucos motoristas
-    const conduta = apontaProfissionalNaEscola(d.description);
+    const conduta = apontaCondutor(d.description);
     if (conduta) retem('servidor', 'acusação a quem trabalha no transporte', conduta);
   }
   // "sou pedreiro da obra": com o dia, o mestre de obras sabe quem é
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
   // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. Na escola, é
   // a hora em que a criança espera o transporte, ou a da turma. Na repartição, é quem atendia. No ambiente, a rotina do
   // vizinho, menos no fogo, em que a hora conta. O período basta.
-  if (['saude', 'limpeza', 'educacao', 'outros', 'obras'].includes(d.area) || (d.area === 'ambiente' && (!['Queimada', 'Fumaça ou cheiro forte'].includes(d.subtype) || !acharBairro(d.neighborhood))) || detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro' || ((d.area === 'agua' || d.area === 'esgoto') && !acharBairro(d.neighborhood)) || (d.area === 'ruas' && (d.subtype !== 'Ônibus ou topic não passou' || !acharBairro(d.neighborhood))) || (d.area === 'iluminacao' && (!['Falta de energia', 'Energia oscilando'].includes(d.subtype) || !acharBairro(d.neighborhood)))) delete detalhes.hora;
+  if (soPeriodoNoRelato(d.area, d.subtype) || detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro' || (['agua', 'esgoto', 'ambiente', 'ruas', 'iluminacao'].includes(d.area) && !acharBairro(d.neighborhood))) delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();

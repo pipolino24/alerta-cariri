@@ -393,6 +393,10 @@ export const MOTIVOS_NAO = ['Não sabia onde comunicar', 'Acho que não adianta'
 export const DIAS_SERVICO = 60;
 export const RELACAO_SERVICO = { vitima: 'Me afeta', testemunha: 'Vi ou presenciei', terceiro: 'Soube por outras pessoas' } as const;
 
+// Onde a hora só diria quem relatou, o formulário nem pergunta e o servidor apaga (ver app/api/reports): perguntar e jogar fora só cansava.
+const COM_HORA: Record<string, string[]> = { ambiente: ['Queimada', 'Fumaça ou cheiro forte'], ruas: ['Ônibus ou topic não passou'], iluminacao: ['Falta de energia', 'Energia oscilando'] };
+export const soPeriodoNoRelato = (area: string, subtype: string) => ['saude', 'limpeza', 'educacao', 'outros', 'obras'].includes(area) || (!!COM_HORA[area] && !COM_HORA[area].includes(subtype));
+
 // Período do dia a partir da hora (o banco guarda o período em todas as áreas).
 export const periodoDaHora = (hora: string) => {
   const h = Number(hora.slice(0, 2));

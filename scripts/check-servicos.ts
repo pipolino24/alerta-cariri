@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { hojeNoCrato, reportInput } from '../lib/report-schema';
 import { horaNoCrato } from '../lib/cities';
-import { TELEFONES_PUBLICOS } from '../lib/content-filter';
-import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea } from '../lib/areas';
+import { TELEFONES_PUBLICOS, filterText } from '../lib/content-filter';
+import { AREAS, CATEGORIAS, DEGRAUS, ORGAOS, areaDaRota, orgaoDe, orgaoDoRelato, perguntasDe, periodoDaHora, rotaDaArea, soPeriodoNoRelato } from '../lib/areas';
 import { BAIRROS, acharBairro } from '../lib/bairros';
 import { LUGARES_DA_COLETA, diaDeColeta, falhaDeColeta, proximaColeta, rotasDe, rotasDoDia, rotasEmTexto } from '../lib/coleta';
 import { SUBTIPOS_SENSIVEIS_SQL } from '../lib/categories';
 import { readFileSync } from 'node:fs';
 import { UNIDADES, buscaUnidade, fechadoHoje } from '../lib/unidades-saude';
-import { chaveDoMesmoProblema, juntarRaros, tirarSozinhos } from '../lib/padroes';
+import { chaveDoMesmoProblema, chaveRemedio, juntarRaros, tirarSozinhos } from '../lib/padroes';
 import { gerarDemo } from '../lib/demo-servicos';
 import { situacaoDo } from '../lib/ajuda';
 import { createJiti } from 'jiti';
@@ -303,3 +303,15 @@ assert.match(css, /\.t-esgoto:not\(\[data-sobe\]\)::after/, 'sem esgoto em abert
 const pAgua = readFileSync('components/servicos/PaginaAgua.tsx', 'utf8');
 assert.ok(pAgua.includes('data-seca={bairros.some(semAguaAgora)'), 'a palavra segue a mesma regra da caixa "Sem água"');
 assert.ok(readFileSync('components/servicos/PaginaEsgoto.tsx', 'utf8').includes("r.category === 'esgoto_esgoto' && aberto(r)"), 'bueiro e chuva não fazem o esgoto subir');
+
+// Saúde e ruas: a hora que o servidor apaga nem é perguntada; remédio escrito de outro jeito é o mesmo; nome de posto não é recusado
+assert.ok(soPeriodoNoRelato('ruas', 'Buraco') && !soPeriodoNoRelato('ruas', 'Ônibus ou topic não passou'));
+assert.ok(soPeriodoNoRelato('iluminacao', 'Poste apagado') && !soPeriodoNoRelato('iluminacao', 'Falta de energia'));
+assert.ok(soPeriodoNoRelato('ambiente', 'Som alto recorrente') && !soPeriodoNoRelato('ambiente', 'Queimada'));
+assert.ok(!soPeriodoNoRelato('agua', 'Falta d’água') && soPeriodoNoRelato('saude', 'Falta de médico'));
+assert.equal(chaveRemedio('Vacina contra a gripe'), chaveRemedio('vacina da gripe'));
+assert.equal(chaveRemedio('losartana 50'), chaveRemedio('Losartana 50mg'));
+// ponytail: "Dr. José" segue recusado como nome de médico; o posto vem da lista, quase ninguém o escreve inteiro
+for (const u of UNIDADES.filter((x) => !/\bDr\./.test(x.nome))) assert.notEqual(filterText(`${u.nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()} sem medico`).severity, 'block', u.nome);
+assert.match(css, /\.t-buraco\[data-cede\] \.cova \{ transform: scaleX\(1\);/, 'com buraco em aberto, o buraco da palavra fica aberto');
+assert.ok(readFileSync('components/servicos/PaginaRuas.tsx', 'utf8').includes("r.category === 'ruas_pavimento' && aberto(r)) || undefined"), 'ônibus e placa não abrem o buraco');
