@@ -479,7 +479,8 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         const heat = latest.current.mode === 'calor';
         if (fc !== ultimoDado) {
           ultimoDado = fc;
-          (m.getSource('relatos') as GeoJSONSource).setData(fc);
+          // caso sensível sem bairro não vira ponto: todos no mesmo lugar formavam um amontoado falso ao norte da cidade. Segue nos números e na lista
+          (m.getSource('relatos') as GeoJSONSource).setData({ ...fc, features: fc.features.filter((f) => f.properties.period || f.properties.neighborhood !== 'Outra localidade') });
           // caso sensível é uma zona de ~1 km: três na mesma célula empilhavam o calor cheio num ponto só, como se fosse um endereço
           (m.getSource('relatos-calor') as GeoJSONSource).setData({ ...fc, features: fc.features.filter((f) => f.properties.period) });
           const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
