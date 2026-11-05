@@ -181,7 +181,7 @@ export const SITUACOES = [
       'Procure um serviço de saúde o quanto antes, de preferência em até 72 horas: há remédios que previnem HIV e gravidez.',
       'O atendimento de saúde é obrigatório e não depende de boletim de ocorrência.',
       'É bom saber antes de ir: o serviço de saúde tem de comunicar à polícia, em até 24 horas, os casos de violência contra a mulher (Lei 13.931/2019).',
-      'Contra criança ou adolescente, o Disque 100 recebe a denúncia, inclusive anônima.',
+      'Contra criança ou adolescente, o Disque 100 recebe a denúncia, inclusive anônima. Quem sabe de violência contra criança tem o dever de avisar um canal de denúncia, o Conselho Tutelar ou a polícia (Lei 13.431/2017, art. 13).',
     ],
   },
   {

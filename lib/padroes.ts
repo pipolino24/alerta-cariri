@@ -207,7 +207,7 @@ export function tirarSozinhos<T extends { area?: unknown; neighborhood?: unknown
     if (!campos && !poucos) return l;
     const detalhes = { ...det(l) };
     if (l.area === 'saude' || poucos) { delete detalhes.canal; delete detalhes.resposta; }
-    for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && l.subtype === 'Repartição fechada no horário') && !(c === 'etapa' && detalhes[c] === 'Ensino médio')) delete detalhes[c]; // ensino médio escolhe a CREDE na folha, e não aponta criança pequena
+    for (const c of campos ?? []) if (detalhes[c] && (n.get(chave(l, c)) ?? 0) < minimoDe(c) && !(c === 'reparticao' && (l.subtype === 'Repartição fechada no horário' || l.subtype === 'Falta de acessibilidade em prédio público')) && !(c === 'etapa' && detalhes[c] === 'Ensino médio')) delete detalhes[c]; // ensino médio escolhe a CREDE na folha, e não aponta criança pequena
     return { ...l, detalhes, ...(poucos ? { public_summary: null, comunicado: null } : {}) };
   });
 }

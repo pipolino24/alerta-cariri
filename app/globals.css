@@ -289,7 +289,8 @@ body {
   .caminho-trilho { position: absolute; left: 27px; top: 28px; bottom: 28px; width: 2px; border-radius: 2px;
     background: linear-gradient(to bottom, color-mix(in srgb, var(--color-white) 4%, transparent), color-mix(in srgb, var(--color-white) 12%, transparent), color-mix(in srgb, var(--color-white) 4%, transparent)); overflow: hidden; }
   .caminho-trilho::after { content: ''; position: absolute; left: 0; right: 0; height: 64px; top: -64px;
-    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent); animation: caminho-desce 7.5s linear 3; }
+    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent); }
+  .caminho[data-visto] .caminho-trilho::after { animation: caminho-desce 7.5s linear; }
   @media (min-width: 768px) {
     .caminho-trilho { left: 10%; right: 10%; top: 27px; bottom: auto; width: auto; height: 2px;
       background: linear-gradient(to right, color-mix(in srgb, var(--color-white) 4%, transparent), color-mix(in srgb, var(--color-white) 12%, transparent), color-mix(in srgb, var(--color-white) 4%, transparent)); }
@@ -302,7 +303,7 @@ body {
   0% { color: var(--color-accent); border-color: rgba(255,90,61,.6); box-shadow: 0 0 0 6px rgba(255,90,61,.12), 0 0 28px rgba(255,90,61,.35); transform: translateY(-2px); }
   22%, 100% { color: var(--color-ink-muted); border-color: color-mix(in srgb, var(--color-white) 10%, transparent); box-shadow: none; transform: none; }
 }
-.caminho-no { animation: caminho-acende 7.5s var(--ease-out) 3; animation-delay: calc(var(--n) * 1.5s + .75s); }
+.caminho[data-visto] .caminho-no { animation: caminho-acende 7.5s var(--ease-out); animation-delay: calc(var(--n) * 1.5s + .75s); }
 .caminho-etapa:hover .caminho-no { color: var(--color-ink); border-color: color-mix(in srgb, var(--color-white) 25%, transparent); }
 .caminho-risco { stroke-dasharray: 1; stroke-dashoffset: 1; animation: traco .8s .6s var(--ease-out) forwards; }
 /* Alvo do lugar buscado no mapa: dois anéis que se abrem e o nome, some em 6 s */
@@ -729,7 +730,7 @@ body {
 @keyframes giz-sublinha { to { stroke-dashoffset: 0; } }
 
 /* Ambiente: "verde" balança como planta ao vento, preso pela base. */
-.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out 4 alternate; }
+.t-verde { display: inline-block; color: var(--area-tinta); transform-origin: 50% 100%; animation: vento 5s ease-in-out 2 alternate; }
 @keyframes vento { from { transform: skewX(-5deg); } to { transform: skewX(4deg); } }
 
 /* Outros: "não funcionou" entra como carimbo de repartição. */
@@ -860,9 +861,6 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 @keyframes folha-vira { 0%, 35% { transform: scaleX(1); } 50% { transform: scaleX(0) skewY(-8deg); } 65%, 100% { transform: scaleX(-1); } }
 
 /* Brisa (Ambiente): folhas atravessam o topo da página, girando, levadas pelo vento. */
-.brisa { color: var(--area-tinta); }
-.folha-vento { position: absolute; left: 0; width: 100%; opacity: 0; animation: vento-leva 12s linear 2; }
-.folha-vento svg { display: block; animation: folha-gira 2.4s ease-in-out 10 alternate; }
 @keyframes vento-leva {
   0% { opacity: 0; transform: translate(-24px, 0); }
   8% { opacity: .55; }
@@ -872,7 +870,7 @@ html.trocando-tema::view-transition-new(root) { animation: tema-abre .6s var(--e
 }
 @keyframes folha-gira { from { transform: rotate(-35deg); } to { transform: rotate(55deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .emblema .giro, .brisa { display: none; }
+  .emblema .giro { display: none; }
 }
 
 /* no relato de serviço, "Sair rápido" ficava por cima do "Continuar" e apagava tudo (ver ReportForm) */

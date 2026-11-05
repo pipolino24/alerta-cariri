@@ -304,7 +304,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           `<div class="popup-ficha" style="--cat:${cat?.color ?? '#C9D1D9'}">` +
           `<p class="popup-kicker">${esc(cat?.label)}</p>` +
           `<p class="popup-title">${esc(p.subtype)}</p>` +
-          (legal ? `<p class="popup-legal">${esc(legal)}</p>` : '') +
+          (legal ? `<p class="popup-legal">Pode ser: ${esc(legal)}</p>` : '') +
           `<dl class="popup-dados"><dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(when(p))}</dd></dl>` +
           // esc() primeiro: a tarja é o único HTML que entra no texto, e o texto
           // já chega do servidor com █████ no lugar do trecho censurado.
@@ -483,7 +483,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
           (m.getSource('relatos') as GeoJSONSource).setData({ ...fc, features: fc.features.filter((f) => f.properties.period || f.properties.neighborhood !== 'Outra localidade') });
           // caso sensível é uma zona de ~1 km: três na mesma célula empilhavam o calor cheio num ponto só, como se fosse um endereço
           (m.getSource('relatos-calor') as GeoJSONSource).setData({ ...fc, features: fc.features.filter((f) => f.properties.period) });
-          const desde = diasAtras(6); // hoje e os 6 dias anteriores: 7 dias
+          const desde = diasAtras(1); // hoje e ontem: de uma semana atrás, um anel pulsando parece que está acontecendo agora
           recentes = fc.features.filter((f) => f.properties.period && (f.properties.occurred_on ?? '') >= desde).length;
           m.setFilter('pulso', ['all', ['!', ['has', 'point_count']], ['to-boolean', ['get', 'period']], ['>=', ['get', 'occurred_on'], desde]]);
           // recorte novo depois da entrada: os pontos só "piscam" de leve
@@ -505,8 +505,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         pulsar();
       };
 
-      // Pulso de radar: só roda com o mapa na tela, aba visível, modo pontos e algum
-      // relato recente. Fora disso o laço para e o mapa não redesenha à toa.
+      // Pulso: três voltas ao chegar relato de hoje ou de ontem, com o mapa na tela, aba visível e modo pontos. Depois para: em laço, parecia alarme.
       let rafPulso = 0;
       let naTela = true;
       const pulsar = () => {
@@ -517,8 +516,11 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
         }
         // 60 quadros com curva de saída: a 30 o anel andava aos trancos. O raio cresce rápido e
         // desacelera; a opacidade cai devagar no começo e some no fim (sem "piscar" ao recomeçar).
+        let inicio = 0;
         const passo = (t: number) => {
-          const fase = (t % 2600) / 2600;
+          inicio ||= t;
+          if (t - inicio > 3 * 2600) { m.setPaintProperty('pulso', 'circle-stroke-opacity', 0); return; }
+          const fase = ((t - inicio) % 2600) / 2600;
           m.setPaintProperty('pulso', 'circle-radius', 5 + 18 * (1 - Math.pow(1 - fase, 3)));
           m.setPaintProperty('pulso', 'circle-stroke-opacity', 0.6 * Math.pow(1 - fase, 1.6));
           rafPulso = requestAnimationFrame(passo);

@@ -65,6 +65,8 @@ type Rascunho = {
   respostas: Record<string, string>; step: number; envio: string; campos: Record<string, string>; abertoEm: number | null;
 };
 const lerRascunho = (): Rascunho | null => { try { return JSON.parse(sessionStorage.getItem(chaveRascunho()) ?? 'null'); } catch { return null; } };
+// A tela do protocolo some ao recarregar, e celular barato mata a aba: nesta aba, o número segue à mão. Relato de crime e da casa de paciente não (ver Esquecer).
+const CHAVE_ULTIMO = 'ac-ultimo-protocolo';
 const apagarRascunho = () => { try { sessionStorage.removeItem(chaveRascunho()); } catch { /* sem armazenamento */ } };
 const preencher = (el: FieldEl, v: string) => {
   // pelo setter nativo: é o que faz o React ver a mudança nos campos que ele controla
@@ -152,6 +154,7 @@ export default function ReportForm() {
   const camposRascunho = useRef<Record<string, string> | null>(null);
   // só desfaz no histórico o que foi empilhado nesta abertura: depois de recarregar, "Voltar" não pode sair da página
   const empilhados = useRef(0);
+  const [ultimo, setUltimo] = useState('');
   const [cat, setCat] = useState<string>('patrimonio');
   const [subtype, setSubtype] = useState('');
   // Lido depois da montagem: o HTML do servidor não sabe da URL (mesmo motivo do mapa).
@@ -159,6 +162,7 @@ export default function ReportForm() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     envio.current = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    try { setUltimo(sessionStorage.getItem(CHAVE_ULTIMO) ?? ''); } catch { /* sem armazenamento */ }
     const rascunho = lerRascunho();
     if (rascunho) {
       setArea(rascunho.area); setUnidade(rascunho.unidade); setCat(rascunho.cat); setSubtype(rascunho.subtype);
@@ -490,6 +494,7 @@ export default function ReportForm() {
     const j = await r?.json().catch(() => null);
     if (r?.ok && j?.protocol) {
       apagarRascunho();
+      if (!seg && !domiciliar) { try { sessionStorage.setItem(CHAVE_ULTIMO, j.protocol); } catch { /* sem armazenamento */ } }
       // quem responde por ESTE relato vem primeiro: buraco numa BR é do DNIT, semáforo é do Demutran (a tela mostra 4)
       const primeiro = orgaoDoRelato(area!, { subtype: String(body.subtype), category: String(body.category), detalhes: respostas });
       const degraus = DEGRAUS[String(body.category)];
@@ -602,7 +607,12 @@ export default function ReportForm() {
     'aria-describedby': errors[name] ? `${name}-erro` : hintId,
   });
 
-  if (!area) return <EscolhaArea aoEscolher={escolherArea} />;
+  const avisoUltimo = ultimo && (
+    <p className="mb-4 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm">
+      Seu último relato enviado nesta aba: <Link href="/protocolo" onClick={() => guardarProtocolo(ultimo)} className="font-semibold underline underline-offset-4">{ultimo}</Link>. Guarde esse número.
+    </p>
+  );
+  if (!area) return <>{avisoUltimo && <div className="mt-8">{avisoUltimo}</div>}<EscolhaArea aoEscolher={escolherArea} /></>;
 
   return (
     <form
@@ -621,6 +631,7 @@ export default function ReportForm() {
         </p>
         <button type="button" onClick={() => { if (!subtype && !pt && !cep || confirm('Trocar de área apaga o que você já preencheu. Continuar?')) escolherArea(null); }} className="text-xs font-semibold text-amber hover:underline">Trocar área</button>
       </div>
+      {avisoUltimo}
       {recuperado && (
         <p role="status" className="mb-4 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 text-sm">
           Recuperamos o que você tinha preenchido. As fotos precisam ser escolhidas de novo.{' '}
@@ -770,9 +781,10 @@ export default function ReportForm() {
           </Field>
         </div>
         {!seg && <PerguntasArea area={area} tipo={subtype} respostas={respostas} aoMudar={(id, v) => setRespostas((r) => ({ ...r, [id]: v }))} erros={errors} />}
-        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Não escreva nome, telefone nem endereço: o site recusa.${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
+        <Field id="description" label={seg ? 'Descreva o fato' : 'Conte o que está acontecendo'} error={errors.description} hint={`Entre ${seg ? 20 : 10} e 2000 caracteres. Não escreva nome, telefone nem endereço: o site recusa.${seg ? ' Por segurança, este texto não fica guardado no aparelho: se recarregar a página, ele some.' : ''}${area === 'educacao' ? ' Escreva "uma criança", não "meu filho": o relato com parente vai para a moderação antes de sair.' : ''}`}>
           <textarea id="description" name="description" required minLength={seg ? 20 : 10} maxLength={2000} rows={seg ? 5 : 4} className="field" placeholder={seg ? 'O que você viu ou viveu, sem nomes, placas, endereços exatos ou dados de terceiros.' : 'O que está acontecendo, desde quando, como afeta quem mora ali. Sem nome de servidor, médico ou vizinho.'} onChange={(e) => setAparencia(seg ? descreveAparencia(e.target.value) : null)} {...a11y('description', 'description-dica')} />
         </Field>
+        {seg && <p className="-mt-2 text-xs leading-relaxed text-ink-muted">Sabe quem foi ou a placa? Não escreva aqui. Denuncie ao <a href="tel:181" className="font-semibold underline underline-offset-4">181</a>, sem dizer seu nome, ou pelo WhatsApp (85) 3101-0181.</p>}
         {/* foto de porta, de medidor ou de ambulância desfaria o ponto a ~1 km */}
         {!seg && A!.fotos && !domiciliar && !daCasa && <FotosRelato fotos={fotos} aoMudar={setFotos} />}
         {/* Aviso, não bloqueio: o relato ainda pode ser enviado, mas passa por revisão humana. */}

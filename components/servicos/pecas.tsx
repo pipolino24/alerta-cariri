@@ -7,7 +7,7 @@ import { BAIRROS, OUTRA_LOCALIDADE } from '@/lib/bairros';
 import { metros } from '@/lib/padroes';
 import OrgaoCartao from '../relato/OrgaoCartao';
 import IconeArea from '../IconeArea';
-import Emblema, { Brisa } from './Emblema';
+import Emblema from './Emblema';
 import { abrirFotos } from './fotos';
 import { entraNaFolha, aberto, avisarMudanca, diasAcumulados, diasDesde, haQuanto, hojeIso, nomeLugar, passou, segueAcontecendo, somaDias, useMeuBairro, type Relato } from './useRelatos';
 
@@ -32,7 +32,6 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, children }: {
 }) {
   return (
     <header className="entrada-cabecalho relative mx-auto max-w-6xl px-5 pb-6 pt-12 md:pt-16">
-      {area === 'ambiente' && <Brisa />}
       <Emblema area={area} className="size-16 text-(--area-tinta)" />
       <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-[-0.03em] [overflow-wrap:anywhere] md:text-6xl">{titulo}</h1>
       <p className="mt-4 max-w-2xl leading-relaxed text-ink-muted md:text-lg">{texto}</p>

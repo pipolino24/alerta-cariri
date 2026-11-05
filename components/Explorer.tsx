@@ -117,8 +117,8 @@ function Stat({ label, value, note, compact }: { label: string; value: React.Rea
   );
 }
 
-function Bars({ rows, max, vis }: { rows: { key: string; label: string; color: string; n: number }[]; max: number; vis: boolean }) {
-  if (rows.length === 0) return <p className="mt-6 text-sm text-ink-muted">Nenhum relato no recorte atual.</p>;
+function Bars({ rows, max, vis, vazio = 'Nenhum relato neste filtro.' }: { rows: { key: string; label: string; color: string; n: number }[]; max: number; vis: boolean; vazio?: string }) {
+  if (rows.length === 0) return <p className="mt-6 text-sm text-ink-muted">{vazio}</p>;
   return (
     <ul className="mt-6 space-y-4">
       {rows.map((r, i) => (
@@ -224,7 +224,7 @@ function QuandoAcontece({ features, vis }: { features: ReportFC['features']; vis
     return { grade, max, total, pico: destaque ? pico : null };
   }, [features]);
   if (total < MIN_AGGREGATE) {
-    return <p className="mt-6 text-sm text-ink-muted">Aparece a partir de {MIN_AGGREGATE} relatos com dia e período no recorte.</p>;
+    return <p className="mt-6 text-sm text-ink-muted">Aparece a partir de {MIN_AGGREGATE} relatos com dia e período neste filtro.</p>;
   }
   return (
     <>
@@ -777,7 +777,7 @@ export default function Explorer() {
       <section id="numeros" ref={numerosRef} className="grade mx-auto max-w-6xl px-5 py-24">
         <div className="max-w-2xl">
           <h2 className="text-3xl font-bold tracking-[-0.02em] md:text-5xl">O que a comunidade relatou{bairro ? ` no bairro ${bairro}` : ''}.</h2>
-          <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, no recorte escolhido no mapa.</p>
+          <p className="mt-4 text-ink-muted md:text-lg">Somente relatos publicados, com o filtro escolhido no mapa.</p>
           {frase && <p className="mt-3 text-sm font-semibold">{frase}</p>}
           {/* quem filtra por violência doméstica pode estar procurando saída, não número */}
           {ajudaDoFiltro && <SaidaRapida />}
@@ -863,7 +863,7 @@ export default function Explorer() {
               <h3 className="text-lg font-semibold">Hora do dia</h3>
               <span className="rotulo">período</span>
             </div>
-            {shown ? <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} /> : semDados('h-36')}
+            {shown ? <Bars key={`p|${loadedKey}`} vis={numerosVis} max={maxPeriodo} rows={porPeriodo.some((p) => p.n) ? porPeriodo : []} vazio={sensiveis > 0 ? 'Os casos deste filtro são sensíveis: não mostram a hora.' : undefined} /> : semDados('h-36')}
           </div>
         </div>
 
@@ -885,7 +885,7 @@ export default function Explorer() {
         {sub?.percentual != null && (
           <div className="card mt-4 flex flex-wrap items-center gap-x-8 gap-y-4 p-7">
             <div>
-              <p className="text-sm font-semibold">Subnotificação</p>
+              <p className="text-sm font-semibold">Quem não fez boletim</p>
               <p className="mt-2 text-4xl font-bold leading-none tabular-nums text-accent">{sub.percentual}%</p>
             </div>
             <p className="min-w-[260px] flex-1 text-sm leading-relaxed text-ink-muted">
@@ -958,12 +958,10 @@ export default function Explorer() {
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Tipos mais relatados</h3>
             {shown ? <Bars key={`t|${loadedKey}`} vis={numerosVis} max={maxSub} rows={perSub.slice(0, 8).map(([s, n]) => { const c = categoryOf(s); return { key: s, label: s, color: c ? CATEGORIES[c].color : '#C9D1D9', n }; })} /> : semDados('h-36')}
-            {sensiveis > 0 && <p className="mt-3 text-xs text-ink-muted">Casos sensíveis contam pelo mês inteiro: só têm o mês.</p>}
           </div>
           <div className="card card-hover p-7">
             <h3 className="text-lg font-semibold">Por categoria</h3>
             {shown ? <Bars key={`c|${loadedKey}`} vis={numerosVis} max={maxCat} rows={ranked.map(([id, n]) => ({ key: id, label: CATEGORIES[id].label, color: CATEGORIES[id].color, n }))} /> : semDados('h-36')}
-            {sensiveis > 0 && <p className="mt-3 text-xs text-ink-muted">Casos sensíveis contam pelo mês inteiro: só têm o mês.</p>}
           </div>
           </>}
           <div className="card card-hover p-7">

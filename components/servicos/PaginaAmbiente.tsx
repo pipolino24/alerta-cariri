@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { AREAS } from '@/lib/areas';
 import { acharBairro } from '@/lib/bairros';
 import MapaServico, { useVer } from './MapaDinamico';
-import { PadroesDaArea } from './Padroes';
-import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PertoDeVoce, PontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
+import { PadroesDaArea, padroesDaArea } from './Padroes';
+import { Carregando, AlertaRisco, Barras, CabecalhoArea, Categorias, Estado, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, PertoDeVoce, PontosQueVoltam, pontosQueVoltam, QuemResolve, Secao, TempoDeResposta, VotoSituacao, contar, tinta } from './pecas';
 import { aberto, diasDesde, haQuanto, hojeIso, ultimosMeses, useRelatos, type Relato } from './useRelatos';
 
 // Queimada e fumaça mês a mês, num ano: no Cariri a seca (segundo semestre) aparece aqui.
@@ -15,7 +16,7 @@ function FogoNoAno({ relatos }: { relatos: Relato[] }) {
   const fogo = relatos.filter((r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte');
   const n = meses.map((m) => fogo.filter((r) => r.occurred_on.startsWith(m)).length);
   const total = n.reduce((a, b) => a + b, 0);
-  if (!total) return <p className="text-sm text-ink-muted">Nenhuma queimada, fumaça ou cheiro forte relatado nos últimos 12 meses.</p>;
+  if (!total) return null;
   const max = Math.max(4, ...n);
   const nome = (m: string, month: 'narrow' | 'long') => new Date(m + '-15').toLocaleDateString('pt-BR', { month });
   const alto = Math.max(...n);
@@ -41,7 +42,7 @@ function Arvores({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => 
   return (
     <>
       {chuva && <p className="mb-4 text-sm"><span className="font-semibold">É época de chuva</span>, quando as árvores mais caem: o voto de quem passa mantém a lista em dia.</p>}
-      {mes >= 11 && <p className="mb-4 text-sm">Cada árvore abaixo tem o documento para levar à Prefeitura.</p>}
+      {mes >= 11 && <p className="mb-4 text-sm">Cada árvore abaixo tem o documento para levar a quem cuida dela.</p>}
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(todas ? relatos : relatos.slice(0, 6)).map((r) => (
           <li key={r.id} className="card flex min-w-0 flex-col gap-1 p-5">
@@ -75,6 +76,12 @@ export default function PaginaAmbiente() {
   // árvore que pode cair: em aberto, as com risco declarado primeiro, depois as mais antigas
   const arvores = rs.filter((r) => ['Árvore com risco de cair', 'Poda perto da fiação'].includes(r.subtype) && aberto(r))
     .sort((a, b) => Number(b.detalhes.risco === 'Sim') - Number(a.detalhes.risco === 'Sim') || a.occurred_on.localeCompare(b.occurred_on));
+  const padroes = useMemo(() => padroesDaArea('ambiente', relatos ?? []), [relatos]);
+  const temFogo = ano.some((r) => r.subtype === 'Queimada' || r.subtype === 'Fumaça ou cheiro forte');
+  const linhasSom = contar(ano, (r) => r.detalhes.quando_som);
+  // só em bairro da lista: num sítio, o nome e a repetição apontam a casa
+  const somQueVolta = rs.filter((r) => r.subtype === 'Som alto recorrente' && !!acharBairro(r.neighborhood));
+  const voltaSom = pontosQueVoltam(somQueVolta, 3).length > 0;
 
   return (
     <PaginaArea area="ambiente">
@@ -88,6 +95,12 @@ export default function PaginaAmbiente() {
       <AlertaRisco itens={[
         { texto: 'Fogo agora, perto de casas ou da mata?', numero: '193', quem: 'os Bombeiros' },
         { texto: 'Árvore caída na fiação ou sobre a rua?', numero: '193', quem: 'os Bombeiros, sem chegar perto' },
+      ]} />
+      <PerguntasRapidas itens={[
+        { pergunta: 'Som alto tem hora permitida?', resposta: 'Não existe “pode até as 22h” na lei federal: perturbar o sossego com barulho é proibido a qualquer hora, e a lei do Crato também proíbe. No momento, é com a polícia, 190.', fonte: 'Decreto-Lei 3.688/1941, art. 42; Lei municipal 2.280/2005, art. 212.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Carro com som alto na rua pode?', resposta: 'Não. Carro com som ouvido do lado de fora, na rua, é proibido no Ceará: multa e apreensão do aparelho. Evento religioso, popular ou do calendário da cidade fica de fora.', fonte: 'Lei estadual 13.711/2005, arts. 1º e 2º.', href: 'https://belt.al.ce.gov.br/index.php/legislacao-do-ceara/organizacao-tematica/meio-ambiente-e-desenvolvimento-do-semiarido/item/download/5170_b48de11f85246edd263f688711bc3877' },
+        { pergunta: 'Obra ou serviço barulhento: até que horas?', resposta: 'Perto de casa, escola ou hospital: só das 7h às 19h.', fonte: 'Lei municipal 2.280/2005, art. 216.', href: 'https://crato.ce.gov.br/leis.php?id=132' },
+        { pergunta: 'Bater em cachorro ou gato dá cadeia?', resposta: <>Pode dar de 2 a 5 anos, multa e proibição de ter o animal. No flagrante, 190. <Link href={`/relatar?${new URLSearchParams({ area: 'seguranca', tipo: 'Maus-tratos a animais' })}`} className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Relatar maus-tratos</Link>.</>, fonte: 'Lei 9.605/1998, art. 32, § 1º-A.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l9605.htm' },
       ]} />
 
       {/* em janeiro a árvore já está caindo: o pedido se faz antes, com ou sem relato aqui */}
@@ -106,6 +119,14 @@ export default function PaginaAmbiente() {
         </Secao>
       )}
 
+      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
+        <MapaServico relatos={relatos} erro={erro} area="ambiente" foco={foco} />
+      </Secao>
+
+      {(!relatos || arvores.length > 0) && <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Passou por uma? Diga se continua lá. A Enel poda quando há risco para a rede elétrica; nos outros casos, peça a vistoria ao Meio Ambiente.">
+        {relatos ? <Arvores relatos={arvores} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
+
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
         {relatos ? <NoSeuBairro relatos={rs} aoVer={ver} vazio="Ninguém relatou árvore, queimada ou animal em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
@@ -114,48 +135,37 @@ export default function PaginaAmbiente() {
         {relatos ? <PertoDeVoce relatos={rs.filter((r) => ['Árvore com risco de cair', 'Árvore caída', 'Poda perto da fiação', 'Foco de mosquito', 'Escorpião ou animal peçonhento', 'Animal solto na via', 'Queimada'].includes(r.subtype))} aoVer={ver} /> : <Carregando erro={erro} className="h-12" />}
       </Secao>
 
-      <Secao rotulo="Árvores" titulo="Árvores que podem cair" texto="Em aberto, primeiro as que quem relatou disse que ameaçam casa, fiação ou gente. Passou por uma? Diga se continua lá. A Enel poda quando há risco para a rede elétrica; nos outros casos, peça a vistoria ao Meio Ambiente.">
-        {relatos ? (arvores.length ? <Arvores relatos={arvores} aoVer={ver} /> : <p className="text-sm text-ink-muted">Ninguém relatou árvore com risco em aberto.</p>) : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
       <Secao rotulo="Por tipo" titulo="Árvores, poluição e animais" texto="No último ano.">
         {relatos ? <Categorias area="ambiente" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
-      <Secao rotulo="Fogo" titulo="Queimada, fumaça e cheiro forte ao longo do ano" texto="Os últimos 12 meses. Fogo em terreno e na mata se concentra na seca; ver o padrão ajuda a cobrar fiscalização antes do pico.">
+      {(!relatos || temFogo) && <Secao rotulo="Fogo" titulo="Queimada, fumaça e cheiro forte ao longo do ano" texto="Os últimos 12 meses. Fogo em terreno e na mata se concentra na seca; ver o padrão ajuda a cobrar fiscalização antes do pico.">
         {relatos ? <FogoNoAno relatos={rs} /> : <Carregando erro={erro} className="h-48" />}
-      </Secao>
+      </Secao>}
 
-      <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
+      {(!relatos || linhasSom.length > 0 || voltaSom) && <Secao rotulo="Som alto" titulo="Quando o som alto incomoda" texto="No último ano.">
         {relatos ? (
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="card p-6"><Barras linhas={contar(ano, (r) => r.detalhes.quando_som)} vazio="Ninguém informou o horário do som alto." /></div>
-            <div>
+            {linhasSom.length > 0 && <div className="card p-6"><Barras linhas={linhasSom} /></div>}
+            {voltaSom && <div>
               <p className="mb-3 text-sm font-semibold">Onde volta a acontecer, em 3 dias ou mais</p>
-              {/* só em bairro da lista: num sítio, o nome e a repetição apontam a casa */}
-              <PontosQueVoltam relatos={rs.filter((r) => r.subtype === 'Som alto recorrente' && !!acharBairro(r.neighborhood))} aoVer={ver} minDias={3} semDatas vazio="Ninguém relatou som alto no mesmo lugar em 3 dias ou mais." />
-              <p className="mt-4 text-sm leading-relaxed text-ink-muted">Não existe “pode até as 22h” na lei federal: perturbar o sossego com barulho é contravenção a qualquer hora (Decreto-Lei 3.688/1941, art. 42). No momento, é com a polícia, 190.</p>
-            </div>
+              <PontosQueVoltam relatos={somQueVolta} aoVer={ver} minDias={3} semDatas vazio="" />
+            </div>}
           </div>
         ) : <Carregando erro={erro} className="h-40" />}
-      </Secao>
+      </Secao>}
 
-      <Secao rotulo="Padrões" titulo="O que volta na mesma hora" texto="Bairros com som alto no mesmo dia da semana, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
-        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="Nada se repetiu ainda: é preciso o mesmo problema no mesmo horário ou dia da semana em pelo menos 3 dias." acao={(p) => <LinkCobrar area="ambiente" bairro={p.chave} className="text-xs" />} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
-      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} erro={erro} area="ambiente" foco={foco} />
-      </Secao>
+      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="O que se repete" texto="Bairros com som alto no mesmo dia da semana, e queimada ou fumaça na mesma hora, em dias diferentes. Conta dias, não relatos. É o histórico que pesa num pedido de fiscalização.">
+        {relatos ? <PadroesDaArea area="ambiente" relatos={rs} vazio="" acao={(p) => <LinkCobrar area="ambiente" bairro={p.chave} className="text-xs" />} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
 
       <Secao rotulo="Recentes" titulo="Últimos relatos">
         {relatos ? <ListaRelatos relatos={rs} aoVer={ver} vazio="Nenhum relato ambiental no período." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos: árvore retirada, foco de lixo limpo, animal recolhido.">
+      {(!relatos || rs.some((r) => r.resolvido_em)) && <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos: árvore retirada, foco de lixo limpo, animal recolhido.">
         {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => AREAS.ambiente.categorias[r.category as keyof typeof AREAS.ambiente.categorias]?.label} ordem={Object.values(AREAS.ambiente.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
-
+      </Secao>}
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Cada problema, um caminho">
@@ -165,7 +175,7 @@ export default function PaginaAmbiente() {
             { rotulo: 'Árvore ou queimada', orgaos: ['meioAmbiente', 'servicos', 'bombeiros'], nota: 'Vistoria de árvore é com o Meio Ambiente, em até 15 dias úteis; arborização de rua, com Serviços Públicos. A Enel poda quando há risco para a rede elétrica. Corte de árvore sem autorização é infração ambiental.' },
             { rotulo: 'Mata, Chapada ou Flona', orgaos: ['icmbio', 'linhaVerde', 'semace', 'mpce'], nota: 'Fogo agora: 193. Flagrante de desmatamento ou caça: 190, que aciona a Polícia Militar Ambiental. Dentro da Flona ou da APA do Araripe, a denúncia é com o ICMBio; fora delas, com o Ibama ou a Semace. O Ministério Público do Crato também recebe.' },
             { rotulo: 'Som alto ou poluição', orgaos: ['meioAmbiente', 'ouvidoria'], nota: 'Som alto também pode ser perturbação do sossego, a qualquer hora: aí é caso de polícia (190).' },
-            { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro. O Hospital Regional do Cariri, em Juazeiro do Norte, tem o soro antiescorpiônico.' },
+            { rotulo: 'Escorpião ou mosquito', orgaos: ['endemias', 'zoonoses'], nota: 'O Núcleo de Endemias é da Secretaria Municipal de Saúde. Picada de escorpião é caso de saúde, e crianças correm mais risco: ligue 192, porque nem todo hospital tem o soro. O Hospital Regional do Cariri, em Juazeiro do Norte, tem o soro contra veneno de escorpião.' },
             { rotulo: 'Animal solto ou abandonado', orgaos: ['causaAnimal', 'zoonoses'], nota: 'Animal abandonado ou solto na via é com a Causa Animal. Maltratar animal é crime, com pena maior para cão e gato (Lei 14.064/2020): no flagrante, 190; depois, boletim pela internet. Suspeita de raiva: Zoonoses. Acidente com animal na pista: 153.' },
           ]}
         />

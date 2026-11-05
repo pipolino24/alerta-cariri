@@ -294,8 +294,8 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0027_sensivel_sem_texto.sql', 'utf8');
-for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0027: falta o tipo sensível ${t}`);
+const m26 = readFileSync('db/migrations/0028_sossego_e_casa_a_um_km.sql', 'utf8');
+for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
 
@@ -341,3 +341,7 @@ assert.equal(chaveEscola('EEIEF Pedro Felício'), chaveEscola('escola pedro feli
 assert.equal(chaveEscola('Pedro Felício'), chaveEscola('ESCOLA PEDRO FELÍCIO'));
 assert.ok(chaveEscola('Escola'));
 assert.match(css, /\.t-parada\[data-obra\]::after \{ display: block;/, 'sem obra com problema, sem fita');
+
+// Som na área de Segurança sai a ~1 km, como em Ambiente; e a repartição sem rampa não perde o nome
+assert.ok(m26.includes("'Perturbação do sossego', 'Maus-tratos a animais', 'Arrombamento'"), '0028: sossego, maus-tratos e arrombamento a ~1 km');
+assert.ok(!css.includes('.folha-vento {'), 'a brisa sem dado nenhum saiu');

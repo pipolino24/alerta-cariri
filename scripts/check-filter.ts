@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -471,5 +471,23 @@ for (const t of ['Escola X a professora bateu', 'Escola da Prof Ana', 'EEF X 3b'
 for (const t of ['Pedro Felício', 'EEF Pedro Felício', 'Escola Municipal Dom Quintino']) assert.notEqual(filtrarNomeDeLugar(t).severity, 'hold', t);
 assert.equal(filtrarNomeDeLugar('rota do monte alverne').severity, 'ok');
 assert.equal(filterText('CNPJ 12.345.678/0001-90 abandonou a obra').severity, 'hold');
+
+// Ambiente, Outros e Segurança, décima terceira volta
+for (const t of ['a moça do inss gritou comigo', 'o rapaz do detran pediu dinheiro', 'a perita do inss me humilhou']) assert.ok(citaServidor(t), t);
+assert.ok(!citaServidor('faltou funcionario'));
+for (const t of ['meu marido me bate', 'fui estrupada']) assert.ok(apontaVitima(t), t);
+assert.ok(apontaCrianca('minina de 13 anos engravidou do padrasto'));
+for (const t of ['placa final 4567', 'r dom pedro 120']) assert.equal(filterText(t).severity, 'hold', t);
+for (const t of ['tem q matar', 'vamo pegar ele', 'vamos tocar fogo na casa dele']) assert.notEqual(filterText(t).severity, 'ok', t);
+ok('vou pegar o onibus e tenho medo');
+ok('o macaco ta preso no fio');
+ok('a bicha ta morrendo de fome');
+assert.equal(filterText('protocolo 123456 senha 9876').severity, 'block');
+assert.ok(apontaDono('o fazendero toco fogo'));
+assert.ok(casaDaVitima('fui assaltada na frente de casa'));
+assert.ok(faccao('o cv domina o bairro'));
+assert.ok(beneficioDeAlguem('a vizinha recebe bolsa familia e nao precisa'));
+assert.ok(deficienciaOuDoenca('sou deficiente visual'));
+assert.notEqual(filtrarNomeDeLugar('Detran o rapaz pediu propina').severity, 'ok');
 
 console.log('check-filter: ok');

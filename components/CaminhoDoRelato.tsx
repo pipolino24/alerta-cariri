@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 
 // O caminho de um relato, do envio aos números, desenhado como uma linha que um
@@ -32,8 +35,16 @@ const ETAPAS = [
 ];
 
 export default function CaminhoDoRelato({ className = '' }: { className?: string }) {
+  // a passada começa quando o caminho aparece: abaixo da dobra, ela acabava antes de alguém chegar lá
+  const ref = useRef<HTMLElement>(null);
+  const [visto, setVisto] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVisto(true); io.disconnect(); } }, { threshold: 0.2 });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
   return (
-    <figure className={`caminho mt-14 ${className}`} aria-label="O caminho de um relato">
+    <figure ref={ref} data-visto={visto || undefined} className={`caminho mt-14 ${className}`} aria-label="O caminho de um relato">
       <ol className="relative grid gap-6 md:grid-cols-5 md:gap-4">
         {/* trilho e pulso: na vertical no celular, na horizontal no computador */}
         <span aria-hidden="true" className="caminho-trilho" />

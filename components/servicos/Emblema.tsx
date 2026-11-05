@@ -54,22 +54,3 @@ export default function Emblema({ area, className = 'size-14' }: { area: AreaId;
   return <IconeArea area={area} anima className={className} />;
 }
 
-// Brisa do Ambiente: folhas atravessando o topo da página, levadas pelo vento.
-const FOLHAS = [
-  { top: '18%', dur: '11s', delay: '0s', tam: 14 },
-  { top: '42%', dur: '14s', delay: '-4s', tam: 10 },
-  { top: '64%', dur: '12s', delay: '-8s', tam: 16 },
-  { top: '30%', dur: '16s', delay: '-11s', tam: 9 },
-  { top: '78%', dur: '13s', delay: '-2s', tam: 12 },
-];
-export function Brisa() {
-  return (
-    <div aria-hidden="true" className="brisa pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      {FOLHAS.map((f, i) => (
-        <span key={i} className="folha-vento" style={{ top: f.top, animationDuration: f.dur, animationDelay: f.delay } as React.CSSProperties}>
-          <svg viewBox="0 0 24 24" width={f.tam} height={f.tam} fill="currentColor"><path d="M20.5 3.5C11 3.5 4.6 8 4.6 14.6c0 1.4.3 2.6.8 3.7L3.3 20.4l1.4 1.4 2.1-2.1c1.1.6 2.3.9 3.7.9C17 20.6 21.4 14 20.5 3.5Z" /></svg>
-        </span>
-      ))}
-    </div>
-  );
-}

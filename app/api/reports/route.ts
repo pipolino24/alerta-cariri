@@ -4,7 +4,7 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
+import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
 import { unidadePorId } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
@@ -151,8 +151,12 @@ export async function POST(req: Request) {
   if (detalhes.plaqueta && plaquetaSuspeita(detalhes.plaqueta)) retem('nome_possivel', 'plaqueta que pode dizer um nome, uma casa ou a placa de um carro', detalhes.plaqueta);
   // "meu marido me bateu em casa": o dia e o ponto apontam a vítima, mesmo fora dos tipos sensíveis
   if (seg) {
-    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description), apontaCrianca(d.description), apontaDono(d.description));
-    if (vitima) retem('casa', 'vítima ou casa que dá para reconhecer', vitima);
+    const vitima = achou(apontaFerido(d.description), apontaCasa(d.description), apontaVitima(d.description), apontaCrianca(d.description), apontaDono(d.description), casaDaVitima(d.description), sinalDoCorpo(d.description), faccao(d.description));
+    if (vitima) retem('casa', 'vítima, casa ou pessoa que dá para reconhecer', vitima);
+    // "a prefeitura tá roubando tudo": acusa alguém, e um relato não prova nada. Sempre passa por quem lê
+    if (d.subtype === 'Corrupção') retem('acusacao', 'corrupção precisa de quem leia antes', d.subtype);
+    // o mesmo cuidado da página de Lixo: o vizinho denunciado sabe quem olhava àquela hora
+    if (d.subtype === 'Descarte irregular') { const quem = achou(apontaQuemJoga(d.description), horaNoTexto(d.description)); if (quem) retem('casa', 'quem joga lixo ou a hora em que olhavam', quem); }
   }
   if (d.area === 'ruas') {
     // "meu pai caiu nesse buraco": quem se feriu, no ponto exato
@@ -175,8 +179,8 @@ export async function POST(req: Request) {
   // numa repartição pequena, "o atendente" é uma pessoa só
   if (d.area === 'outros') {
     // "sou HIV positivo e a perícia me expôs": com a repartição e o dia, é a pessoa
-    const doenca = achou(condicaoDeSaude(d.description), apontaPaciente(d.description));
-    if (doenca) retem('saude', 'doença ou diagnóstico', doenca);
+    const doenca = achou(condicaoDeSaude(d.description), apontaPaciente(d.description), beneficioDeAlguem(d.description), deficienciaOuDoenca(d.description));
+    if (doenca) retem('saude', 'doença, deficiência ou benefício de alguém', doenca);
     const servidor = citaServidor(`${d.description} ${detalhes.reparticao ?? ''}`);
     if (servidor) retem('servidor', 'servidor que dá para reconhecer', servidor);
   }

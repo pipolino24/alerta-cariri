@@ -105,7 +105,7 @@ const NO_LUGAR = ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra i
 export const AREAS = {
   seguranca: {
     rotulo: 'Segurança pública', curto: 'Segurança', cor: '#FF5A3D',
-    frase: 'Crimes que aconteceram: assalto, furto, golpe, violência, trânsito perigoso.',
+    frase: 'O que as pessoas contam: assalto, furto, golpe, violência, trânsito perigoso.',
     icone: 'M12 2 4 5v6.2c0 5 3.4 9.3 8 10.8 4.6-1.5 8-5.8 8-10.8V5l-8-3Z',
     fotos: false, categorias: CATEGORIES, perguntas: [], orgaos: ['policia190'],
   },

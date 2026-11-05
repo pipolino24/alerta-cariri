@@ -4,8 +4,8 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AREAS } from '@/lib/areas';
 import MapaServico, { useVer } from './MapaDinamico';
-import { PadroesDaArea } from './Padroes';
-import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
+import { PadroesDaArea, padroesDaArea } from './Padroes';
+import { Carregando, Barras, CabecalhoArea, Categorias, EscadaReclamacao, EuTambem, LinkCobrar, ListaRelatos, NoSeuBairro, PaginaArea, PerguntasRapidas, Secao, TempoDeResposta, VotoSituacao, contar } from './pecas';
 import { aHora, semAcento } from '@/lib/padroes';
 import { aberto, diaUtil, diasDesde, ehDiaUtil, haQuanto, hojeIso, nomeLugar, somaDias, useRelatos, type Relato } from './useRelatos';
 
@@ -55,13 +55,15 @@ const SEMANA_LONGA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', '
 function AbriuHoje({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) => void }) {
   const id = useId();
   // lembrada neste aparelho: quem depende do CRAS volta a olhar o mesmo CRAS
-  const [escolhida, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
+  const [guardada, setEscolhidaEstado] = useState(() => { try { return typeof window === 'undefined' ? '' : localStorage.getItem('ac-reparticao') ?? ''; } catch { return ''; } });
   // celular dividido: abrir já em "CREAS" ou "CAPS AD" conta da família o que ela talvez não queira contar
   const setEscolhida = (v: string) => { setEscolhidaEstado(v); try { localStorage.setItem('ac-reparticao', /creas|caps|conselho tutelar|delegacia|casa da mulher|hospital/i.test(v) ? '' : v); } catch { /* sem armazenamento */ } };
   const grafia = new Map<string, string>();
   for (const r of relatos) { const n = nomeLugar(r.detalhes.reparticao); if (n && !grafia.has(semAcento(n))) grafia.set(semAcento(n), n); }
   const nomes = [...grafia.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  if (!nomes.length) return <p className="text-sm text-ink-muted">Nenhuma repartição citada pelo nome ainda. Ao relatar, escreva o nome dela: é assim que esta busca funciona.</p>;
+  // a guardada que saiu da lista: o seletor dizia "Escolha", e o aviso, o nome dela
+  const escolhida = nomes.includes(guardada) ? guardada : '';
+  if (!nomes.length) return null;
   const fechadas = relatos.filter((r) => r.subtype === FECHADA && semAcento(nomeLugar(r.detalhes.reparticao) ?? '') === semAcento(escolhida));
   const deHoje = fechadas.filter((r) => r.occurred_on === hojeIso());
   // fechada de manhã, aberta à tarde: quem passou depois diz "já abriu" e o aviso deixa de assustar
@@ -110,7 +112,7 @@ function SemAcessibilidade({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: R
     const k = semAcento(nomeLugar(r.detalhes.reparticao) ?? r.neighborhood);
     predios.set(k, [...(predios.get(k) ?? []), r]);
   }
-  if (!predios.size) return <p className="text-sm text-ink-muted">Ninguém relatou falta de acessibilidade em aberto.</p>;
+  if (!predios.size) return null;
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {[...predios.values()].map((rs) => {
@@ -135,6 +137,9 @@ export default function PaginaOutros() {
   // até 4 relatos, uma lista e o mapa: "0 relatos no último ano" soaria como se tudo funcionasse
   const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
   const ano = useMemo(() => (relatos ?? []).filter((r) => diasDesde(r.occurred_on) < 365), [relatos]);
+  const padroes = useMemo(() => padroesDaArea('outros', relatos ?? []), [relatos]);
+  const temNome = (relatos ?? []).some((r) => nomeLugar(r.detalhes.reparticao));
+  const temAcesso = (relatos ?? []).some((r) => r.subtype === 'Falta de acessibilidade em prédio público' && aberto(r));
   // "Secretaria de Saúde" e "Secretaria de Saude" são uma barra só, com o primeiro nome escrito
   const reparticoes = useMemo(() => {
     const nomes = new Map<string, string>();
@@ -154,27 +159,33 @@ export default function PaginaOutros() {
         texto="Repartição fechada no horário, atendimento que demorou o dia todo, prédio público sem rampa. O que não cabe nas outras áreas entra aqui."
         aoVivo={relatos && !relatos.length ? 'Ainda sem relatos aqui. Os canais lá embaixo já valem.' : relatos ? `${ano.length} ${ano.length === 1 ? 'relato' : 'relatos'} no último ano` : 'carregando…'}
       />
+      <PerguntasRapidas itens={[
+        { pergunta: 'Podem recusar minha reclamação?', resposta: 'Não, e têm de dar comprovante.', fonte: 'Lei 13.460/2017, arts. 11 e 12.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
+        { pergunta: 'A repartição tem de informar o horário?', resposta: 'Tem: no próprio lugar e na internet.', fonte: 'Lei 13.460/2017, art. 6º, VI.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13460.htm' },
+        { pergunta: 'Quem tem prioridade na fila?', resposta: 'Pessoa com deficiência ou autismo, 60 anos ou mais, grávida, quem amamenta, quem leva criança de colo, pessoa obesa, quem anda com dificuldade e doador de sangue.', fonte: 'Lei 10.048/2000, arts. 1º e 2º.', href: 'https://www.planalto.gov.br/ccivil_03/leis/l10048.htm' },
+        { pergunta: 'Prédio público sem rampa pode?', resposta: 'Não. Prédio público já existente deve garantir acessibilidade.', fonte: 'Lei 13.146/2015, art. 57.', href: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm' },
+      ]} />
       {poucos ? (relatos?.length ? (
         <>
-          <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={relatos} aoVer={ver} /></Secao>
+          {temNome && <Secao rotulo="Hoje" titulo="A repartição abriu hoje?"><AbriuHoje relatos={relatos} aoVer={ver} /></Secao>}
           <Secao id="mapa-area" rotulo="Mapa" titulo="Onde"><MapaServico relatos={relatos} erro={erro} area="outros" foco={foco} /></Secao>
-          {relatos.some((r) => r.subtype === FECHADA) && <Secao rotulo="Hoje" titulo="A repartição abriu hoje?"><AbriuHoje relatos={relatos} aoVer={ver} /></Secao>}
-          {relatos.some((r) => r.subtype === 'Falta de acessibilidade em prédio público' && aberto(r)) && <Secao rotulo="Acessibilidade" titulo="Falta de acessibilidade relatada"><SemAcessibilidade relatos={relatos} aoVer={ver} /></Secao>}
+          <Secao rotulo="Relatos" titulo="O que já relataram"><ListaRelatos relatos={relatos} aoVer={ver} /></Secao>
+          {temAcesso && <Secao rotulo="Acessibilidade" titulo="Prédios sem rampa ou sem acesso"><SemAcessibilidade relatos={relatos} aoVer={ver} /></Secao>}
         </>
       ) : null) : <>
+      {(!relatos || temNome) && <Secao rotulo="Hoje" titulo="A repartição abriu hoje?" texto="Antes de sair de casa: veja se alguém encontrou a repartição fechada hoje, e em que dias da semana isso mais acontece.">
+        {relatos ? <AbriuHoje relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
+      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
+        <MapaServico relatos={relatos} erro={erro} area="outros" foco={foco} />
+      </Secao>
       <Secao rotulo="Seu bairro" titulo="No seu bairro">
         {relatos ? <NoSeuBairro relatos={relatos} aoVer={ver} vazio="Ninguém relatou problema de atendimento em aberto no seu bairro." /> : <Carregando erro={erro} className="h-16" />}
       </Secao>
       <Secao rotulo="Por tipo" titulo="O que mais aparece" texto="No último ano.">
         {relatos ? <Categorias area="outros" relatos={ano} /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
-      <Secao id="mapa-area" rotulo="Mapa" titulo="Onde">
-        <MapaServico relatos={relatos} erro={erro} area="outros" foco={foco} />
-      </Secao>
-      <Secao rotulo="Hoje" titulo="A repartição abriu hoje?" texto="Antes de sair de casa: veja se alguém encontrou a repartição fechada hoje, e em que dias da semana isso mais acontece.">
-        {relatos ? <AbriuHoje relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-      <Secao rotulo="Repartições" titulo="Repartições citadas" texto="No último ano, em ordem alfabética, pelo nome que quem relatou escreveu. Conta relatos, não mede o atendimento. Relato sem o nome da repartição fica de fora.">
+      {(!relatos || reparticoes.barras.length > 0) && <Secao rotulo="Repartições" titulo="Repartições citadas" texto="No último ano, em ordem alfabética, pelo nome que quem relatou escreveu. Conta relatos, não mede o atendimento. Relato sem o nome da repartição fica de fora.">
         {relatos ? <div className="card p-6"><Barras linhas={reparticoes.barras} vazio="Nenhuma repartição citada pelo nome ainda." /></div> : <Carregando erro={erro} className="h-32" />}
         {reparticoes.abertas.length > 0 && (
           <div className="mt-4">
@@ -182,26 +193,25 @@ export default function PaginaOutros() {
             <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">{reparticoes.abertas.map((n) => <li key={n}><LinkCobrar area="outros" lugar={n} rotulo={n} /></li>)}</ul>
           </div>
         )}
-      </Secao>
-      <Secao rotulo="Acessibilidade" titulo="Falta de acessibilidade relatada" texto="Quem depende de rampa precisa saber antes de sair de casa. Este defeito não passa com o tempo: fica na lista até alguém dizer que adaptaram. Prédio público já existente deve garantir acessibilidade (Lei 13.146/2015, art. 57).">
+      </Secao>}
+      {(!relatos || temAcesso) && <Secao rotulo="Acessibilidade" titulo="Prédios sem rampa ou sem acesso" texto="Quem depende de rampa precisa saber antes de sair de casa. Este defeito não passa com o tempo: fica na lista até alguém dizer que adaptaram.">
         {relatos ? <SemAcessibilidade relatos={relatos} aoVer={ver} /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-      <Secao rotulo="Padrões" titulo="Repartição fechada sempre no mesmo dia" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
-        {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="Nada se repetiu ainda." /> : <Carregando erro={erro} className="h-32" />}
-      </Secao>
-
+      </Secao>}
+      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="Repartição fechada sempre no mesmo dia" texto="A mesma repartição fechada no horário, no mesmo dia da semana, em pelo menos 3 das últimas 8 semanas.">
+        {relatos ? <PadroesDaArea area="outros" relatos={relatos} vazio="" /> : <Carregando erro={erro} className="h-32" />}
+      </Secao>}
       <Secao rotulo="Recentes" titulo="Últimos relatos">
         {relatos ? <ListaRelatos relatos={relatos} aoVer={ver} vazio="Nenhum relato por enquanto." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos.">
+      {(!relatos || (relatos ?? []).some((r) => r.resolvido_em)) && <Secao rotulo="Prazo" titulo="Quanto tempo leva para resolver" texto="Do relato até alguém dizer que resolveu, entre os casos já resolvidos.">
         {relatos ? <TempoDeResposta relatos={relatos} grupo={(r) => AREAS.outros.categorias[r.category as keyof typeof AREAS.outros.categorias]?.label} ordem={Object.values(AREAS.outros.categorias).map((c) => c.label)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
-      </Secao>
+      </Secao>}
 
       </>}
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="Os canais que valem para tudo" texto="Com medo de represália? A Ouvidoria da Prefeitura aceita manifestação anônima, com protocolo e senha para acompanhar.">
         <EscadaReclamacao area="outros" passos={[
-          { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias, prorrogáveis uma vez por mais 30.' },
+          { orgao: 'ouvidoria', quando: 'Serviço da Prefeitura: a Ouvidoria não pode recusar e tem 30 dias. Pode pedir mais 30, uma vez só.' },
           { orgao: 'ceara155', quando: 'Órgão do Governo do Estado: Ceará Transparente.' },
           { orgao: 'falabr', quando: 'INSS, Receita, Correios e outros órgãos federais: Fala.BR.' },
           { orgao: 'defensoria', quando: 'Direito negado (saúde, educação, assistência): orientação de graça.' },

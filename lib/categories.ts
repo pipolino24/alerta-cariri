@@ -5,7 +5,7 @@ export type Subtype = { readonly label: string; readonly legal?: string };
 
 export const CATEGORIES = {
   patrimonio: {
-    label: 'Patrimônio',
+    label: 'Furto, roubo e golpe',
     color: '#E4AF61',
     subtypes: [
       { label: 'Assalto', legal: 'Roubo a pessoa (art. 157 CP)' },
@@ -45,7 +45,7 @@ export const CATEGORIES = {
     ],
   },
   sexual: {
-    label: 'Dignidade sexual',
+    label: 'Violência sexual',
     color: '#C77DFF',
     subtypes: [
       { label: 'Estupro' },
