@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { hojeNoCrato } from '@/lib/cities';
 import { FORMATO_PROTOCOLO } from '@/lib/uuid';
 
-type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; so_mes?: boolean; area?: string; resolvido_em?: string | null; resolvido_por?: string | null };
+type Result = { protocol: string; status: 'publicado' | 'retido' | 'removido'; created_at: string; moderated_at: string | null; so_mes?: boolean; area?: string; resolvido_em?: string | null; resolvido_por?: string | null; comunicado?: string | null };
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; r: Result } | { kind: 'missing' } | { kind: 'error' };
 
 const STATUS = {
@@ -93,8 +93,12 @@ export default function ProtocolLookup() {
           </p>
           {/* key: trocar de protocolo começa a caixa do zero */}
           {!st.r.area || st.r.area === 'seguranca'
-            ? <BoletimDepois key={st.r.protocol} protocolo={st.r.protocol} />
-            : st.r.status === 'publicado' && !naoVaiAoMapa(st.r) && <Resolvido key={st.r.protocol} r={st.r} />}
+            ? <MarcaDepois key={st.r.protocol} protocolo={st.r.protocol} corpo={{ police_report: 'sim' }} pergunta="Registrou o boletim de ocorrência depois?" texto="Avise aqui. Nada muda no mapa: só a taxa de quantos relatos viram boletim, que aparece somada a todos os outros." botao="Sim, registrei" feito="Anotado. O relato passa a contar como registrado na taxa de subnotificação."><Link href="/ajuda#bo" className="text-xs font-semibold text-amber underline underline-offset-4">Ainda não. Como registrar?</Link></MarcaDepois>
+            : st.r.status === 'publicado' && !naoVaiAoMapa(st.r) && <>
+                <Resolvido key={st.r.protocol} r={st.r} />
+                {/* a tela do envio manda comunicar o órgão, e depois não havia onde dizer que foi feito */}
+                {st.r.comunicado !== 'sim' && <MarcaDepois key={`a${st.r.protocol}`} protocolo={st.r.protocol} corpo={{ comunicado: 'sim' }} pergunta="Avisou o órgão depois de relatar?" texto="Avise aqui. O documento de cobrança passa a contar que o órgão já sabia." botao="Sim, já avisei" feito="Anotado. O relato passa a contar como avisado ao órgão." />}
+              </>}
         </div>
       )}
       {st.kind === 'missing' && <p role="alert" className="mt-6 text-sm text-accent">Protocolo não encontrado. Ele começa com AC- e segue com letras e números, como AC-1A2B3C4D5E6F.</p>}
@@ -107,14 +111,14 @@ export default function ProtocolLookup() {
 // taxa de subnotificação acompanhar o que acontece depois do relato, e não só o dia do envio.
 // A consulta não diz se já houve boletim: quem acha um protocolo alheio não fica sabendo.
 // Marcar de novo não muda nada (a rota só grava "sim").
-function BoletimDepois({ protocolo }: { protocolo: string }) {
+function MarcaDepois({ protocolo, corpo, pergunta, texto, botao, feito, children }: { protocolo: string; corpo: object; pergunta: string; texto: string; botao: string; feito: string; children?: React.ReactNode }) {
   const [st, setSt] = useState<'' | 'enviando' | 'ok' | 'erro'>('');
   async function marcar() {
     setSt('enviando');
     const r = await fetch(`/api/reports/${protocolo}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ police_report: 'sim' }),
+      body: JSON.stringify(corpo),
     }).catch(() => null);
     setSt(r?.ok ? 'ok' : 'erro');
   }
@@ -122,21 +126,21 @@ function BoletimDepois({ protocolo }: { protocolo: string }) {
     return (
       <p className="mt-6 flex items-center gap-2 border-t border-white/10 pt-5 text-sm text-ink-muted">
         <svg viewBox="0 0 24 24" className="desenha-ja size-4 shrink-0 text-ok" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-        Anotado. O relato passa a contar como registrado na taxa de subnotificação.
+        {feito}
       </p>
     );
   }
   return (
     <div className="mt-6 border-t border-white/10 pt-5">
-      <p className="text-sm font-semibold">Registrou o boletim de ocorrência depois?</p>
+      <p className="text-sm font-semibold">{pergunta}</p>
       <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-        Avise aqui. Nada muda no mapa: só a taxa de quantos relatos viram boletim, que aparece somada a todos os outros.
+        {texto}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={marcar} disabled={st === 'enviando'} className="btn-secondary text-xs">
-          {st === 'enviando' ? 'Salvando…' : 'Sim, registrei'}
+          {st === 'enviando' ? 'Salvando…' : botao}
         </button>
-        <Link href="/ajuda#bo" className="text-xs font-semibold text-amber underline underline-offset-4">Ainda não. Como registrar?</Link>
+        {children}
       </div>
       {st === 'erro' && <p role="alert" className="mt-2 text-xs text-accent">Não deu para salvar agora. Tente de novo em instantes.</p>}
     </div>

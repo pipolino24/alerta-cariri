@@ -43,6 +43,9 @@ const paraGeo = (relatos: Relato[]) => ({
   })),
 });
 
+// Acima disto, os anéis de resolvido cobriam o que segue em aberto: só de perto ("Ver no mapa" chega até lá)
+const ANEIS_DE_LONGE = 40;
+
 // Mapa das páginas de serviço público. Ponto na cor da categoria, anel verde quando já
 // foi resolvido. Na saúde, as unidades aparecem como alvos que abrem a ficha do posto.
 // A variante "noite" (iluminação) faz os pontos brilharem como lâmpadas.
@@ -251,7 +254,11 @@ export default function MapaServico({
       // dia" não é rua no escuro). "Ver no mapa" de um relato de fora abre do mesmo jeito: usa o relato, não o ponto
       const todos = ultimo.current.relatos ?? [];
       (m.getSource('relatos') as GeoJSONSource).setData(paraGeo(todos.filter((r) => aberto(r) && (!noite || r.subtype !== 'Lâmpada acesa de dia'))));
-      (m.getSource('resolvidos') as GeoJSONSource).setData(paraGeo(noite ? [] : todos.filter((r) => !!r.resolvido_em)));
+      const feitos = noite ? [] : todos.filter((r) => !!r.resolvido_em);
+      (m.getSource('resolvidos') as GeoJSONSource).setData(paraGeo(feitos));
+      const deLonge = feitos.length > ANEIS_DE_LONGE ? 14 : 0;
+      m.setLayerZoomRange('r-ponto', deLonge, 24);
+      m.setLayerZoomRange('r-toque', deLonge, 24);
       const us = ultimo.current.unidades ?? [];
       (m.getSource('unidades') as GeoJSONSource).setData({
         type: 'FeatureCollection',
@@ -324,7 +331,7 @@ export default function MapaServico({
         {(Object.values(AREAS[area].categorias) as { label: string; color: string }[]).map((c) => (
           <li key={c.label} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: c.color }} />{c.label}</li>
         ))}
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border-2 border-[#2F9E44]" />Anel verde: já resolvido</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full border-2 border-[#2F9E44]" />Anel verde: já resolvido{(relatos ?? []).filter((r) => r.resolvido_em).length > ANEIS_DE_LONGE ? ' (aproxime o mapa)' : ''}</li>
       </ul>}
     </>
   );

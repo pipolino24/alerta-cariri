@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { sql, transacao } from '@/lib/db';
 import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
-import { acharBairro } from '@/lib/bairros';
+import { acharBairro, bairroOuDistrito } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
 import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, doenteEmCasa, pessoaExposta, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, REPARTICAO_SENSIVEL, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
@@ -77,7 +77,8 @@ export async function POST(req: Request) {
   // bairro da lista: gravado com a grafia oficial, para "centro" e "Centro" serem o mesmo bairro
   // nas páginas (o seu bairro, o calendário, os padrões comparam o texto)
   const oficial = acharBairro(d.neighborhood)?.name;
-  const known = !!unidade || !!oficial;
+  // distrito também: "Monte Alverne" parecia nome de gente
+  const known = !!unidade || !!oficial || bairroOuDistrito(d.neighborhood);
   const nb = known ? { severity: 'ok' as const, issues: [], sanitized: oficial ?? d.neighborhood } : filterText(d.neighborhood);
   if (nb.severity === 'block') {
     return invalid('neighborhood', `Use só o nome do lugar. ${describeIssues(nb.issues)}`);
@@ -137,6 +138,11 @@ export async function POST(req: Request) {
   if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente', 'saude'].includes(d.area)) {
     const casa = apontaCasa(d.description);
     if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
+  }
+  // "meu filho caiu no bueiro": a queda diz quem é e em que rua mora. O bueiro sem tampa continua sendo o relato
+  if (d.area === 'esgoto') {
+    const queda = achou(apontaFerido(d.description), apontaCrianca(d.description));
+    if (queda) retem('ferido', 'pessoa que se machucou, ou criança', queda);
   }
   // "o lixeiro xingou minha mãe", "o técnico da Enel foi grosso": a equipe é pequena, e o cargo aponta a pessoa
   if (['limpeza', 'iluminacao', 'agua', 'esgoto'].includes(d.area)) {
@@ -225,7 +231,7 @@ export async function POST(req: Request) {
   // denunciado sabe quem olhava àquela hora. Em "só a minha casa", é a hora em que a pessoa estava em casa. Na escola, é
   // a hora em que a criança espera o transporte, ou a da turma. Na repartição, é quem atendia. No ambiente, a rotina do
   // vizinho, menos no fogo, em que a hora conta. O período basta.
-  if (soPeriodoNoRelato(d.area, d.subtype) || detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro' || (['agua', 'esgoto', 'ambiente', 'ruas', 'iluminacao'].includes(d.area) && !acharBairro(d.neighborhood))) delete detalhes.hora;
+  if (soPeriodoNoRelato(d.area, d.subtype) || detalhes.alcance === 'Só a minha casa' || detalhes.vizinhos === 'Não' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro' || (['agua', 'esgoto', 'ambiente', 'ruas', 'iluminacao'].includes(d.area) && !acharBairro(d.neighborhood))) delete detalhes.hora;
 
   // Autor (se logado) e IP de envio: só a administração vê.
   const user = await currentUser();
@@ -234,7 +240,7 @@ export async function POST(req: Request) {
   // Fotos vêm depois, cada uma num pedido, com esta chave de uso curto (só o hash fica no banco).
   // (foto de porta ou de ambulância desfaz o ponto a ~1 km)
   // a foto da casa por dentro ou do medidor desfaz o ponto a ~1 km
-  const daCasa = detalhes.alcance === 'Só a minha casa' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro';
+  const daCasa = detalhes.alcance === 'Só a minha casa' || detalhes.vizinhos === 'Não' || detalhes.dentro === 'Sim' || d.subtype === 'Vazamento no hidrômetro';
   const querFotos = !seg && !sensivel && !daCasa && fotos > 0 && AREAS[d.area].fotos;
   const fotosToken = querFotos ? Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url') : null;
 

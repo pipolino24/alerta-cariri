@@ -4,7 +4,7 @@ import { responsavelDaUnidade, unidadePorNome } from '@/lib/unidades-saude';
 import { PERIODS } from '@/lib/categories';
 import { AREAS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe } from '@/lib/areas';
 import { TARJA } from '@/lib/tarja';
-import { aberto, passou, segueAcontecendo, type Relato } from './useRelatos';
+import { aberto, hojeIso, passou, segueAcontecendo, type Relato } from './useRelatos';
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -36,7 +36,9 @@ export function fichaServico(p: Record<string, string | null>) {
   const cat = CATEGORIAS[p.category ?? ''];
   const det = lerJson<Record<string, string>>(p.detalhes, {});
   const fotos = lerJson<string[]>(p.fotos, []);
-  const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && !q.discreto && det[q.id] && det[q.id] !== 'Só a minha casa');
+  const perguntas = perguntasDe(area, p.subtype ?? '').filter((q) => !q.privado && !q.discreto && det[q.id] && det[q.id] !== 'Só a minha casa' && !(q.id === 'vizinhos' && det[q.id] === 'Não'));
+  // "Começou hoje", lido 5 dias depois, diz outra coisa: o hoje era o do relato
+  const resposta = (id: string) => (id === 'dias' && det.dias === 'Começou hoje' && p.occurred_on !== hojeIso() ? 'Começou no dia do relato' : det[id]);
   const quando = new Date(p.occurred_on + 'T00:00:00').toLocaleDateString('pt-BR') + (det.hora ? ` · ${det.hora}` : p.period && area !== 'saude' && area !== 'educacao' && p.subtype !== 'Coleta não passou' ? ` · ${PERIODS[p.period as keyof typeof PERIODS]?.split(' (')[0] ?? ''}` : ''); // no posto e na escola, o turno diz quem foi
   // a mesma regra das listas (aberto/passou): três votos de "continua" reabrem o "já se resolveu"
   const votos = { aberto: Number(p.votos_aberto) || 0, resolvido: Number(p.votos_resolvido) || 0 };
@@ -63,7 +65,7 @@ export function fichaServico(p: Record<string, string | null>) {
     (det.unidade ? `<dt>Unidade</dt><dd>${esc(det.unidade)}</dd>` : '') +
     `<dt>Bairro</dt><dd>${esc(p.neighborhood)}</dd><dt>Quando</dt><dd>${esc(quando)}</dd>` +
     (p.comunicado ? `<dt>Já avisaram?</dt><dd>${comunicado}</dd>` : '') + `</dl>` +
-    (perguntas.length ? `<ul class="popup-respostas">${perguntas.map((q) => `<li><span>${esc(q.rotulo)}</span><b>${esc(det[q.id])}</b></li>`).join('')}</ul>` : '') +
+    (perguntas.length ? `<ul class="popup-respostas">${perguntas.map((q) => `<li><span>${esc(q.rotulo)}</span><b>${esc(resposta(q.id))}</b></li>`).join('')}</ul>` : '') +
     (fotos.length ? `<div class="popup-fotos">${fotos.map((id, i) => `<button type="button" class="popup-foto" data-i="${i}" aria-label="Ampliar foto ${i + 1} de ${fotos.length}"><img src="/api/fotos/${esc(id)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : '') +
     (p.public_summary ? `<p class="popup-texto">${esc(p.public_summary).split(TARJA).join(`<span class="tarja" role="img" aria-label="trecho censurado">${TARJA}</span>`)}</p>` : '') +
     (p.resolvido_em ? '' : `<div class="popup-confirma"><button type="button" class="popup-conf">Eu também passo por isso</button><span class="popup-conf-n" role="status">${tambemTexto(Number(p.confirmacoes) || 0)}</span></div>`) +

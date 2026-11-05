@@ -543,4 +543,7 @@ for (const t of ['Minha mãe pegou dengue', 'Meu neto foi picado']) assert.ok(do
 assert.ok(!doenteEmCasa('Tem muito foco de dengue na rua'));
 for (const t of ['Bar sem alvará, o dono é vereador', 'O sargento da rua liga o som']) assert.ok(apontaDono(t), t);
 
+for (const t of ['Meu filho caiu no bueiro', 'Minha mãe caiu no buraco do esgoto']) assert.ok(apontaFerido(t) || apontaCrianca(t), t);
+assert.ok(!apontaFerido('Bueiro sem tampa na esquina') && !apontaCrianca('Bueiro sem tampa na esquina'));
+
 console.log('check-filter: ok');

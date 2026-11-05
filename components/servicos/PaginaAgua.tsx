@@ -35,7 +35,8 @@ export function situacao(nome: string, rs: Relato[]): Bairro {
   const mostrado = faltando.find((r) => r === alvo) ?? faltando[0] ?? alvo ?? ultimo;
   // o alcance do relato mostrado: "falta d'água, o bairro todo" juntava a falta da rua com o bairro todo de outro relato
   const alcance = ALCANCE.includes(mostrado.detalhes.alcance) ? mostrado.detalhes.alcance : '';
-  return { nome, ultimo, mostrado, alvo, faltando, n: rs.length, pior: mostrado.subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
+  // o voto vai para o que a caixa mostra: "faltou há 3 dias" mandava o "voltou" para a água fraca de hoje
+  return { nome, ultimo, mostrado, alvo: aberto(mostrado) ? mostrado : alvo, faltando, n: rs.length, pior: mostrado.subtype, alcance, status: voltou ? 'voltou' : seca ? 'seca' : 'fraca' };
 }
 
 // "sem água" é de hoje: o rodízio de ontem, sem ninguém dizer que continua, é "faltou água". Vale a falta, não o último relato:
@@ -50,7 +51,7 @@ function quadro(relatos: Relato[]): Bairro[] {
   // só bairro ou distrito: num sítio, "Sem água" com o nome e a hora aponta a família, como no calendário
   for (const r of relatos) if (FALTA.has(r.subtype) && (diasDesde(r.occurred_on) < 7 || aberto(r)) && !soUmaCasa(r) && bairroOuDistrito(r.neighborhood)) { const g = m.get(r.neighborhood); if (g) g.push(r); else m.set(r.neighborhood, [r]); }
   return [...m.entries()].map(([nome, rs]) => situacao(nome, rs))
-    .sort((a, b) => (b.ultimo.occurred_on + (b.ultimo.detalhes.hora ?? '')).localeCompare(a.ultimo.occurred_on + (a.ultimo.detalhes.hora ?? '')));
+    .sort((a, b) => (b.mostrado.occurred_on + (b.mostrado.detalhes.hora ?? '')).localeCompare(a.mostrado.occurred_on + (a.mostrado.detalhes.hora ?? '')));
 }
 
 const DIAS_30 = () => Array.from({ length: 30 }, (_, i) => new Date(Date.parse(hojeIso()) - (29 - i) * 86400_000).toISOString().slice(0, 10));
@@ -95,7 +96,7 @@ function Quadro({ bairros, aoVer }: { bairros: Bairro[]; aoVer: (r: Relato) => v
   return (
     <>
       <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-4">{(todos ? bairros : bairros.slice(0, 8)).map((b) => <li key={b.nome} className="min-w-0"><Tanque b={b} aoVer={aoVer} /></li>)}</ul>
-      {!todos && bairros.length > 8 && <button type="button" onClick={() => setTodos(true)} className="btn-secondary mt-4">Ver os outros {bairros.length - 8} {bairros.length === 9 ? 'bairro' : 'bairros'}</button>}
+      {!todos && bairros.length > 8 && <button type="button" onClick={() => setTodos(true)} className="btn-secondary mt-4">{bairros.length === 9 ? 'Ver o outro bairro' : `Ver os outros ${bairros.length - 8} bairros`}</button>}
     </>
   );
 }
@@ -220,8 +221,8 @@ function Previsao({ relatos, bairro }: { relatos: Relato[]; bairro: string }) {
   return (
     <p className="mt-4 rounded-2xl border border-(--area)/35 bg-(--area)/10 p-3 text-sm leading-relaxed">
       {vem
-        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} {vem.vezes / vem.de >= 0.5 ? 'costuma' : 'pode'} faltar aqui.</span> Faltou água, ou veio fraca, {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
-        : <><span className="font-semibold">Quando falta aqui, costuma ser {hora!.quando}</span> ({hora!.vezes} dos últimos {hora!.de} dias). Vale encher a caixa antes desse horário.</>}
+        ? <><span className="font-semibold">{semana ? 'Hoje' : 'Amanhã'} {vem.vezes / vem.de >= 0.5 ? 'costuma' : 'pode'} faltar aqui.</span> Faltou água, ou veio fraca, {vem.quando} em {vem.vezes} das últimas {vem.de} semanas{quando ? `, notada quase sempre ${quando}` : ''}. {semana ? 'Encha a caixa antes.' : 'Encha a caixa hoje.'}</>
+        : <><span className="font-semibold">Quando falta aqui, costumam notar {hora!.quando}</span> ({hora!.vezes} dos últimos {hora!.de} dias). É a hora em que perceberam, que pode ser depois de a água sumir.</>}
     </p>
   );
 }
@@ -279,9 +280,18 @@ function GotasDeHipoclorito() {
     <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
       <label htmlFor={id} className="font-semibold">Quantos litros tem a vasilha?</label>
       <input id={id} inputMode="decimal" value={litros} onChange={(e) => setLitros(e.target.value)} className="field !mt-0 !w-20 !py-1.5" />
-      <span role="status">{n > 0 && n <= 1000 ? <><span className="font-semibold">{Math.ceil(n * 2)} {Math.ceil(n * 2) === 1 ? 'gota' : 'gotas'}</span> de hipoclorito 2,5%</> : ''}</span>
+      <span role="status">{n > 0 && n <= 1000 ? <><span className="font-semibold">{doseDeHipoclorito(n)}</span> de hipoclorito 2,5%</> : ''}</span>
     </p>
   );
+}
+
+// Tabela do folheto do Ministério da Saúde: 2 gotas por litro, 1 colher de chá para 20 litros, 1 de sopa para 200, 2 copinhos de café para 1.000. Ninguém conta 400 gotas.
+export function doseDeHipoclorito(litros: number) {
+  const vezes = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  if (litros < 20) return vezes(Math.ceil(litros * 2), 'gota', 'gotas');
+  if (litros < 200) return vezes(Math.ceil(litros / 20), 'colher de chá', 'colheres de chá');
+  if (litros < 1000) return vezes(Math.ceil(litros / 200), 'colher de sopa', 'colheres de sopa');
+  return '2 copinhos de café';
 }
 
 const ARIS = 'Res. ARIS-CE 13/2022, alterada pela 34/2023';
@@ -299,8 +309,8 @@ export default function PaginaAgua() {
   // até 4 relatos, o quadro, uma lista e o mapa: "nenhum bairro sem água" soaria como notícia sobre a cidade
   const poucos = (!!relatos && relatos.length < 5) || (erro && !relatos);
   const noQuadro = new Set(bairros.flatMap((b) => [b.ultimo.id, b.alvo?.id]));
-  // falta de uma casa só fica fora: o quadro a deixa de fora, e a lista dos poucos relatos a mostrava com bairro e data
-  const foraDoQuadro = (relatos ?? []).filter((r) => !noQuadro.has(r.id) && !(FALTA.has(r.subtype) && (diasDesde(r.occurred_on) < 7 || soUmaCasa(r))));
+  // uma casa só (o relógio, a água suja) e a falta de um sítio ficam fora: o quadro as deixa de fora, e a lista dos poucos relatos as mostrava com bairro e data
+  const foraDoQuadro = (relatos ?? []).filter((r) => !noQuadro.has(r.id) && !soUmaCasa(r) && !(FALTA.has(r.subtype) && (diasDesde(r.occurred_on) < 7 || !bairroOuDistrito(r.neighborhood))));
   // o calendário só diz alguma coisa com dois dias de falta no mesmo bairro
   const diasPorBairro = new Map<string, Set<string>>();
   for (const r of relatos ?? []) if (FALTA.has(r.subtype) && diasDesde(r.occurred_on) < 30 && !soUmaCasa(r) && bairroOuDistrito(r.neighborhood)) diasPorBairro.set(r.neighborhood, (diasPorBairro.get(r.neighborhood) ?? new Set()).add(r.occurred_on));
@@ -313,8 +323,8 @@ export default function PaginaAgua() {
     <div id="agua-suja" className="mb-5 max-w-2xl rounded-2xl border border-white/10 bg-white/[.03] p-4 text-sm leading-relaxed">
       <p>
         <span className="font-semibold">Água com cor, cheiro ou gosto estranho:</span> não beba nem cozinhe com ela sem tratar. Só filtrar não basta.
-        O Ministério da Saúde orienta filtrar ou coar e pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar e esperar 30 minutos; sem
-        hipoclorito, ferver por 5 minutos. Avise a SAAEC no mesmo dia e peça a vistoria de qualidade: é de graça, e o técnico pode colher amostra para exame. Se mais casas da rua estiverem assim, diga isso no relato e avise também
+        O Ministério da Saúde orienta filtrar ou coar, pingar 2 gotas de hipoclorito de sódio 2,5% em cada litro, misturar, esperar 30 minutos e beber em até 24 horas.
+        Serve água sanitária com 2,0% a 2,5% de cloro, sem perfume, alvejante ou outro aditivo. Sem hipoclorito, ferver por 5 minutos depois que começar a ferver. Avise a SAAEC no mesmo dia e peça a vistoria de qualidade: é de graça, e o técnico pode colher amostra para exame. Se mais casas da rua estiverem assim, diga isso no relato e avise também
         a Secretaria de Saúde, <a href={ORGAOS.saudeMunicipal.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.saudeMunicipal.contato}</a>.{' '}
         <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/e/enchentes/cuidados-com-a-agua" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver a orientação</a>
       </p>
@@ -343,17 +353,17 @@ export default function PaginaAgua() {
       </Secao>}
       <PerguntasRapidas itens={[
         { pergunta: 'Quando a água volta?', resposta: <>Ao interromper a água, a SAAEC deve informar a previsão de volta. Peça a previsão e o protocolo. O prazo do serviço é de 72 horas para falta d’água e 24 horas para vazamento na rede. Passou de 18 horas: ela deve levar água de emergência a quem presta serviço essencial. <a href="#prazo" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Ver em que dia o prazo vence</a>.</>, fonte: `${ARIS}, arts. 232 e 233 e Anexo IV.` },
-        { pergunta: 'A água vem em dias alternados. Pode?', resposta: 'A SAAEC deve garantir água ao menos a cada 48 horas, ou a cada 72 em área crítica, e informar no site dela quais são esses pontos. Passou disso: relate e peça o protocolo.', fonte: 'Res. ARIS-CE 13/2022, art. 231.' },
+        { pergunta: 'A água vem em dias alternados. Pode?', resposta: 'A SAAEC deve garantir água ao menos a cada 48 horas, ou a cada 72 em área crítica, e informar no site dela quais são esses pontos. Rodízio é ficar mais de 36 horas sem água, e racionamento, mais de 72: em escassez, a SAAEC e a ARIS combinam o período e as condições, e a SAAEC tem de divulgar. Passou disso: relate e peça o protocolo.', fonte: `${ARIS}, arts. 175-A e 231.` },
         { pergunta: 'A água chega fraca. Existe um mínimo?', resposta: 'Sim: a rede da rua deve ter pelo menos 10 metros de coluna de água. A SAAEC só fica dispensada se provar pico de até 2 horas, no máximo 2 vezes por dia, vazamento identificado, falta de energia que não seja dela, obra avisada 48 horas antes ou ato de outra pessoa.', fonte: `${ARIS}, art. 229.` },
-        { pergunta: 'A água veio suja. Posso beber?', resposta: <>Sem tratar, não, e só filtrar não basta. <a href="#agua-suja" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Veja como tratar</a>. Peça à SAAEC a vistoria de qualidade: é de graça, e o técnico pode colher amostra para exame.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=116' },
+        { pergunta: 'A água veio suja. Posso beber?', resposta: <>Sem tratar, não, e só filtrar não basta. <a href="#agua-suja" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Veja como tratar</a>. Peça à SAAEC a vistoria de qualidade: é de graça, e o técnico pode colher amostra para exame. Tenha em mãos RG e CPF ou habilitação; quem aluga, também o contrato de aluguel.</>, fonte: 'Carta de Serviços da Prefeitura.', href: 'https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=116' },
         { pergunta: 'Fiquei sem água. Tenho de pagar a conta?', resposta: 'A conta pode continuar vindo. Com mais de 15 dias seguidos ou 20 alternados sem água, e consumo de até metade do mínimo, ela pode ser cancelada. Peça à SAAEC: vale desde o dia do pedido, com laudo dela.', fonte: `${ARIS}, art. 158.` },
-        { pergunta: 'A conta veio alta. E agora?', resposta: 'Peça à SAAEC a revisão da conta. Vazamento escondido, constatado por ela: desconto de até 70% do volume acima da média, em até duas contas. Já pagou: são 3 meses desde o vencimento para pedir a devolução. E você pode pedir a conferência do relógio uma vez a cada 3 anos; se ele estiver errado contra você, a conta é corrigida em até 3 meses para trás.', fonte: `${ARIS}, arts. 106, 144 e 157.` },
-        { pergunta: 'Só a minha casa está sem água. Pode ser corte?', resposta: 'Corte por falta de pagamento exige aviso 30 dias antes. Sem dívida, avise a SAAEC: pode ser problema na ligação da casa. Com dívida, você ainda pode reclamar de falta d’água e pedir conserto de vazamento. Religação: até 48 horas, ou 24 na urgência.', fonte: `Lei 11.445/2007, art. 40; ${ARIS}, art. 137, § 3º, e Anexo IV.` },
+        { pergunta: 'A conta veio alta. E agora?', resposta: 'Peça à SAAEC a revisão da conta. Vazamento escondido, constatado por ela: desconto de até 70% do volume acima da média, em até duas contas. Já pagou: são 3 meses desde o vencimento para pedir a devolução. E você pode pedir a conferência do relógio uma vez a cada 3 anos; se ele estiver errado contra você, a conta é corrigida. A norma fala em até 3 meses para trás (art. 106) e, em outro ponto, a partir do dia do pedido (art. 157): cite o art. 106.', fonte: `${ARIS}, arts. 106, 144 e 157.` },
+        { pergunta: 'Só a minha casa está sem água. Pode ser corte?', resposta: 'Corte por falta de pagamento exige aviso 30 dias antes, dizendo o dia do corte, e só em horário comercial. Não pode começar em sexta, sábado, domingo, feriado ou véspera de feriado. Sem esse aviso, não cabe taxa de religação. Com tarifa social, o corte tem de preservar o mínimo para a saúde da família. Sem dívida, avise a SAAEC: pode ser problema na ligação da casa. Com dívida, você ainda pode reclamar de falta d’água e pedir conserto de vazamento. Religação: até 48 horas, ou 24 na urgência.', fonte: `Lei 11.445/2007, art. 40; Lei 13.460/2017, arts. 5º e 6º; ${ARIS}, art. 137, § 3º, e Anexo IV.` },
         { pergunta: 'A companhia abriu buraco e não fechou?', resposta: 'Quem abriu tem de refazer o muro, a calçada ou a rua, com material de qualidade parecida. O prazo do serviço é de 7 dias para calçamento ou asfalto e 10 dias para calçada. Peça à SAAEC e anote o protocolo.', fonte: `${ARIS}, art. 262 e Anexo IV.` },
         { pergunta: 'A água voltou suja. E a caixa d’água?', resposta: 'Com botas e luvas: feche o registro, esvazie, esfregue sem sabão, encha, ponha 1 litro de água sanitária para cada 1.000 litros, espere 2 horas, esvazie sem beber e tampe.', fonte: 'Ministério da Saúde.', href: 'https://bvsms.saude.gov.br/bvs/folder/procedimentos_desinfeccao_caixa_dagua_2014.pdf' },
         { pergunta: 'O vazamento estragou minha casa. Quem paga?', resposta: DANO, fonte: 'Código de Defesa do Consumidor, arts. 14 e 22.' },
         { pergunta: 'Faltou luz e a água sumiu também?', resposta: <>Pode ser: queda de energia nas unidades da SAAEC também afeta a água. <Link href="/iluminacao" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">Veja se a energia caiu no seu bairro</Link>.</>, fonte: 'SAAEC, notícia de 11/05/2026.', href: 'https://www.saaeccrato.com.br/informa/108/saaec-fortalece-dialogo-com-a-enel-em-busca-de-mel' },
-        { pergunta: 'Posso pedir carro-pipa?', resposta: <>A Operação Carro-Pipa federal é pedida pela Defesa Civil do município, <a href={ORGAOS.defesaCivil.href} className="font-semibold text-ink underline decoration-white/25 underline-offset-4">{ORGAOS.defesaCivil.contato}</a>, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR. A SAAEC também pode fornecer ou vender carro-pipa, com prazo de 48 horas: pergunte o preço antes. Na zona rural sem água encanada, a Secretaria de Desenvolvimento Rural leva de graça, em até 1 mês: Rua Rui Barbosa, 259, Centro, das 8h às 17h.</>, fonte: `Operação Carro-Pipa; ${ARIS}, art. 261 e Anexo IV; Carta de Serviços.` },
+        { pergunta: 'Posso pedir carro-pipa?', resposta: <>A Operação Carro-Pipa federal é pedida pela Defesa Civil do município, <a href={ORGAOS.defesaCivil.href} className="font-semibold text-ink underline decoration-white/25 underline-offset-4">{ORGAOS.defesaCivil.contato}</a>, e executada com o Exército. Reclamação sobre ela vai pelo Fala.BR. A SAAEC também pode fornecer ou vender carro-pipa, com prazo de 48 horas: pergunte o preço antes. Na zona rural sem água encanada, a Secretaria de Desenvolvimento Rural leva de graça, em até 1 mês: Rua Rui Barbosa, 259, Centro, das 8h às 17h, ou <a href="mailto:desenvolvimento.agrario@crato.ce.gov.br" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">desenvolvimento.agrario@crato.ce.gov.br</a>.</>, fonte: `Operação Carro-Pipa; ${ARIS}, art. 261 e Anexo IV; Carta de Serviços.` },
         { pergunta: 'Família de baixa renda paga menos?', resposta: <>Tarifa social: 50% de desconto nos primeiros 15 m³. <a href="#tarifa-social" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">O que levar à SAAEC</a>.</>, fonte: 'Lei 14.898/2024.' },
       ]} />
 
@@ -382,14 +392,14 @@ export default function PaginaAgua() {
       </Secao>}
 
       <Secao rotulo="Volta" titulo="Quanto tempo a água demora a voltar" texto="Entre as faltas que já se resolveram (por quem relatou, pela comunidade ou pela moderação), quanto tempo passou do relato até a água voltar.">
-        {relatos ? <TempoDeResposta relatos={relatos.filter((r) => FALTA.has(r.subtype) && !soUmaCasa(r))} grupo={(r) => r.neighborhood} vazio="Ainda não há faltas resolvidas para medir. Quando a água voltar, diga no mapa: é assim que este prazo aparece." /> : <Carregando erro={erro} className="h-32" />}
+        {relatos ? <TempoDeResposta relatos={relatos.filter((r) => FALTA.has(r.subtype) && !soUmaCasa(r) && bairroOuDistrito(r.neighborhood))} grupo={(r) => r.neighborhood} vazio="Ainda não há faltas resolvidas para medir. Quando a água voltar, diga no mapa: é assim que este prazo aparece." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>
 
       {(!relatos || temHora) && <Secao rotulo="Horário" titulo="A que horas notam a falta" texto="Pela hora em que quem relatou notou, que pode ser depois de a água sumir. Se os avisos se concentram num horário, vale levar isso à SAAEC.">
         {relatos ? <HorasDaFalta relatos={relatos} /> : <Carregando erro={erro} className="h-44" />}
       </Secao>}
 
-      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="O que se repete" texto="Bairros que ficam sem água, ou com água fraca, no mesmo horário ou no mesmo dia da semana, em dias diferentes. Conta dias, não relatos: dez pessoas no mesmo dia contam como um.">
+      {(!relatos || padroes.length > 0) && <Secao rotulo="Padrões" titulo="O que se repete" texto="Bairros onde a falta, ou a água fraca, volta no mesmo dia da semana ou é notada no mesmo horário, em dias diferentes. Conta dias, não relatos: dez pessoas no mesmo dia contam como um.">
         {relatos ? <PadroesDaArea area="agua" relatos={relatos} vazio="Nada se repetiu ainda: é preciso falta relatada no mesmo horário ou dia da semana em pelo menos 3 dias." /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
@@ -410,7 +420,7 @@ export default function PaginaAgua() {
 
       <Secao id="quem-resolve" rotulo="Quem resolve" titulo="A quem reclamar, em ordem" texto="A SAAEC é o serviço de água do próprio município. Não resolveu? Passe para o número seguinte.">
         <EscadaReclamacao area="agua" passos={[
-          { orgao: 'saaec', quando: 'Primeiro: avise a SAAEC e anote o protocolo.' },
+          { orgao: 'saaec', quando: <>Primeiro: avise a SAAEC e anote o protocolo. Ela também tem <a href="https://www.saaeccrato.com.br/ouvidoria" target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current">ouvidoria própria</a>.</> },
           { orgao: 'ouvidoria', quando: 'Passou de 72 horas (falta) ou 24 horas (vazamento na rede): Ouvidoria, com o protocolo.' },
           { orgao: 'arce', quando: 'Se nada mudar: a ARCE, agência reguladora do Ceará, recebe reclamação de saneamento.' },
           { orgao: 'mpce', quando: 'Falta que atinge muita gente e ninguém resolve: Ministério Público.' },
@@ -425,9 +435,10 @@ export default function PaginaAgua() {
             <h3 className="text-lg font-semibold">Aviso e qualidade da água</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">Corte planejado precisa ser avisado 72 horas antes (Res. ARIS-CE 13/2022, alterada pela 34/2023, art. 232). Faltou sem aviso? Marque isso no relato.</p>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">A conta deve trazer todo mês um resumo das análises da água, e até 15 de março de cada ano sai o relatório anual (Decreto 5.440/2005). No site da SAAEC, a última análise publicada é de outubro de 2024 (conferido em 05/11/2026).</p>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Os reservatórios devem ser limpos ao menos a cada 12 meses, com o cronograma divulgado no site, nas redes e em quadro de avisos (Res. ARIS-CE 13/2022, art. 234).</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">Os reservatórios devem ser limpos ao menos a cada 12 meses, com o cronograma divulgado no site, nas redes e em quadro de avisos (Res. ARIS-CE 13/2022, art. 234). No site da SAAEC, a lista de limpezas aparece sem registros (conferido em 05/11/2026).</p>
             <p className="mt-3 flex flex-wrap gap-x-5">
               <a href="https://www.saaeccrato.com.br/publicacoes?cat=98" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Análises da água no site da SAAEC</a>
+              <a href="https://www.saaeccrato.com.br/publicacoes?cat=99" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Limpeza dos reservatórios no site da SAAEC</a>
               <a href="http://crato.agv.portalcwcsistemas.com.br/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Segunda via da conta</a>
             </p>
           </div>

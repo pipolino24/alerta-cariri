@@ -321,7 +321,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0033_agressao_e_ambiente_em_sitio.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0034_esgoto_so_na_casa.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -743,4 +743,38 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.ok(readFileSync('components/HeaderNav.tsx', 'utf8').includes('useVoltarFecha(open'));
   assert.ok(readFileSync('components/SeletorArea.tsx', 'utf8').includes('useVoltarFecha(aberto'));
   assert.ok(readFileSync('lib/popup.ts', 'utf8').includes('passoDaFicha(pop)'));
+}
+
+// Água e esgoto, passada 17
+{
+  const j82 = createJiti(import.meta.url, { alias: { '@': process.cwd() }, jsx: true });
+  (globalThis as Record<string, unknown>).React = await j82.import('react');
+  const { doseDeHipoclorito } = await j82.import('../components/servicos/PaginaAgua') as { doseDeHipoclorito: (l: number) => string };
+  assert.equal(doseDeHipoclorito(1), '2 gotas');
+  assert.equal(doseDeHipoclorito(0.5), '1 gota');
+  assert.equal(doseDeHipoclorito(20), '1 colher de chá');
+  assert.equal(doseDeHipoclorito(50), '3 colheres de chá');
+  assert.equal(doseDeHipoclorito(200), '1 colher de sopa');
+  assert.equal(doseDeHipoclorito(1000), '2 copinhos de café');
+  const { soUmaCasa, hojeIso } = await j82.import('../components/servicos/useRelatos') as { soUmaCasa: (r: unknown) => boolean; hojeIso: () => string };
+  assert.ok(soUmaCasa({ subtype: 'Esgoto transbordando ou voltando', detalhes: { vizinhos: 'Não' } }));
+  assert.ok(!soUmaCasa({ subtype: 'Esgoto transbordando ou voltando', detalhes: { vizinhos: 'Sim' } }));
+  assert.ok(m26.includes("detalhes->>'vizinhos' = 'Não'"));
+  const rota = readFileSync('app/api/reports/route.ts', 'utf8');
+  assert.equal(rota.split("detalhes.vizinhos === 'Não'").length - 1, 2, 'a hora e as fotos saem no esgoto de uma casa só');
+  // o alagamento de dois dias seguidos é um só
+  const { lugaresQueAlagam } = await j82.import('../components/servicos/PaginaEsgoto') as { lugaresQueAlagam: (r: unknown[]) => { dias: string[] }[] };
+  const al = (occurred_on: string) => ({ id: occurred_on, category: 'esgoto_drenagem', subtype: 'Alagamento', neighborhood: 'Centro', occurred_on, lat: -7.23, lng: -39.41, detalhes: {} });
+  assert.equal(lugaresQueAlagam([al('2026-03-01'), al('2026-03-02')]).length, 0);
+  assert.deepEqual(lugaresQueAlagam([al('2026-03-01'), al('2026-03-02'), al('2026-03-20')])[0].dias, ['2026-03-01', '2026-03-20']);
+  // a ficha
+  const { fichaServico } = await j82.import('../components/servicos/ficha') as { fichaServico: (p: Record<string, string | null>) => string };
+  const f82 = (occurred_on: string, detalhes: object, subtype = 'Falta d’água', area = 'agua', category = 'agua_falta') => fichaServico({ area, category, subtype, neighborhood: 'Centro', occurred_on, detalhes: JSON.stringify(detalhes), fotos: '[]', comunicado: 'nao' });
+  assert.match(f82('2026-10-01', { dias: 'Começou hoje' }), /Começou no dia do relato/);
+  assert.match(f82(hojeIso(), { dias: 'Começou hoje' }), /Começou hoje/);
+  assert.doesNotMatch(f82('2026-10-01', { vizinhos: 'Não' }, 'Esgoto transbordando ou voltando', 'esgoto', 'esgoto_esgoto'), /vizinhos também/);
+  assert.match(f82('2026-10-01', { vizinhos: 'Sim' }, 'Esgoto transbordando ou voltando', 'esgoto', 'esgoto_esgoto'), /vizinhos também/);
+  // avisar outro órgão não conta na folha
+  assert.ok(readFileSync('components/servicos/Cobrar.tsx', 'utf8').includes('CANAL_DE_OUTRO[r.category]'));
+  assert.equal(ORGAOS.servicos.contato, '(88) 3523-1692');
 }

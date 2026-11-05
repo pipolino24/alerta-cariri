@@ -48,7 +48,7 @@ export function CabecalhoArea({ area, titulo, texto, aoVivo, erro, atalho, child
         </p>
       )}
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Link href={`/relatar?${new URLSearchParams({ area, ...(TIPO_DO_BOTAO[area] ? { tipo: TIPO_DO_BOTAO[area] } : {}), ...(acharBairro(meu) ? { bairro: meu } : {}) })}`} className="btn-area">{RELATAR[area]}</Link>
+        <Link href={`/relatar?${new URLSearchParams({ area, ...(TIPO_DO_BOTAO[area] ? { tipo: TIPO_DO_BOTAO[area] } : {}), ...(acharBairro(meu) ? { bairro: meu } : {}), ...(area === 'agua' ? { agora: '1' } : {}) })}`} className="btn-area">{RELATAR[area]}</Link>
         {atalho}
         <a href="#quem-resolve" className="inline-block text-sm font-semibold text-ink pointer-coarse:py-2.5 underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-current">Quem resolve</a>
       </div>
@@ -201,7 +201,7 @@ export function TarifaSocial() {
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">Para famílias com renda de até meio salário mínimo por pessoa, inscritas no CadÚnico ou com alguém que recebe o BPC. O desconto vale sobre os primeiros 15 m³ de consumo da casa.</p>
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">Bolsa Família e BPC não entram na conta da renda. A inclusão deve ser automática. Se o desconto não veio, leve à SAAEC o documento do responsável pela família e o comprovante do CadÚnico ou do BPC: outros documentos não podem ser exigidos. Com eles entregues, não dar o desconto é cobrança indevida.</p>
       {/* a tabela da Ambiental difere da lei, e não deu para confirmar se já mudou: fica dito, sem afirmar quem está certo */}
-      <p className="mt-2 text-sm leading-relaxed text-ink-muted">A tabela no site da Ambiental mostra outra coisa para quem recebe Bolsa Família: 50% até 10 m³, 25% de 11 a 13 e 15% de 14 a 15. Se a sua conta vier diferente da lei, pergunte e cite a lei.</p>
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">A tabela no site da Ambiental mostra outra coisa para quem recebe Bolsa Família: 50% até 10 m³, 25% de 11 a 13 e 15% de 14 a 15. A lei diz que ela só obriga a empresa depois de refeito o equilíbrio do contrato (art. 6º, § 3º), e não achamos se isso já foi feito. Se a sua conta vier diferente da lei, pergunte e cite a lei.</p>
       <p className="mt-3 flex flex-wrap gap-x-5">
         <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14898.htm" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Lei federal 14.898/2024</a>
         <a href="https://www.ambientalcrato.com.br/legislacao-e-tarifas/" target="_blank" rel="noopener noreferrer" className="inline-block py-1 text-xs font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2.5">Tabela da Ambiental</a>
@@ -285,7 +285,7 @@ export function Prazo72Horas({ chave, rotulo, venceu, nota }: { chave: string; r
 
 // Escada de reclamação: a quem ir primeiro e a quem subir quando não resolvem.
 // area: o documento para cobrar também aqui. Com poucos relatos, as seções que levavam a ele nem aparecem
-export function EscadaReclamacao({ passos, area }: { passos: { orgao: OrgaoId; quando: string }[]; area?: AreaId }) {
+export function EscadaReclamacao({ passos, area }: { passos: { orgao: OrgaoId; quando: React.ReactNode }[]; area?: AreaId }) {
   return (<>
     <ol className="relative grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {passos.map((p, i) => (
@@ -605,7 +605,7 @@ export function NoSeuBairro({ relatos, aoVer, extras, vazio }: { relatos: Relato
           <OpcoesBairro relatos={relatos} atual={bairro} extras={extras} />
         </select>
         {/* a região de aviso fica montada e visível desde o início (escondida com display:none o leitor não a acompanha) */}
-        <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
+        <p role="status" className="text-sm text-ink-muted">{bairro ? (abertos.length === 1 ? '1 em aberto' : abertos.length ? `${abertos.length} em aberto, do mais antigo para o mais novo` : vazio) : ''}</p>
         {abertos.some(entraNaFolha) && <LinkCobrar area={abertos[0].area} bairro={abertos[0].neighborhood} />}
       </div>
       {bairro && abertos.length > 0 && <div className="mt-4"><ListaRelatos relatos={abertos} aoVer={aoVer} max={6} /></div>}
@@ -663,6 +663,7 @@ const prazo = (d: number) => (d === 0 ? 'no mesmo dia' : d === 1 ? 'em até 1 di
 const em = (d: number) => (d === 0 ? 'no mesmo dia' : `em ${d} ${d === 1 ? 'dia' : 'dias'}`);
 export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Relato[]; grupo: (r: Relato) => string | undefined; ordem?: string[]; vazio: string }) {
   const [meu] = useMeuBairro();
+  const [todos, setTodos] = useState(false);
   const m = new Map<string, { dias: number[]; abertos: number; antigo: number }>();
   for (const r of relatos) {
     const k = grupo(r);
@@ -681,9 +682,11 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
   const max = Math.max(1, ...linhas.map(([, g]) => (g.dias.length ? valor(g.dias) : 0)));
   // numa lista com mediana e com "o mais demorado", a barra comparava contas diferentes: [1, 1, 30] dava 30 e [5, 7, 7, 8, 9] dava 7
   const mesmaConta = new Set(linhas.filter(([, g]) => g.dias.length).map(([, g]) => g.dias.length >= 5)).size === 1;
-  return (
+  // 40 bairros davam 6 telas no celular: o seu bairro vem primeiro, e o resto a um toque
+  const vistas = todos || linhas.length <= 9 ? linhas : linhas.slice(0, 8);
+  return (<>
     <ul className="divide-y divide-white/8 border-y border-white/8">
-      {linhas.map(([k, g]) => {
+      {vistas.map(([k, g]) => {
         const md = g.dias.length ? valor(g.dias) : null;
         return (
           <li key={k} className="grid gap-x-4 gap-y-1 py-3.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center">
@@ -707,5 +710,6 @@ export function TempoDeResposta({ relatos, grupo, ordem, vazio }: { relatos: Rel
         );
       })}
     </ul>
-  );
+    {vistas.length < linhas.length && <button type="button" onClick={() => setTodos(true)} className="btn-secondary mt-4">Ver a lista inteira ({linhas.length})</button>}
+  </>);
 }

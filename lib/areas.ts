@@ -101,6 +101,8 @@ export type Area = {
 const SIM_NAO = ['Sim', 'Não', 'Não sei'] as const;
 const FALTA_TIPOS = ['Falta d’água', 'Água fraca', 'Rodízio sem aviso'];
 export const FALTA_DAGUA = new Set(FALTA_TIPOS);
+// avisar a Defesa Civil não é avisar a Ambiental. Sem órgão dito ("prefiro não dizer"), conta
+export const CANAL_DE_OUTRO: Record<string, string[]> = { esgoto_esgoto: ['servicos', 'defesaCivil'], esgoto_drenagem: ['ambiental', 'arce'] };
 // Ruas: o que fica num lugar da rua (o ônibus que não passou não tem tamanho, ponto nem idade)
 const NO_ATENDIMENTO = ['Falta de médico', 'Falta de especialista', 'Consulta ou exame desmarcado', 'Não conseguiu ficha ou vaga', 'Demora no atendimento', 'Unidade fechada no horário'];
 const NO_LUGAR = ['Buraco', 'Calçamento solto ou afundado', 'Estrada de terra intransitável', 'Asfalto ou calçamento mal refeito', 'Placa caída ou faltando', 'Placa irregular', 'Semáforo com defeito', 'Faixa de pedestre apagada', 'Lombada irregular ou sem pintura', 'Calçada quebrada', 'Calçada obstruída', 'Falta de rampa', 'Ponto sem abrigo ou danificado', 'Veículo abandonado'] as const;

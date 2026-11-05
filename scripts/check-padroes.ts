@@ -1,6 +1,6 @@
 // Verificação dos padrões: `node --experimental-strip-types scripts/check-padroes.ts`
 import assert from 'node:assert/strict';
-import { chaveDoMesmoProblema, chaveRemedio, consertosQueVoltaram, gradeDePontos, metros, nomeLinha, nomeLugar, numeroPoste, padroesPorDiaDaSemana, padroesPorHora, redeDaEscola } from '../lib/padroes.ts';
+import { chaveDoMesmoProblema, chaveRemedio, consertosQueVoltaram, gradeDePontos, inicios, metros, nomeLinha, nomeLugar, numeroPoste, padroesPorDiaDaSemana, padroesPorHora, redeDaEscola } from '../lib/padroes.ts';
 
 const r = (occurred_on: string, bairro: string, hora?: string) => ({ occurred_on, detalhes: { bairro, ...(hora ? { hora } : {}) } });
 const hoje = '2026-11-02'; // segunda-feira
@@ -147,4 +147,25 @@ const rodizio = Array.from({ length: 8 }, (_, s) => [0, 2, 4].map((d) => new Dat
 assert.deepEqual(padroesPorDiaDaSemana(rodizio, (x) => x.detalhes.bairro, hoje).map((p) => p.quando).sort(), ['às quartas', 'às segundas', 'às sextas']);
 // falta sempre na mesma hora, com um dia fora dela, segue padrão
 assert.equal(padroesPorHora([r('2026-11-01', 'Lobo', '06:00'), r('2026-10-30', 'Lobo', '06:30'), r('2026-10-28', 'Lobo', '05:40'), r('2026-10-26', 'Lobo', '20:00')], (x) => x.detalhes.bairro, hoje).length, 1);
+// a falta de 3 dias seguidos, notada ao acordar, não é padrão das 7h; 3 faltas separadas são
+assert.deepEqual(inicios(['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-10']), ['2026-10-01', '2026-10-10']);
+const chv = (x: { detalhes: { bairro: string } }) => x.detalhes.bairro;
+const seguidos = ['2026-10-20', '2026-10-21', '2026-10-22'].map((d) => r(d, 'Lobo', '07:00'));
+assert.equal(padroesPorHora(seguidos, chv, hoje, { separados: true }).length, 0);
+assert.equal(padroesPorHora(seguidos, chv, hoje).length, 1);
+assert.equal(padroesPorHora(['2026-10-10', '2026-10-15', '2026-10-20', '2026-10-21'].map((d) => r(d, 'Lobo', '07:00')), chv, hoje, { separados: true })[0]?.vezes, 4);
+// dia da semana: 3 segundas em 6 dias é acaso; 4 em 10 também; 6 semanas em 8 não
+assert.equal(padroesPorDiaDaSemana(['2026-11-02', '2026-10-26', '2026-10-19', '2026-10-20', '2026-10-22', '2026-10-24'].map((d) => r(d, 'Lobo')), chv, hoje).length, 0);
+assert.equal(padroesPorDiaDaSemana(['2026-11-02', '2026-10-26', '2026-10-19', '2026-10-05', '2026-10-20', '2026-10-22', '2026-10-24', '2026-10-15', '2026-10-09', '2026-09-30'].map((d) => r(d, 'Lobo')), chv, hoje).length, 0);
+const seisSegundas = ['2026-11-02', '2026-10-26', '2026-10-19', '2026-10-05', '2026-09-28', '2026-09-21'].map((d) => r(d, 'Lobo'));
+assert.equal(padroesPorDiaDaSemana(seisSegundas, chv, hoje)[0].de, 7); // 12/10 é feriado, e sem relato não conta
+assert.equal(padroesPorDiaDaSemana(seisSegundas, chv, hoje, { comFeriado: true })[0].de, 8); // na água, conta
+// a falta do bairro naquele dia é uma só; a de uma casa, e o dia seguinte, não
+const fa = (o: object) => chaveDoMesmoProblema({ area: 'agua', subtype: 'Falta d’água', neighborhood: 'Centro', occurred_on: '2026-11-05', detalhes: {}, ...o });
+assert.ok(fa({}));
+assert.equal(fa({}), fa({ subtype: 'Água fraca' }));
+assert.equal(fa({}), fa({ subtype: 'Rodízio sem aviso', detalhes: { alcance: 'A rua' } }));
+assert.notEqual(fa({}), fa({ occurred_on: '2026-11-04' }));
+assert.equal(fa({ detalhes: { alcance: 'Só a minha casa' } }), null);
+assert.equal(fa({ subtype: 'Água suja ou barrenta' }), null);
 console.log('check-padroes: ok');

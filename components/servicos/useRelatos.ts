@@ -3,7 +3,7 @@
 import { ehFeriado } from '@/lib/feriados';
 import { semAcento, type TotaisDaSaude } from '@/lib/padroes';
 import { startTransition, useEffect, useRef, useState } from 'react';
-import { acharBairro, semDistrito } from '@/lib/bairros';
+import { acharBairro, bairroOuDistrito, semDistrito } from '@/lib/bairros';
 import { proximaColeta } from '@/lib/coleta';
 import { FALTA_DAGUA, type AreaId } from '@/lib/areas';
 import { hojeNoCrato } from '@/lib/cities';
@@ -236,8 +236,8 @@ export const diaUtil = (iso: string) => { let d = iso; while (!ehDiaUtil(d)) d =
 // Dia com aula, por aproximação: o calendário da rede do Crato não está publicado.
 // ponytail: tira fim de semana, janeiro e julho; recesso de dezembro e sábado letivo ficam como estão. Troca pelo calendário se a Secretaria publicar
 export const diaDeAula = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !['01', '07'].includes(iso.slice(5, 7)) && !ehFeriado(iso);
-// Uma casa só (o disjuntor, o hidrômetro): não é problema do bairro, e nas contas e na folha apontaria a casa.
-export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.subtype === 'Vazamento no hidrômetro';
+// Uma casa só (o disjuntor, o hidrômetro, o esgoto que só volta ali): não é problema do bairro, e nas contas e na folha apontaria a casa.
+export const soUmaCasa = (r: Pick<Relato, 'subtype' | 'detalhes'>) => r.detalhes.alcance === 'Só a minha casa' || r.detalhes.vizinhos === 'Não' || r.subtype === 'Vazamento no hidrômetro';
 // O que vai para o documento de cobrança: a vaga sem escola também é uma família, não um lugar.
 // (transporte sem escola também: a página não mostra, e a folha imprimia "não passou, 04/11" da criança)
 export const entraNaFolha = (r: Pick<Relato, 'subtype' | 'detalhes'>) => !soUmaCasa(r) && !((r.subtype === 'Falta de vaga em creche ou escola' || r.subtype.startsWith('Transporte escolar')) && !r.detalhes.escola);
@@ -261,8 +261,8 @@ const CHAVE_BAIRRO = 'ac-meu-bairro';
 // calendário da mesma página (evento próprio) e as outras abas abertas (evento storage).
 const TROCOU_BAIRRO = 'ac-meu-bairro';
 // O link de um vizinho (/agua?bairro=Centro) mostra aquele bairro nesta visita, sem trocar o que a pessoa guardou.
-// Só bairro da lista: o nome de um sítio no link apontaria a família.
-const bairroDoLink = () => { const b = new URLSearchParams(location.search).get('bairro'); return b ? acharBairro(b)?.name : undefined; };
+// Só bairro ou distrito: o nome de um sítio no link apontaria a família.
+const bairroDoLink = () => { const b = new URLSearchParams(location.search).get('bairro'); return !b ? undefined : acharBairro(b)?.name ?? (bairroOuDistrito(b) ? semDistrito(b) : undefined); };
 export function useMeuBairro() {
   const [bairro, setBairro] = useState('');
   useEffect(() => {

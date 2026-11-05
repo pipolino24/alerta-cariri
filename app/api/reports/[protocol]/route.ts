@@ -23,7 +23,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
       case when s.so_mes then date_trunc('month', created_at, 'America/Fortaleza') else created_at end as created_at,
       case when s.so_mes then date_trunc('month', coalesce(moderated_at, removed_at), 'America/Fortaleza') else coalesce(moderated_at, removed_at) end as moderated_at,
       case when area = 'seguranca' then null else resolvido_em::text end as resolvido_em,
-      case when area = 'seguranca' then null else resolvido_por end as resolvido_por
+      case when area = 'seguranca' then null else resolvido_por end as resolvido_por,
+      case when area = 'seguranca' then null else comunicado end as comunicado
     from reports, lateral (select sensitive_lock or category = 'sexual' or subtype = any(${SUBTIPOS_SENSIVEIS_SQL}) as so_mes) s
     where protocol = ${protocol.toUpperCase()}`;
   if (!r) return NextResponse.json({ error: 'Protocolo não encontrado' }, { status: 404 });
@@ -36,8 +37,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ protocol
 //   alheio só conseguiria marcar como registrado, e a subnotificação acompanha o depois.
 // - serviço público: "já foi resolvido" (com a data) ou "voltou a acontecer". O ponto
 //   continua no mapa nos dois casos, só muda de estado.
+// - serviço público: "já avisei o órgão". Só vai para "sim", como o boletim.
 const pedido = z.union([
   z.object({ police_report: z.literal('sim') }),
+  z.object({ comunicado: z.literal('sim') }),
   z.object({ situacao: z.enum(['resolvido', 'aberto']), resolvido_em: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
 ]);
 
@@ -52,6 +55,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ protoc
   let rows;
   if ('police_report' in d.data) {
     rows = await sql`update reports set police_report = 'sim' where protocol = ${p} and area = 'seguranca' returning protocol`;
+  } else if ('comunicado' in d.data) {
+    rows = await sql`update reports set comunicado = 'sim' where protocol = ${p} and area <> 'seguranca' returning protocol`;
   } else if ((await sql`select 1 from reports where protocol = ${p} and resolvido_por = 'moderacao'`).length) {
     return NextResponse.json({ error: 'A moderação já marcou este relato como resolvido.' }, { status: 409 });
   } else if (d.data.situacao === 'resolvido') {

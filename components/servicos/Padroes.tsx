@@ -26,7 +26,8 @@ const bairroOficial = (r: Relato) => (bairroOuDistrito(r.neighborhood) ? r.neigh
 const linhaDoPadrao = (r: Relato) => { const lido = nomeLinha(r.detalhes.linha); const n = lido && !/\b(?:s[ií]tio|fazenda|ch[aá]cara|casa)\b/i.test(lido) ? lido : undefined; return acharBairro(r.neighborhood) ? n ?? r.neighborhood : n && /^Linha \d| x /.test(n) ? n : undefined; };
 export const REGRAS: Partial<Record<AreaId, Regra[]>> = {
   agua: [
-    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
+    // a hora é a que notaram, em geral ao acordar: não diz quando a água some
+    { tipo: 'hora', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'notam a falta ou a água fraca' },
     { tipo: 'semana', filtro: (r) => FALTA.has(r.subtype) && !soUmaCasa(r), chave: bairroOficial, frase: 'fica sem água ou com água fraca' },
   ],
   // mau cheiro na mesma hora, em dias diferentes, costuma ser bomba ou extravasor, não um vazamento solto
@@ -64,7 +65,7 @@ export function padroesDaArea(area: AreaId, relatos: Relato[], hoje = hojeIso())
     // num posto pequeno, "falta de médico às segundas" é o horário de uma pessoa, como o do professor na escola: médico e especialista viram "falta atendimento"
     for (const r of todos) { const k = MEDICO.test(r.subtype) ? 'atendimento' : r.subtype; const g = porTipo.get(k); if (g) g.push(r); else porTipo.set(k, [r]); }
     for (const rs of regra.porTipo ? [...porTipo.values()] : [todos]) {
-      const achados = regra.tipo === 'hora' ? padroesPorHora(rs, regra.chave, hoje) : padroesPorDiaDaSemana(rs, regra.chave, hoje, { normal: regra.normal });
+      const achados = regra.tipo === 'hora' ? padroesPorHora(rs, regra.chave, hoje, { separados: area === 'agua' }) : padroesPorDiaDaSemana(rs, regra.chave, hoje, { normal: regra.normal, comFeriado: area === 'agua' });
       for (const p of achados) {
         // sem frase fixa: o problema mais citado NOS DIAS do padrão, naquele lugar
         const dias = new Set(p.dias);
@@ -82,7 +83,7 @@ const unidade = (p: Padrao) => (p.tipo === 'hora' ? 'dias' : p.quando.replace(/^
 // "dos últimos 30 dias", "dos últimos 8 sábados", "das últimas 8 segundas"
 const ultimos = (p: Padrao) => (p.tipo === 'hora' || p.quando.startsWith('aos') ? 'dos últimos' : 'das últimas');
 
-// A hora só é a do fato na falta d'água e no som alto. Nas outras, é a hora em que a pessoa relatou:
+// A hora só diz algo do fato na falta d'água (a hora em que notaram) e no som alto. Nas outras, é a hora em que a pessoa relatou:
 // "a coleta não passa aos domingos, por volta das 15h20" não diz nada sobre o caminhão.
 const HORA_DO_FATO = new Set<AreaId>(['agua', 'ambiente']);
 // Um padrão: a frase e a fita com cada dia (ou semana) observado.
@@ -94,7 +95,7 @@ export function LinhaPadrao({ p, mostrarArea = false, acao }: { p: PadraoDescrit
       <p className="text-sm leading-relaxed">
         {mostrarArea && <span className="font-semibold" style={{ color: `color-mix(in oklab, ${AREAS[p.area].cor} var(--tinta), #000)` }}>{AREAS[p.area].curto}. </span>}
         <span className="font-semibold">{p.chave}</span>: {p.frase} {p.quando}
-        {p.tipo === 'semana' && p.hora && HORA_DO_FATO.has(p.area) ? `, ${porVolta(p.hora)}` : ''}.
+        {p.tipo === 'semana' && p.hora && HORA_DO_FATO.has(p.area) ? `, ${p.area === 'agua' ? 'notada ' : ''}${porVolta(p.hora)}` : ''}.
       </p>
       <p className="mt-0.5 text-xs text-ink-muted">Em {p.vezes} {ultimos(p)} {p.de} {unidade(p)}{somAlto ? '' : `; a última em ${data(p.ultimo)}`}.</p>
       {!somAlto && <div role="img" aria-label={`Aconteceu em ${p.vezes} de ${p.de} ${unidade(p)}`} className={`mt-2 grid gap-[3px] ${p.tipo === 'hora' ? 'grid-cols-[repeat(30,minmax(0,1fr))] max-w-md' : 'grid-cols-8 max-w-[220px]'}`}>

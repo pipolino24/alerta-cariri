@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Imprimir from '../Imprimir';
-import { AREAS, AREA_IDS, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
+import { AREAS, AREA_IDS, CANAL_DE_OUTRO, CATEGORIAS, ORGAOS, ehAreaId, orgaoDoRelato, perguntasDe, type AreaId, type Orgao, type OrgaoId } from '@/lib/areas';
 import { aHora, chaveEscola, semAcento, redeDaEscola } from '@/lib/padroes';
 import { dataBr } from './ficha';
 import { unidadePorId, unidadePorNome, responsavelDaUnidade, type Unidade } from '@/lib/unidades-saude';
@@ -183,7 +183,7 @@ function Documento({ area, bairroUrl, unidade, local }: { area: AreaId; bairroUr
   }, [A.curto, lugar, lugarExiste]);
 
   const hoje = new Date(hojeIso() + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const comunicados = abertos.filter((r) => r.comunicado === 'sim').length;
+  const comunicados = abertos.filter((r) => r.comunicado === 'sim' && !CANAL_DE_OUTRO[r.category]?.includes(r.detalhes.canal)).length;
   const confirmacoes = abertos.reduce((s, r) => s + r.confirmacoes, 0);
   const antigo = abertos[0];
 

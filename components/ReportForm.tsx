@@ -89,7 +89,7 @@ function validityMessage(el: FieldEl) {
   const v = el.validity;
   if (v.valid) return '';
   if (v.valueMissing && FALTA[el.name]) return FALTA[el.name];
-  if (v.valueMissing) return 'Preencha este campo.';
+  if (v.valueMissing) return el.type === 'radio' || el.tagName === 'SELECT' ? 'Escolha uma opção.' : 'Preencha este campo.';
   if (v.tooShort) return `Escreva pelo menos ${(el as HTMLTextAreaElement).minLength} caracteres.`;
   if (v.tooLong) return `No máximo ${(el as HTMLTextAreaElement).maxLength} caracteres.`;
   if (v.customError) return el.validationMessage;
@@ -204,7 +204,7 @@ export default function ReportForm() {
   const PASSOS = seg ? PASSOS_CRIME : PASSOS_SERVICO;
   const unidadeSel = area === 'saude' && unidade ? unidadePorId(unidade) : undefined;
   const comPonto = !!unidadeSel?.ponto;
-  const daCasa = respostas.alcance === 'Só a minha casa' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
+  const daCasa = respostas.alcance === 'Só a minha casa' || respostas.vizinhos === 'Não' || respostas.dentro === 'Sim' || subtype === 'Vazamento no hidrômetro';
   // as mesmas regras do servidor (app/api/reports): perguntar a hora e jogar fora só cansava
   const soPeriodo = !!area && (soPeriodoNoRelato(area, subtype) || daCasa || (bairro === BAIRRO_OUTRO && ['agua', 'esgoto', 'ambiente', 'ruas', 'iluminacao'].includes(area)));
   const domiciliar = ehDomiciliar(area, subtype, unidadeSel?.nome);
@@ -515,7 +515,7 @@ export default function ReportForm() {
         kind: 'done', protocol: j.protocol, published: j.status === 'publicado',
         category: String(body.category), subtype: String(body.subtype), boletim: String(fd.get('police_report')),
         area: area!, fotos: 0, fotosFalhas: 0, orgaos, enviandoFotos: j.fotos_token && fotos.length ? `Enviando foto 1 de ${fotos.length}…` : undefined,
-        comunicou: fd.get('comunicado') === 'sim', jaResolveu: fd.get('ainda_acontece') === 'nao', soCasa: respostas.alcance === 'Só a minha casa' || subtype === 'Vazamento no hidrômetro', entrouEmCasa: respostas.dentro === 'Sim',
+        comunicou: fd.get('comunicado') === 'sim', jaResolveu: fd.get('ainda_acontece') === 'nao', soCasa: respostas.alcance === 'Só a minha casa' || respostas.vizinhos === 'Não' || subtype === 'Vazamento no hidrômetro', entrouEmCasa: respostas.dentro === 'Sim',
       });
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: comportamento() }));
       // o protocolo aparece já: antes ele esperava as fotos, e quem fechava a página no 3G ficava sem ele
@@ -579,10 +579,15 @@ export default function ReportForm() {
               : st.comunicou ? 'O Alerta Cariri mostra o problema para a cidade. Se não resolverem, cada um destes é um degrau acima:'
               : 'O Alerta Cariri mostra o problema para a cidade. Para ele entrar na fila de quem conserta, comunique o órgão e anote o protocolo dele. Se não resolverem, cada um destes é um degrau acima:'}
           </p>
+          {st.soCasa && st.area === 'esgoto' && <p className="mt-3 text-sm leading-relaxed"><span className="font-semibold">Só na sua casa:</span> pode ser a instalação de dentro, e aí o conserto é por conta do morador (Res. ARIS-CE 13/2022, art. 20). Na ligação da casa com a rede, é com a Ambiental.</p>}
           {st.entrouEmCasa && <p className="mt-3 text-sm leading-relaxed"><span className="font-semibold">Entrou em casa:</span> evite contato com a água e a lama, e mantenha as crianças longe. Febre e dor muscular até 30 dias depois: procure um posto e conte que teve contato com essa água. <Link href="/esgoto" className="font-semibold underline underline-offset-4">Como limpar</Link></p>}
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {st.orgaos.slice(0, 4).map((o, i) => <OrgaoCartao key={o} id={o} destaque={i === 0 && st.area !== 'outros'} />)}
           </div>
+          {!st.jaResolveu && <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {(st.area === 'agua' || st.area === 'esgoto') && <Link href={`${rotaDaArea(st.area)}#prazo`} className="inline-block font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2">Ver em que dia o prazo vence</Link>}
+            {!st.comunicou && st.published && <Link href="/protocolo" onClick={() => guardarProtocolo(st.protocol)} className="inline-block font-semibold underline decoration-white/25 underline-offset-4 hover:decoration-current pointer-coarse:py-2">Avisou depois? Marque aqui</Link>}
+          </p>}
         </section>
       </div>
     );

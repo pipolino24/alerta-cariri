@@ -38,8 +38,13 @@ const mediaCircular = (mins: number[]) => {
 export const aHora = (hora: string) => `${parseInt(hora, 10) <= 1 ? 'à' : 'às'} ${hora}`;
 export const porVolta = (hora: string) => `por volta ${parseInt(hora, 10) <= 1 ? 'da' : 'das'} ${hora}`;
 // O mínimo de 3 dias sozinho não bastava: com 20 dias de relato espalhados, todo dia da semana junta 3, e o site dizia
-// "padrão às terças" em 100% dos casos. Precisa passar do que o acaso daria (2,3 desvios acima). Rodízio de segunda, quarta e sexta passa.
-export const acimaDoAcaso = (vezes: number, total: number, chance: number) => vezes >= total * chance + 2.3 * Math.sqrt(total * chance * (1 - chance));
+// "padrão às terças" em 100% dos casos. Precisa passar do que o acaso daria, em desvios acima.
+export const acimaDoAcaso = (vezes: number, total: number, chance: number, z = 2.3) => vezes >= total * chance + z * Math.sqrt(total * chance * (1 - chance));
+// Dia da semana: são 7 chances de acertar por acaso, e 2,3 desvios davam falso em até 22% dos bairros com 6 a 10 dias de falta. Com 2,6, cerca de 2%.
+// Em 5 das 8 semanas ou mais, 2,3 bastam: o rodízio de segunda, quarta e sexta divide os dias entre os três e não passaria de 2,6.
+const umDiaDaSemana = (vezes: number, total: number, semanas: number) => acimaDoAcaso(vezes, total, 1 / 7, 2.6) || (vezes >= 0.6 * semanas && acimaDoAcaso(vezes, total, 1 / 7));
+// Dias seguidos são uma vez só: devolve o primeiro dia de cada vez.
+export const inicios = (dias: Iterable<string>) => { const d = new Set(dias); return [...d].filter((x) => !d.has(menosDias(x, 1))).sort(); };
 const hhmm = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
 
 // Agrupa sem diferença de acento e maiúscula ("São José" e "sao jose" são o mesmo lugar) e
@@ -62,19 +67,21 @@ function agrupar<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string |
 }
 
 // Mesmo horário (até 1 hora antes ou depois) em dias diferentes, nos últimos `dias` dias.
-export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { dias = 30, minimo = 3 } = {}): Padrao[] {
+export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { dias = 30, minimo = 3, separados = false } = {}): Padrao[] {
   const desde = menosDias(hoje, dias - 1);
   const out: Padrao[] = [];
+  // separados: a falta de 3 dias, notada ao acordar, não é "três dias às 7h". Dias seguidos contam uma vez
+  const conta = (d: Set<string>) => (separados ? inicios(d).length : d.size);
   for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje && /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? '')), chave)) {
     // janelas de 2 horas (centro ±1h, em minutos), a cada meia hora: 12h e 14h59 não são "a mesma hora"
     let melhor: { grupo: R[]; dias: Set<string> } | null = null;
     for (let c = 0; c < 1440; c += 30) {
       const grupo = rs.filter((r) => distMin(minutos(r.detalhes.hora), c) <= 60);
       const d = new Set(grupo.map((r) => r.occurred_on));
-      if (!melhor || d.size > melhor.dias.size || (d.size === melhor.dias.size && grupo.length > melhor.grupo.length)) melhor = { grupo, dias: d };
+      if (!melhor || conta(d) > conta(melhor.dias) || (conta(d) === conta(melhor.dias) && grupo.length > melhor.grupo.length)) melhor = { grupo, dias: d };
     }
     // a janela de 2 horas tem de juntar 60% dos dias: com 20 dias em horas espalhadas, alguma janela sempre junta 3
-    if (!melhor || melhor.dias.size < minimo || melhor.dias.size < 0.6 * new Set(rs.map((r) => r.occurred_on)).size) continue;
+    if (!melhor || conta(melhor.dias) < minimo || conta(melhor.dias) < 0.6 * conta(new Set(rs.map((r) => r.occurred_on)))) continue;
     const media = mediaCircular(melhor.grupo.map((r) => minutos(r.detalhes.hora)));
     const lista = Array.from({ length: dias }, (_, i) => menosDias(hoje, dias - 1 - i));
     out.push({
@@ -86,20 +93,23 @@ export function padroesPorHora<R extends RelatoPadrao>(relatos: R[], chave: (r: 
 }
 
 // Mesmo dia da semana, nas últimas `semanas` semanas (conta em quantas daquelas segundas houve relato).
-export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { semanas = 8, minimo = 3, normal }: { semanas?: number; minimo?: number; normal?: (k: string) => string } = {}): Padrao[] {
+export function padroesPorDiaDaSemana<R extends RelatoPadrao>(relatos: R[], chave: (r: R) => string | undefined, hoje: string, { semanas = 8, minimo = 3, normal, comFeriado = false }: { semanas?: number; minimo?: number; normal?: (k: string) => string; comFeriado?: boolean } = {}): Padrao[] {
   const desde = menosDias(hoje, semanas * 7 - 1);
   const out: Padrao[] = [];
   for (const [k, rs] of agrupar(relatos.filter((r) => r.occurred_on >= desde && r.occurred_on <= hoje), chave, normal)) {
     const totalDias = new Set(rs.map((r) => r.occurred_on)).size;
+    // dois dias da semana que juntam quase todos os dias não são acaso: coleta que falha às segundas e às quintas, 3 + 3 em 6
+    const fortes = Array.from({ length: 7 }, (_, w) => new Set(rs.filter((r) => diaDaSemana(r.occurred_on) === w).map((r) => r.occurred_on)).size).filter((n) => n >= minimo);
+    const juntos = fortes.length >= 2 && fortes.reduce((x, y) => x + y, 0) >= 0.8 * totalDias;
     // cada dia da semana que passa do mínimo é um padrão (coleta falha às segundas E às quintas)
     for (let w = 0; w < 7; w++) {
       const grupo = rs.filter((r) => diaDaSemana(r.occurred_on) === w);
       const dias = new Set(grupo.map((r) => r.occurred_on));
-      if (dias.size < minimo || !acimaDoAcaso(dias.size, totalDias, 1 / 7)) continue;
+      if (dias.size < minimo || !(umDiaDaSemana(dias.size, totalDias, semanas) || (juntos && acimaDoAcaso(dias.size, totalDias, 1 / 7)))) continue;
       // as últimas `semanas` ocorrências daquele dia da semana, da mais antiga à mais recente
       const ultimoDia = (() => { let d = hoje; while (diaDaSemana(d) !== w) d = menosDias(d, 1); return d; })();
-      // o feriado sem relato não entra: "4 das últimas 8 segundas" tinha duas segundas de feriado
-      const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7)).filter((d) => !ehFeriado(d) || dias.has(d));
+      // o feriado sem relato não entra: "4 das últimas 8 segundas" tinha duas segundas de feriado. Só onde feriado é folga do serviço: a água não folga (comFeriado)
+      const lista = Array.from({ length: semanas }, (_, i) => menosDias(ultimoDia, (semanas - 1 - i) * 7)).filter((d) => comFeriado || !ehFeriado(d) || dias.has(d));
       const comHora = grupo.filter((r) => /^\d{2}:\d{2}$/.test(r.detalhes.hora ?? ''));
       // faltas às 6h, às 13h e às 20h não são "quase sempre por volta das 13h": a hora só sai se 70% dos relatos ficam perto dela
       const media = comHora.length >= minimo ? mediaCircular(comHora.map((r) => minutos(r.detalhes.hora))) : null;
@@ -290,6 +300,7 @@ export const numeroPoste = (t?: string) => t?.replace(/\D/g, '').replace(/^0+/, 
 // O que deixa a rua no escuro. Poste torto com a lâmpada acesa é problema, mas não conta noite no escuro.
 export const NO_ESCURO = new Set(['Lâmpada apagada à noite', 'Rua sem iluminação']);
 
+const FALTAS_DAGUA = new Set(['Falta d’água', 'Água fraca', 'Rodízio sem aviso']);
 // Vários vizinhos relatando a mesma coisa são vários relatos: esta chave diz quando é a mesma (o mesmo poste, a
 // mesma turma), para o voto que fecha um fechar os outros. Sem chave, cada relato fecha sozinho.
 export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighborhood: string; occurred_on?: string; detalhes: Record<string, string | undefined> }) {
@@ -300,6 +311,9 @@ export function chaveDoMesmoProblema(r: { area: string; subtype: string; neighbo
     const n = numeroPoste(r.detalhes.plaqueta);
     return n.length >= 3 && !/[A-Za-z]/.test(r.detalhes.plaqueta ?? '') ? `${n}|${r.neighborhood}|${NO_ESCURO.has(r.subtype) ? 'escuro' : r.subtype}` : null;
   }
+  // a falta do bairro naquele dia, também: cinco vizinhos pediam 15 votos de "voltou"
+  // ponytail: só o mesmo dia. A falta de 3 dias relatada em 3 dias pede um "voltou" por dia, até o quadro zerar
+  if (r.area === 'agua' && FALTAS_DAGUA.has(r.subtype) && r.occurred_on && r.detalhes.alcance !== 'Só a minha casa') return `agua|${r.neighborhood}|${r.occurred_on}`;
   // "Já chegou" de três pessoas fechava só o relato mais novo do remédio: o cartão seguia dizendo que faltava
   if (r.area === 'saude' && (r.subtype === 'Falta de remédio' || r.subtype === 'Falta de vacina')) {
     const k = chaveRemedio(r.detalhes.remedio);
