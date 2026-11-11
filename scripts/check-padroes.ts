@@ -168,4 +168,14 @@ assert.equal(fa({}), fa({ subtype: 'Rodízio sem aviso', detalhes: { alcance: 'A
 assert.notEqual(fa({}), fa({ occurred_on: '2026-11-04' }));
 assert.equal(fa({ detalhes: { alcance: 'Só a minha casa' } }), null);
 assert.equal(fa({ subtype: 'Água suja ou barrenta' }), null);
+// o conserto do buraco não se gasta com o calçamento que apareceu no meio
+{
+  const p = (id: string, subtype: string, occurred_on: string, resolvido_em: string | null) => ({ id, subtype, occurred_on, resolvido_em, lat: -7.23, lng: -39.41 });
+  const rs = [p('a', 'Buraco', '2026-08-01', '2026-08-10'), p('b', 'Calçamento solto ou afundado', '2026-08-15', null), p('c', 'Buraco', '2026-08-20', null)];
+  const pares = consertosQueVoltaram(rs, undefined, undefined, (a, b) => a.subtype === b.subtype);
+  assert.deepEqual(pares.map((x) => `${x.antes.id}>${x.novo.id}`), ['a>c']);
+}
+// linha para Assaré é entre cidades, com o "x" minúsculo
+assert.equal(nomeLinha('Crato x Assaré'), 'Assaré x Crato');
+assert.equal(nomeLinha('crato - jardim'), 'Crato x Jardim');
 console.log('check-padroes: ok');

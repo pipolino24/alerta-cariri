@@ -321,7 +321,7 @@ for (const [id, A] of Object.entries(AREAS)) {
 // sensíveis: os dois têm de ser os mesmos do site
 const m20 = readFileSync('db/migrations/0020_localidade_sensivel.sql', 'utf8');
 assert.deepEqual([...m20.matchAll(/^ {2}\('(.+)'\)/gm)].map((m) => m[1].replace(/''/g, "'")).sort(), BAIRROS.map((b) => b.name).sort(), '0020: bairros diferentes de lib/bairros.ts');
-const m26 = readFileSync('db/migrations/0034_esgoto_so_na_casa.sql', 'utf8');
+const m26 = readFileSync('db/migrations/0035_saude_e_onibus_na_view.sql', 'utf8');
 for (const t of SUBTIPOS_SENSIVEIS_SQL) assert.ok(m26.includes(`'${t}'`), `0028: falta o tipo sensível ${t}`);
 // número do órgão citado no relato não pode ser recusado como telefone
 for (const o of Object.values(ORGAOS) as { id: string; contato?: string; extra?: { rotulo: string } }[]) for (const c of [o.contato, o.extra?.rotulo]) { const d = (c ?? '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 13 && !d.startsWith('0800')) assert.ok(TELEFONES_PUBLICOS.has(d.slice(-8)), `telefone de ${o.id} fora de TELEFONES_PUBLICOS`); }
@@ -778,3 +778,44 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.ok(readFileSync('components/servicos/Cobrar.tsx', 'utf8').includes('CANAL_DE_OUTRO[r.category]'));
   assert.equal(ORGAOS.servicos.contato, '(88) 3523-1692');
 }
+
+// Rede travada: todo pedido feito pela página pública tem limite de tempo (sem ele, "Enviando…" ficava para sempre)
+{
+  const { readdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const andar = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? andar(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
+  const semLimite: string[] = [];
+  // ponytail: o painel da moderação fica de fora; quem usa é o dono, num computador
+  for (const f of [...andar('components'), ...andar('app')].filter((f) => !/admin|\/api\/|route\.ts/.test(f))) {
+    const s = readFileSync(f, 'utf8');
+    for (let i = s.indexOf('fetch('); i >= 0; i = s.indexOf('fetch(', i + 1)) {
+      if (/[A-Za-z]/.test(s[i - 1])) continue;
+      const t = s.slice(i, i + 520);
+      const fim = t.search(/\)\s*\.(catch|then)|\);/);
+      if (!/signal/.test(t.slice(0, fim > 0 ? fim + 1 : 520))) semLimite.push(`${f}:${s.slice(0, i).split('\n').length}`);
+    }
+  }
+  assert.deepEqual(semLimite, [], 'pedido sem limite de tempo');
+}
+
+// Saúde e Ruas, passada 17
+{
+  assert.ok(m26.includes("'Veículo abandonado', 'Ônibus ou topic não passou') or category = 'educacao_transporte'"), 'ônibus num sítio vira Outra localidade');
+  assert.ok(m26.includes("when area = 'saude' then 'dia'"), 'sem o turno na saúde');
+  assert.ok(m26.includes("~* 'domiciliar|paliativ|ponto de apoio'"), 'ponto de apoio sensível na view');
+  assert.equal(ORGAOS.sesa.contato, '(85) 98439-0429');
+  assert.ok(TELEFONES_PUBLICOS.has('84390429'));
+  const { totaisDaSaude } = await import('../lib/padroes');
+  const l = (unidade: string) => ({ occurred_on: '2026-11-10', detalhes: { unidade, atendido: 'Não' } });
+  const t = totaisDaSaude([l('USF Seminario'), l('USF Seminario'), l('USF Seminário'), l('USF Seminário'), l('USF Seminário')], '2026-08-01', (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '') );
+  assert.equal(Object.keys(t.unidades).length, 1);
+  const { outraFonte } = await import('../lib/unidades-saude');
+  assert.equal(outraFonte({ id: 'policlinica-regional-do-crato', tipo: 'outro', horario: 'Das 7h às 17h' } as never), 'A lista da Prefeitura não diz em que dias atende.');
+  // a Carta de Serviços mudou de endereço em novembro de 2026: servico.php?cod=N dá 404
+  const { readdirSync } = await import('node:fs');
+  for (const f of readdirSync('components/servicos')) assert.ok(!readFileSync(`components/servicos/${f}`, 'utf8').includes('servico.php?cod='), f);
+  // a resposta de opção pelo link: "Entre cidades" é uma das opções da pergunta
+  assert.ok(readFileSync('components/servicos/PaginaRuas.tsx', 'utf8').includes("'Entre cidades (Juazeiro, Barbalha…)'"));
+  assert.ok(perguntasDe('ruas', 'Ônibus ou topic não passou').find((q) => q.id === 'abrangencia')!.opcoes!.includes('Entre cidades (Juazeiro, Barbalha…)'));
+}
+

@@ -193,7 +193,7 @@ export default function ReportForm() {
     if (q.get('agora')) { setOccurredOn(hojeNoCrato()); setHoraDoLink(horaNoCrato()); }
     // ?plaqueta=10432 (busca de poste), ?reparticao=… ("encontrei fechada" em Outros): a resposta de texto já
     // vem preenchida. Antes só a plaqueta: o relato da repartição saía sem o nome e não somava a ela
-    const pre = Object.fromEntries(perguntasDe(a, tipo).filter((p) => p.tipo === 'texto' && q.get(p.id)?.trim()).map((p) => [p.id, q.get(p.id)!.trim().slice(0, 80)]));
+    const pre = Object.fromEntries(perguntasDe(a, tipo).filter((p) => (p.tipo === 'texto' || p.opcoes?.includes(q.get(p.id) ?? '')) && q.get(p.id)?.trim()).map((p) => [p.id, q.get(p.id)!.trim().slice(0, 80)]));
     if (Object.keys(pre).length) setRespostas(pre);
     const u = q.get('unidade');
     if (a === 'saude' && u && unidadePorId(u)) setUnidade(u);
@@ -358,7 +358,7 @@ export default function ReportForm() {
     const vez = ++buscaCep.current;
     const atual = () => vez === buscaCep.current;
     setCepSt({ kind: 'loading' });
-    const r = await fetch(`/api/geocode?cep=${digits}`).catch(() => null);
+    const r = await fetch(`/api/geocode?cep=${digits}`, { signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (!atual()) return;
     if (!r?.ok) return setCepSt({ kind: 'error', msg: j?.error ?? 'Não foi possível consultar o CEP agora.' });

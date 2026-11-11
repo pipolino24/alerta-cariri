@@ -24,7 +24,8 @@ const quando = (iso: string, soMes?: boolean) => new Date(iso).toLocaleDateStrin
 async function lookup(p: string): Promise<State> {
   const protocolo = p.trim().toUpperCase();
   if (!FORMATO_PROTOCOLO.test(protocolo)) return { kind: 'missing' };
-  const r = await fetch(`/api/reports/${protocolo}`).catch(() => null);
+  // rede travada: sem limite, "Consultando…" ficava para sempre
+  const r = await fetch(`/api/reports/${protocolo}`, { signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
   if (!r) return { kind: 'error' };
   if (r.status === 404) return { kind: 'missing' };
   if (!r.ok) return { kind: 'error' };
@@ -119,6 +120,7 @@ function MarcaDepois({ protocolo, corpo, pergunta, texto, botao, feito, children
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout?.(15_000),
     }).catch(() => null);
     setSt(r?.ok ? 'ok' : 'erro');
   }
@@ -161,6 +163,7 @@ function Resolvido({ r }: { r: Result }) {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(situacao === 'resolvido' ? { situacao, resolvido_em: quando || hoje } : { situacao }),
+      signal: AbortSignal.timeout?.(15_000),
     }).catch(() => null);
     // o servidor diz o motivo (resolvido pela moderação não se desfaz aqui): "tente de novo" nunca daria certo
     if (!resp?.ok) { setMotivo((await resp?.json().catch(() => null))?.error ?? ''); return setSt('erro'); }

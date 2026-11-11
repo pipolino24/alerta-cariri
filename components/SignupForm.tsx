@@ -19,7 +19,7 @@ export default function SignupForm() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const r = await fetch('/api/auth/cadastro', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: name.trim(), birth }) }).catch(() => null);
+    const r = await fetch('/api/auth/cadastro', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: name.trim(), birth }), signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) return setErr(j?.error ?? 'Não foi possível criar a conta agora. Tente de novo.');

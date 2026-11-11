@@ -16,7 +16,7 @@ export default function RecuperarSenhaForm() {
     e.preventDefault();
     setBusy(true);
     setErr('');
-    const r = await fetch('/api/auth/recuperar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }).catch(() => null);
+    const r = await fetch('/api/auth/recuperar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }), signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) return setErr(j?.error ?? 'Não foi possível enviar agora. Confira o e-mail e tente de novo.');

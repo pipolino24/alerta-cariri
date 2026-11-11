@@ -16,7 +16,7 @@ export default function LoginForm() {
     setBusy(true);
     setErr('');
     // o login acontece no servidor: a sessão volta em cookie que o JavaScript não lê
-    const r = await fetch('/api/auth/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) }).catch(() => null);
+    const r = await fetch('/api/auth/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }), signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) return setErr(j?.error ?? 'Não foi possível entrar agora. Tente de novo.');

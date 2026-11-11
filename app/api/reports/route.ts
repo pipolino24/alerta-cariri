@@ -4,9 +4,9 @@ import { ehDomiciliar, ehSensivel } from '@/lib/categories';
 import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
 import { acharBairro, bairroOuDistrito } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
-import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, doenteEmCasa, pessoaExposta, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
+import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, rotinaDeAlguem, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, doenteEmCasa, pessoaExposta, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
 import { AREAS, AREA_IDS, CATEGORIAS, REPARTICAO_SENSIVEL, perguntasDe, periodoDaHora, soPeriodoNoRelato, type AreaId } from '@/lib/areas';
-import { unidadePorId } from '@/lib/unidades-saude';
+import { unidadePorId, unidadePorNome } from '@/lib/unidades-saude';
 import { lerJson } from '@/lib/corpo';
 import { juntarRaros, tirarSozinhos, totaisDaSaude } from '@/lib/padroes';
 import { currentUser } from '@/lib/auth';
@@ -114,7 +114,8 @@ export async function POST(req: Request) {
     const profissional = apontaProfissional(d.description);
     if (profissional) retem('servidor', 'profissional de saúde que dá para reconhecer', profissional);
     // "minha mãe faz hemodiálise", "estou grávida": com o posto e o dia, é a pessoa
-    const paciente = apontaPaciente(d.description);
+    // "minha filha tem 3 anos e ficou sem vacina": com o posto e o dia, é a criança
+    const paciente = achou(apontaPaciente(d.description), apontaCrianca(d.description));
     if (paciente) retem('saude', 'paciente que dá para reconhecer', paciente);
     // a unidade já diz o diagnóstico: quem vai ao CAPS AD ou à Infectologia
     if (/infectologia|caps/i.test(unidade?.nome ?? '')) retem('saude', 'unidade que aponta o diagnóstico', unidade!.nome);
@@ -136,7 +137,8 @@ export async function POST(req: Request) {
   }
   // "o vizinho da casa azul", "moro sozinha": a casa de alguém
   if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente', 'saude'].includes(d.area)) {
-    const casa = apontaCasa(d.description);
+    // na saúde, "faltou insulina no posto" é o relato pedido: o paciente em casa fica com o filtro de paciente
+    const casa = apontaCasa(d.area === 'saude' ? d.description.replace(/insulin\w*|oxig[eê]nio/gi, '') : d.description);
     if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
   }
   // "meu filho caiu no bueiro": a queda diz quem é e em que rua mora. O bueiro sem tampa continua sendo o relato
@@ -145,7 +147,7 @@ export async function POST(req: Request) {
     if (queda) retem('ferido', 'pessoa que se machucou, ou criança', queda);
   }
   // "o lixeiro xingou minha mãe", "o técnico da Enel foi grosso": a equipe é pequena, e o cargo aponta a pessoa
-  if (['limpeza', 'iluminacao', 'agua', 'esgoto'].includes(d.area)) {
+  if (['limpeza', 'iluminacao', 'agua', 'esgoto', 'ruas'].includes(d.area)) {
     const trabalhador = apontaTrabalhador(d.description);
     if (trabalhador) retem('servidor', 'acusação a quem trabalha no serviço', trabalhador);
   }
@@ -174,6 +176,9 @@ export async function POST(req: Request) {
     // "o motorista da topic estava bêbado": a linha tem poucos motoristas
     const conduta = apontaCondutor(d.description);
     if (conduta) retem('servidor', 'acusação a quem trabalha no transporte', conduta);
+    // "meu filho de 8 anos atravessa aqui às 7h", "pego a topic às 5h40 todo dia na porteira": a rotina de alguém, no ponto
+    const rotina = achou(apontaCrianca(d.description), rotinaDeAlguem(d.description));
+    if (rotina) retem('crianca', 'criança ou rotina de alguém que dá para reconhecer', rotina);
   }
   // "sou pedreiro da obra": com o dia, o mestre de obras sabe quem é
   if (d.area === 'obras') {
@@ -376,7 +381,7 @@ export async function GET(req: Request) {
   while (features.length && JSON.stringify(features).length > MAIOR_RESPOSTA) { features = features.slice(0, Math.floor(features.length * 0.8)); truncado = true; }
 
   return NextResponse.json(
-    { type: 'FeatureCollection', features, ...(truncado ? { truncado: true } : {}), ...(rows.some((l) => l.area === 'saude') ? { totais: totaisDaSaude(rows.filter((l) => l.area === 'saude'), hojeNoCrato(-90)) } : {}) },
+    { type: 'FeatureCollection', features, ...(truncado ? { truncado: true } : {}), ...(rows.some((l) => l.area === 'saude') ? { totais: totaisDaSaude(rows.filter((l) => l.area === 'saude'), hojeNoCrato(-90), (n) => unidadePorNome(n)?.nome ?? n) } : {}) },
     // s-maxage: a CDN da Vercel guarda a resposta e o mapa deixa de bater no banco a cada
     // visita. Curto de propósito: relato tirado do ar some do mapa em no máximo ~90 s.
     { headers: { 'Cache-Control': 'public, max-age=30, s-maxage=30, stale-while-revalidate=60' } },

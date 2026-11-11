@@ -21,6 +21,7 @@ export default function PedidoPrivacidade() {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind, email, protocol, message, website: isca }),
+      signal: AbortSignal.timeout?.(20_000),
     }).catch(() => null);
     setBusy(false);
     if (!r?.ok) {

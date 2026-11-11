@@ -350,9 +350,13 @@ export default function Explorer() {
     const ctrl = new AbortController();
     const params = new URLSearchParams({ from: iso(from), to: iso(to), category: [...cats].join(',') });
     if (activeSubtype) params.set('subtype', activeSubtype);
+    // rede travada: sem limite, o mapa ficava carregando para sempre. O abort da limpeza (troca de filtro) não é falha
+    let esgotou = false;
+    const limite = setTimeout(() => { esgotou = true; ctrl.abort(); }, 45_000);
     fetch(`/api/reports?${params}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: ReportFC) => {
+        clearTimeout(limite);
         // o local digitado é texto livre: "Sítio Belém" e "sitio belem" são um lugar só nas contas e no filtro
         const grafia = new Map<string, string>();
         for (const { properties: p } of d.features) {
@@ -367,8 +371,8 @@ export default function Explorer() {
         setAtualizado(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
       })
       // falhou: sem dados (os números mostram "—"), nunca os do filtro anterior com o rótulo do novo
-      .catch((e: Error) => { if (e.name !== 'AbortError') { setData(null); setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
-    return () => ctrl.abort();
+      .catch((e: Error) => { if (e.name !== 'AbortError' || esgotou) { setData(null); setErr('Não foi possível carregar os relatos.'); setLoadedKey(key); } });
+    return () => { clearTimeout(limite); ctrl.abort(); };
   }, [cats, days, activeSubtype, key, tentativa]);
   // a internet voltou: sem isto, o mapa seguia em "não foi possível" até mudar o filtro ou recarregar
   useEffect(() => {

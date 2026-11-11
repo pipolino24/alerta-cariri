@@ -116,7 +116,7 @@ export default function MapaServico({
           const n = raiz?.querySelector('.popup-sit-n');
           bts.forEach((b) => b.setAttribute('aria-disabled', 'true'));
           const resp = await fetch(`/api/situacao/${encodeURIComponent(r.id)}`, {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto: t.dataset.voto }),
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ voto: t.dataset.voto }), signal: AbortSignal.timeout?.(15_000),
           }).catch(() => null);
           const j = await resp?.json().catch(() => null);
           if (resp?.ok && j) {
@@ -151,10 +151,16 @@ export default function MapaServico({
           pop.getElement()?.querySelector<HTMLElement>('.popup-select')?.focus();
           pop.getElement()?.querySelector('.popup-form')?.addEventListener('submit', async (se) => {
             se.preventDefault();
-            const fd = new FormData(se.target as HTMLFormElement);
+            // dois toques mandavam dois reportes: o botão trava até a resposta, como no mapa da segurança
+            const form = se.target as HTMLFormElement;
+            const btn = form.querySelector<HTMLButtonElement>('.popup-btn-primary');
+            if (btn?.getAttribute('aria-disabled') === 'true') return;
+            if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.textContent = 'Enviando…'; }
+            const fd = new FormData(form);
             const resp = await fetch(`/api/flags/${encodeURIComponent(r.id)}`, {
               method: 'POST', headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details'), device: coletarDoNavegador() }),
+              signal: AbortSignal.timeout?.(15_000),
             }).catch(() => null);
             comHtml(pop, resp?.ok
               ? `<div role="status" tabindex="-1"><p class="popup-kicker" style="color:var(--color-ok)">Obrigado</p><p>A administração vai revisar o relato.</p></div>`

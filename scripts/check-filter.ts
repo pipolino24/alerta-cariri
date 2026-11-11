@@ -1,6 +1,6 @@
 // Verificação do filtro de conteúdo: `npm run check:filter`.
 import assert from 'node:assert/strict';
-import { doenteEmCasa, pessoaExposta, remedioQueAponta, beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio } from '../lib/content-filter.ts';
+import { doenteEmCasa, pessoaExposta, remedioQueAponta, beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, apontaDono, apontaFerido, apontaPaciente, apontaQuemJoga, apontaVitima, horaNoTexto, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, apontaTrabalhador, citaServidor, trabalhaNaObra, condicaoDeSaude, filterText, filtrarNomeDeLugar, filtrarRemedio, rotinaDeAlguem} from '../lib/content-filter.ts';
 
 const block = (s: string, kind: string) => {
   const r = filterText(s);
@@ -545,5 +545,15 @@ for (const t of ['Bar sem alvará, o dono é vereador', 'O sargento da rua liga 
 
 for (const t of ['Meu filho caiu no bueiro', 'Minha mãe caiu no buraco do esgoto']) assert.ok(apontaFerido(t) || apontaCrianca(t), t);
 assert.ok(!apontaFerido('Bueiro sem tampa na esquina') && !apontaCrianca('Bueiro sem tampa na esquina'));
+
+// Ruas: a rotina de alguém, com a hora, vai à moderação; o ônibus das 6h que não passou, não
+for (const t of ['Pego a topic às 5h40 todo dia na porteira do Sítio Baixio', 'Minha mãe espera o ônibus sozinha às 5h no ponto do sítio', 'Minha filha estuda na EEF e atravessa sozinha aqui às 6h40']) assert.ok(rotinaDeAlguem(t), t);
+for (const t of ['A topic das 6h não passou de novo', 'Ônibus das 7h sempre atrasa']) assert.ok(!rotinaDeAlguem(t), t);
+for (const t of ['O funcionário da Seinfra me xingou quando pedi o conserto', 'O rapaz da Prefeitura que tapou o buraco me tratou mal']) assert.ok(apontaTrabalhador(t), t);
+// Saúde: queixa do serviço não é acusação a quem atende
+for (const t of ['Sem médico há uma semana, a situação está péssima', 'O médico não veio de novo, vamos cobrar da Secretaria', 'O dentista não veio e o atendimento está péssimo']) assert.ok(!apontaProfissional(t), t);
+for (const t of ['A médica foi grossa e o atendimento está péssimo', 'A enfermeira me tratou mal']) assert.ok(apontaProfissional(t), t);
+assert.ok(apontaPaciente('Estou de 7 meses e não fizeram meu pré-natal'));
+assert.ok(!apontaPaciente('A vacina de 4 meses acabou no posto'));
 
 console.log('check-filter: ok');

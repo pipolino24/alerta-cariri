@@ -14,7 +14,7 @@ export default function BaixarDados() {
   async function pegar() {
     setEstado('baixando');
     try {
-      const r = await fetch(`/api/reports?${new URLSearchParams({ from: haUmAno(), to: hoje(), area: 'todas' })}`);
+      const r = await fetch(`/api/reports?${new URLSearchParams({ from: haUmAno(), to: hoje(), area: 'todas' })}`, { signal: AbortSignal.timeout?.(60_000) });
       if (!r.ok) throw new Error(String(r.status));
       const fc = await r.json();
       baixar(`alerta-cariri_crato_12-meses_${hoje()}.csv`, paraCsv(fc.features), 'text/csv;charset=utf-8');

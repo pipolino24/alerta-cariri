@@ -322,6 +322,7 @@ export default function MapView({ data, mode, foco, caixa, destino }: { data: Re
               const r = await fetch(`/api/flags/${encodeURIComponent(id)}`, {
                 method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ reason: fd.get('reason'), details: fd.get('details'), device: coletarDoNavegador() }),
+                signal: AbortSignal.timeout?.(15_000),
               }).catch(() => null);
               // role="status" para o leitor de tela anunciar o resultado: o botão que
               // tinha o foco some com o setHTML e, sem isso, nada é dito sobre o envio.

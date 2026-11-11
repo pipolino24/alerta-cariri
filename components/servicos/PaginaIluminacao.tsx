@@ -335,7 +335,7 @@ export default function PaginaIluminacao() {
   const paresDeNovo = useMemo(() => consertosQueVoltaram((relatos ?? []).filter((r) => NO_ESCURO.has(r.subtype) && numeroPoste(r.detalhes.plaqueta).length < 3 && acharBairro(r.neighborhood))).filter((p) => p.dias <= 30).slice(0, 6), [relatos]);
   const padroes = useMemo(() => padroesDaArea('iluminacao', relatos ?? []), [relatos]);
   const secaoPlaqueta = (
-      <Secao rotulo="Plaqueta" titulo="Ache a plaqueta do poste" texto={<>Se o poste tiver uma plaqueta, anote o número. Para abrir o chamado, a Prefeitura pede RG, CPF e telefone, além da rua, do número mais perto e de um ponto de referência. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico.php?cod=76" target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">Carta de Serviços.</a></>}>
+      <Secao rotulo="Plaqueta" titulo="Ache a plaqueta do poste" texto={<>Se o poste tiver uma plaqueta, anote o número. Para abrir o chamado, a Prefeitura pede RG, CPF e telefone, além da rua, do número mais perto e de um ponto de referência. <a href="https://servicos.crato.ce.gov.br/carta_servicos/servico/76" target="_blank" rel="noopener noreferrer" className="text-xs underline decoration-white/25 underline-offset-4 hover:decoration-current">Carta de Serviços.</a></>}>
         <div className="card flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center">
           <svg viewBox="0 0 120 160" className="h-40 w-auto shrink-0 text-ink-muted" aria-hidden="true">
             <path d="M52 156V40a14 14 0 0 1 14-14h34v8H66a6 6 0 0 0-6 6v116Z" fill="currentColor" opacity=".55" />

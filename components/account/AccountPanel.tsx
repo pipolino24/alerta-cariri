@@ -43,13 +43,13 @@ export default function AccountPanel({ data }: { data: AccountData }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await fetch('/api/account/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) }).catch(() => null);
+    const r = await fetch('/api/account/profile', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p), signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     setBusy(false);
     setMsg(r?.ok ? 'Perfil salvo.' : r?.status === 401 ? SESSAO : r?.status === 400 ? 'Confira a data de nascimento e o telefone (só números, espaço, parênteses, + e -).' : 'Não foi possível salvar. Tente de novo.');
   }
   async function remove(id: string) {
     if (!window.confirm('Tirar este relato do ar? Ele continua registrado de forma privada.')) return;
-    const r = await fetch(`/api/account/reports/${id}`, { method: 'DELETE' }).catch(() => null);
+    const r = await fetch(`/api/account/reports/${id}`, { method: 'DELETE', signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     if (r?.ok) router.refresh();
     else window.alert(r?.status === 401 ? SESSAO : 'Não foi possível tirar o relato do ar. Tente de novo.');
   }
@@ -61,6 +61,7 @@ export default function AccountPanel({ data }: { data: AccountData }) {
       method: 'DELETE',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ confirmacao: confirma.trim().toUpperCase(), tirarRelatos }),
+      signal: AbortSignal.timeout?.(20_000),
     }).catch(() => null);
     if (!r?.ok) {
       setExcluindo(false);
@@ -68,11 +69,11 @@ export default function AccountPanel({ data }: { data: AccountData }) {
       return setErroExclusao(r?.status === 401 ? SESSAO : j?.error ?? 'Não foi possível excluir a conta. Tente de novo.');
     }
     // O login já não existe no servidor; aqui só apaga os cookies deste navegador.
-    await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
+    await fetch('/api/auth/sair', { method: 'POST', signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
     setExcluida(true);
   }
   async function logout() {
-    await fetch('/api/auth/sair', { method: 'POST' }).catch(() => null);
+    await fetch('/api/auth/sair', { method: 'POST', signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
     // recarga de verdade: com navegação do Next, a página da conta ficava escondida na memória
     window.location.replace('/');
     router.refresh();

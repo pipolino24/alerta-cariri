@@ -15,6 +15,7 @@ export default function ConfirmarLink() {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token_hash: q.get('token_hash'), type: q.get('type'), next: q.get('next') }),
+      signal: AbortSignal.timeout?.(20_000),
     }).catch(() => null);
     const j = await r?.json().catch(() => null);
     // replace: o link com o token não fica no "voltar" nem no histórico

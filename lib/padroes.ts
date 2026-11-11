@@ -151,7 +151,8 @@ export function gradeDePontos<G>() {
   };
 }
 
-export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR, jaVinha?: (r: R) => number) {
+// mesmo: o par só vale entre problemas iguais. Filtrar depois perdia o par certo: o calçamento no meio já tinha "gastado" o conserto do buraco
+export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], raio = RAIO_MESMO_LUGAR, jaVinha?: (r: R) => number, mesmo?: (antes: R, novo: R) => boolean) {
   const ordem = [...relatos].sort((a, b) => a.occurred_on.localeCompare(b.occurred_on));
   // só os consertados podem ser o "antes": comparar cada relato com eles, não com todos (era n² por voto)
   // depois do dia do conserto, nunca no mesmo: resolvido_em é só a data, e o relato da manhã pode ser de antes do
@@ -160,7 +161,7 @@ export function consertosQueVoltaram<R extends RelatoConserto>(relatos: R[], rai
   for (const v of ordem) if (v.resolvido_em) consertados.guarda(v, v);
   const vistos = new Set<string>();
   return ordem.flatMap((novo) => {
-    const antes = consertados.perto(novo).filter((v) => v.id !== novo.id && v.resolvido_em! < novo.occurred_on && metros(v, novo) <= raio)
+    const antes = consertados.perto(novo).filter((v) => v.id !== novo.id && v.resolvido_em! < novo.occurred_on && metros(v, novo) <= raio && (!mesmo || mesmo(v, novo)))
       .sort((a, b) => b.resolvido_em!.localeCompare(a.resolvido_em!))[0];
     if (!antes || vistos.has(antes.id)) return [];
     const dias = Math.round((Date.parse(novo.occurred_on) - Date.parse(antes.resolvido_em!)) / DIA);
@@ -225,7 +226,8 @@ export function juntarRaros<T extends { period?: unknown; occurred_on?: unknown;
 // "Foi atendido" e "quanto esperou", relato a relato e com o dia, dizem quem foi: o livro do posto mostra. Saem só somados.
 // Por posto, com 5 respostas ou mais; a cidade, com a mesma conta. A API não entrega mais a resposta de cada um.
 export type TotaisDaSaude = { cidade: Record<string, Record<string, number>>; unidades: Record<string, Record<string, Record<string, number>>> };
-export function totaisDaSaude(linhas: { detalhes?: unknown; occurred_on?: unknown }[], desde: string): TotaisDaSaude {
+// nome: a grafia oficial da unidade ("USF Seminario" e "USF Seminário" somam juntas)
+export function totaisDaSaude(linhas: { detalhes?: unknown; occurred_on?: unknown }[], desde: string, nome: (u: string) => string = (u) => u): TotaisDaSaude {
   const cidade: TotaisDaSaude['cidade'] = {}, unidades: TotaisDaSaude['unidades'] = {};
   for (const l of linhas) {
     const d = (l.detalhes ?? {}) as Record<string, string>;
@@ -233,7 +235,7 @@ export function totaisDaSaude(linhas: { detalhes?: unknown; occurred_on?: unknow
     for (const c of ['atendido', 'espera']) {
       if (!d[c]) continue;
       (cidade[c] ??= {})[d[c]] = (cidade[c][d[c]] ?? 0) + 1;
-      if (d.unidade) { const u = ((unidades[d.unidade] ??= {})[c] ??= {}); u[d[c]] = (u[d[c]] ?? 0) + 1; }
+      if (d.unidade) { const u = ((unidades[nome(d.unidade)] ??= {})[c] ??= {}); u[d[c]] = (u[d[c]] ?? 0) + 1; }
     }
   }
   const soma = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -283,7 +285,8 @@ export const chaveRemedio = (t?: string) => {
 // de quatro bairros com "Topic" não são uma linha que falha.
 const LINHA_GENERICA = /^(?:n[aã]o sei|sei l[aá]|n[aã]o lembro|qualquer|todas?|topic|[oô]nibus|transporte|linha|rota|van|alternativo)$/i;
 // "Crato x Juazeiro", "crato-juazeiro", "Juazeiro/Crato" e "crato juazeiro do norte": a mesma linha, nos dois sentidos.
-const CIDADE = 'crato|juazeiro(?: do norte)?|barbalha|miss[aã]o velha|cariria[cç]u|farias brito|nova olinda|santana do cariri';
+// as do Cariri e as de linha que sai do Crato: "Crato x Assaré" virava linha de dentro da cidade, e o pedido ia ao Demutran
+const CIDADE = 'crato|juazeiro(?: do norte)?|barbalha|miss[aã]o velha|cariria[cç]u|farias brito|nova olinda|santana do cariri|assar[eé]|araripe|jardim|potengi|altaneira|antonina do norte|aurora|brejo santo|campos sales|milagres|mauriti|porteiras|abaiara|jati|penaforte|salitre|tarrafas|granjeiro|v[aá]rzea alegre|lavras da mangabeira|iguatu|fortaleza';
 export const ENTRE_CIDADES = new RegExp(`^(${CIDADE})(?:\\s*[-–—/]\\s*|\\s+(?:x|e|para|pra|at[eé]|a)\\s+|\\s+)(${CIDADE})$`, 'i');
 export const nomeLinha = (t?: string) => {
   const s = t?.trim().replace(/\s+/g, ' ').replace(/[.,;:!]+$/, '');

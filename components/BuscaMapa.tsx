@@ -79,7 +79,7 @@ export default function BuscaMapa({ aoIr, compacta = false }: { aoIr: (l: Lugar)
     }
     setBuscando(true);
     const vez = ++pedidoCep.current;
-    const r = await fetch(`/api/geocode?cep=${o.cep}`).catch(() => null);
+    const r = await fetch(`/api/geocode?cep=${o.cep}`, { signal: AbortSignal.timeout?.(15_000) }).catch(() => null);
     const g = await r?.json().catch(() => null);
     if (vez !== pedidoCep.current) return;
     setBuscando(false);

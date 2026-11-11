@@ -65,6 +65,8 @@ export const CEO = 'centro-de-especialidades-odontologicas-do-crato';
 export const PONTO_DO_LUGAR = new Map(UNIDADES.filter((u) => u.ponto).map((u) => [u.bairro, u.ponto!] as const));
 export function outraFonte(u: Pick<Unidade, 'id' | 'tipo' | 'horario'>) {
   if (u.tipo === 'usf' && /8h às 14h/.test(u.horario ?? '')) return 'A Carta de Serviços da Prefeitura cita 7h30 às 17h para os postos.';
+  // "Das 7h às 17h", sem dia: a ficha não dizia se está aberta, e o morador não sabia por quê
+  if (u.horario && !/segunda|sexta|s[aá]bado|domingo|todos os dias|24 horas|diariamente/i.test(u.horario)) return 'A lista da Prefeitura não diz em que dias atende.';
   if (u.id === CEO) return 'A Carta de Serviços cita a urgência de dentista de segunda a sexta, das 17h às 21h, e no sábado, das 7h30 às 11h30.';
   if (u.id === 'centro-de-zoonoses' || u.id === 'nucleo-de-endemias') return 'A Carta de Serviços cita o endereço no bairro Palmeiral.';
   if (u.id === 'equipe-assistencial-de-cuidados-paliativos-centro-de-especialidades') return 'A Carta de Serviços cita o Ambulatório da Dor e Cuidados Paliativos no (88) 99208-1596.';

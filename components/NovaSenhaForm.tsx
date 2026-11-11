@@ -9,7 +9,7 @@ export default function NovaSenhaForm() {
   const [precisaAtual, setPrecisaAtual] = useState<boolean | null>(null);
   const [atual, setAtual] = useState('');
   useEffect(() => {
-    fetch('/api/auth/sessao')
+    fetch('/api/auth/sessao', { signal: AbortSignal.timeout?.(15_000) })
       .then((r) => r.json())
       .then((j: { recuperacao?: boolean }) => setPrecisaAtual(!j.recuperacao))
       .catch(() => setPrecisaAtual(true));
@@ -25,7 +25,7 @@ export default function NovaSenhaForm() {
     if (password !== again) return setErr('As duas senhas não são iguais.');
     setBusy(true);
     setErr('');
-    const r = await fetch('/api/auth/senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password, atual: precisaAtual ? atual : undefined }) }).catch(() => null);
+    const r = await fetch('/api/auth/senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password, atual: precisaAtual ? atual : undefined }), signal: AbortSignal.timeout?.(20_000) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (!r?.ok) {
       setBusy(false);
