@@ -25,6 +25,7 @@ export const votosTexto = (r: number, a: number) =>
 // quem abre a ficha vai "passar por lá"
 const PERIGO: Record<string, string> = {
   'Fio caído ou baixo': 'Não chegue perto: pode estar energizado. Risco agora, ligue <a href="tel:193">193</a>.',
+  'Poste batido ou torto': 'Pode cair ou dar choque: não chegue perto e ligue para a Enel, <a href="tel:08002850196">0800 285 0196</a>.',
   Queimada: 'Fogo agora, perto de casas ou da mata: ligue <a href="tel:193">193</a>.',
   'Árvore caída': 'Na fiação ou na rua, sem chegar perto: ligue <a href="tel:193">193</a>.',
   'Escorpião ou animal peçonhento': 'Picou alguém: ligue <a href="tel:192">192</a>.',

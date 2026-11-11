@@ -129,7 +129,7 @@ export function MenuBase({ path }: { path: string }) {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-controls="menu-mobile"
+          aria-controls={open ? 'menu-mobile' : undefined}
           aria-label={open ? 'Fechar menu' : 'Abrir menu'}
           className="flex h-10 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-white/8 hover:text-ink lg:hidden"
         >

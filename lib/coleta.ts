@@ -51,18 +51,23 @@ export const falhaDeColeta = (r: { subtype: string; neighborhood: string; occurr
   if (r.occurred_on === hojeNoCrato() && Number(horaNoCrato().slice(0, 2)) < fim) return false;
   return (r.confirmacoes ?? 0) > 0 || (FIM_DO_PERIODO[r.period ?? ''] ?? 0) > fim;
 };
-// A próxima coleta depois de hoje. Feriado não entra, e no Centro cada rua tem a sua
+// A próxima coleta depois de hoje. No Centro cada rua tem a sua. Dia de rota em feriado vem à parte: a programação não diz
+// se passa, e pular calado dizia "a próxima é na segunda" na quinta e "não se sabe" na própria sexta
 export function proximaColeta(bairro: string, hoje: string) {
   if (rotasDe(bairro).length > 2) return null;
+  let feriado: { dias: number; diaDaSemana: number } | undefined;
   for (let n = 1; n <= 15; n++) { // rota semanal com a próxima em feriado: 8 dias não chegavam à seguinte
     const iso = new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
     const [rota] = rotasDoDia(bairro, iso);
-    if (rota && !ehFeriado(iso)) return { dias: n, diaDaSemana: diaDe(iso), rota };
+    if (!rota) continue;
+    if (ehFeriado(iso)) { feriado ??= { dias: n, diaDaSemana: diaDe(iso) }; continue; }
+    return { dias: n, diaDaSemana: diaDe(iso), rota, feriado };
   }
   return null;
 }
 // Lugares da programação que não estão na lista de bairros (distritos e sítios): sem isto, a programação só aparecia depois de alguém relatar
-const OUTRA_GRAFIA = new Set(['Parque Granjeiro', 'Ossean Araripe', 'Gizelia Pinheiro']);
+// as grafias que NÃO são as da lista de bairros (Parque Granjeiro, Ossian Araripe e Gizélia Pinheiro são as oficiais)
+const OUTRA_GRAFIA = new Set(['Parque Grangeiro', 'Ossean Araripe', 'Gizelia Pinheiro']);
 export const LUGARES_DA_COLETA = [...new Set(TABELA.flatMap(([, l]) => l))].filter((l) => !OUTRA_GRAFIA.has(l));
 // no Centro cada rua tem a sua rota: a lista inteira não ajudaria ninguém
 export const rotasEmTexto = (rs: readonly Rota[]) => (rs.length > 2 ? 'varia de rua para rua' : rs.map((r) => `${rs.length > 1 ? r.quando.replace(/^só /, '') : r.quando}, das ${r.de}h às ${r.ate}h`).join('; '));

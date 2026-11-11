@@ -24,7 +24,7 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
     for (const r of relatos) {
       if (diasDesde(r.occurred_on) >= 56 || !falhaDeColeta(r)) continue;
       // num sítio, o dia da semana é a rotina de uma família (a mesma regra dos padrões); o seu lugar, você escolheu ver
-      if (!acharBairro(r.neighborhood) && r.neighborhood !== meu) continue;
+      if (!bairroOuDistrito(r.neighborhood) && r.neighborhood !== meu) continue;
       const l = dias.get(r.neighborhood) ?? Array.from({ length: 7 }, () => new Set<string>());
       l[new Date(r.occurred_on + 'T12:00:00').getDay()].add(r.occurred_on);
       dias.set(r.neighborhood, l);
@@ -74,6 +74,8 @@ function SemanaColeta({ relatos }: { relatos: Relato[] }) {
 // se ninguém disse, o link abre o relato já com o tipo e o bairro. Embaixo, o histórico do bairro.
 const SEMANA_LONGA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
 const NO_DIA = ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado'];
+const quandoDia = (x: { dias: number; diaDaSemana: number }) => (x.dias === 1 ? 'amanhã' : `${NO_DIA[x.diaDaSemana]}${x.dias >= 7 ? ' da semana que vem' : ''}`);
+const maiuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
 function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: boolean; aoVer: (r: Relato) => void }) {
   const [meu, escolher] = useMeuBairro();
   const caixa = useChegadaDoBairro();
@@ -113,7 +115,9 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
   const max = Math.max(...porDia);
   // "às segundas", "aos sábados"; empate vira lista: "às segundas, às quartas e aos sábados"
   // 2 dias não são tendência: os padrões da página pedem 3
-  const piores = max >= 3 ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
+  // todos os dias com falha empatados (rota de segunda, quarta e sexta, 3 em cada) não é "mais" em dia nenhum
+  const comFalha = porDia.filter((n) => n > 0).length;
+  const piores = max >= 3 && porDia.filter((n) => n === max).length < comFalha ? porDia.flatMap((n, d) => (n === max ? [`${d === 0 || d === 6 ? 'aos' : 'às'} ${SEMANA_LONGA[d]}`] : [])) : [];
   return (
     <div ref={caixa} className="card p-5 md:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -132,7 +136,7 @@ function ColetaHoje({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro: 
         <div key={meu}>
           <p className="mt-1 text-sm">
             {rotas.length
-              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : janelas ? ` Hoje, ${janelas}, conforme a rua.` : aindaVai && !deHoje.length ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? ` A próxima é ${proxima.dias === 1 ? 'amanhã' : `${NO_DIA[proxima.diaDaSemana]}${proxima.dias >= 7 ? ' da semana que vem' : ''}`}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} Mora em avenida? A rota é outra: veja a programação.</>
+              ? <>Programação da Prefeitura: <span className="font-semibold">{rotasEmTexto(rotas)}</span>.{foraDoDia ? (deHoje.length ? '' : feriado ? ' Hoje é feriado, e a programação não diz se a coleta passa.' : ' Hoje não é dia de coleta aqui.') : janelas ? ` Hoje, ${janelas}, conforme a rua.` : aindaVai && !deHoje.length ? ` O horário de hoje vai até as ${ateHoje}h.` : ''}{proxima && !aindaVai ? `${proxima.feriado ? ` ${maiuscula(quandoDia(proxima.feriado))} é feriado, e a programação não diz se a coleta passa. A seguinte é` : ' A próxima é'} ${quandoDia(proxima)}, das ${proxima.rota.de}h às ${proxima.rota.ate}h.` : ''} Mora em avenida? A rota é outra: veja a programação.</>
               : <>Este bairro não aparece na programação publicada. Pergunte em <a href={ORGAOS.servicos.href} className="font-semibold underline decoration-white/25 underline-offset-4">{ORGAOS.servicos.contato}</a>.</>}
           </p>
           {seletiva && <p className="mt-1 text-sm text-ink-muted">Coleta seletiva, em algumas ruas daqui: {seletiva}. <a href={LINK_SELETIVA} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/25 underline-offset-4">Ver as ruas</a></p>}
@@ -189,7 +193,7 @@ export default function PaginaLimpeza() {
   const descarte = rs.filter((r) => r.category === 'limpeza_descarte');
   // o de hoje que já passou é atraso, como diz a caixa "A coleta passou hoje?"
   const perdidas = new Set(rs.filter((r) => diasDesde(r.occurred_on) < 7 && falhaDeColeta(r) && (r.occurred_on !== hojeIso() || aberto(r))).map((r) => `${r.neighborhood}|${r.occurred_on}`)).size;
-  const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r) && acharBairro(r.neighborhood));
+  const temSemana = rs.some((r) => diasDesde(r.occurred_on) < 56 && falhaDeColeta(r) && bairroOuDistrito(r.neighborhood));
   // num sítio, "lixo jogado, 5 relatos" aponta a família e o ponto vem a ~1 km: 200 metros não dizem nada
   const descarteNaCidade = useMemo(() => (relatos ?? []).filter((r) => r.category === 'limpeza_descarte' && bairroOuDistrito(r.neighborhood)), [relatos]);
   const temVolta = useMemo(() => pontosQueVoltam(descarteNaCidade).length > 0, [descarteNaCidade]);

@@ -143,7 +143,7 @@ const SECOES: Secao[] = [
     ),
   },
   {
-    id: 'conteudo',
+    id: 'seu-conteudo',
     titulo: 'Do conteúdo que você envia',
     corpo: (
       <>

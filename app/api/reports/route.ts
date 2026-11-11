@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql, transacao } from '@/lib/db';
 import { ehDomiciliar, ehSensivel } from '@/lib/categories';
-import { ACTIVE_CITY, CITIES, CITY_IDS, type CityId } from '@/lib/cities';
+import { ACTIVE_CITY, CITIES, CITY_IDS, horaNoCrato, type CityId } from '@/lib/cities';
 import { acharBairro, bairroOuDistrito } from '@/lib/bairros';
 import { isCepError, lookupCep } from '@/lib/cep-lookup';
 import { beneficioDeAlguem, casaDaVitima, deficienciaOuDoenca, faccao, sinalDoCorpo, apontaDeAlguem, plaquetaSuspeita, acusaCargo, apontaCasa, apontaCasaNaRua, apontaCondutor, apontaCrianca, rotinaDeAlguem, apontaDono, apontaFerido, apontaQuemJoga, horaNoTexto, apontaPaciente, apontaVitima, apontaTrabalhador, apontaPessoaNaEscola, apontaProfissional, apontaProfissionalNaEscola, citaServidor, trabalhaNaObra, doenteEmCasa, pessoaExposta, describeIssues, filterText, filtrarNomeDeLugar, filtrarRemedio, type Issue, condicaoDeSaude, remedioQueAponta } from '@/lib/content-filter';
@@ -138,7 +138,7 @@ export async function POST(req: Request) {
   // "o vizinho da casa azul", "moro sozinha": a casa de alguém
   if (['agua', 'esgoto', 'limpeza', 'iluminacao', 'obras', 'ambiente', 'saude'].includes(d.area)) {
     // na saúde, "faltou insulina no posto" é o relato pedido: o paciente em casa fica com o filtro de paciente
-    const casa = apontaCasa(d.area === 'saude' ? d.description.replace(/insulin\w*|oxig[eê]nio/gi, '') : d.description);
+    const casa = apontaCasa(d.area === 'saude' ? d.description.replace(/insulin\w*|oxig[eê]nio|nebulizador\w*|marca-? ?passo/gi, '') : d.description);
     if (casa) retem('casa', 'casa ou vizinho que dá para reconhecer', casa);
   }
   // "meu filho caiu no bueiro": a queda diz quem é e em que rua mora. O bueiro sem tampa continua sendo o relato
@@ -150,6 +150,12 @@ export async function POST(req: Request) {
   if (['limpeza', 'iluminacao', 'agua', 'esgoto', 'ruas'].includes(d.area)) {
     const trabalhador = apontaTrabalhador(d.description);
     if (trabalhador) retem('servidor', 'acusação a quem trabalha no serviço', trabalhador);
+  }
+  // "meu filho de 2 anos tem asma e precisa do nebulizador", "minha filha volta sozinha às 18h por aqui": com o poste ou a rua e o dia,
+  // é a criança, o doente e a rotina de alguém. Em Ruas já era assim
+  if (d.area === 'iluminacao' || d.area === 'limpeza') {
+    const quem = achou(apontaCrianca(d.description), rotinaDeAlguem(d.description), apontaPaciente(d.description), doenteEmCasa(d.description));
+    if (quem) retem('crianca', 'criança, doença ou rotina de alguém que dá para reconhecer', quem);
   }
   // "a dona da farmácia jogou entulho", "o morador da esquina queima lixo": o dono do terreno sabe quem olhava.
   // A hora no texto devolvia o que a hora apagada protege ("vi às 23h40 um homem jogando")
@@ -280,7 +286,8 @@ export async function POST(req: Request) {
       insert into reports ${tx({
         ...d,
         // o dia já passou, e a coleta não veio: vale o dia inteiro, em qualquer período que a pessoa marque (ver falhaDeColeta)
-        period: d.subtype === 'Coleta não passou' && d.occurred_on < hojeNoCrato() ? 'noite' : d.period ?? periodoDaHora(hora!),
+        // hoje, vale a hora do envio: quem marcava "manhã" (quando o caminhão costuma vir) às 16h30 nunca virava falha
+        period: d.subtype === 'Coleta não passou' ? (d.occurred_on < hojeNoCrato() ? 'noite' : periodoDaHora(horaNoCrato())) : d.period ?? periodoDaHora(hora!),
         police_report: seg ? d.police_report : null,
         comunicado: seg ? null : d.comunicado,
         ainda_acontece: seg ? null : d.ainda_acontece ?? null,

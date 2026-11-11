@@ -32,7 +32,9 @@ function postesQueVoltam(relatos: Relato[]) {
   for (const r of relatos) {
     if (poste(r.detalhes.plaqueta)) { const k = chave(r), g = m.get(k); if (g) g.push(r); else m.set(k, [r]); }
   }
-  return [...m.entries()].filter(([, rs]) => noites(rs) > 1).sort((a, b) => noites(b[1]) - noites(a[1])).slice(0, 6);
+  // o que voltou a apagar mais recentemente primeiro: por número de vezes, a lista virava ranking de lugares
+  const ultimo = (rs: Relato[]) => rs.reduce((u, r) => (r.occurred_on > u ? r.occurred_on : u), '');
+  return [...m.entries()].filter(([, rs]) => noites(rs) > 1).sort((a, b) => ultimo(b[1]).localeCompare(ultimo(a[1]))).slice(0, 6);
 }
 function MesmoPoste({ postes, aoVer }: { postes: [string, Relato[]][]; aoVer: (r: Relato) => void }) {
   if (!postes.length) return null;
@@ -144,7 +146,7 @@ function BuscaPoste({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Relato) 
       {apagado && <VotoSituacao key={apagado.id} id={apagado.id} continua="Continua apagado" resolveu="Já acendeu" className="mt-4 max-w-sm" />}
       {danificado && <VotoSituacao key={danificado.id} id={danificado.id} continua="Continua assim" resolveu="Já consertaram" className="mt-4 max-w-sm" />}
       {acesa && <VotoSituacao key={acesa.id} id={acesa.id} continua="Continua aceso de dia" resolveu="Já apaga de dia" className="mt-4 max-w-sm" />}
-      {n.length >= 3 && <a href={chamadoDaLampada(achados[0]?.detalhes.plaqueta ?? texto.trim())} target="_blank" rel="noopener noreferrer" className="mt-4 mr-5 inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Abrir chamado deste poste</a>}
+      {n.length >= 3 && <a href={chamadoDaLampada(postes > 1 || /[a-z]/i.test(texto) ? texto.trim() : achados[0]?.detalhes.plaqueta ?? texto.trim())} target="_blank" rel="noopener noreferrer" className="mt-4 mr-5 inline-block py-1 text-sm font-semibold underline decoration-white/25 underline-offset-4 pointer-coarse:py-2.5">Abrir chamado deste poste</a>}
       {n.length >= 3 && !apagado && !acesa && <Link href={RELATAR_POSTE(texto.trim(), n)} className="btn-area mt-4">{postes > 1 ? 'Não é nenhum desses: relatar' : achados.some((r) => NO_ESCURO.has(r.subtype)) && !danificado ? 'Apagou de novo: relatar' : 'Relatar este poste'}</Link>}
     </div>
   );
@@ -185,7 +187,7 @@ function TrechosNoEscuro({ relatos, aoVer }: { relatos: Relato[]; aoVer: (r: Rel
               <span className="flex items-center gap-1.5" aria-hidden="true">
                 {Array.from({ length: luzes }, (_, k) => <span key={k} className="luz-apaga size-2.5 rounded-full" style={{ animationDelay: `${300 + k * 260}ms` }} />)}
               </span>
-              <span className="text-sm font-semibold">{bairros.slice(0, 2).join(' e ')}{bairros.length > 2 ? ` e mais ${bairros.length - 2}` : ''}</span>
+              <span className="text-sm font-semibold">{bairros.length > 2 ? `${bairros.slice(0, 2).join(', ')} e mais ${bairros.length - 2}` : bairros.join(' e ')}</span>
               <span className="text-xs text-ink-muted">
                 {ruaToda ? 'Quem relatou disse que a rua toda está apagada' : pontos === 1 ? 'Quem relatou disse que de 2 a 5 postes estão apagados' : `${pontos} pontos apagados perto um do outro`}, o último {haQuanto(g[0].occurred_on)}. Ver no mapa
               </span>
@@ -211,7 +213,8 @@ function EnergiaCaiu({ relatos, erro, aoVer }: { relatos: Relato[] | null; erro:
   const hoje = quedas.filter((r) => r.occurred_on === hojeIso());
   // a queda das 23h30 não some à meia-noite: de manhã, a de ontem à noite ainda é a de agora. E a que os vizinhos dizem
   // que continua não some ao meio-dia: "Continua sem energia" sumia com a pessoa ainda no escuro
-  const daNoite = quedas.filter((r) => { const d = diasDesde(r.occurred_on); return (d === 1 && r.period === 'noite' && horaNoCrato() < '12:00') || (d >= 1 && r.votos_aberto > r.votos_resolvido); });
+  // o voto não tem data: um "continua" de dias atrás deixava "há 6 dias, a energia caiu aqui". Até anteontem, como na água
+  const daNoite = quedas.filter((r) => { const d = diasDesde(r.occurred_on); return (d === 1 && r.period === 'noite' && horaNoCrato() < '12:00') || (d >= 1 && d <= 2 && r.votos_aberto > r.votos_resolvido); });
   const agora = [...hoje, ...daNoite].filter(aberto).sort((a, b) => b.confirmacoes - a.confirmacoes);
   const pessoas = agora.reduce((s, r) => s + 1 + r.confirmacoes, 0);
   const verbo = agora.every((r) => r.subtype === 'Energia oscilando') ? 'oscilou' : 'caiu';
@@ -294,7 +297,8 @@ export default function PaginaIluminacao() {
     // o nó dos trechos troca quando a página sai de "poucos": preso ao antigo, as luzes nunca apagariam
   }, [poucos, temTrecho]);
   // fio no chão é o que mais importa nesta página, e não é "ponto de iluminação": fica à vista, em cima
-  const fios = rs.filter((r) => r.subtype === 'Fio caído ou baixo' && aberto(r));
+  // poste batido também cai e dá choque: estava no aviso do topo e fora daqui
+  const fios = rs.filter((r) => (r.subtype === 'Fio caído ou baixo' || r.subtype === 'Poste batido ou torto') && aberto(r));
   // cinco vizinhos, o mesmo fio: um cartão só
   const fiosPorPonto = [...new Map(fios.map((r) => [`${r.lat},${r.lng}`, r])).values()];
   // um poste com três relatos de vizinhos é um ponto no escuro, não três: fica o relato mais antigo
@@ -377,16 +381,16 @@ export default function PaginaIluminacao() {
 
       <PerguntasRapidas itens={[
         { pergunta: 'Quem troca a lâmpada do poste?', resposta: 'A Prefeitura, não a Enel. O município cuida da iluminação e cobra a contribuição que vem na conta de luz.', fonte: 'ARCE, perguntas frequentes.', href: 'https://www.arce.ce.gov.br/coordenadorias/energia/perguntas-frequentes/' },
-        { pergunta: 'Faltou muita energia. Tenho direito a algo?', resposta: 'A conta mostra o tempo sem energia (DIC), quantas vezes faltou (FIC) e a maior falta seguida (DMIC). Passou do limite, vem um crédito na conta seguinte. Também pode pedir à Enel as datas e horas das quedas na sua casa, dos últimos 10 anos: ela tem até 30 dias para entregar, e isso ajuda a reclamar.', fonte: 'ARCE, perguntas frequentes; REN 1.000/2021, art. 435.', href: 'https://www.arce.ce.gov.br/coordenadorias/energia/perguntas-frequentes/' },
+        { pergunta: 'Faltou muita energia. Tenho direito a algo?', resposta: 'A conta mostra o tempo sem energia (DIC), quantas vezes faltou (FIC) e a maior falta seguida (DMIC). Passou do limite, vem um crédito na conta seguinte. Também pode pedir à Enel os seus indicadores deste ano e do anterior e as datas e horas das quedas na sua casa no último período de apuração: ela tem até 30 dias para entregar, e isso ajuda a reclamar.', fonte: 'ARCE, perguntas frequentes; REN 1.000/2021, art. 435.', href: 'https://www.in.gov.br/en/web/dou/-/resolucao-normativa-aneel-n-1.000-de-7-de-dezembro-de-2021-368359651' },
         { pergunta: 'Luz fraca o tempo todo. E agora?', resposta: 'Reclame à Enel e diga em que dias e horas acontece. Ela tem 15 dias para ir medir, e 30 dias para medir por uma semana e entregar o resultado. Disse que está normal? Em até 5 dias você pode pedir a medição de uma semana, que é cobrada se der normal. Confirmado o problema, a Enel compensa você até resolver.', fonte: 'ANEEL, REN 1.000/2021, art. 438.', href: 'https://www.enel.com.br/content/dam/enel-br/megamenu/para-voc%C3%AA/prazos-e-taxas/Anexo-IV-REN-1000-21.pdf' },
-        { pergunta: 'Queimou aparelho na queda de energia?', resposta: 'Você tem até 5 anos para pedir o ressarcimento à Enel, que não pode recusar o pedido, exigir prova de que o aparelho é seu nem descontar pela idade dele. Pedindo em até 90 dias, ela não pode exigir nota fiscal, e a resposta vem em 15 dias; depois disso, em 30. Ela vem olhar o aparelho em 1 dia útil, se for geladeira ou remédio, e em 10 dias nos outros. Aprovado, o pagamento sai em 20 dias. Já consertou? Guarde dois orçamentos, o laudo, a nota do conserto e as peças trocadas.', fonte: 'ANEEL, REN 1.000/2021, arts. 602, 605, 611, 613, 617 e 618.', href: 'https://www2.aneel.gov.br/cedoc/ren20211000.html' },
+        { pergunta: 'Queimou aparelho na queda de energia?', resposta: 'Você tem até 5 anos para pedir o ressarcimento à Enel, que não pode recusar o pedido, exigir prova de que o aparelho é seu nem descontar pela idade dele. Pedindo em até 90 dias, ela não pode exigir nota fiscal, e a resposta vem em 15 dias; depois disso, em 30. Ela vem olhar o aparelho em 1 dia útil, se ele guarda alimento perecível ou remédio, como a geladeira, e em 10 dias nos outros. Aprovado, o pagamento sai em 20 dias. Já consertou? Guarde dois orçamentos, o laudo, a nota do conserto e as peças trocadas.', fonte: 'ANEEL, REN 1.000/2021, arts. 602, 605, 611, 613, 617 e 618.', href: 'https://www2.aneel.gov.br/cedoc/ren20211000.html' },
         { pergunta: 'A Enel pode cortar a luz por conta atrasada?', resposta: 'Na sexta, no sábado, no domingo, em feriado e na véspera de feriado, não, e nos outros dias só das 8h às 18h. Passados 90 dias do vencimento, não pode mais cortar por aquela conta. Na tarifa social, só 30 dias depois do vencimento. Mostrar o comprovante de pagamento à equipe impede o corte. Corte fora dessas regras é indevido: a luz volta em até 4 horas, sem cobrar a religação.', fonte: 'ANEEL, REN 1.000/2021, arts. 356 a 359, 361, 362 e 365.', href: 'https://www2.aneel.gov.br/cedoc/ren20211000.html' },
-        { pergunta: 'Alguém em casa depende de aparelho para viver?', resposta: 'Com comprovação médica, a Enel deve cadastrar a casa na hora. Com o cadastro, ela tem de avisar com 5 dias úteis antes de desligamento programado, e mandar aviso escrito antes de cortar por conta atrasada.', fonte: 'ANEEL, REN 1.000/2021, arts. 6º, 360 e 436.', href: 'https://www2.aneel.gov.br/cedoc/ren20211000.html' },
-        { pergunta: 'Família de baixa renda paga menos?', resposta: 'Pela Tarifa Social, os primeiros 80 kWh do mês saem de graça para a família no CadÚnico com renda de até meio salário mínimo por pessoa, ou que tem alguém recebendo o BPC. A Enel deve incluir sem você pedir. Não aparece na conta? Peça, com o CPF, o código familiar do CadÚnico ou o número do benefício. Renda de até 3 salários no total e alguém que depende de aparelho elétrico para o tratamento também dá direito. No CadÚnico, com renda de meio a um salário por pessoa: desde janeiro de 2026, parte da conta (as quotas da CDE) não é cobrada até 120 kWh por mês, em uma casa; a conta não zera.', fonte: 'Lei 15.235/2025, arts. 1º e 3º; REN 1.000/2021, arts. 177, 200 e 201.', href: 'https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-15-235-2025.pdf' },
+        { pergunta: 'Alguém em casa depende de aparelho para viver?', resposta: 'Com comprovação médica, a Enel deve cadastrar a casa na hora; ela chama esse cadastro de Cliente Vital. Com o cadastro, ela tem de avisar com 5 dias úteis antes de desligamento programado, e mandar aviso escrito antes de cortar por conta atrasada.', fonte: 'ANEEL, REN 1.000/2021, arts. 6º, 360 e 436.', href: 'https://www2.aneel.gov.br/cedoc/ren20211000.html' },
+        { pergunta: 'Família de baixa renda paga menos?', resposta: 'Pela Tarifa Social, a tarifa de energia dos primeiros 80 kWh do mês sai de graça (impostos, como o ICMS, e a contribuição de iluminação continuam na conta) para a família no CadÚnico com renda de até meio salário mínimo por pessoa, ou que tem alguém recebendo o BPC. A Enel deve incluir sem você pedir, mas exige que o beneficiário seja o titular da conta e que o CadÚnico esteja atualizado, no mesmo município da conta: sem atualizar por mais de dois anos, o desconto pode cair. Não aparece na conta? Peça, com o CPF, o código familiar do CadÚnico ou o número do benefício. Renda de até 3 salários no total e alguém que depende de aparelho elétrico para o tratamento também dá direito. No CadÚnico, com renda de meio a um salário por pessoa: desde janeiro de 2026, parte da conta (as quotas da CDE) não é cobrada até 120 kWh por mês, em uma casa; a conta não zera.', fonte: 'Lei 15.235/2025, arts. 1º e 3º; REN 1.000/2021, arts. 177, 200 e 201.', href: 'https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-15-235-2025.pdf' },
       ]} />
 
       {fios.length > 0 && (
-        <Secao rotulo="Perigo" titulo="Fio caído ou baixo, em aberto" texto="Não chegue perto nem toque: pode estar energizado, mesmo parado. Passe longe e ligue para a Enel, 0800 285 0196. Alguém levou choque ou há fogo: 193.">
+        <Secao rotulo="Perigo" titulo="Fio caído ou poste batido, em aberto" texto="Não chegue perto nem toque: pode estar energizado, mesmo parado. Passe longe e ligue para a Enel, 0800 285 0196. Alguém levou choque ou há fogo: 193.">
           <ListaRelatos relatos={fiosPorPonto} aoVer={ver} max={6} />
         </Secao>
       )}
@@ -471,8 +475,8 @@ export default function PaginaIluminacao() {
         {relatos ? <PadroesDaArea area="iluminacao" relatos={rs} vazio="" /> : <Carregando erro={erro} className="h-32" />}
       </Secao>}
 
-      <Secao rotulo="Prazo" titulo="Quanto tempo leva para voltar" texto="Do relato até a luz voltar, entre os casos já resolvidos.">
-        {relatos ? <TempoDeResposta relatos={rs} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
+      <Secao rotulo="Prazo" titulo="Quanto tempo leva para voltar" texto="Do relato até alguém dizer que voltou ou que consertaram, entre os casos já resolvidos.">
+        {relatos ? <TempoDeResposta relatos={rs.filter((r) => !semConfirmar.has(r.id) && !soUmaCasa(r))} grupo={(r) => RESPONSAVEL[r.category]} ordem={Object.values(RESPONSAVEL)} vazio="Ainda não há casos resolvidos para medir." /> : <Carregando erro={erro} className="h-24" />}
       </Secao>
 
       </>}
@@ -482,7 +486,7 @@ export default function PaginaIluminacao() {
           pergunta="O que aconteceu?"
           opcoes={[
             { rotulo: 'Lâmpada do poste', orgaos: ['iluminacaoPublica', 'seinfra'], nota: 'A iluminação pública do Crato é da Prefeitura, paga pela contribuição de iluminação que vem na conta de luz. Só o chamado gera o conserto: este site não avisa ninguém.' },
-            { rotulo: 'Falta de luz em casa', orgaos: ['enel', 'enelOuvidoria', 'arceEnergia'], nota: 'Energia nas casas é com a Enel. Anote o protocolo: ela tem 5 dias úteis para resolver a reclamação, ou 10 se precisar de visita. Sem resposta, a Ouvidoria da Enel, que responde em até 10 dias úteis, e depois a ARCE.' },
+            { rotulo: 'Falta de luz em casa', orgaos: ['enel', 'enelOuvidoria', 'arce', 'arceEnergia'], nota: 'Energia nas casas é com a Enel. Anote o protocolo: ela tem 5 dias úteis para resolver a reclamação, ou 10 se precisar de visita. Sem resposta, a Ouvidoria da Enel, que responde em até 10 dias úteis, e depois a ARCE.' },
             { rotulo: 'Fio caído ou poste batido', orgaos: ['enel', 'bombeiros'], nota: 'Não chegue perto: pode estar energizado. Ligue para a Enel: a emergência é a primeira opção do menu e passa à frente na fila (REN 1.000/2021, art. 392). Com alguém ferido ou fogo, 193. Relate depois.' },
           ]}
         />

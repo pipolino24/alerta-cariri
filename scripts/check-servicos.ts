@@ -819,3 +819,24 @@ assert.ok(readFileSync('components/TrocarTema.tsx', 'utf8').includes('BroadcastC
   assert.ok(perguntasDe('ruas', 'Ônibus ou topic não passou').find((q) => q.id === 'abrangencia')!.opcoes!.includes('Entre cidades (Juazeiro, Barbalha…)'));
 }
 
+// Iluminação e Lixo, passada 17
+{
+  const { proximaColeta, LUGARES_DA_COLETA } = await import('../lib/coleta');
+  // quinta 19/11/2026, Vila Alta (segunda, quarta e sexta): a sexta 20/11 é feriado e fica dita, não pulada
+  const px = proximaColeta('Vila Alta', '2026-11-19')!;
+  assert.deepEqual(px.feriado, { dias: 1, diaDaSemana: 5 });
+  assert.equal(px.dias, 4);
+  assert.equal(proximaColeta('Vila Alta', '2026-11-16')!.feriado, undefined);
+  // a grafia oficial (Parque Granjeiro) já está na lista de bairros; a outra aparecia ao lado dela
+  assert.ok(!LUGARES_DA_COLETA.includes('Parque Grangeiro'));
+  const rota = readFileSync('app/api/reports/route.ts', 'utf8');
+  assert.ok(rota.includes("if (d.area === 'iluminacao' || d.area === 'limpeza') {"), 'criança e rotina em Iluminação e Lixo');
+  assert.ok(rota.includes("periodoDaHora(horaNoCrato())"), 'coleta de hoje com a hora do envio');
+  assert.equal(ORGAOS.arceEnergia.href, 'https://www.consumidor.gov.br/');
+  assert.ok(DEGRAUS.iluminacao_energia!.indexOf('arce') < DEGRAUS.iluminacao_energia!.indexOf('arceEnergia'));
+  // estrutura: o pular para o conteúdo leva o foco; painel fechado não é apontado
+  assert.ok(readFileSync('app/layout.tsx', 'utf8').includes('<main id="conteudo" tabIndex={-1}'));
+  assert.ok(readFileSync('components/HeaderNav.tsx', 'utf8').includes("aria-controls={open ? 'menu-mobile' : undefined}"));
+  assert.ok(!readFileSync('app/termos/page.tsx', 'utf8').includes("id: 'conteudo'"));
+}
+

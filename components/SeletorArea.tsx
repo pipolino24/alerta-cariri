@@ -42,7 +42,7 @@ export function SeletorBase({ path }: { path: string }) {
         type="button"
         onClick={() => setAberto((a) => !a)}
         aria-expanded={aberto}
-        aria-controls="painel-areas"
+        aria-controls={aberto ? 'painel-areas' : undefined}
         style={{ '--cor': info?.cor ?? '#E4AF61' } as React.CSSProperties}
         className="seletor-area group flex h-9 items-center gap-2 rounded-full border border-white/10 pl-3 pr-2.5 text-xs font-semibold transition-colors hover:border-white/20 estreito:h-10 estreito:w-full estreito:text-sm"
       >

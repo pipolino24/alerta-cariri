@@ -80,7 +80,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
 
         <AvisoNoPapel />
-        <main id="conteudo" className="flex-1">{children}</main>
+        {/* tabIndex -1: o "Ir para o conteúdo" leva o foco do teclado e do leitor de tela até aqui, não só a rolagem */}
+        <main id="conteudo" tabIndex={-1} className="flex-1 outline-none">{children}</main>
 
         <footer className="border-t border-white/5">
           <div className="mx-auto max-w-6xl px-5 py-14">

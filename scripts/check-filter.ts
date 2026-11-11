@@ -550,6 +550,10 @@ assert.ok(!apontaFerido('Bueiro sem tampa na esquina') && !apontaCrianca('Bueiro
 for (const t of ['Pego a topic às 5h40 todo dia na porteira do Sítio Baixio', 'Minha mãe espera o ônibus sozinha às 5h no ponto do sítio', 'Minha filha estuda na EEF e atravessa sozinha aqui às 6h40']) assert.ok(rotinaDeAlguem(t), t);
 for (const t of ['A topic das 6h não passou de novo', 'Ônibus das 7h sempre atrasa']) assert.ok(!rotinaDeAlguem(t), t);
 for (const t of ['O funcionário da Seinfra me xingou quando pedi o conserto', 'O rapaz da Prefeitura que tapou o buraco me tratou mal']) assert.ok(apontaTrabalhador(t), t);
+// o serviço que passa todo dia não é a rotina de alguém
+for (const t of ['O caminhão do lixo passa todo dia às 6h e hoje não passou', 'A topic passa todos os dias às 5h40 e faltou hoje']) assert.ok(!rotinaDeAlguem(t), t);
+assert.ok(rotinaDeAlguem('Saio todo dia às 5h e o poste da esquina está apagado'));
+assert.ok(apontaCasa('Caiu a energia e minha mãe usa nebulizador'));
 // Saúde: queixa do serviço não é acusação a quem atende
 for (const t of ['Sem médico há uma semana, a situação está péssima', 'O médico não veio de novo, vamos cobrar da Secretaria', 'O dentista não veio e o atendimento está péssimo']) assert.ok(!apontaProfissional(t), t);
 for (const t of ['A médica foi grossa e o atendimento está péssimo', 'A enfermeira me tratou mal']) assert.ok(apontaProfissional(t), t);
