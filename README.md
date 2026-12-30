@@ -97,7 +97,7 @@ node scripts/vercel-env.mjs
 O schema (`db/schema.sql`) já está aplicado no projeto `azsjyutszaibhpkvhocz`, com a API REST fechada para `anon`/`authenticated` (todo acesso passa pelo servidor Next). Para o app usá-lo, defina em `.env.local`:
 
 ```
-DATABASE_URL=<redacted>
+DATABASE_URL=postgresql://postgres.azsjyutszaibhpkvhocz:[SENHA]@aws-0-us-east-1.pooler.supabase.com:5432/postgres
 ```
 
 A senha vem de Project Settings → Database → Reset database password. Depois:
