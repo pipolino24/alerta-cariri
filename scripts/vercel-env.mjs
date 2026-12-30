@@ -5,10 +5,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const TARGETS = ['production', 'preview', 'development'];
-const PUBLIC_DEFAULTS = {
-  NEXT_PUBLIC_SUPABASE_URL: 'https://azsjyutszaibhpkvhocz.supabase.co',
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_o8RCYjEXQ0UDSE7y923CTQ_jqJg3mhF',
-};
 const KEYS = ['DATABASE_URL', 'IP_SALT', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY'];
 
 if (!existsSync('.env.local')) {
@@ -27,7 +23,7 @@ const env = Object.fromEntries(
 );
 
 for (const key of KEYS) {
-  const value = env[key] ?? PUBLIC_DEFAULTS[key];
+  const value = env[key];
   if (!value) {
     console.log(`${key}: ausente no .env.local, pulando`);
     continue;

@@ -44,7 +44,8 @@ npm run dev
 
 ## Publicação
 
-- Código: `https://github.com/pipolino24/alerta-cariri` (privado).
+- Código: `https://github.com/pipolino24/alerta-cariri`.
+- Licença: MIT — veja o arquivo LICENSE.
 - Site: `https://alertacariri.dumbledore.com.br` (também em `alerta-cariri.vercel.app`).
 - Hospedagem: Vercel, projeto `alerta-cariri`, conectado ao repositório — cada `git push` na `main` publica.
 - Variáveis na Vercel (production, preview e development): `DATABASE_URL`, `IP_SALT`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.

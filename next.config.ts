@@ -18,10 +18,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  // Chaves PÚBLICAS do Supabase (a publishable key é feita para ir ao navegador). Segredos ficam em .env.local.
+  // Chaves públicas do Supabase vêm das variáveis de ambiente (Vercel / .env.local).
+  // Segredos ficam em .env.local e nunca entram no código.
   env: {
-    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://azsjyutszaibhpkvhocz.supabase.co',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'sb_publishable_o8RCYjEXQ0UDSE7y923CTQ_jqJg3mhF',
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
   cacheComponents: true,
   partialPrefetching: true,
