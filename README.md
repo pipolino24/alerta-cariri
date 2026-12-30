@@ -1,38 +1,34 @@
 # Alerta Cariri
 
-> **A community safety map for Crato, Ceará, Brazil — built independently, for the people who live there.**
+> **A community safety map, built independently for the people who live there.**
 
 ## Why this project exists
 
-Alerta Cariri is a free, open-source map where anyone can report violence and public-service failures — and where the whole community can see what is happening on its own streets.
+Alerta Cariri is a free, open-source map where anyone can report violence and public-service failures, and where the whole community can see what is happening on its own streets.
 
 It was created and is maintained independently by one person, with no company, NGO or funding behind it, built entirely with AI tools. It started as a university extension project in Criminal Law, but it is run as an independent community project.
 
 ### The problem
 
-In Crato, violence — especially **domestic violence and violence against children** — is often invisible: people don't know where it happens, don't know how to report it safely, and when they do report, nothing seems to change. At the same time, basic public services fail every day: streets without light, water and sewage problems, health posts that don't work, trash piling up.
+In our communities, violence, especially **domestic violence and violence against children**, is often invisible: people don't know where it happens, don't know how to report it safely, and when they do report, nothing seems to change. At the same time, basic public services fail every day: streets without light, water and sewage problems, health posts that don't work, trash piling up.
 
 ### What the map does
 
-- **Report violence in about 2 minutes, with no account** — domestic violence, violence against children, robbery, theft, assault, sexual violence, discrimination — and receive a protocol number to follow up.
-- **Report public-service failures** — broken street lighting, water, sewage, health, streets, trash, public works, education, environment.
+- **Report violence in about 2 minutes, with no account:** domestic violence, violence against children, robbery, theft, assault, sexual violence, discrimination, and receive a protocol number to follow up.
+- **Report public-service failures:** broken street lighting, water, sewage, health, streets, trash, public works, education, environment.
 - **See the most dangerous places and the types of crime in each area**, on a public map anyone can open.
-- **Know who is responsible** — every report shows which public authority (*Quem resolve*) must act on that problem.
-- **Protection for victims** — sensitive cases always pass human review; locations are generalized (about 100 m, about 1 km and month-only for sensitive cases); personal data is automatically filtered out.
-- **Open data and a monthly public bulletin** — the reports become public evidence, so the community can demand action from the authorities — and, when they fail to act, request penalties and hold them accountable.
+- **Know who is responsible:** every report shows which public authority (*Quem resolve*) must act on that problem.
+- **Protection for victims:** sensitive cases always pass human review; locations are generalized (about 100 m, about 1 km and month-only for sensitive cases); personal data is automatically filtered out.
+- **Open data and a monthly public bulletin:** the reports become public evidence, so the community can demand action from the authorities, and when they fail to act, request penalties and hold them accountable.
 
 ### What it is not
 
 - It is not a police system and does not replace official channels. Community reports are not confirmed police occurrences.
-- It does not rank neighborhoods — no community is stigmatized.
+- It does not rank neighborhoods. No community is stigmatized.
 
 ### Where it is going
 
-Today only Crato is active. The next step is expanding to Juazeiro do Norte and Barbalha, the other cities of the Cariri region.
-
-### A note to reviewers
-
-This project is new and small — and that is the point. It has no stars, no downloads and no budget yet. What it has is a real community using it to make violence visible and to demand that the public authorities do their job. Please judge it by its social impact, not by its metrics.
+Today it is active in one city. The next step is expanding to more cities in the region.
 
 ---
 
